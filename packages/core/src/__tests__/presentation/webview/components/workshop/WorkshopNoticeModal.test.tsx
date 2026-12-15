@@ -48,14 +48,14 @@ describe('WorkshopNoticeModal', () => {
 
   /* ADR 2026-09-30, Sprint 03 kickoff decision 5: the release's new pages lead. */
 
-  /* 2.20.0's pages lead. They carry copy only until the release artwork lands. */
+  /* 2.20.0's pages lead, each with its call-outs labelled by its legend. */
   it.each([
     ['Notice 1', ['Saved reports', 'Open', 'without running the tool again', 'dictionary entry', 'Fresh on each chapter', 'estimated price', 'Run', 'Stop', 'Reports: Save Automatically']],
     ['Notice 2', ['character note', 'Create', 'Decline', 'never replaced', 'Remove', 'Trash', 'macOS or Linux', 'Windows it is unavailable', 'Suggested file edits']],
     ['Notice 3', ['Proofread the file behind this excerpt', 'estimated price', 'Run', 'Problems', 'Stop', 'Cancel', 'progress notification', 'counts']],
     ['Notice 4', ['20 at a time', 'how many files matched', 'real line numbers', 'sections a persona asks for', 'Category Search card']],
     ['Notice 5', ['Material → Context', 'own row', 'next ×', 'Save session', 'Tools run', 'Copy replacement']]
-  ])('explains the 2.20 change on %s as new', (dot, terms) => {
+  ])('explains the 2.20 change on %s as new and labels its call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
     const prose = copy().textContent?.replace(/\s+/g, ' ');
@@ -63,6 +63,11 @@ describe('WorkshopNoticeModal', () => {
       expect(prose).toContain(term);
     }
     expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 57`)).parentElement?.textContent).toMatch(/· new$/);
+
+    const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
+    expect(callouts.length).toBeGreaterThan(0);
+    const rows = within(legend()).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstChild?.textContent)).toEqual(callouts.map((box) => box.textContent));
   });
 
   /* 2.19.0's and 2.18.0's pages stay on as primers, with their call-outs intact. */
@@ -792,6 +797,11 @@ describe('WorkshopNoticeModal', () => {
     });
 
     it.each([
+      ['Notice 1', ['saved-reports-list', 'report-batch-card']],
+      ['Notice 2', ['create-file-card', 'create-file-created']],
+      ['Notice 3', ['draft-edit-card', 'draft-edit-result']],
+      ['Notice 4', ['numbered-read-card', 'category-search-sections']],
+      ['Notice 5', ['context-rows', 'assistant-whole-file-excerpt']],
       ['Notice 6', ['image-pills-staged', 'image-sent-thumbnails']],
       ['Notice 7', ['theme-toggle-light', 'theme-toggle-high-contrast']],
       ['Notice 8', ['next-prompt-ghost', 'advanced-drawings-next-prompt']],

@@ -34,25 +34,33 @@ Prose Minion now keeps a copy of each finished analysis of a file or a verified 
 
 In the Workshop, ask a persona to check saved reports, or an earlier dictionary entry, before it runs anything. Or ask for a batch, such as Fresh on each chapter: the card shows the files, tools, what it skips and an estimated price, and **Run** approves the calls and saves each result. **Stop** keeps what is already saved.
 
-<!-- ARTWORK: saved-reports.png (Fable). Top: the Assistant's Saved reports list for alice-ch1.md, Newest per tool, three reports with Open and Delete. Bottom: a Workshop batch card, Fresh and Dialogue & Beats on three Alice chapters, with the estimate, Run and Cancel, then its receipt after Run. Demo content. -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/9dadcda4d1b7400808a77fa4c8fff4fe19ea8e19/screenshots/readme/saved-reports.png" alt="The Assistant’s Saved reports list for chapters/alice-ch1.md under Newest per tool: Fresh, Dialogue & Beats, and Stock & Signature, each with its date, model, cost, Open, and Delete, above the Saved reports (3) button beside the file name. Beside them, a Workshop card, Save a batch of reports: three Alice chapters, Fresh and Dialogue & Beats, six requests, an estimated $0.29, Run and Cancel; then the same card after Run, six reports saved and $0.27 spent. The files, reports, prices, and model name are demo content." width="100%"/>
+</p>
 
 ### A persona proposes a new file
 
 Ask for a character note, a theme document or a new chapter. The card shows the group, the path, any new folders and the whole proposed file. **Create** saves it and opens it beside the conversation; **Decline** leaves your project alone, and a file already at that path is never replaced. **Remove** moves the new file to the Trash after you confirm, while it is still unchanged. Create needs VS Code desktop on macOS or Linux with one trusted local project folder; **on Windows it is unavailable for now**.
 
-<!-- ARTWORK: workshop-create-file.png (Fable). Jill's reply proposing characters/cheshire-cat.md, the card with group, path, new folder, Proposed contents expanded, Create and Decline; then the card after Create, with Open and Remove. Demo content. -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/9dadcda4d1b7400808a77fa4c8fff4fe19ea8e19/screenshots/readme/workshop-create-file.png" alt="Jill’s reply proposing a new file. The card shows the Characters group, the path characters/cheshire-cat.md, the new folder characters/, the reason, and the whole proposed note under Proposed contents, with Create and Decline. Beside it, the card after Create: Created, saved to disk, with Open and Remove. The conversation and the character note are demo content." width="100%"/>
+</p>
 
 ### A persona asks for Proofread or Craft Flags
 
 Try "Proofread the file behind this excerpt" or "Check Chapter 7 for gestures and continuity." The card shows the file, the whole file or your pinned lines, the categories, the model and an estimated price. **Run** opens the file beside the Workshop and starts the pass; the flags land in the editor and **Problems**, and you choose what to fix. Once a pass has started it finishes even if you close the Workshop, and **Cancel** in VS Code's progress notification stops it.
 
-<!-- ARTWORK: workshop-draft-edit-run.png (Fable). Jill's reply with the Craft Flags card for alice-ch2.md: scope (whole file or lines 12–40), categories, model, requests, the estimate, Run and Cancel; beside it the editor with info flags and the Problems panel. Demo content. -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/9dadcda4d1b7400808a77fa4c8fff4fe19ea8e19/screenshots/readme/workshop-draft-edit-run.png" alt="Jill’s reply with a Craft Flags card for chapters/alice-ch2.md: Whole file or Excerpt, lines 12–40; the Gesture and Continuity categories; the model, two requests, an estimated $0.09; Run and Cancel. Beside it, the card when the pass finishes: seven flags in Problems, five gesture and two continuity, and what was spent. The editor and the Problems panel are not pictured. The conversation, counts, prices, and model name are demo content." width="100%"/>
+</p>
 
 ### Searches that page, and reads with line numbers
 
 A persona's search of your project files now pages through every match, 20 at a time, with the total and how many files matched. When you mention a line in a to-do, a Problem or a search result, a persona can read the file with its real line numbers. And search results send only the sections a persona asks for, which the Category Search card shows.
 
-<!-- ARTWORK: workshop-reads-search.png (Fable). A Read card expanded to show line numbers on alice-ch1.md, and a Category Search card with its Sections row (Summary, Context). Demo content. -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/9dadcda4d1b7400808a77fa4c8fff4fe19ea8e19/screenshots/readme/workshop-reads-search.png" alt="A Project Resources card for alice-ch1.md, lines 21–26 of 148, delivered with line numbers: each line of the passage starts with its number in the file. Beside it, Jill’s reply with a Category Search card for “Clocks and time”, whose Sections for Jill row reads summary, context, above the calls, estimated price, Run, and Cancel. The passage is from Alice’s Adventures in Wonderland; the conversation, prices, and model name are demo content." width="100%"/>
+</p>
 
 **Tidier context rows.** In **Material → Context**, each file takes its own row with its × at the right, and removing one moves focus to the next ×.
 

@@ -124,7 +124,7 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
-  /* 2.20.0 pages. Copy only until the release artwork lands. */
+  /* 2.20.0 pages. */
   {
     title: 'New: Saved reports, and a batch of them',
     tag: 'new',
@@ -153,8 +153,36 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'saved-reports-list',
+        alt: 'The Saved reports list for chapters/alice-ch1.md: Newest per tool and All versions, and the newest Fresh report with Open and Delete',
+        maxWidthPx: 270,
+        ratio: '1260 / 780',
+        callouts: [
+          { label: '1', leftPercent: 2.6, topPercent: 31.2, widthPercent: 28.2, heightPercent: 14.2 },
+          { label: '2', leftPercent: 55.8, topPercent: 78.8, widthPercent: 18.8, heightPercent: 14.2 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'report-batch-card',
+        alt: 'The foot of a Workshop card, Save a batch of reports: one request per tool for each whole file, four requests, an estimated price, Run and Cancel',
+        maxWidthPx: 330,
+        ratio: '900 / 368',
+        callouts: [
+          { label: '3', leftPercent: 2.9, topPercent: 40.5, widthPercent: 40.6, heightPercent: 36.2 },
+          { label: '4', leftPercent: 62.2, topPercent: 52.3, widthPercent: 18.2, heightPercent: 21.7 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Newest per tool', detail: 'one report for each tool. All versions lists every earlier one.' },
+      { label: '2', term: 'Open', detail: 'reads the report without running the tool again.' },
+      { label: '3', term: 'Estimated cost', detail: 'the model, the requests and an estimated price.' },
+      { label: '4', term: 'Run', detail: 'approves the calls shown. Cancel sends nothing.' }
+    ]
   },
   {
     title: 'New: A persona proposes a new file',
@@ -176,8 +204,38 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'create-file-card',
+        alt: 'A New file card, pending: the Characters group, the path characters/cheshire-cat.md, the new folder characters/, Proposed contents, Create and Decline',
+        maxWidthPx: 315,
+        ratio: '900 / 602',
+        callouts: [
+          { label: '1', leftPercent: 2.2, topPercent: 12.9, widthPercent: 95.6, heightPercent: 31.5 },
+          { label: '2', leftPercent: 2.2, topPercent: 61.5, widthPercent: 95.6, heightPercent: 8.6 },
+          { label: '3', leftPercent: 2.2, topPercent: 85.8, widthPercent: 19.3, heightPercent: 11.3 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'create-file-created',
+        alt: 'The foot of the same card after Create: Saved to disk, how to recover the file from the Trash, Open and Remove',
+        maxWidthPx: 315,
+        ratio: '900 / 464',
+        callouts: [
+          { label: '4', leftPercent: 2.2, topPercent: 81.5, widthPercent: 13.7, heightPercent: 14.6 },
+          { label: '5', leftPercent: 16, topPercent: 81.5, widthPercent: 16.4, heightPercent: 14.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'The file', detail: 'its group, its path and any new folders.' },
+      { label: '2', term: 'Proposed contents', detail: 'opens the whole file before anything is saved.' },
+      { label: '3', term: 'Create', detail: 'saves the file and opens it beside the conversation.' },
+      { label: '4', term: 'Open', detail: 'shows the new file again.' },
+      { label: '5', term: 'Remove', detail: 'moves the unchanged file to the Trash after you confirm.' }
+    ]
   },
   {
     title: 'New: A persona asks for Proofread or Craft Flags',
@@ -198,8 +256,36 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'draft-edit-card',
+        alt: 'A Craft Flags card for chapters/alice-ch2.md: Whole file or Excerpt, lines 12–40, Gesture and Continuity, two requests, an estimated price, Run and Cancel',
+        maxWidthPx: 290,
+        ratio: '900 / 640',
+        callouts: [
+          { label: '1', leftPercent: 3.4, topPercent: 25, widthPercent: 90.8, heightPercent: 11.4 },
+          { label: '2', leftPercent: 2.9, topPercent: 65.5, widthPercent: 40.5, heightPercent: 21.1 },
+          { label: '3', leftPercent: 62.2, topPercent: 72.5, widthPercent: 18.2, heightPercent: 12.5 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'draft-edit-result',
+        alt: 'The same card, complete: 7 flags in Problems, 5 gesture and 2 continuity, and what was spent',
+        maxWidthPx: 290,
+        ratio: '900 / 588',
+        callouts: [
+          { label: '4', leftPercent: 2.9, topPercent: 41, widthPercent: 94.2, heightPercent: 12.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Whole file or Excerpt', detail: 'the whole file, or only your pinned lines.' },
+      { label: '2', term: 'Estimated cost', detail: 'the model, the requests and an estimated price.' },
+      { label: '3', term: 'Run', detail: 'opens the file beside the Workshop and starts the pass.' },
+      { label: '4', term: 'The result', detail: 'how many flags landed in Problems. Your text is unchanged.' }
+    ]
   },
   {
     title: 'New: Searches that page, and reads with line numbers',
@@ -219,8 +305,34 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'numbered-read-card',
+        alt: 'A Project Resources card for alice-ch1.md, lines 21–26 of 148, delivered with line numbers: each line of the passage starts with its number',
+        maxWidthPx: 305,
+        ratio: '968 / 906',
+        callouts: [
+          { label: '1', leftPercent: 3, topPercent: 10.6, widthPercent: 91.7, heightPercent: 6.6 },
+          { label: '2', leftPercent: 5.4, topPercent: 59.5, widthPercent: 89.3, heightPercent: 38.7 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'category-search-sections',
+        alt: 'The top of a Category Search card for Clocks and time, with the row Sections for Jill: summary, context',
+        maxWidthPx: 400,
+        ratio: '988 / 290',
+        callouts: [
+          { label: '3', leftPercent: 1.5, topPercent: 72, widthPercent: 97, heightPercent: 25 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'With line numbers', detail: 'the card says which lines it holds, and that they are numbered.' },
+      { label: '2', term: 'Numbered lines', detail: 'each line starts with its number in the file.' },
+      { label: '3', term: 'Sections for Jill', detail: 'the parts of the result the persona will receive.' }
+    ]
   },
   {
     title: 'New: Tidier context rows, and smaller touches',
@@ -240,8 +352,32 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'context-rows',
+        alt: 'Material, Context: four files, each on its own row with its word count and an × at the right, the second × focused',
+        maxWidthPx: 330,
+        ratio: '702 / 452',
+        callouts: [
+          { label: '1', leftPercent: 86.9, topPercent: 39.4, widthPercent: 6.8, heightPercent: 54.6 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'assistant-whole-file-excerpt',
+        alt: 'The Assistant’s excerpt box holding a whole file: chapters/alice-ch1.md and Saved reports (3) over the dimmed text',
+        maxWidthPx: 330,
+        ratio: '1224 / 678',
+        callouts: [
+          { label: '2', leftPercent: 9, topPercent: 44.5, widthPercent: 46.5, heightPercent: 19 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: '×', detail: 'removes that file. Focus moves to the next ×, in the same spot.' },
+      { label: '2', term: 'A whole file', detail: 'its name sits over the dimmed text of the Assistant’s excerpt.' }
+    ]
   },
   /* 2.19.0 and 2.18.0 pages, now primers. */
   {

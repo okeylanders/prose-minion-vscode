@@ -116,7 +116,17 @@ exports[`getWebviewHtml pins the sidebar surface output — the extraction promi
         "next-prompt-ghost": "https://webview.test/ext/assets/workshop-notices/next-prompt-ghost.png",
         "advanced-drawings-next-prompt": "https://webview.test/ext/assets/workshop-notices/advanced-drawings-next-prompt.png",
         "drawing-in-reply": "https://webview.test/ext/assets/workshop-notices/drawing-in-reply.png",
-        "session-file-changed": "https://webview.test/ext/assets/workshop-notices/session-file-changed.png"
+        "session-file-changed": "https://webview.test/ext/assets/workshop-notices/session-file-changed.png",
+        "saved-reports-list": "https://webview.test/ext/assets/workshop-notices/saved-reports-list.png",
+        "report-batch-card": "https://webview.test/ext/assets/workshop-notices/report-batch-card.png",
+        "create-file-card": "https://webview.test/ext/assets/workshop-notices/create-file-card.png",
+        "create-file-created": "https://webview.test/ext/assets/workshop-notices/create-file-created.png",
+        "draft-edit-card": "https://webview.test/ext/assets/workshop-notices/draft-edit-card.png",
+        "draft-edit-result": "https://webview.test/ext/assets/workshop-notices/draft-edit-result.png",
+        "numbered-read-card": "https://webview.test/ext/assets/workshop-notices/numbered-read-card.png",
+        "category-search-sections": "https://webview.test/ext/assets/workshop-notices/category-search-sections.png",
+        "context-rows": "https://webview.test/ext/assets/workshop-notices/context-rows.png",
+        "assistant-whole-file-excerpt": "https://webview.test/ext/assets/workshop-notices/assistant-whole-file-excerpt.png"
       }
     };
   </script>
