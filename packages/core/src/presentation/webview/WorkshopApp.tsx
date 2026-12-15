@@ -499,6 +499,7 @@ export const WorkshopApp: React.FC = () => {
     cancelGeneration: creativeVariations.cancelGeneration,
     roomRunActive: workshop.isRunning,
     toolTargetActive: workshop.chatTarget.kind === 'tool',
+    branchPending: branchEdit.pending,
     commitPending: creativeVariations.commitPending,
     commitOutcome: creativeVariations.commitResult,
     commit: (draft, clonedFromConfigId) => {
@@ -535,6 +536,7 @@ export const WorkshopApp: React.FC = () => {
     cancelGeneration: showVsTell.cancelGeneration,
     roomRunActive: workshop.isRunning,
     toolTargetActive: workshop.chatTarget.kind === 'tool',
+    branchPending: branchEdit.pending,
     commitPending: showVsTell.commitPending,
     commitOutcome: showVsTell.commitResult,
     commit: (draft, clonedFromConfigId) => {
@@ -2128,7 +2130,7 @@ export const WorkshopApp: React.FC = () => {
           draft={creativeVariationsAuthoring.draft}
           generation={creativeVariationsAuthoring.generation}
           invalidationNotice={creativeVariationsAuthoring.invalidationNotice}
-          commitPending={creativeVariations.commitPending || branchEdit.pending}
+          commitPending={creativeVariations.commitPending}
           commitError={creativeVariationsAuthoring.commitError}
           commitBlockers={creativeVariationsAuthoring.commitBlockers}
           artifactUsage={creativeVariationsAuthoring.artifactUsage}
@@ -2185,7 +2187,7 @@ export const WorkshopApp: React.FC = () => {
           passageNotice={showVsTellAuthoring.passageNotice}
           generateBlockers={showVsTellAuthoring.generateBlockers}
           commitBlockers={showVsTellAuthoring.commitBlockers}
-          commitPending={showVsTell.commitPending || branchEdit.pending}
+          commitPending={showVsTell.commitPending}
           commitError={showVsTellAuthoring.commitError}
           artifactUsage={showVsTellAuthoring.artifactUsage}
           availableSources={showVsTellAuthoring.availableSources}

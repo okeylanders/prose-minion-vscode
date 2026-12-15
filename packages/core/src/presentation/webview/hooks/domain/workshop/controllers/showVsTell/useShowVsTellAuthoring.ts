@@ -94,6 +94,7 @@ export interface UseShowVsTellAuthoringOptions {
   generate: (input: ShowVsTellGenerationInput) => string;
   cancelGeneration: (token?: string) => void;
   /** Host truth about the room, so Commit explains why it is unavailable. */
+  branchPending?: boolean;
   roomRunActive: boolean;
   toolTargetActive: boolean;
   commitPending: boolean;
@@ -169,6 +170,7 @@ export function useShowVsTellAuthoring({
   requestPassageSelection,
   generate,
   cancelGeneration,
+  branchPending,
   roomRunActive,
   toolTargetActive,
   commitPending,
@@ -446,11 +448,12 @@ export function useShowVsTellAuthoring({
     () => deriveShowVsTellCommitBlockers({
       generating: generation.kind === 'generating',
       commitPending,
+      branchPending,
       roomRunActive,
       toolTargetActive,
       draft
     }),
-    [commitPending, draft, generation.kind, roomRunActive, toolTargetActive]
+    [branchPending, commitPending, draft, generation.kind, roomRunActive, toolTargetActive]
   );
 
   const { submitCommit } = commitFlow;
