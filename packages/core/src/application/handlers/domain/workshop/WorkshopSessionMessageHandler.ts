@@ -76,6 +76,8 @@ export interface WorkshopSessionMessageHandlerOptions {
   reportError: (message: string, details?: string) => void;
   /** Human label for a run currently blocking state replacement. */
   activeRunLabel: () => 'Context wizard' | 'response' | undefined;
+  /** Tabs D9 also waits for the room’s paid search. */
+  sessionRunActive?: () => boolean;
   readRoomRevision: () => number;
   /** The cut a thread bubble offers (ADR 2026-09-30 §1), if any. */
   rewindCutForBubble: (turnId: string) => WorkshopRewindCut | undefined;
@@ -118,7 +120,7 @@ export class WorkshopSessionMessageHandler {
     router.register(MessageType.WORKSHOP_REVEAL_SESSION, this.handleRevealSession.bind(this));
     registerMutation(MessageType.WORKSHOP_DELETE_SESSION, this.handleDeleteSession.bind(this), 'delete');
     new WorkshopPrimaryRollingRecoveryRoute(
-      this.persistence, this.postMessage, this.outputChannel, () => !!this.options.activeRunLabel()
+      this.persistence, this.postMessage, this.outputChannel, this.options.sessionRunActive ?? (() => !!this.options.activeRunLabel())
     ).register(router);
     new WorkshopNamedSessionRecoveryRoute(this.persistence, this.postMessage, this.outputChannel).register(router);
   }

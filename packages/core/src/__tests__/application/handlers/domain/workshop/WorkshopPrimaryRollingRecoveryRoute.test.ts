@@ -1,4 +1,6 @@
 import { MessageType } from '@messages';
+import { passageSearchRouteDriver } from './passageSearchRouteDriver';
+import { message } from './WorkshopRouteTestHarness';
 import { MessageRouter } from '@handlers/MessageRouter';
 import { WorkshopPrimaryRollingRecoveryRoute } from '@handlers/domain/workshop/WorkshopPrimaryRollingRecoveryRoute';
 import { PrimaryRecoveryStopped } from '@/infrastructure/storage/WorkshopPrimaryRollingRecovery';
@@ -29,6 +31,34 @@ describe('WorkshopPrimaryRollingRecoveryRoute', () => {
       type: MessageType.WORKSHOP_PRIMARY_ROLLING_RECOVERY_RESULT,
       payload: { requestId: payload.requestId, ok: true, message: 'Autosave resumed.' }
     }));
+  });
+
+  it('sees a paid search that starts after the offer, through the registered Workshop route', async () => {
+    const driver = await passageSearchRouteDriver();
+    const { harness, search } = driver;
+    const recover = jest.fn(async (_request, runActive: () => boolean) => {
+      if (runActive()) { throw new PrimaryRecoveryStopped('Busy.'); }
+      return 'Autosave resumed.';
+    });
+    Object.assign(harness.persistence, { recoverPrimaryRolling: recover });
+    const confirm = (requestId: string) => harness.router.route(
+      message(MessageType.WORKSHOP_RECOVER_PRIMARY_ROLLING, { ...payload, requestId }) as never
+    );
+    search.hold = true;
+    const run = await driver.act(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: 'key-1' });
+    await driver.settle();
+    try {
+      await confirm('search-running');
+      expect(harness.posted(MessageType.WORKSHOP_PRIMARY_ROLLING_RECOVERY_RESULT).at(-1)?.payload)
+        .toMatchObject({ requestId: 'search-running', ok: false, message: 'Busy.' });
+    } finally {
+      await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_STOP);
+      await run.running;
+      await driver.settle();
+    }
+    await confirm('search-settled');
+    expect(harness.posted(MessageType.WORKSHOP_PRIMARY_ROLLING_RECOVERY_RESULT).at(-1)?.payload)
+      .toMatchObject({ requestId: 'search-settled', ok: true });
   });
 
   it('refuses paths, injected ids and missing or invalid revisions', async () => {

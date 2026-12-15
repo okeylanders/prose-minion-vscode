@@ -86,7 +86,7 @@ export function openPrimaryRollingGuard(file: string, current: () => boolean): P
     };
     check();
     if (!stat(file) && !supportsCreate(folder)) { return; }
-    const result = guarded(file, 'native-1-' + process.platform + '-' + id, check, () => {
+    const result = guarded(file, 'native-2-' + process.platform + '-' + id, check, () => {
       if (closed) { return; }
       closed = true;
       inUse.delete(stable);
@@ -100,9 +100,42 @@ export function openPrimaryRollingGuard(file: string, current: () => boolean): P
   }
 }
 
+// D9a accepts one interrupted publication only. A random .tmp-UUID, a third name and links
+// whose identity the volume cannot establish never supply proof.
+function firstPublication(file: string, token: string) {
+  const current = stat(file);
+  if (!current?.isFile() || current.nlink !== 2n || current.ino === 0n) { return; }
+  const stage = file + '.tmp-' + token;
+  const alias = stat(stage);
+  if (!alias?.isFile() || alias.nlink !== 2n || key(alias) !== key(current)) { return; }
+  return { stage, current, evidence: [key(current), current.ctimeNs, current.mtimeNs, current.size].join('/') };
+}
+
+function digest(file: string, info: fs.BigIntStats, limit: number, copy?: number): string {
+  if (info.size > BigInt(limit)) { throw invalid(); }
+  const descriptor = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+  try {
+    if (key(fs.fstatSync(descriptor, { bigint: true })) !== key(info)) { throw invalid(); }
+    const hash = createHash('sha256');
+    const buffer = Buffer.alloc(64 * 1024);
+    let bytes = 0;
+    while (bytes <= limit) {
+      const count = fs.readSync(descriptor, buffer, 0, buffer.length, null);
+      if (!count) { break; }
+      bytes += count;
+      if (bytes > limit || (copy !== undefined && fs.writeSync(copy, buffer, 0, count) !== count)) { throw invalid(); }
+      hash.update(buffer.subarray(0, count));
+    }
+    const end = stat(file);
+    if (BigInt(bytes) !== info.size || !end?.isFile() || end.nlink !== info.nlink || key(end) !== key(info)) { throw invalid(); }
+    return hash.digest('hex');
+  } finally { fs.closeSync(descriptor); }
+}
+
 function guarded(file: string, protocol: string, check: () => void, close: () => void): PrimaryRollingGuard {
   const lock = path.join(path.dirname(file), '.current.json.lock');
   const index = path.join(path.dirname(file), 'current.summary.json');
+  let confirmedPair: { identity: string; revision: string; limit: number } | undefined;
   const observe = () => {
     check();
     const folder = directory(lock);
@@ -118,13 +151,37 @@ function guarded(file: string, protocol: string, check: () => void, close: () =>
     const data = JSON.parse(bytes.toString('utf8'));
     if (data?.token !== token || data?.guard !== protocol || typeof data.at !== 'number' ||
         !Number.isSafeInteger(data.at) || data.at < 0 || Object.keys(data).length !== 3) { return; }
-    const identity = createHash('sha256').update([protocol, key(folder), key(privateDir), key(owner)].join('/'))
+    const ownerId = createHash('sha256').update([protocol, key(folder), key(privateDir), key(owner)].join('/'))
       .update(bytes).digest('hex');
-    return { token, at: data.at as number, identity };
+    const pair = firstPublication(file, token);
+    const identity = pair ? createHash('sha256').update(ownerId + pair.evidence).digest('hex') : ownerId;
+    return { token, at: data.at as number, identity, ownerId, pair };
   };
   const retire = (identity: string) => {
     const claim = observe();
     if (!claim || claim.identity !== identity) { throw invalid(); }
+    if (claim.pair) {
+      if (!confirmedPair || confirmedPair.identity !== identity) { throw invalid(); }
+      const { limit, revision } = confirmedPair;
+      const { stage, current } = claim.pair;
+      // Detach only the proven alias after both protected copies were verified. A second crash
+      // leaves the original pair or two complete independent files and the same stale claim.
+      const split = file + '.split-' + randomUUID();
+      const descriptor = fs.openSync(split, 'wx', 0o600);
+      let detached = false;
+      try {
+        try {
+          if (digest(file, current, limit, descriptor) !== revision) { throw invalid(); }
+        } finally { fs.closeSync(descriptor); }
+        if (digest(split, regular(split), limit) !== revision || observe()?.identity !== identity) { throw invalid(); }
+        fs.renameSync(split, stage);
+        detached = true;
+      } finally {
+        if (!detached) { fs.unlinkSync(split); }
+      }
+      if (digest(file, regular(file), limit) !== revision || digest(stage, regular(stage), limit) !== revision ||
+          observe()?.identity !== claim.ownerId) { throw invalid(); }
+    }
     const retired = lock + '.retired-' + randomUUID();
     if (stat(retired)) { throw invalid(); }
     fs.renameSync(lock, retired);
@@ -139,24 +196,16 @@ function guarded(file: string, protocol: string, check: () => void, close: () =>
     protocol, observe, retire, close,
     revision(limit) {
       check();
-      if (!stat(file)) { return 'absent'; }
-      const info = regular(file);
-      if (info.size > BigInt(limit)) { throw invalid(); }
-      const descriptor = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
-      try {
-        if (key(fs.fstatSync(descriptor, { bigint: true })) !== key(info)) { throw invalid(); }
-        const hash = createHash('sha256');
-        const buffer = Buffer.alloc(64 * 1024);
-        let bytes = 0;
-        while (bytes <= limit) {
-          const count = fs.readSync(descriptor, buffer, 0, buffer.length, null);
-          if (!count) { break; }
-          bytes += count;
-          hash.update(buffer.subarray(0, count));
-        }
-        if (BigInt(bytes) !== info.size || key(regular(file)) !== key(info)) { throw invalid(); }
-        return hash.digest('hex');
-      } finally { fs.closeSync(descriptor); }
+      confirmedPair = undefined;
+      const info = stat(file);
+      if (!info) { return 'absent'; }
+      if (info.nlink === 1n) { return digest(file, regular(file), limit); }
+      const owner = observe();
+      if (!owner?.pair) { throw invalid(); }
+      const revision = digest(file, owner.pair.current, limit);
+      if (observe()?.identity !== owner.identity) { throw invalid(); }
+      confirmedPair = { identity: owner.identity, revision, limit };
+      return revision;
     },
     install(staged, token) {
       check();
@@ -179,8 +228,11 @@ function guarded(file: string, protocol: string, check: () => void, close: () =>
           if (stat(target)) { regular(target); }
           fs.renameSync(staged, target);
         } else {
-          fs.linkSync(staged, target);
-          fs.unlinkSync(staged);
+          const alias = file + '.tmp-' + token;
+          if (stat(alias)) { throw invalid(); }
+          fs.renameSync(staged, alias);
+          fs.linkSync(alias, target);
+          fs.unlinkSync(alias);
         }
       };
       return {

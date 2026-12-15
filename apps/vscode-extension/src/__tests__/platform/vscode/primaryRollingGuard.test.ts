@@ -19,7 +19,7 @@ const writer = `
   const fs = require('node:fs');
   const path = require('node:path');
   const ts = require('typescript');
-  const [adapter,file,token] = process.argv.slice(1);
+  const [adapter,file,token,mode] = process.argv.slice(1);
   require.extensions['.ts'] = (mod, name) => mod._compile(ts.transpileModule(fs.readFileSync(name, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
   }).outputText, name);
@@ -30,7 +30,18 @@ const writer = `
   guard.install(staged,token);
   const old = guard.publisher(token);
   const tmp = file + '.tmp-' + token;
-  fs.writeFileSync(tmp,'unfinished');
+  if (mode === 'first') {
+    const source = file + '.tmp-' + require('node:crypto').randomUUID();
+    fs.writeFileSync(source, fs.readFileSync(file + '.input'));
+    const link = fs.linkSync;
+    fs.linkSync = (from, to) => {
+      link(from, to);
+      if (to === file) { process.exit(73); }
+    };
+    old.create(source).then(() => process.exit(71), () => process.exit(72));
+  } else {
+    fs.writeFileSync(tmp,'unfinished');
+  }
   fs.readFileSync(path.join(path.dirname(file), '.current.json.guard'));
   process.send('acquired');
   process.on('message', async cmd => {
@@ -42,8 +53,8 @@ const writer = `
     }
   });
 `;
-function launch(file: string, token: string) {
-  return spawn(process.execPath, ['-e', writer, adapter, file, token], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+function launch(file: string, token: string, mode = 'write') {
+  return spawn(process.execPath, ['-e', writer, adapter, file, token, mode], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
 }
 
 describe('primary rolling guard (Tabs D9a)', () => {
@@ -119,13 +130,19 @@ describe('primary rolling guard (Tabs D9a)', () => {
     finally { child.kill('SIGKILL'); await exit; }
     return token;
   };
-  const prepare = async () => {
+  const damage = (target: string) => {
+    const partial = JSON.parse(fs.readFileSync(target, 'utf8'));
+    partial.workshop.bookmarks = [{ id: 'bookmark-4-2003', turnId: 'turn-99-assistant-9', createdAt: 2_003 }];
+    fs.writeFileSync(target, JSON.stringify(partial));
+  };
+  const prepare = async (partial = false) => {
     fs.unlinkSync(file);
     const host = harness();
     const original = host.restart();
     await original.coordinator.initialize();
     await original.edit('Before the crash.');
     expect(original.latest()).toMatchObject({ status: 'saved' });
+    if (partial) { damage(file); }
     const prior = fs.readFileSync(file);
     const token = await crash();
     const room = host.restart();
@@ -136,6 +153,79 @@ describe('primary rolling guard (Tabs D9a)', () => {
     const confirm = () => room.coordinator.recoverPrimaryRolling(offer!, () => false);
     return { ...host, ...room, prior, token, offer: offer!, confirm };
   };
+
+  const firstSave = async () => {
+    fs.unlinkSync(file);
+    const host = harness();
+    const room = host.restart();
+    await room.coordinator.initialize();
+    await room.edit('The first checkpoint.');
+    const prior = fs.readFileSync(file);
+    fs.renameSync(file, file + '.input');
+    const token = randomUUID();
+    const child = launch(file, token, 'first');
+    expect((await once(child, 'exit'))[0]).toBe(73);
+    const stage = file + '.tmp-' + token;
+    expect(fs.statSync(file).nlink).toBe(2);
+    expect(fs.readFileSync(stage)).toEqual(prior);
+    const reopened = host.restart();
+    await reopened.coordinator.initialize();
+    await reopened.edit('My work after reload.');
+    const offer = reopened.latest().rollingRecovery!;
+    expect(offer).toMatchObject({ copyOnly: false });
+    const confirm = () => reopened.coordinator.recoverPrimaryRolling(offer, () => false);
+    return { ...host, ...reopened, prior, stage, confirm };
+  };
+
+  it('recovers a process killed inside the first create only after confirmation and preserves the stage', async () => {
+    const { prior, stage, confirm } = await firstSave();
+    expect(copies()).toEqual([]);
+    expect(fs.statSync(file).nlink).toBe(2);
+    expect(fs.existsSync(lock())).toBe(true);
+    await expect(confirm()).resolves.toContain('resumed');
+    expect(fs.existsSync(lock())).toBe(false);
+    expect(fs.statSync(stage).nlink).toBe(1);
+    expect(fs.readFileSync(stage)).toEqual(prior);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).workshop.excerpt.text).toBe('My work after reload.');
+    expect(copies()).toHaveLength(1);
+  });
+
+  it('keeps both originals after a second interruption and requires fresh confirmation to finish', async () => {
+    const { prior, stage, confirm, restart } = await firstSave();
+    const rename = fs.renameSync;
+    const stop = jest.spyOn(require('node:fs'), 'renameSync').mockImplementation((from, to) => {
+      if (from === lock()) { throw new Error('retirement interrupted'); }
+      return rename(from as string, to as string);
+    });
+    try { await expect(confirm()).rejects.toThrow(); } finally { stop.mockRestore(); }
+    for (const target of [stage, file]) {
+      expect(fs.readFileSync(target)).toEqual(prior);
+      expect(fs.statSync(target).nlink).toBe(1);
+    }
+    expect(fs.existsSync(lock())).toBe(true);
+    await expect(confirm()).rejects.toThrow();
+    const room = restart();
+    await room.coordinator.initialize();
+    await room.edit('The next edit.');
+    expect(fs.existsSync(lock())).toBe(true);
+    await room.coordinator.recoverPrimaryRolling(room.latest().rollingRecovery!, () => false);
+    expect(fs.readFileSync(stage)).toEqual(prior);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).workshop.excerpt.text).toBe('The next edit.');
+  });
+
+  it.each(['unrelated', 'third link'])('requires copy-only recovery for an ambiguous link (%s)', async kind => {
+    const { stage, prior, edit, latest, coordinator, confirm } = await firstSave();
+    const foreign = file + '.tmp-' + randomUUID();
+    if (kind === 'unrelated') { fs.renameSync(stage, foreign); }
+    else { fs.linkSync(stage, foreign); }
+    await expect(confirm()).rejects.toThrow();
+    await edit('After the foreign link.');
+    expect(latest().rollingRecovery).toMatchObject({ copyOnly: true });
+    await coordinator.recoverPrimaryRolling(latest().rollingRecovery!, () => false);
+    expect(fs.existsSync(lock())).toBe(true);
+    expect(fs.readFileSync(file)).toEqual(prior);
+    expect(fs.readFileSync(foreign)).toEqual(prior);
+  });
 
   it('recovers after process death, protects both cuts, retries and reloads the next autosave', async () => {
     const { token, prior, confirm, restart, edit, latest, store } = await prepare();
@@ -185,6 +275,67 @@ describe('primary rolling guard (Tabs D9a)', () => {
       expect(coordinator.hasPendingWrite()).toBe(true);
     }
   );
+
+  it.each(['undecodable', 'partially recovered'])('protects an %s original during ordinary autosave', async kind => {
+    fs.unlinkSync(file);
+    const { restart } = harness();
+    const room = restart();
+    await room.coordinator.initialize();
+    await room.edit('Original checkpoint.');
+    const valid = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (kind === 'undecodable') { fs.writeFileSync(file, '{'); }
+    else { damage(file); }
+    const prior = fs.readFileSync(file);
+    const next = restart();
+    if (kind === 'undecodable') { await expect(next.store.readCurrent()).rejects.toThrow(); }
+    else { expect(await next.store.readCurrent()).toMatchObject({ sessionId: valid.sessionId }); }
+    await expect(next.store.writeCurrent(valid)).rejects.toThrow();
+    expect(fs.readFileSync(file)).toEqual(prior);
+  });
+
+  it.each(['checkpoint', 'live copy', 'previous copy'])(
+    'keeps the original claim and bytes if decoding the %s discards work', async target => {
+      const { prior, confirm, coordinator, disk } = await prepare(target === 'checkpoint');
+      let damagedCopy: { path: string; bytes: Buffer } | undefined;
+      if (target === 'live copy') {
+        const name = fs.readdirSync(path.dirname(file)).find(name =>
+          !name.startsWith('current') && !name.startsWith('.') && name.endsWith('.json') && !name.endsWith('.summary.json'));
+        const copy = path.join(path.dirname(file), name!);
+        damage(copy);
+        damagedCopy = { path: copy, bytes: fs.readFileSync(copy) };
+      }
+      if (target === 'previous copy') {
+        const rename = disk.rename.bind(disk);
+        disk.rename = async (from, to, options) => {
+          await rename(from, to, options);
+          if (copies().includes(path.basename(to))) { damage(to); }
+        };
+      }
+      await expect(confirm()).rejects.toThrow(/verify|previous checkpoint/);
+      expect(fs.existsSync(lock())).toBe(true);
+      expect(fs.readFileSync(file)).toEqual(prior);
+      await coordinator.flush();
+      expect(coordinator.hasPendingWrite()).toBe(true);
+      expect(fs.readFileSync(file)).toEqual(prior);
+      if (damagedCopy) { expect(fs.readFileSync(damagedCopy.path)).toEqual(damagedCopy.bytes); }
+    }
+  );
+
+  it('rechecks a run that starts after the protected copy is written and before retirement', async () => {
+    const { disk, coordinator, offer, prior, confirm } = await prepare();
+    const rename = disk.rename.bind(disk);
+    let running = false;
+    disk.rename = async (from, to, options) => {
+      await rename(from, to, options);
+      if (copies().includes(path.basename(to))) { running = true; }
+    };
+    await expect(coordinator.recoverPrimaryRolling(offer, () => running)).rejects.toThrow();
+    expect(copies()).toHaveLength(1);
+    expect(fs.existsSync(lock())).toBe(true);
+    expect(fs.readFileSync(file)).toEqual(prior);
+    await expect(confirm()).resolves.toContain('resumed');
+    expect(copies()).toHaveLength(1);
+  });
 
   it('keeps the lock after a failed copy and reuses a verified copy on retry', async () => {
     const { disk, confirm, prior } = await prepare();

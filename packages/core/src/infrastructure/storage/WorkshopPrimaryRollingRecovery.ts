@@ -6,6 +6,7 @@ import { withoutRollingProvenance } from '@/application/services/workshop/Worksh
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { STORED_FILE_CLAIM_LEASE_MS } from './StoredFileClaims';
+import { needsCheckpointRecovery } from './WorkshopCheckpointProtection';
 import type { WorkshopSessionStore } from './WorkshopSessionStore';
 
 export interface PrimaryRecoveryEvidence {
@@ -71,6 +72,14 @@ export class WorkshopPrimaryRollingRecovery {
     }
   }
 
+  private async readProtected(roomId: string): Promise<WorkshopPersistedSessionV2 | undefined> {
+    const decoded = await this.store.forRoom(roomId).readCurrentWithRecovery();
+    if (decoded && needsCheckpointRecovery(decoded)) {
+      throw new PrimaryRecoveryStopped('Workshop could not verify the entire checkpoint. The stalled claim and original were kept.');
+    }
+    return decoded?.session;
+  }
+
   async confirm(evidence: PrimaryRecoveryEvidence, current: () => boolean, verifyLive: () => Promise<void>): Promise<void> {
     const guard = evidence.owner ? this.files.tryPrimaryRollingGuard?.(evidence.file) : undefined;
     if (guard === 'busy') { throw busy(); }
@@ -88,7 +97,7 @@ export class WorkshopPrimaryRollingRecovery {
       if (evidence.revision !== 'absent') {
         step = 'read the previous checkpoint';
         // A fresh view must never advance this tab's optimistic write baseline.
-        const previous = await this.store.forRoom(PRIMARY_WORKSHOP_ROOM_ID).readCurrent();
+        const previous = await this.readProtected(PRIMARY_WORKSHOP_ROOM_ID);
         if (!previous) { throw changed(); }
         step = 'keep a copy of the previous checkpoint';
         if (!evidence.copy) {
@@ -97,8 +106,7 @@ export class WorkshopPrimaryRollingRecovery {
           };
         }
         const { roomId, session } = evidence.copy;
-        const slot = this.store.forRoom(roomId);
-        const found = await slot.readCurrent();
+        const found = await this.readProtected(roomId);
         if (found) {
           if (!hasSameWorkshopCheckpoint(found, session)) { throw changed(); }
         } else {
@@ -111,7 +119,7 @@ export class WorkshopPrimaryRollingRecovery {
       await verifyLive();
       step = 'verify the recovery copy';
       if (evidence.copy) {
-        const actual = await this.store.forRoom(evidence.copy.roomId).readCurrent();
+        const actual = await this.readProtected(evidence.copy.roomId);
         if (!actual || !hasSameWorkshopCheckpoint(actual, evidence.copy.session)) {
           throw new PrimaryRecoveryStopped('The recovery copy could not be verified. The stalled claim was kept.');
         }

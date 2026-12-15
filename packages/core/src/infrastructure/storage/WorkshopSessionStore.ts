@@ -9,6 +9,7 @@
  */
 
 import * as path from 'path';
+import { needsCheckpointRecovery } from './WorkshopCheckpointProtection';
 import { WorkshopPrimaryRollingRecovery } from './WorkshopPrimaryRollingRecovery';
 import { createWorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfillPort';
 import type { WorkshopSessionIndexBackfill, WorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfill';
@@ -249,6 +250,7 @@ export class WorkshopSessionStore {
   private readonly currentFileName: string;
   /** Exact revisions accepted by this view. Browser previews and read-back checks never advance them. */
   private readonly rollingRevisions = new Map<string, string>();
+  private protectedRollingRevision?: string;
   /** A named file's bytes the coordinator accepted as what its tab holds (ADR 2026-12-09 D3): a check's fast path. */
   private readonly namedRevisions = new Map<string, string>();
   constructor(
@@ -517,6 +519,7 @@ export class WorkshopSessionStore {
       // busy, never removed (PR #445 release review P3-4).
       if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
       if (!checkpoint) { return { state: 'removed' }; }
+      if (needsCheckpointRecovery(checkpoint)) { return { state: 'unreadable' }; }
       return { state: 'changed', checkpoint, revision };
     } catch {
       return { state: 'unreadable' };
@@ -653,11 +656,16 @@ export class WorkshopSessionStore {
     WorkshopPersistedSessionCheckpointDecodeResult | undefined
   > {
     const paths = this.requireAvailability();
-    return this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => {
-      if (!this.rollingRevisions.has(paths.currentPath)) {
-        this.rollingRevisions.set(paths.currentPath, rollingRevision(bytes));
-      }
+    let revision = 'absent';
+    const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => {
+      revision = rollingRevision(bytes);
     });
+    // A thrown read can never supply an overwrite baseline. Later reads cannot lift this protection.
+    if (!this.rollingRevisions.has(paths.currentPath)) {
+      this.rollingRevisions.set(paths.currentPath, revision);
+      if (checkpoint && needsCheckpointRecovery(checkpoint)) { this.protectedRollingRevision = revision; }
+    }
+    return checkpoint;
   }
 
   /**
@@ -680,7 +688,9 @@ export class WorkshopSessionStore {
         const verify = async () => {
           await options.beforeCommit?.();
           const latest = await this.readRollingRevision(paths.currentPath);
-          if (latest !== expected || options.canCommit?.() === false) { throw new WorkshopRollingCheckpointConflictError(); }
+          if (latest !== expected || latest === this.protectedRollingRevision || options.canCommit?.() === false) {
+            throw new WorkshopRollingCheckpointConflictError();
+          }
         };
         const written = await this.writeSnapshotWithSearchIndex(
           paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, local
@@ -759,7 +769,14 @@ export class WorkshopSessionStore {
     if (decoded.sessionId !== sessionId) {
       throw new Error('Updated Workshop session identity does not match its target.');
     }
-    const written = await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
+    const written = await this.named.replace({
+      sessionId, filePath: found.filePath, session: decoded, expected,
+      readExact: async () => {
+        const latest = await this.readSessionFileExact(found.filePath, found.fileName);
+        if (latest && needsCheckpointRecovery(latest)) { throw new WorkshopNamedSessionChangedError(); }
+        return latest;
+      }
+    });
     // The lock's replace returns exactly the bytes it wrote.
     wrote?.(rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded, written);
@@ -1826,14 +1843,6 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function needsCheckpointRecovery(decoded: WorkshopPersistedSessionCheckpointDecodeResult): boolean {
-  // Routine legacy defaults, migrated room offsets and unverified history marks do not drop
-  // writer content. Never prune a checkpoint whose widget, bookmark, or reaction had to be discarded.
-  return decoded.recoveryNotices.length > 0 || decoded.normalizations.some(change =>
-    change === 'dropped-dangling-bookmarks' || change === 'dropped-dangling-reactions' ||
-    change === 'discarded-nonpersona-widget-recommendation' || change === 'dropped-duplicate-pending-lightbox-tiles');
 }
 
 function rollingRevision(bytes: Uint8Array | undefined): string {

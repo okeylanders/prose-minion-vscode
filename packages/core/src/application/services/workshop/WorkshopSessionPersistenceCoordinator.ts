@@ -67,6 +67,7 @@ import {
   WorkshopSessionStoreUnavailableReason,
   WorkshopStoredSessionSummary
 } from '@/infrastructure/storage/WorkshopSessionStore';
+import { needsCheckpointRecovery } from '@/infrastructure/storage/WorkshopCheckpointProtection';
 import { PrimaryRecoveryStopped, type PrimaryRecoveryEvidence } from '@/infrastructure/storage/WorkshopPrimaryRollingRecovery';
 import { ConversationArchiveEntryV1 } from '@orchestration/ConversationManager';
 import {
@@ -2653,7 +2654,7 @@ export class WorkshopSessionPersistenceCoordinator {
         !this.workspaceChangedSinceLoad() && offer.sessionId === this.identity.sessionId &&
         offer.roomRevision === this.session.readRoomRevision() && offer.instance === this.openRoomInstance() &&
         offer.dirty === this.dirtyRevision && this.now().getTime() < offer.expiresAt && !runActive();
-      if (runActive()) { throw new PrimaryRecoveryStopped('Wait until Workshop finishes its current response or context run.'); }
+      if (runActive()) { throw new PrimaryRecoveryStopped('Wait for the reply, context wizard or paid search to finish.'); }
       if (!current()) { throw new PrimaryRecoveryStopped('This recovery offer expired or the room changed. Try saving again.'); }
       await this.store.primaryRecovery.confirm(offer.evidence, current, async () => {
         const alt = this.closeAlternative;
@@ -2661,7 +2662,7 @@ export class WorkshopSessionPersistenceCoordinator {
           throw new PrimaryRecoveryStopped('The open room changed. Try saving again.');
         }
         const disk = await this.readNamedCheckpoint(alt.checkpoint.sessionId);
-        if (!disk || !hasSameWorkshopCheckpoint(disk.session, alt.checkpoint)) {
+        if (!disk || needsCheckpointRecovery(disk) || !hasSameWorkshopCheckpoint(disk.session, alt.checkpoint)) {
           throw new PrimaryRecoveryStopped('Workshop could not verify your latest changes in Sessions. The stalled claim was kept.');
         }
       });

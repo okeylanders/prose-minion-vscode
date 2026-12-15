@@ -62,7 +62,7 @@ export interface PrimaryRollingGuard {
   install(staged: string, token: string): void;
   publisher(token: string): LocalRollingClaim;
   observe(): { identity: string; token: string; at: number } | undefined;
-  /** Hash the ordinary slot under the guard. Links and ambiguous bytes cannot be retired. */
+  /** Hash the verified slot under the guard. D9a permits only its exact interrupted first publication pair. */
   revision(limit: number): string;
   retire(identity: string): void;
   close(): void;
