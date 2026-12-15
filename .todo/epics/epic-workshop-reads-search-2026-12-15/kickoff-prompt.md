@@ -24,6 +24,10 @@ Use one closed `WORKSHOP_RESULT_SECTIONS` list. Order summary, files, context, c
 
 Category defaults to summary and context, offers files, refuses clusters. Preserve up to three examples per term, coverage, partial-result consent and whole-term fit. Show choice on card, persist an exact optional request field, keep selection in plan and Rewind identity. Preserve the writer’s full report. Cover older requests, export, neutralization and both prompt sync suites.
 
+## 04 · Omitted sections
+
+For a fresh Word Search, name any omitted sections and tell the persona to list every section wanted because an explicit list replaces the defaults. The cursor continuation must remain the only call offered for the next page. Check the constrained input allowance and terminal page. Keep #480’s head stable during release review.
+
 ## Review before release
 
 D owns the resource family, measurement rows and Category delivery. Keep the sidebar report stable. Reserve native fields before A’s reads, and reconcile shared run controls with B. Include failing-then-passing regression cases, the [live pass](live-pass.md), help and before-field evidence where applicable. Report each head to the orchestrator.
