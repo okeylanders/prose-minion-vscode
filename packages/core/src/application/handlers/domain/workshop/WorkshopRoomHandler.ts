@@ -591,6 +591,7 @@ export class WorkshopRoomHandler {
       locations: (reply, signal) => this.replyLocations(reply, signal),
       passageSearch: (reply, signal) => this.sliceComposition.replyPassageSearch(reply, signal),
       categorySearch: (reply, signal) => this.sliceComposition.replyCategorySearch(reply, signal),
+      draftEditRun: (reply, signal) => this.sliceComposition.replyDraftEditRun(reply, signal),
       reactionsOpen: () => this.conversationSettingsService.personaReactionsOpen(),
       nextPromptOpen: () => this.conversationSettingsService.optionalInstructions().nextPrompt,
       settled: (requestId) => this.settleActiveRun(requestId)
@@ -1024,6 +1025,7 @@ export class WorkshopRoomHandler {
           fileEdits, todoStatus, locations,
           passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
           categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
+          draftEditRun: await this.sliceComposition.replyDraftEditRun(result.content, controller.signal),
           highlights: await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
@@ -1686,6 +1688,7 @@ export class WorkshopRoomHandler {
         fileEdits, todoStatus, locations,
         passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
         categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
+        draftEditRun: await this.sliceComposition.replyDraftEditRun(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
           ? await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,

@@ -60,6 +60,10 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   };
   add('passage-search', outcomes.passageSearch?.cards ?? 0, outcomes.passageSearch);
   add('category-search', outcomes.categorySearch?.cards ?? 0, outcomes.categorySearch);
+  const draftEdit = outcomes.draftEditRun;
+  if (draftEdit) {
+    add('draft-edit-run', draftEdit.cards, { dropped: draftEdit.dropped.filter(({ reason }) => reason !== 'wrong-run') });
+  }
   add('file-edit', (outcomes.fileEdits?.cards ?? 0) + (outcomes.fileEdits?.refused ?? 0), outcomes.fileEdits);
   add('memory', outcomes.memory?.cards ?? 0, outcomes.memory);
   add('locations', outcomes.locations?.cards ?? 0, outcomes.locations);

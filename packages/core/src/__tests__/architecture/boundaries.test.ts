@@ -3464,6 +3464,7 @@ describe('architectural boundaries', () => {
       'categorySearch.ts',
       'context.ts',
       'creativeVariations.ts',
+      'draftEditRun.ts',
       'editOffers.ts',
       'fileEdits.ts',
       'findInChat.ts',

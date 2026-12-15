@@ -77,6 +77,7 @@ import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
 import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
+import { assertWorkshopDraftEditShape } from './draftEdit/WorkshopDraftEditRecords';
 import { assertWorkshopPassageSearchShapes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import { assertWorkshopTrailerOutcomesShape, assertWorkshopTrailerWarningDismissedShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
 import { assertWorkshopTodoClosedByShape, assertWorkshopTodoStatusChangesShape } from '@/application/services/workshop/session/WorkshopTodoStatusRecords';
@@ -676,6 +677,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'nextPrompt',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
+      'draftEditRun',
       'passageSearchRequest',
       'passageSearchResults',
       'passageSearchDelivery',
@@ -835,6 +837,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   }
   assertWorkshopPassageSearchShapes(turn, path);
   assertWorkshopCategorySearchShapes(turn, path);
+  assertWorkshopDraftEditShape(turn, path);
   if (turn.todoStatusChanges !== undefined) {
     assertWorkshopTodoStatusChangesShape(turn.todoStatusChanges, `${path}.todoStatusChanges`, turn);
   }

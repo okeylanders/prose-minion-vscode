@@ -23,6 +23,7 @@ import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
+import { resolveWorkshopReplyDraftEdit } from '@/application/services/workshop/draftEdit/WorkshopReplyDraftEdit';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
@@ -650,6 +651,10 @@ export class WorkshopSliceComposition {
   replyTodoStatus = (reply: string) => this.todoHandler.replyTodoStatus(reply);
 
   /** A reply's passage-search request, checked before completion (ADR 2026-11-20 D17); no await without the tag. */
+  replyDraftEditRun = (reply: string, signal: AbortSignal) => resolveWorkshopReplyDraftEdit(reply, {
+    intake: this.dependencies.contextIntakeService, getExcerpt: () => this.dependencies.session.getExcerpt()
+  }, signal);
+
   replyCategorySearch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyCategorySearch(reply, {
     hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
   });
