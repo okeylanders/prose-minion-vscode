@@ -160,3 +160,34 @@ describe('frozen measure result pages', () => {
     expect(last.content).not.toContain('<cursor>');
   });
 });
+
+it('freezes search sections and omission guidance across admission, replay and edits', async () => {
+  const source = Array.from({ length: 201 }, (_, i) => `Tea · F1 hit ${i + 1}`);
+  const run = jest.fn(async () => ({ kind: 'rows' as const, rows: [...source], sources: 1, omitted: 1 }));
+  const reader = new WorkshopMeasureCapability({ run }, room);
+  const request: WorkshopMeasureFirstRequest = { capability: 'measure.search', scopes: [{ kind: 'excerpt' }], targets: ['Tea'], sections: ['context'] };
+  const window = windowOf(100_000);
+  let grant!: () => void;
+  const page = await reader.fulfill(request, window, undefined, accept => { grant = accept; });
+  expect(page.metadata).toMatchObject({ sections: ['context'], shown: 200 });
+  const call = page.content!.split('\n').find(line => line.startsWith('<prose-minion-tool-call'))!;
+  const decoded = codec.inspect(call);
+  if (decoded.kind !== 'request' || decoded.request.capability !== 'measure.search' || !('cursor' in decoded.request)) {
+    throw new Error('Expected a cursor-only search call');
+  }
+  const next = decoded.request;
+  expect((await reader.fulfill(next)).status).toBe('rejected');
+  grant();
+  source.fill('edited');
+  request.sections![0] = 'files';
+  const last = await reader.fulfill(next, window);
+  expect(last.metadata).toMatchObject({ sections: ['context'], shown: 1 });
+  expect(last.content).toContain('Tea · F1 hit 201');
+  expect(last.content).not.toMatch(/edited|<cursor>|<section>context/);
+  expect(last.content).toContain('Unreadable sources omitted: 1');
+  const guidance = last.content!.split('\n').at(-1)!;
+  expect(guidance).toContain('<section>summary</section> <section>files</section> <section>clusters</section>');
+  expect(page.content!.endsWith(guidance)).toBe(true);
+  expect(await reader.fulfill(next, window)).toEqual(last);
+  expect(run).toHaveBeenCalledTimes(1);
+});

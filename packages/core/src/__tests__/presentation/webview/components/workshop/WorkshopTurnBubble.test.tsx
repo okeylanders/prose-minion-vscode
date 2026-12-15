@@ -947,6 +947,21 @@ describe('WorkshopTurnBubble variation cards', () => {
     expect(document.body.textContent).not.toContain('Continuity · Continuity');
   });
 
+  it('shows the delivered bytes with numbering even when they exceed the original size', () => {
+    render(<WorkshopTurnBubble
+      turn={{
+        ...assistantTurn('Tea'), artifact: 'resource_read', toolId: undefined, toolLabel: 'Project Resources',
+        capability: {
+          operation: 'resource.read', status: 'success', requestSummary: 'tea.md',
+          requestedByPersonaId: 'jill', invokedBy: { kind: 'host' },
+          metadata: { lineNumbers: true, bytes: 5, totalBytes: 3 }
+        }
+      }}
+      quickActionToolId={null} onQuickAction={jest.fn()} onTalkDirectly={jest.fn()} onCopy={jest.fn()} onSave={jest.fn()}
+    />);
+    expect(screen.getByLabelText('Capability metadata').textContent).toBe('5 bytes delivered with line numbers');
+  });
+
   it('renders project-resource provenance and bounds as an inspectable artifact', () => {
     render(
       <WorkshopTurnBubble

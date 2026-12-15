@@ -1,3 +1,4 @@
+import { WorkshopPassageSearchResults } from '@handlers/domain/workshop/WorkshopPassageSearchDelivery';
 import { MessageType, type WorkshopCategorySearchRequest, type WorkshopTurn } from '@messages';
 import type { WorkshopCategorySearchHeldResult } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
 import { ScriptedWorkshopRoom } from '@/__tests__/application/services/workshop/session/ScriptedWorkshopRoom';
@@ -9,7 +10,7 @@ const CATEGORY: WorkshopCategorySearchRequest = {
   category: 'private category phrase', scopes: [{ kind: 'excerpt' }], relevance: 'focused', ngramMode: 'words', wordLimit: 50
 };
 
-async function paidRoom(extraPassageCards = 0) {
+async function paidRoom(extraPassageCards = 0, request = CATEGORY) {
   const scripted = new ScriptedWorkshopRoom().start('The lamps burned along the road.');
   const categoryCard = scripted.hostMessage('What does the road feel like?');
   const passageCard = scripted.hostMessage('What does the path reveal?');
@@ -17,7 +18,7 @@ async function paidRoom(extraPassageCards = 0) {
   scripted.hostMessage('Where does the path end?');
   const saved = scriptedCheckpoint('roads', scripted);
   const turns = saved.workshop.turns as WorkshopTurn[];
-  turns.find(t => t.id === categoryCard.id)!.categorySearchRequest = CATEGORY;
+  turns.find(t => t.id === categoryCard.id)!.categorySearchRequest = request;
   for (const card of [passageCard, ...extras]) {
     turns.find(turn => turn.id === card.id)!.passageSearchRequest = { question: 'Where do lamps appear?', scopes: [{ kind: 'excerpt' }] };
   }
@@ -134,4 +135,48 @@ it('counts held results of both kinds toward the same limit and frees a place wh
   expect(passage.plan).toHaveBeenCalledTimes(3);
   expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_DISCARD))[0].outcome).toBe('done');
   expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, fifth)).at(-1).outcome).toBe('finished');
+});
+
+it('keeps a held Category result on Rewind only for the same effective selection and surviving receipt', async () => {
+  const { real, categoryCard, held } = await paidRoom();
+  const card = { ...real.session.readRoomLedger().find(turn => turn.id === categoryCard.id)! };
+  const ledger = [card];
+  const delivery = new WorkshopPassageSearchResults({
+    readRoomLedger: () => ledger, readRoomRevision: () => 1,
+    getSelectedPersonaId: () => 'jill', isLivePersonaGuest: jest.fn(), markPassageSearchResultsTurn: jest.fn()
+  }, {
+    openRoomInstance: () => 1, onRoomReplaced: jest.fn(), activeRunLabel: jest.fn(), sessionOperationPending: jest.fn(), runDirected: jest.fn()
+  }, jest.fn());
+  const rewind = () => delivery.roomReplaced({ instance: 1, rewound: true });
+  delivery.hold(card.id, { ...held, kind: 'category' });
+  card.categorySearchRequest = { ...CATEGORY, sections: ['summary', 'context'] };
+  rewind();
+  expect(delivery.holdsUndelivered()).toBe(true);
+  ledger.push({ ...card, id: 'receipt', categorySearchRequest: undefined,
+    categorySearchDelivery: { ...held.counts, cardTurnId: card.id, shown: 1 } });
+  rewind();
+  expect(delivery.holdsUndelivered()).toBe(false);
+  expect(delivery.resultOf(card.id)).toBeDefined();
+  ledger.pop();
+  rewind();
+  expect(delivery.holdsUndelivered()).toBe(true);
+  card.categorySearchRequest.sections = ['files'];
+  rewind();
+  expect(delivery.resultOf(card.id)).toBeUndefined();
+});
+
+it('waits for consent on files-only partial results and rolls back a failed delivery before retry', async () => {
+  const { driver, category, categoryView, run, categoryCard } = await paidRoom(0, { ...CATEGORY, sections: ['files'] });
+  await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: 'initial-price' });
+  expect(category.plan).toHaveBeenCalledWith(expect.objectContaining({ sections: ['files'] }), expect.anything());
+  expect(driver.harness.service.continueConversation).not.toHaveBeenCalled();
+  driver.harness.service.continueConversation.mockRejectedValueOnce(new Error('socket hang up'));
+  const failed = (await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_SEND))[0];
+  expect(failed).toMatchObject({ outcome: 'refused', reason: 'delivery-failed' });
+  expect(driver.ledger().some(turn => turn.categorySearchResults || turn.categorySearchDelivery)).toBe(false);
+  expect(await categoryView()).toMatchObject({ status: 'ready', partial: true });
+  expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_SEND))[0].outcome).toBe('done');
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(driver.ledger().at(-1)?.categorySearchDelivery).toMatchObject({ cardTurnId: categoryCard.id, shown: 2 });
+  expect(driver.ledger().filter(turn => turn.categorySearchResults)).toHaveLength(1);
 });

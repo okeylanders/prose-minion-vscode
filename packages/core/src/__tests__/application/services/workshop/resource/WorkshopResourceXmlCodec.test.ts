@@ -126,3 +126,29 @@ describe('resource.read grammar', () => {
     )).toMatchObject({ kind: 'invalid', reason: 'duplicate-field', field: 'query' });
   });
 });
+
+describe('optional resource.read line numbers', () => {
+  const start = '<group>chapters</group><path>tea.md</path>';
+  it.each(['on', 'ON', 'true', 'TrUe'])('accepts %s with a range', value => {
+    expect(codec.inspect(read(start + '<startLine>99</startLine><lineNumbers>' + value + '</lineNumbers>')))
+      .toMatchObject({ kind: 'request', request: { lineNumbers: true, startLine: 99 } });
+  });
+
+  it.each(['off', 'false', '', '1', 'yes', 'onward'])('refuses "%s" explicitly', value => {
+    expect(codec.inspect(read(start + '<lineNumbers>' + value + '</lineNumbers>')))
+      .toEqual(refusal('invalid-line-numbers', 'lineNumbers'));
+  });
+
+  it('takes one flag on the whole read only', () => {
+    const flag = '<lineNumbers>on</lineNumbers>';
+    expect(codec.inspect(read(start + '<path>cake.md</path>' + flag)))
+      .toMatchObject({ kind: 'request', request: { lineNumbers: true } });
+    expect(codec.inspect(read(start + flag + flag))).toEqual(refusal('duplicate-field', 'lineNumbers'));
+    expect(codec.inspect(read(start + '<lineNumbers group="chapters">on</lineNumbers>')))
+      .toMatchObject({ kind: 'invalid', reason: 'field-attributes' });
+    for (const operation of ['resource.search', 'resource.catalog', 'history.diff']) {
+      expect(codec.inspect(`<prose-minion-tool-call name="${operation}">${flag}</prose-minion-tool-call>`))
+        .toMatchObject({ kind: 'invalid' });
+    }
+  });
+});

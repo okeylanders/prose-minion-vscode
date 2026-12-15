@@ -69,7 +69,7 @@ describe('resource instruction ↔ PROMPT_BUDGETS', () => {
     [/A catalog page lists up to (\d+) files\./, [budgets.catalogItems]],
     [/add <match> beside <group>: up to (\d+) patterns separated by commas/, [PROMPT_BUDGETS.contextPaths.matchPatterns]],
     [/and at most (\d+) characters long:/, [PROMPT_BUDGETS.contextPaths.patternCharacters]],
-    [/Resource ceilings are (\d+) search matches and (\d+) read bytes for a read of one file\. A read naming more shares (\d+) read bytes fairly between its files\./,
+    [/Search shows up to (\d+) matches per page\. A read of one file allows (\d+) read bytes\. A read naming more shares (\d+) read bytes fairly between its files\./,
       [budgets.searchMatches, budgets.readBytes, budgets.readBytesMulti]],
     [/Search scans at most (\d+) files, (\d+) source bytes per file, and (\d+) source bytes total;/,
       [budgets.searchFiles, budgets.searchFileBytes, budgets.searchTotalBytes]],
@@ -114,9 +114,14 @@ describe('resource instruction forms, through the real codec', () => {
     { kind: 'request', request: { capability: 'resource.catalog', group: 'chapters', page: 2 } },
     { kind: 'request', request: { capability: 'resource.catalog', group: 'chapters', match: ['Drafts/chapter-4.*.md', 'Drafts/chapter-1*.md'] } },
     { kind: 'request', request: { capability: 'resource.search', query: 'Raven', group: 'characters' } },
+    { kind: 'request', request: { capability: 'resource.search', query: 'Raven', group: 'characters', page: 2 } },
     {
       kind: 'request',
       request: { capability: 'resource.read', files: [{ group: 'characters', path: 'characters/raven.md' }], startLine: 1, endLine: 400 }
+    },
+    {
+      kind: 'request',
+      request: { capability: 'resource.read', files: [{ group: 'chapters', path: 'chapters/chapter-02.md' }], startLine: 212, lineNumbers: true }
     },
     {
       kind: 'request',
@@ -201,7 +206,7 @@ describe('resource instruction forms, through the real codec', () => {
       '  <startLine>1</startLine>',
       '  <endLine>400</endLine>',
       '</prose-minion-tool-call>'
-    ].join('\n'))).toEqual(expected[4]);
+    ].join('\n'))).toEqual(expected[5]);
     // And the earlier catalog form: a group alone, no page, no narrowing.
     expect(codec.inspect('<prose-minion-tool-call name="resource.catalog"><group>characters</group></prose-minion-tool-call>')).toEqual(expected[0]);
   });
@@ -264,6 +269,21 @@ describe('resource instruction continuation, against the renderer', () => {
     }
   });
 
+  it('teaches exact quotes and decodes numbered continuations at each stopping point', async () => {
+    expect(prose).toContain('add <lineNumbers>on</lineNumbers> to resource.read');
+    expect(prose).toContain('Never copy a line number or its tab into a quote for a file edit, highlight or edit offer.');
+    const name = 'Alice & Hare.md';
+    for (const content of [aliceLines(450), aliceLines(400, 250), longLine(budgets.readBytes) + '\nAfter.']) {
+      const { capability } = aliceCapability([manuscript(name, content)]);
+      const request = { capability: 'resource.read' as const, files: [{ group: 'manuscript' as const, path: name }], lineNumbers: true as const };
+      const result = await capability.fulfill(request);
+      const hints = hintsIn(result);
+      expect(hints).toHaveLength(1);
+      expect(hints[0]).toContain('<lineNumbers>on</lineNumbers>');
+      expect(decodeHint(hints[0])).toEqual({ ...request, startLine: Number(result.metadata?.endLine ?? 1) + 1 });
+    }
+  });
+
   it('names where each read stopped', async () => {
     const startLines = Object.fromEntries(await Promise.all(reads.map(async ([label, run]) => [label, (await run()).startLines] as const)));
 
@@ -280,5 +300,49 @@ describe('resource instruction continuation, against the renderer', () => {
     expect(prose).toContain('A file that stopped early ends its section with a complete call on one line, in this form:');
     expect(prose).toContain('Send that line alone, exactly as written, to continue that file.');
     expect(prose).toContain('is reported as line-too-long');
+  });
+});
+
+describe('resource search continuations', () => {
+  it('keeps the old unpaged instruction valid and points counts to measure.search', () => {
+    expect(codec.inspect('<prose-minion-tool-call name="resource.search"><query>Raven</query><group>characters</group></prose-minion-tool-call>'))
+      .toEqual({ kind: 'request', request: { capability: 'resource.search', query: 'Raven', group: 'characters' } });
+    expect(prose).toContain('measure.search for counts');
+  });
+
+  it.each(['0', '01', '-1', '1.1', '1000000000'])('rejects page %s', (page) => {
+    expect(codec.inspect(`<prose-minion-tool-call name="resource.search"><query>tea</query><page>${page}</page></prose-minion-tool-call>`))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-page', field: 'page' });
+  });
+
+  it('rejects a repeated page', () => {
+    expect(codec.inspect('<prose-minion-tool-call name="resource.search"><query>tea</query><page>1</page><page>2</page></prose-minion-tool-call>'))
+      .toMatchObject({ kind: 'invalid', reason: 'duplicate-field', field: 'page' });
+  });
+
+  it.each([10, 13])('keeps a query containing &#%i; intact on one hint line', async (code) => {
+    const original = codec.inspect(`<prose-minion-tool-call name="resource.search"><query>Alice&#${code};tea</query></prose-minion-tool-call>`);
+    if (original.kind !== 'request' || original.request.capability !== 'resource.search') {
+      throw new Error('Expected a search');
+    }
+    expect(original.request.query).toBe(`Alice${String.fromCharCode(code)}tea`);
+    const { capability } = aliceCapability(Array.from({ length: 21 }, (_, i) => manuscript(`Alice ${i}.md`, '')));
+    const hints = hintsIn(await capability.fulfill(original.request));
+    expect(hints).toHaveLength(1);
+    expect(hints[0]).not.toMatch(/[\r\n]/);
+    expect(codec.inspect(hints[0])).toEqual({ kind: 'request', request: { ...original.request, page: 2 } });
+  });
+
+  it.each([undefined, 'manuscript'] as const)('decodes each emitted page for %s', async (group) => {
+    const query = 'tea & <cake>';
+    const { capability } = aliceCapability([manuscript('party.md', (query + '\n').repeat(41))]);
+    const request = { capability: 'resource.search' as const, query, group };
+    for (const page of [1, 2, 3]) {
+      const result = await capability.fulfill({ ...request, page });
+      const hints = hintsIn(result);
+      expect(hints.map(hint => codec.inspect(hint))).toEqual(page === 3 ? [] : [
+        { kind: 'request', request: { ...request, page: page + 1 } }
+      ]);
+    }
   });
 });

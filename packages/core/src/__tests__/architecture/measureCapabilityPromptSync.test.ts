@@ -37,6 +37,7 @@ describe('measure grammar', () => {
       { kind: 'request', request: { capability: 'measure.search', scopes: [
         { kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }, { kind: 'excerpt' }
       ], targets: ['just', 'white rabbit'] } },
+      { kind: 'request', request: { capability: 'measure.search', scopes: [{ kind: 'excerpt' }], targets: ['tea'], sections: ['context', 'clusters'] } },
       { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'summary' } },
       { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes } },
       { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'words', sentences: ['F1:S2', 'F2:S1'] } }
@@ -53,6 +54,20 @@ describe('measure grammar', () => {
       expect(prose).toContain(phrase);
     }
     expect(publishedLimits.reduce((remaining, phrase) => remaining.replace(phrase, ''), prose)).not.toMatch(/\d/);
+  });
+
+  it('teaches local counts and keeps the snapshot cursor separate from section selection', () => {
+    for (const text of ['how often', 'where is it densest', 'which chapters use it most', 'resource.search to locate', 'By default you get summary and files']) {
+      expect(prompt).toContain(text);
+    }
+    const op = 'measure.search';
+    const fields = '<excerpt/><target>tea</target>';
+    const section = '<section>files</section>';
+    expect(inspect(fields + section + section, op)).toMatchObject({ reason: 'invalid-section' });
+    expect(inspect(fields + '<section/>', op)).toMatchObject({ reason: 'invalid-section' });
+    expect(inspect(fields + '<section other="word">files</section>', op)).toMatchObject({ reason: 'field-attributes' });
+    expect(inspect('<cursor>' + cursor + '</cursor>' + section, op)).toMatchObject({ reason: 'invalid-cursor' });
+    expect(inspect('<excerpt/>' + section, 'measure.frequency')).toMatchObject({ kind: 'invalid' });
   });
 
   it('gives hosts and writers the same counting bounds, separate text sources and input costs', () => {
