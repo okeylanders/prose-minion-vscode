@@ -73,11 +73,12 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
 - [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
 - [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 merged into `epic/saved-reports` at [`25690611c`](https://github.com/okeylanders/prose-minion-vscode/commit/25690611c7aa1f3d9e3d16f8d21d35af1598a68c).
+- [#495](https://github.com/okeylanders/prose-minion-vscode/pull/495) · Slice 04 addresses the review findings below. CI and author checks precede the sprint merge.
 - [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Changes requested](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076) on the first release candidate at `35e96ec2b`. See the review response below.
 
 ## Review of [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076)
 
-The reviewer asked for a fix to dictionary history before merge. A changed folder set must give the next lookup a fresh scope. Any operation spanning the change must still refuse to use the wrong history. Check the popup and both Workshop reads. The same sprint addresses P3 item 5 by rejecting surrounding whitespace in `<path>` and `<file>` while retaining internal spaces.
+The reviewer asked for a fix to dictionary history before merge. A changed folder set must give the next lookup a fresh scope. Any operation spanning the change must still refuse to use the wrong history. Check the popup and both Workshop reads. A Clear or Delete confirmation opened before a folder change must never act on the new history. The same sprint addresses P3 item 5 by rejecting surrounding whitespace in `<path>` and `<file>` while retaining internal spaces.
 
 The reviewer allowed tracking the remaining P3s separately. Each has its own acceptance checks.
 
