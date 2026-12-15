@@ -1429,7 +1429,8 @@ export const WorkshopApp: React.FC = () => {
     timeZone: workshop.roomStart?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   });
   // The helper drafts a name and topics as Save or Export opens on an unnamed room with an exchange (ADR 2026-12-04 D7).
-  const draftsOnOpen = !activeNamedSession && projectMemory.helperDraftsEnabled !== false && workshopTurnsHoldExchange(workshop.turns);
+  const draftsOnOpen = !activeNamedSession && projectMemory.helperDraftsEnabled !== false
+    && workshopTurnsHoldExchange(workshop.turns, workshop.roomDescription?.draftStatus);
   const sessionDraftProps = useWorkshopSessionDraftProps(sessionDraft, {
     ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}),
     askOnOpen: {

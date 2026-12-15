@@ -53,10 +53,8 @@ import {
 } from '@messages';
 import { workshopSessionChanges, workshopSessionChangesLines } from '@shared/utils/workshopSessionChanges';
 import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/workshopSessionName';
-import {
-  workshopSessionDraftInput,
-  workshopSessionHasExchange
-} from '@/application/services/workshop/sessionDraft/WorkshopSessionDraftInput';
+import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
+import { workshopSessionDraftInput } from '@/application/services/workshop/sessionDraft/WorkshopSessionDraftInput';
 
 export interface WorkshopSessionDraftHelper {
   run(task: 'session-draft', input: SessionDraftInput, options?: { signal?: AbortSignal }): Promise<HelperRunResult<SessionDraft>>;
@@ -203,8 +201,9 @@ export class WorkshopSessionDraftHandler {
         this.answer({ requestId, outcome: 'refused' }, 'session-unreadable');
         return;
       }
-      if (!workshopSessionHasExchange(facts.turns)) {
-        this.answer({ requestId, outcome: 'nothing-to-draft' });
+      const status = workshopSessionDraftStatus(facts.turns);
+      if (status !== 'ready') {
+        this.answer({ requestId, outcome: 'nothing-to-draft', reason: status });
         return;
       }
       const cached = this.last;

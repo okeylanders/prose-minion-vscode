@@ -193,6 +193,31 @@ describe('WorkshopSaveSessionModal', () => {
       expect(topicsBox().value).toBe('');
     });
 
+    it.each([
+      ['private-only', /Only private messages with an instrument/],
+      ['runs-only', /No public reply to your Tools run/],
+      ['empty', /Send a message to a persona/]
+    ] as const)('keeps Suggest after a %s refusal and accepts another press', (reason, words) => {
+      const onAskDraft = jest.fn().mockReturnValueOnce('draft-1').mockReturnValueOnce('draft-2');
+      const { props, view } = renderModal({ onAskDraft, description: { changes: NO_CHANGES, draftStatus: reason } });
+      const suggest = () => screen.getByRole('button', { name: 'Suggest a draft' });
+      expect(onAskDraft).not.toHaveBeenCalled();
+      if (reason !== 'empty') {
+        expect(screen.getByText(words)).not.toBeNull();
+      }
+      fireEvent.click(suggest());
+      const refusal: WorkshopSessionDraftAnswer = {
+        owner: 'save', requestId: 'draft-1', trigger: 'press', outcome: 'nothing-to-draft', reason
+      };
+      view.rerender(<WorkshopSaveSessionModal {...props} draftAnswer={refusal} />);
+      expect(screen.getByText(words)).not.toBeNull();
+      fireEvent.click(suggest());
+      expect(onAskDraft.mock.calls).toEqual([['press'], ['press']]);
+      view.rerender(<WorkshopSaveSessionModal {...props} draftAnswer={drafted('draft-2', { trigger: 'press' })} />);
+      expect(topicsBox().value).toBe(TOPICS.text);
+      expect(nameField().value).toBe(props.suggestedTitle);
+    });
+
     it('fails quietly for the name, and offers Try again for the topics', () => {
       const { view, props, onAskDraft } = opening();
       view.rerender(<WorkshopSaveSessionModal {...props} askDraftOnOpen draftAnswer={drafted('draft-1', { outcome: 'failed', name: undefined, topics: undefined })} />);

@@ -25,7 +25,7 @@ import {
 
 /** One message as the helper reads it: who wrote it, and its projected text. */
 export interface SessionDraftMessage {
-  readonly from: 'writer' | 'persona';
+  readonly from: 'writer' | 'persona' | 'tool';
   /** The persona's display name, for a persona's message. */
   readonly persona?: string;
   readonly text: string;

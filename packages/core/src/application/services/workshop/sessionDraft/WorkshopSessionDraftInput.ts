@@ -2,11 +2,10 @@
  * What the `session-draft` helper reads (ADR 2026-11-05 amendment D7.2;
  * design Q12): a few messages, never the room.
  *
- * - **Through the one projection.** Every turn passes
+ * - **Through the one projection.** Every sampled turn passes
  *   `projectWorkshopTranscriptTurn`, so attachment text, widget payloads,
- *   context bodies and capability evidence never enter. Only the writer's
- *   own messages and host or guest replies count; tool reports, events,
- *   private asides and empty messages are skipped.
+ *   context bodies and capability evidence never enter. Direct runs and
+ *   public reports contribute labels only. Skip private asides entirely.
  * - **The sample:** the first two writer messages and the first reply, then
  *   the latest writer message and its reply. On a room longer than that,
  *   the latest three writer messages too, cut shorter, so the middle isn't
@@ -21,6 +20,7 @@
 
 import type { WorkshopTurn } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { workshopDraftTurn } from '@shared/utils/workshopSessionDraft';
 import { projectWorkshopTranscriptTurn } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import {
   buildSessionDraftInput,
@@ -35,27 +35,28 @@ interface Candidate {
   readonly message: SessionDraftMessage;
 }
 
-/** The room's writer messages and persona replies, as the projection shows them. */
 function candidates(turns: readonly WorkshopTurn[]): Candidate[] {
   const found: Candidate[] = [];
   turns.forEach((turn, index) => {
-    const entry = projectWorkshopTranscriptTurn(turn);
-    if (!entry || entry.kind === 'event' || entry.privateWith || !entry.content.trim()) {
+    const kind = workshopDraftTurn(turn);
+    if (!kind || kind === 'private') {
       return;
     }
-    if (entry.kind === 'writer') {
+    const entry = projectWorkshopTranscriptTurn(turn);
+    if (!entry || (entry.kind !== 'event' && entry.privateWith)) {
+      return;
+    }
+    if (kind === 'run' && entry.kind === 'event') {
+      found.push({ index, message: { from: 'writer', text: entry.text } });
+    } else if (kind === 'writer' && entry.kind === 'writer') {
       found.push({ index, message: { from: 'writer', text: entry.content.trim() } });
-    } else if (entry.participant === 'host' || entry.participant === 'guest') {
+    } else if (kind === 'persona' && entry.kind === 'reply') {
       found.push({ index, message: { from: 'persona', persona: entry.speaker, text: entry.content.trim() } });
+    } else if (kind === 'report' && entry.kind === 'reply') {
+      found.push({ index, message: { from: 'tool', text: `${entry.speaker} returned a report.` } });
     }
   });
   return found;
-}
-
-/** Whether the room has an exchange to draft from: a writer message and a persona reply. */
-export function workshopSessionHasExchange(turns: readonly WorkshopTurn[]): boolean {
-  const found = candidates(turns);
-  return found.some((entry) => entry.message.from === 'writer') && found.some((entry) => entry.message.from === 'persona');
 }
 
 const cut = (message: SessionDraftMessage, limit: number): SessionDraftMessage =>
@@ -65,16 +66,20 @@ const cut = (message: SessionDraftMessage, limit: number): SessionDraftMessage =
 export function workshopSessionDraftInput(turns: readonly WorkshopTurn[], changes: readonly string[]): SessionDraftInput {
   const found = candidates(turns);
   const writers = found.filter((entry) => entry.message.from === 'writer');
-  const replies = found.filter((entry) => entry.message.from === 'persona');
+  // A report often precedes the synthesis. Prefer the persona's words to a label.
+  const replyAfter = (index: number) =>
+    found.find((entry) => entry.index > index && entry.message.from === 'persona')
+    ?? found.find((entry) => entry.index > index && entry.message.from === 'tool');
+  const firstReply = replyAfter(-1);
   const latestWriter = writers.at(-1);
-  const latestReply = latestWriter ? replies.find((entry) => entry.index > latestWriter.index) : undefined;
+  const latestReply = latestWriter ? replyAfter(latestWriter.index) : undefined;
 
   // Priority: what is dropped last comes first here.
   const core: Candidate[] = [
     ...(latestWriter ? [latestWriter] : []),
     ...(latestReply ? [latestReply] : []),
     ...writers.slice(0, 2),
-    ...replies.slice(0, 1)
+    ...(firstReply ? [firstReply] : [])
   ];
   const chosen = new Map<number, Candidate>();
   for (const entry of core) {

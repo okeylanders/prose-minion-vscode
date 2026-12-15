@@ -1,4 +1,4 @@
-import type { WorkshopSessionTopics } from '@messages';
+import type { WorkshopSessionTopics, WorkshopTurn } from '@messages';
 import {
   workshopNameDraftLanded,
   workshopNameDraftOpened,
@@ -98,7 +98,7 @@ describe('the topics field (design "Summary")', () => {
     const nothing = workshopTopicsDraftSettled(workshopTopicsOpened(undefined, true), 'nothing-to-draft');
     const line = workshopTopicsLine(nothing, 1);
     expect(line.words).toMatch(/^Nothing to draft from yet/);
-    expect(line.control).toBeUndefined();
+    expect(line.control).toBe('suggest');
   });
 
   it('shows no line but Suggest a draft for an empty box with drafts off', () => {
@@ -109,10 +109,18 @@ describe('the topics field (design "Summary")', () => {
 
 describe('workshopTurnsHoldExchange (design state 8)', () => {
   it('needs a writer message and a persona reply', () => {
-    const writer = { role: 'user', kind: 'message', participant: 'writer' };
-    const reply = { role: 'assistant', kind: 'message', participant: 'host' };
+    const writer: WorkshopTurn = {
+      id: 'question', timestamp: 1, excerptVersion: 1, role: 'user', kind: 'message', participant: 'writer',
+      artifact: 'persona_message', content: 'Does the fall land?'
+    };
+    const reply: WorkshopTurn = { ...writer, id: 'reply', role: 'assistant', participant: 'host', content: 'It does.' };
     expect(workshopTurnsHoldExchange([writer, reply])).toBe(true);
     expect(workshopTurnsHoldExchange([writer])).toBe(false);
-    expect(workshopTurnsHoldExchange([reply, { role: 'user', kind: 'event', participant: 'writer' }])).toBe(false);
+    expect(workshopTurnsHoldExchange([reply, { ...writer, kind: 'divider', artifact: 'session_start' }])).toBe(false);
+  });
+
+  it('uses the full room’s status when the public exchange has scrolled out of the thread', () => {
+    expect(workshopTurnsHoldExchange([], 'ready')).toBe(true);
+    expect(workshopTurnsHoldExchange([], 'private-only')).toBe(false);
   });
 });

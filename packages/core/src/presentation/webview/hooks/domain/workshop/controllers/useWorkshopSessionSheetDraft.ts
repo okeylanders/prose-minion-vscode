@@ -15,7 +15,7 @@
  */
 
 import * as React from 'react';
-import type { WorkshopSessionDraftTrigger, WorkshopSessionTopics } from '@messages';
+import type { WorkshopSessionDraftStatus, WorkshopSessionDraftTrigger, WorkshopSessionTopics } from '@messages';
 import type { WorkshopSessionDraftAnswer } from '@hooks/domain/workshop/useWorkshopSessionDraft';
 import {
   workshopNameDraftLanded,
@@ -42,6 +42,7 @@ export interface UseWorkshopSessionSheetDraftOptions {
   readonly fallbackName: string;
   /** The topics the host holds for this room or session. */
   readonly heldTopics?: WorkshopSessionTopics;
+  readonly draftStatus?: WorkshopSessionDraftStatus;
   /** Ask once on opening (an unnamed room with an exchange, drafts not off). */
   readonly askOnOpen: boolean;
   /** The last answer the transport took; read only when it answers this sheet's request. */
@@ -78,6 +79,7 @@ export function useWorkshopSessionSheetDraft({
   open,
   fallbackName,
   heldTopics,
+  draftStatus,
   askOnOpen,
   answer,
   ask,
@@ -86,13 +88,13 @@ export function useWorkshopSessionSheetDraft({
   const [name, setName] = React.useState(() => workshopNameDraftOpened(fallbackName, false));
   const [topics, setTopics] = React.useState(() => workshopTopicsOpened(heldTopics));
   const requestRef = React.useRef<{ readonly id: string; readonly opening: boolean }>();
-  const latest = React.useRef({ fallbackName, heldTopics, askOnOpen, ask, stop });
-  latest.current = { fallbackName, heldTopics, askOnOpen, ask, stop };
+  const latest = React.useRef({ fallbackName, heldTopics, draftStatus, askOnOpen, ask, stop });
+  latest.current = { fallbackName, heldTopics, draftStatus, askOnOpen, ask, stop };
 
   const openOnce = React.useCallback(() => {
     const { fallbackName: fallback, heldTopics: held, askOnOpen: asking, ask: askHost } = latest.current;
     setName(workshopNameDraftOpened(fallback, asking));
-    setTopics(workshopTopicsOpened(held, asking));
+    setTopics(workshopTopicsOpened(held, asking, latest.current.draftStatus));
     requestRef.current = asking ? { id: askHost('open'), opening: true } : undefined;
   }, []);
 
@@ -129,7 +131,8 @@ export function useWorkshopSessionSheetDraft({
       return;
     }
     setName(workshopNameDraftSettled);
-    setTopics((state) => workshopTopicsDraftSettled(state, taken.outcome as Exclude<typeof taken.outcome, 'drafted'>));
+    const { outcome, reason } = taken;
+    setTopics((state) => workshopTopicsDraftSettled(state, outcome, reason));
   }, []);
   React.useEffect(() => {
     if (answer) {
