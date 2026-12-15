@@ -29,12 +29,12 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | Compare selections against their saved span and keep the dispatch digest. | An edit elsewhere must leave a still-identical selection current (F2). |
 | Use one automatic-save setting for both automatic producers. Explicit batch Run authorizes its own saves. | F3–F5 distinguish unattended saves and a writer-approved batch. |
 | Require a verified whole-file excerpt for batch. Keep an opaque window key for a source without a workspace. | Batch runs require a file. A session-only Open or Delete must never invent a workspace path. |
+| Show Saved reports and a count beside the file name in Assistant. Open the existing modal for that source. | Keep reports from all three producers together and make the active file explicit. |
 
 ## Progress
 
 - [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 merged into `epic/saved-reports` at [`a9c898ba3`](https://github.com/okeylanders/prose-minion-vscode/commit/a9c898ba3d65270702c400079cca574fc4eaa3fc).
 - [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475) · Slice 01a is in review.
-| Show Saved reports and a count beside the file name in Assistant. Open the existing modal for that source. | Keep reports from all three producers together and make the active file explicit. |
 
 ## Finish
 
