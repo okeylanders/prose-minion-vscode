@@ -110,8 +110,8 @@ export class WorkshopMeasureCapability {
         lines.push('Continue with this call:', `<prose-minion-tool-call name="${capability}"><cursor>${measurement.id}.${end + 1}</cursor></prose-minion-tool-call>`);
       }
       if (omittedSections.length) {
-        const tags = omittedSections.map(section => `<section>${section}</section>`).join(' ');
-        lines.push(`For omitted sections, start a new measure.search and include the sections you want. You can add ${tags}.`);
+        lines.push(`For omitted sections (${omittedSections.join(', ')}), start a new measure.search. ` +
+          'List every section you want. An explicit list replaces the defaults.');
       }
       const result: WorkshopCapabilityResult = {
         ...header,
