@@ -120,6 +120,12 @@
 | --- | --- | --- | --- |
 | proseMinion.includeCraftGuides | boolean | true | Include craft guides in AI prompts (provides additional writing guidance but uses more tokens) |
 
+## Setting reports save automatically
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.reports.saveAutomatically | boolean | true | Save a copy of completed Assistant and Workshop analyses of a file or selection. Turn this off in User settings to disable automatic copies in every project, or in Workspace settings for this project. In a single-folder workspace, reports can travel with the project through Git. With no folder or several folders, they last for this window only. |
+
 ## Setting ui show token widget
 
 | Key | Type | Default | Description |

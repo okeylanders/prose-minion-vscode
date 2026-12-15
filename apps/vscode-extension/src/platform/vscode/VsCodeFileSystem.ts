@@ -27,6 +27,7 @@
 import * as fs from 'node:fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { prepareLocalFile } from './prepareLocalFile';
 import type { FileStat, FileSystem, FileType, LocalRollingClaim } from '@prose-minion/core';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -79,6 +80,27 @@ export class VsCodeFileSystem implements FileSystem {
         }
       }
     };
+  }
+
+  async preparePrivateFile(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete') {
+    return prepareLocalFile(filePath, bytes, action, () => this.requireLocalDirectory(filePath));
+  }
+
+  private requireLocalDirectory(filePath: string): void {
+    const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath))?.uri;
+    if (vscode.env?.remoteName || root?.scheme !== 'file' || root.authority) {
+      throw new Error('Exclusive publication needs a local file provider.');
+    }
+    const parent = path.dirname(filePath);
+    const relative = path.relative(root.fsPath, parent);
+    if (path.isAbsolute(relative) || relative.split(path.sep).includes('..')) {
+      throw new Error('The publication directory is outside the workspace.');
+    }
+    for (let dir = parent; path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+      if (!fs.lstatSync(dir).isDirectory()) {
+        throw new Error('The publication directory is unavailable.');
+      }
+    }
   }
 
   readFile(filePath: string): Promise<Uint8Array> {

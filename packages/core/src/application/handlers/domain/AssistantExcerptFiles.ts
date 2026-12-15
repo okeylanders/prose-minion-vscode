@@ -99,7 +99,7 @@ export class AssistantExcerptFiles {
       const words = countWords(text);
       return refused(`This file is about ${words.toLocaleString('en-US')} ${words === 1 ? 'word' : 'words'}, more than the excerpt holds. Select a scene and use Paste.`);
     }
-    return {kind: 'file', text, source: {uri: pathToFileURL(candidate).href, displayPath, startLine: 1,
+    return {kind: 'file', text, source: {uri: pathToFileURL(candidate).href, displayPath, wholeFile: true, startLine: 1,
       endLine: 1 + (text.match(/\r\n|[\r\n]/gu)?.length ?? 0)}};
   }
 }

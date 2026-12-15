@@ -52,12 +52,26 @@ export interface LocalRollingClaim {
   release(): boolean;
 }
 
+/** A pinned local file, held through the final authority check and native operation. */
+export interface PrivateFileOperation {
+  /** Publish without replacement, or remove the exact bytes inside a private claim. */
+  commit(): void;
+  /** Close the handle, recovering a failed claim if the original name is available. */
+  release(): Promise<void>;
+}
+
 export interface FileSystem {
   /**
    * Optional operations bound to the exact local rolling file and acquired writer token.
    * Keep remote/provider operations on the regular port. Release after publication settles.
    */
   prepareRollingClaim?(filePath: string, token: string): LocalRollingClaim | undefined;
+
+  /**
+   * Optional local support for immutable files. Hold the exact file identity until release.
+   * Unsupported providers must refuse the operation. Callers must always release.
+   */
+  preparePrivateFile?(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete'): Promise<PrivateFileOperation>;
 
   /** Read a file's bytes. Throws if missing (mirrors workspace.fs). */
   readFile(path: string): Promise<Uint8Array>;

@@ -163,6 +163,14 @@ export class CadenceSnapshots {
     return this.held.get(id)?.record;
   }
 
+  /** Host-only locator of the original occurrence. Keep the URI and offsets out of the drawing and prompt. */
+  reportSource(id: string) {
+    const held = this.held.get(id);
+    if (!held) { return undefined; }
+    const { uriString, startLine, endLine, startUtf16, endUtf16 } = held.capture;
+    return { uri: uriString, startLine, endLine, startUtf16, endUtf16, choice: held.record.source.choice };
+  }
+
   isCurrentPronunciation(id: string): boolean {
     const held = this.held.get(id);
     if (!held) { return false; }

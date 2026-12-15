@@ -1,5 +1,6 @@
 import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
-import { readWorkshopScansionPath, type WorkshopScansionFiles } from './WorkshopScansionPath';
+import { readWorkshopAnalysisPath, type WorkshopAnalysisFiles } from './WorkshopAnalysisPath';
+import type { SavedReports, ReportCapture } from '@/application/services/savedReports/SavedReports';
 import { sameParticipantPrincipal } from '@/application/services/workshop/WorkshopRoomAudience';
 import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
 import type { StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
@@ -132,7 +133,7 @@ import { DictionaryService } from '@services/dictionary/DictionaryService';
 import { workshopTurnModelOf } from '@/application/services/workshop/WorkshopTurnModel';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
-import { workshopToolLabel } from '@shared/constants/workshopTools';
+import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
   type InferenceCallEvidence,
   isApiKeyNotConfiguredWarning,
@@ -221,9 +222,10 @@ export class WorkshopPersonaCapabilityFactory {
     private readonly locations: WorkshopLocationsPorts,
     private readonly problems?: WorkshopProblemsPorts,
     private readonly measures?: WorkshopMeasurePort,
-    private readonly scansionFiles?: WorkshopScansionFiles,
+    private readonly analysisFiles?: WorkshopAnalysisFiles,
     /** Try again's helper for a rejected call's checked correction (ADR 2026-12-04 D9); absent, today's words alone. */
-    private readonly repair?: WorkshopCapabilityRepairPorts
+    private readonly repair?: WorkshopCapabilityRepairPorts,
+    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>
   ) {}
 
   create(turn: WorkshopPersonaCapabilityTurn): WorkshopPersonaCapability {
@@ -242,8 +244,9 @@ export class WorkshopPersonaCapabilityFactory {
       this.locations,
       this.problems,
       this.measures,
-      this.scansionFiles,
-      this.repair
+      this.analysisFiles,
+      this.repair,
+      this.reports
     );
   }
 
@@ -296,8 +299,9 @@ export class WorkshopPersonaCapability implements AgentCapability<
     locations: WorkshopLocationsPorts,
     problems?: WorkshopProblemsPorts,
     measures?: WorkshopMeasurePort,
-    private readonly scansionFiles?: WorkshopScansionFiles,
-    repair?: WorkshopCapabilityRepairPorts
+    private readonly analysisFiles?: WorkshopAnalysisFiles,
+    repair?: WorkshopCapabilityRepairPorts,
+    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>
   ) {
     this.correction = new WorkshopCapabilityCorrection(repair, this.codec, turn.signal, (line) => outputChannel.appendLine(line));
     this.roomRevision = session.readRoomRevision();
@@ -461,8 +465,11 @@ export class WorkshopPersonaCapability implements AgentCapability<
         const commitDelivery = recordDelivery;
         recordDelivery = undefined;
         if (notice === undefined) {
-          commitDelivery?.();
-          return this.recordFulfillment(request, result, model, evidence, startedAt);
+          // A report belongs to an adopted turn. Keep other reads' existing settlement order.
+          if (request.capability !== 'analysis.run') { commitDelivery?.(); }
+          const fulfilled = this.recordFulfillment(request, result, model, evidence, startedAt);
+          if (request.capability === 'analysis.run' && fulfilled.artifacts.length) { commitDelivery?.(); }
+          return fulfilled;
         }
         const replacement = withUnrunNativeCalls(notice, unrunNativeCalls);
         const refusal: WorkshopCapabilityResult = {
@@ -921,7 +928,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
         this.fullEntryCalls += 1;
         return this.generateFullEntry(request, onRunModel);
       case 'analysis.run':
-        return this.dispatchAnalysis(request, onRunModel);
+        return this.dispatchAnalysis(request, onRunModel, stageReadDelivery);
       case 'resource.catalog':
       case 'resource.search':
       case 'resource.read':
@@ -1034,7 +1041,8 @@ export class WorkshopPersonaCapability implements AgentCapability<
 
   private async dispatchAnalysis(
     request: Extract<WorkshopCapabilityRequest, { capability: 'analysis.run' }>,
-    onModel: (model: WorkshopTurnModel | undefined) => void
+    onModel: (model: WorkshopTurnModel | undefined) => void,
+    stageReport: StageWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
     const limit = PROMPT_BUDGETS.workshopCapability.analysisRunsPerTurn;
     if (this.analysisCalls >= limit) {
@@ -1044,24 +1052,24 @@ export class WorkshopPersonaCapability implements AgentCapability<
     this.analysisCalls += 1;
     let dispatched = false;
     try {
+      const current = () => !this.turn.signal.aborted && this.session.readRoomRevision() === this.roomRevision
+        && !this.session.describeCapabilityArtifactRefusal({
+          requestId: this.turn.requestId, excerptVersion: this.turn.excerptVersion, details: { invokedBy: this.turn.owner }
+        });
       let configuredPassage;
       if (request.path !== undefined) {
-        if (request.toolId !== 'scansion' || request.excerpt.mode !== 'inherit' || request.excerpt.text !== undefined) {
-          return this.rejected(request, 'Only Scansion can select a configured file, without an excerpt override.', { rejectionReason: 'invalid-path' });
+        if (!isWorkshopToolId(request.toolId) || request.excerpt.mode !== 'inherit' || request.excerpt.text !== undefined) {
+          return this.rejected(request, 'Select one analysis tool and file without an excerpt override.', { rejectionReason: 'invalid-path' });
         }
-        const current = () => !this.turn.signal.aborted && this.session.readRoomRevision() === this.roomRevision
-          && !this.session.describeCapabilityArtifactRefusal({
-            requestId: this.turn.requestId, excerptVersion: this.turn.excerptVersion, details: { invokedBy: this.turn.owner }
-          });
         if (!current()) {
-          return this.rejected(request, 'This Scansion request is no longer current.', { rejectionReason: 'run-changed' });
+          return this.rejected(request, 'This analysis request is no longer current.', { rejectionReason: 'run-changed' });
         }
-        configuredPassage = await readWorkshopScansionPath(request.path, this.scansionFiles);
+        configuredPassage = await readWorkshopAnalysisPath(request.toolId, request.path, this.analysisFiles);
         if (!current()) {
-          return this.rejected(request, 'This Scansion request is no longer current.', { rejectionReason: 'run-changed' });
+          return this.rejected(request, 'This analysis request is no longer current.', { rejectionReason: 'run-changed' });
         }
         if (configuredPassage.kind === 'refused') {
-          return this.rejected(request, `Scansion could not read the configured file (${configuredPassage.reason}).`, { rejectionReason: configuredPassage.reason });
+          return this.rejected(request, `The analysis could not read the configured file (${configuredPassage.reason}).`, { rejectionReason: configuredPassage.reason });
         }
       }
       const resolution = resolveWorkshopPersonaAnalysisInputs({
@@ -1073,8 +1081,14 @@ export class WorkshopPersonaCapability implements AgentCapability<
       if (resolution.kind === 'rejected') {
         return this.rejected(request, resolution.error, { rejectionReason: resolution.reason, rejectionField: resolution.field });
       }
+      const capture = this.reports && await this.reports.workshop(
+        request.toolId, resolution.inputs.excerptText, request.excerpt.mode, this.turn.excerpt, configuredPassage
+      );
+      if (this.reports && !current()) {
+        return this.rejected(request, 'This analysis request is no longer current.', { rejectionReason: 'run-changed' });
+      }
       dispatched = true;
-      return this.runAnalysis(request, resolution.inputs, onModel);
+      return this.runAnalysis(request, resolution.inputs, onModel, capture, stageReport);
     } finally {
       if (!dispatched) {
         this.analysisCalls -= 1;
@@ -1085,7 +1099,9 @@ export class WorkshopPersonaCapability implements AgentCapability<
   private async runAnalysis(
     request: Extract<WorkshopCapabilityRequest, { capability: 'analysis.run' }>,
     inputs: WorkshopPersonaAnalysisRunInputs,
-    onModel: (model: WorkshopTurnModel | undefined) => void
+    onModel: (model: WorkshopTurnModel | undefined) => void,
+    capture: ReportCapture | undefined,
+    stageReport: StageWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
     const toolLabel = workshopToolLabel(request.toolId);
     const personaLabel = this.speakerLabel();
@@ -1126,6 +1142,11 @@ export class WorkshopPersonaCapability implements AgentCapability<
       this.analysisSidePass.discardConversation(analysis.conversationId);
     }
     if (!failed) {
+      if (capture && !isAgentRunIncomplete(analysis.finishReason)) {
+        stageReport(() => {
+          if (!this.turn.signal.aborted) { void this.reports?.completed(capture, analysis); }
+        });
+      }
       onModel(workshopTurnModelOf(analysis));
       const received = chunkCount > 0
         ? `${chunkCount} ${chunkCount === 1 ? 'chunk' : 'chunks'} received`

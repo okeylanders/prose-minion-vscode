@@ -124,7 +124,7 @@ A later editor selection, model setting or file read cannot replace them.
   snapshot needs its own verified file provenance to qualify.
 - In `analysis.run` allow one configured `<path group="…">` in place of
   the excerpt fields for every catalog id. Keep context modes intact.
-  Generalize the [Scansion reader](../../packages/core/src/application/services/workshop/WorkshopScansionPath.ts)
+  Use the [configured analysis reader](../../packages/core/src/application/services/workshop/WorkshopAnalysisPath.ts)
   and both admission checks. Resolve one unambiguous configured file through
   `ProjectScopeFiles`. Check strict UTF-8, bytes before and after read,
   nonempty text, character and word limits and the tool’s own preflight.
@@ -147,7 +147,8 @@ leaves a valid earlier report. Returning to identical text restores current.
 ### D4. Save once and preserve the original result
 
 `proseMinion.reports.saveAutomatically` defaults on for both automatic
-producers. Check it before capture and again before publication so switching
+producers. A User setting of false takes precedence over any workspace
+setting. A project can also opt out. Check both at capture and publication so switching
 it off during a run prevents the copy. It leaves earlier reports accessible.
 The batch writer’s explicit Run is separate consent to store results.
 
@@ -163,9 +164,9 @@ analysis into a failed run.
 
 Follow [Lightbox D12](2026-10-19-lightbox-inspiration-board.md) for new files.
 
-1. Queue a detached copy. Stage a private random sibling outside the final
-   naming grammar. Recheck workspace, containment and consent at the commit
-   point, immediately before a rename that cannot overwrite.
+1. Queue a detached copy. Stage it in a private random directory on the
+   same volume. Recheck workspace, containment and consent at the commit
+   point, immediately before exclusive publication.
 2. Only successful publication counts. A competing final name stays intact.
    Retry a confirmed collision with a fresh id and matching encoded bytes
    under a bounded retry count. Fail closed on ambiguous I/O. Remove only
@@ -181,6 +182,17 @@ Follow [Lightbox D12](2026-10-19-lightbox-inspiration-board.md) for new files.
    alongside the other drains even if session flush fails. Closing a view
    cannot revoke an already accepted save.
 
+On a trusted local workspace the [VS Code adapter](../../apps/vscode-extension/src/platform/vscode/prepareLocalFile.ts)
+uses a hard link to publish one complete file exclusively. A provider can
+precheck `overwrite: false` and then rename over a competing version.
+Check the workspace root and its ancestors for links. Hold the descriptor
+through commit and cleanup, verifying the name, file identity and exact
+bytes before each change. Unsupported providers or volumes fail the save.
+A same-user process changing paths between native system calls can still
+race these checks. The private directory and identity checks protect
+against ordinary concurrent writers. They cannot isolate a hostile process
+running under the same account.
+
 ### D5. The writer owns Open and Delete
 
 Use `SavedItemBrowserModal` for **Saved reports** on the file in view.
@@ -193,8 +205,11 @@ Neither Open nor Delete runs an analysis or changes the source file.
 Correlate replies to request and source. Only a host-issued id for that
 source and the observed record revision can address a delete. For a
 persistent record, claim the file at its turn in the queue under a
-private name without overwrite. Decode it and compare the claimed bytes
-with the observed revision.
+new private directory. Decode the file and check its revision first.
+Compare the claimed bytes with that exact file before unlinking.
+If the move throws after taking effect, look for the same file in the
+claim and restore it by exclusive link. Count pending recovery directories
+separately when listing. Leave their contents private.
 Delete only the matching claim. On mismatch or failure restore without
 overwrite. Preserve a blocked claim for explicit recovery and report the
 failure. A missing or busy record refreshes the list. Never remove a

@@ -316,7 +316,7 @@ export class WorkshopCapabilityXmlCodec {
   private analysisRequest({ fields, elements }: WorkshopCapabilityXmlCall): WorkshopCapabilityInspection {
     const toolId = fields.get('toolId');
     const pathElement = elements.find(element => element.name === 'path');
-    const usePath = toolId === 'scansion' && !!pathElement;
+    const usePath = !!pathElement;
     const fieldError = usePath
       ? this.validateFields(fields, ['toolId', 'path', 'contextMode'], ['contextText'])
       : this.validateFields(fields, ['toolId', 'excerptMode', 'contextMode'], ['excerptText', 'contextText']);
