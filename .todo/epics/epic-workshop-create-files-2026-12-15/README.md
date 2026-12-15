@@ -41,6 +41,14 @@ In a two-process test, a replacement directory arrived between creation and the 
 - [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479) · Slice 01 merged into `epic/workshop-create-files` at [`6cc77f12f`](https://github.com/okeylanders/prose-minion-vscode/commit/6cc77f12f407e75ca4ba5656103d4797130852a0).
 - [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 is in review.
 
+## Release integration
+
+A disposable checkout combined reads and search (d813613a9), Draft Edit with the consent fix (544e21bd7), tabs (849564f65) and the creation cards (9bc29228a). Type checks and 907 tests in 43 suites passed. Repeat against the actual release branch.
+
+- Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) if both runs and recovery are present.
+- Resolve the four collisions with Draft Edit by keeping its starter and then the creation service in `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`. Keep both independent ownership checks in `boundaries.test.ts`. Preserve both sets of outcome words.
+- With only these four changes, expect 138 room handlers and 143 owner pairs. Check again after the reports work lands.
+
 ## Finish
 
 Record each sprint PR and merge SHA here. Close after current-head release review, green CI and Ada’s release merge. Update the source note, help, agent guidance and [manual checks](live-pass.md).
