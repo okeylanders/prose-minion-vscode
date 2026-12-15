@@ -412,7 +412,8 @@ export class MessageHandler {
         workshopSessionFiles,
         this.uiActions.closeWorkshopRoom,
         room.workshopImageAssets && { assets: room.workshopImageAssets, stagedFiles: room.workshopImageStagedFiles },
-        room.draftEditRunStarter
+        room.draftEditRunStarter,
+        room.reportBatch
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }

@@ -84,7 +84,7 @@ function receipt(result: WorkshopReportBatchReceipt, persona: string) {
     </ul>}
     {saved > 0 && <div className="pm-rb-foot pm-rb-muted">
       {result.storage === 'session' && 'Closing this window clears session reports. '}
-      {result.deliveredWith ? `${persona} received a note about the saved reports.`
+      {result.deliveredWith || result.consumed ? `${persona} received a note about the saved reports.`
         : `Your next message to ${persona} will say where to find the saved reports.`} No report text is included.
     </div>}
   </>;

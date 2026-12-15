@@ -60,6 +60,9 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   };
   add('passage-search', outcomes.passageSearch?.cards ?? 0, outcomes.passageSearch);
   add('category-search', outcomes.categorySearch?.cards ?? 0, outcomes.categorySearch);
+  if (outcomes.reportBatch) {
+    add('report-batch', outcomes.reportBatch.cards, { dropped: outcomes.reportBatch.dropped.filter(({ reason }) => reason !== 'wrong-run') });
+  }
   const draftEdit = outcomes.draftEditRun;
   if (draftEdit) {
     add('draft-edit-run', draftEdit.cards, { dropped: draftEdit.dropped.filter(({ reason }) => reason !== 'wrong-run') });

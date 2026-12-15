@@ -236,6 +236,16 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_DRAFT_EDIT_RUN', 'WORKSHOP_DRAFT_EDIT_CANCEL']
   },
   {
+    owner: 'application/handlers/domain/workshop/WorkshopReportBatchHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REPORT_BATCH_ESTIMATE', 'WORKSHOP_REPORT_BATCH_STOP']
+  },
+  {
+    owner: 'application/handlers/domain/workshop/WorkshopReportBatchHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_REPORT_BATCH_RUN', 'WORKSHOP_REPORT_BATCH_CANCEL']
+  },
+  {
     // A persona's passage-search card (ADR 2026-11-20 D20): the answers that lead to a room change wait behind the gate.
     owner: 'application/handlers/domain/workshop/WorkshopPassageSearchHandler.ts',
     registration: 'mutation',
@@ -624,6 +634,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopLocationsProposalHandler',
   'WorkshopMemoryDraftHandler',
   'WorkshopDraftEditHandler',
+  'WorkshopReportBatchHandler',
   'WorkshopPassageSearchHandler',
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
@@ -2765,11 +2776,12 @@ describe('architectural boundaries', () => {
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
     // Draft Edit adds Estimate and Stop directly, Run and Cancel behind the room mutation gate.
-    expect(expectedOwnerPairs).toHaveLength(142);
+    // Report batches use the same gate policy as Draft Edit.
+    expect(expectedOwnerPairs).toHaveLength(146);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(69);
+      .toHaveLength(71);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(73);
+      .toHaveLength(75);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3524,6 +3536,7 @@ describe('architectural boundaries', () => {
       'projectMemoryManager.ts',
       'reactionBrowser.ts',
       'reactions.ts',
+      'reportBatch.ts',
       'savedSessionOpen.ts',
       'searched.ts',
       'seedDelivery.ts',

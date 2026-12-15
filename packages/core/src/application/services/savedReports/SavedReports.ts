@@ -12,7 +12,7 @@ import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorksp
 import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
 import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import { type SavedReportStore, type SavedReportAddress, type ReportSave } from '@/infrastructure/storage/SavedReportStore';
-import type { SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
+import { reportDigest, type SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
 import { SavedReportSources } from './SavedReportSources';
 import { reportStanding, verifyReportText, type ReportProvenance } from './SavedReportProvenance';
 
@@ -147,6 +147,51 @@ export class SavedReports {
     const { fileSystem } = this.ports;
     const bytes = await (inspected.provider?.read() ?? fileSystem.readFileBounded?.(file, max) ?? fileSystem.readFile(file));
     return bytes !== 'too-large' && bytes.byteLength === inspected.sizeBytes ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : undefined;
+  }
+
+  /** Only a host-verified file pin may stand for a complete file. */
+  batchPin(excerpt: WorkshopExcerpt) {
+    if (excerpt.source.kind !== 'file' || excerpt.truncation || !excerpt.sourceFingerprint) { return undefined; }
+    const file = this.sourcePath(excerpt.source.sourceUri);
+    if (!file) { return undefined; }
+    // A persisted pin label can be stale. Derive the disclosed target from the same URI as the read.
+    const { workspace } = this.ports;
+    const roots = workspace.workspaceFolders();
+    const provider = path.isAbsolute(file) ? undefined : workspace.reportSource?.(file);
+    const root = roots.find(folder => provider
+      ? folder.nonLocal && folder.providerRoot === provider.root
+      : !folder.nonLocal && isPathWithinRoot(folder.path, file));
+    if ((!root && roots.length) || (!provider && !path.isAbsolute(file))) { return undefined; }
+    const relative = provider?.relativePath ?? path.relative(root?.path ?? path.dirname(file), file).split(path.sep).join('/');
+    const label = roots.length > 1 && root ? root.name + '/' + relative : relative;
+    return { file, identity: provider ? file : hostFileIdentity(file), label };
+  }
+
+  /** Explicit Run authorizes its own saves. A read never consults or writes the automatic preference. */
+  async batchSource(file: string, pinned?: WorkshopExcerpt) {
+    const address = this.store.address(file);
+    if (!address) { throw new Error('source-unavailable'); }
+    const inspected = await this.inspect(file);
+    if (!inspected || inspected.folders.some(item => item.nonLocal && path.isAbsolute(file) && isPathWithinRoot(item.path, file))) {
+      throw new Error('source-unavailable');
+    }
+    const limit = PROMPT_BUDGETS.fileExcerpt.bytes;
+    if (inspected.sizeBytes > limit) {
+      if (pinned) { throw new Error('pin-unavailable'); }
+      return 'too-large' as const;
+    }
+    const fs = this.ports.fileSystem;
+    const bytes = await (inspected.provider?.read() ?? fs.readFileBounded?.(file, limit) ?? fs.readFile(file));
+    if (bytes === 'too-large' || bytes.byteLength !== inspected.sizeBytes || !this.store.current(address)) {
+      throw new Error('source-changed');
+    }
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    if (pinned && (pinned.text.replace(/^\uFEFF/, '') !== text || pinned.sourceFingerprint !== reportDigest(bytes))) {
+      throw new Error('pin-changed');
+    }
+    const provenance = verifyReportText(text, text, {}, 'file');
+    if (!provenance) { throw new Error('source-unavailable'); }
+    return { address, provenance, text };
   }
 
   private async capture(

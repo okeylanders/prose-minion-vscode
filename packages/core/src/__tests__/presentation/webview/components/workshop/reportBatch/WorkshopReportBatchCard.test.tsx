@@ -121,6 +121,8 @@ it('allows Stop on a running restored card even with the room locked, and never 
   }
   rerender(<Room value={{ ...card, receipt: { ...receipt, deliveredWith: 'message' } }} />);
   expect(document.body.textContent).not.toContain('next message');
+  rerender(<Room value={{ ...card, receipt: { ...receipt, consumed: true } }} />);
+  expect(document.body.textContent).not.toContain('next message');
   expect(api.postMessage).toHaveBeenCalledTimes(1);
 });
 

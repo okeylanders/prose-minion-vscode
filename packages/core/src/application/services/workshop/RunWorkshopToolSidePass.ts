@@ -4,6 +4,7 @@ import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from '
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
+import type { WorkshopReplyReportBatchContext } from './reportBatch/WorkshopReplyReportBatch';
 import type { WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import {
   hasWorkshopMemoryProposalText
@@ -97,6 +98,7 @@ export interface WorkshopToolSidePassEvents {
   /** The synthesis's passage-search request, checked before completion (ADR 2026-11-20 D17). */
   categorySearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyCategorySearchContext | undefined>;
   draftEditRun?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyDraftEditContext | undefined>;
+  reportBatch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyReportBatchContext | undefined>;
   passageSearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyPassageSearchContext | undefined>;
   settled: (requestId: string) => void;
 }
@@ -341,6 +343,7 @@ export class RunWorkshopToolSidePass {
       const locations = events.locations && await events.locations(synthesis.content, controller.signal);
       const categorySearch = events.categorySearch && await events.categorySearch(synthesis.content, controller.signal);
       const draftEditRun = events.draftEditRun && await events.draftEditRun(synthesis.content, controller.signal);
+      const reportBatch = events.reportBatch && await events.reportBatch(synthesis.content, controller.signal);
       const passageSearch = events.passageSearch && await events.passageSearch(synthesis.content, controller.signal);
       let memorySave: Promise<void> | undefined;
       const synthesisTurn = completeWorkshopRun({
@@ -349,7 +352,7 @@ export class RunWorkshopToolSidePass {
         fileEdits: replyFileEdits,
         todoStatus,
         locations,
-        passageSearch, categorySearch, draftEditRun,
+        passageSearch, categorySearch, draftEditRun, reportBatch,
         reactionsOpen: events.reactionsOpen?.(),
         nextPromptOpen: events.nextPromptOpen?.(),
         memoryAutoSave: events.memoryAutoSave && ((turn, indexes) => {

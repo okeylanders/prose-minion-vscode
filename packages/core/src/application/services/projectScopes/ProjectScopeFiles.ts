@@ -119,6 +119,17 @@ export class ProjectScopeFiles {
     return { editor: editor ? { ...editor } : undefined };
   }
 
+  /** Metadata only. A report batch must classify oversized pairs independently of search. */
+  async configuredFiles(scopes: readonly Extract<ProjectScope, { kind: 'file' | 'group' }>[]) {
+    const refusal = projectScopeRefusal(scopes, this.ports.limits.scopes);
+    if (refusal) { throw new Refused(refusal); }
+    const files = await this.name(scopes, undefined);
+    if (files.length > this.ports.limits.files) {
+      throw new Refused({ reason: 'too-many-files', count: files.length, limit: this.ports.limits.files });
+    }
+    return files.map(file => ({ identity: file.identity, label: file.displayPath, file: file.absolutePath! }));
+  }
+
   async resolve(
     scopes: readonly ProjectScope[],
     snapshot: ProjectScopeEditorSnapshot,

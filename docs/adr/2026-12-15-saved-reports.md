@@ -441,6 +441,13 @@ consent sequence. The batch owner builds its own plan.
    and stale commands. Release by identity on every exit. A replaced
    room cannot receive an old result or lose its own slot to a late exit.
 
+Estimate prices the rendered input and the requested output allowance
+at the selected rates. Apply the narrowest known model and route context
+and the effective output ceiling. Include tier, route limits, price and
+provider generation in the comparison. A free model can quote zero.
+Missing rates leave Run unavailable. The host retains a fingerprint of
+the checked plan and a random key. A fresh plan supplies the actual inputs.
+
 ### D11. Save successes as they settle
 
 Use one provider request per eligible pair, whole file, with no automatic
@@ -486,6 +493,10 @@ from the host. Persist no plan, provider handle, running flag or batch
 body. Reopening, Rewind and Branch never dispatch or resend consumed hints.
 An unsettled request needs a fresh estimate and explicit consent. Named
 checkpoints go through `WorkshopNamedSessionLock`.
+
+A delivered receipt references the committed writer turn. A cut that
+removes that turn keeps only a consumed marker on the receipt so a
+branch or rewind cannot reissue the hint.
 
 Test authentic pre-field named and rolling fixtures for each addition.
 Reject malformed additions and leave unreadable originals intact. Older

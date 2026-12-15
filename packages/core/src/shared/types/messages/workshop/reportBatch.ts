@@ -29,6 +29,8 @@ export interface WorkshopReportBatchReceipt {
   readonly unknownCosts: number;
   /** Writer turn that committed the one-line private hint to the requesting persona. */
   readonly deliveredWith?: string;
+  /** A rewind cut the delivering turn. The hint has already been consumed. */
+  readonly consumed?: true;
 }
 
 export interface WorkshopReportBatchProgress {

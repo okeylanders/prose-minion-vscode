@@ -147,7 +147,7 @@ function attributeOf(name: string, written: string): string | undefined | null {
 }
 
 /** How two scopes are compared: a repeat differs by more than letter case. */
-function scopeKey(scope: WorkshopPassageSearchScopeDraft): string {
+export function workshopSearchScopeKey(scope: WorkshopPassageSearchScopeDraft): string {
   switch (scope.kind) {
     case 'group':
       return `group\u0000${scope.group.toLowerCase()}`;
@@ -236,7 +236,7 @@ export function decodeWorkshopSearchFields<Fault extends string>(
     if (typeof scope === 'string') {
       return { kind: 'rejected', fault: scope };
     }
-    const key = scopeKey(scope);
+    const key = workshopSearchScopeKey(scope);
     if (seen.has(key)) {
       return { kind: 'rejected', fault: 'repeated-scope' };
     }

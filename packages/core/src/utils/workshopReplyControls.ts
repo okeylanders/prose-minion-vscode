@@ -1,6 +1,7 @@
 import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG, type WorkshopReplyGoToControl } from '@/utils/workshopReplyGoTo';
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_REDACTION, WORKSHOP_CATEGORY_SEARCH_TAG, type WorkshopReplyCategorySearchControl } from '@/utils/workshopReplyCategorySearch';
 import { judgeWorkshopReplyDraftEditRun, WORKSHOP_DRAFT_EDIT_RUN_ONLY_REPLY_LINE, WORKSHOP_DRAFT_EDIT_RUN_REDACTION, WORKSHOP_DRAFT_EDIT_RUN_TAG, type WorkshopReplyDraftEditRunControl } from '@/utils/workshopReplyDraftEditRun';
+import { judgeWorkshopReplyReportBatch, WORKSHOP_REPORT_BATCH_ONLY_REPLY_LINE, WORKSHOP_REPORT_BATCH_REDACTION, WORKSHOP_REPORT_BATCH_TAG, type WorkshopReplyReportBatchControl } from '@/utils/workshopReplyReportBatch';
 import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 import {
   judgeWorkshopReplyNextPrompt,
@@ -187,6 +188,7 @@ export interface WorkshopTrailerKinds {
   readonly passageSearch?: boolean;
   readonly categorySearch?: boolean;
   readonly draftEditRun?: boolean;
+  readonly reportBatch?: boolean;
   readonly highlights?: boolean;
   readonly goTo?: boolean;
   /** The go-to link that landed names a saved session (ADR 2026-12-04 D12). */
@@ -226,6 +228,12 @@ export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): stri
     return others === WORKSHOP_NO_MESSAGE_REPLY_LINE
       ? WORKSHOP_DRAFT_EDIT_RUN_ONLY_REPLY_LINE
       : `${others.slice(0, -1)}, and asked for a Draft Edit run.`;
+  }
+  if (kinds.reportBatch) {
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, reportBatch: false });
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE
+      ? WORKSHOP_REPORT_BATCH_ONLY_REPLY_LINE
+      : `${others.slice(0, -1)}, and asked for a batch of reports.`;
   }
   if (kinds.categorySearch) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, categorySearch: false });
@@ -304,6 +312,7 @@ export interface WorkshopReplyControls {
   readonly passageSearch?: WorkshopReplyPassageSearchControl;
   readonly categorySearch?: WorkshopReplyCategorySearchControl;
   readonly draftEditRun?: WorkshopReplyDraftEditRunControl;
+  readonly reportBatch?: WorkshopReplyReportBatchControl;
   readonly goTo?: WorkshopReplyGoToControl;
   readonly highlights?: WorkshopReplyHighlightsControl;
   /** The reply's next-prompt frames, judged (addendum 2026-12-09, N1); absent when it held none. */
@@ -339,6 +348,7 @@ const TRAILER_TAGS = [
   WORKSHOP_PASSAGE_SEARCH_TAG,
   WORKSHOP_CATEGORY_SEARCH_TAG,
   WORKSHOP_DRAFT_EDIT_RUN_TAG,
+  WORKSHOP_REPORT_BATCH_TAG,
   WORKSHOP_HIGHLIGHTS_TAG,
   WORKSHOP_GO_TO_TAG,
   WORKSHOP_NEXT_PROMPT_TAG
@@ -356,6 +366,7 @@ const REDACTIONS: Readonly<Record<string, string>> = {
   [WORKSHOP_LOCATIONS_PROPOSAL_TAG]: WORKSHOP_LOCATIONS_PROPOSAL_REDACTION,
   [WORKSHOP_CATEGORY_SEARCH_TAG]: WORKSHOP_CATEGORY_SEARCH_REDACTION,
   [WORKSHOP_DRAFT_EDIT_RUN_TAG]: WORKSHOP_DRAFT_EDIT_RUN_REDACTION,
+  [WORKSHOP_REPORT_BATCH_TAG]: WORKSHOP_REPORT_BATCH_REDACTION,
   [WORKSHOP_PASSAGE_SEARCH_TAG]: WORKSHOP_PASSAGE_SEARCH_REDACTION,
   [WORKSHOP_GO_TO_TAG]: '[go-to message removed]',
   [WORKSHOP_HIGHLIGHTS_TAG]: WORKSHOP_HIGHLIGHTS_REDACTION,
@@ -386,6 +397,7 @@ export function extractWorkshopReplyControls(
   const passageSearchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_PASSAGE_SEARCH_TAG);
   const categorySearchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_CATEGORY_SEARCH_TAG);
   const draftEditRunFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_DRAFT_EDIT_RUN_TAG);
+  const reportBatchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_REPORT_BATCH_TAG);
   // A reply can ask for one priced search. Keep Passage precedence for a mixed trailer.
   const categorySearch = judgeWorkshopReplyCategorySearch(categorySearchFrames);
   if (passageSearchFrames.length && categorySearch.request) {
@@ -425,6 +437,7 @@ export function extractWorkshopReplyControls(
     ...(locationsFrames.length > 0 ? { locations: judgeWorkshopReplyLocations(locationsFrames) } : {}),
     ...(categorySearchFrames.length && { categorySearch }),
     ...(draftEditRunFrames.length && { draftEditRun: judgeWorkshopReplyDraftEditRun(draftEditRunFrames) }),
+    ...(reportBatchFrames.length && { reportBatch: judgeWorkshopReplyReportBatch(reportBatchFrames) }),
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
     ...(goToFrames.length > 0 ? { goTo: judgeWorkshopReplyGoTo(goToFrames) } : {}),
     ...(highlightsFrames.length > 0 ? { highlights: judgeWorkshopReplyHighlights(highlightsFrames) } : {}),
@@ -441,6 +454,7 @@ export function extractWorkshopReplyControls(
       ...(passageSearchFrames.length > 0 ? { passageSearch: true } : {}),
       ...(categorySearchFrames.length && { categorySearch: true }),
       ...(draftEditRunFrames.length && { draftEditRun: true }),
+      ...(reportBatchFrames.length && { reportBatch: true }),
       ...(goToFrames.length > 0 ? { goTo: true } : {}),
       ...(highlightsFrames.length > 0 ? { highlights: true } : {}),
       ...(nextPromptFrames.length > 0 ? { nextPrompt: true } : {})
@@ -491,7 +505,7 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   const { trailers } = controls;
   // An offer-only reply names nothing, so its line is "Replied without a message." (ADR 2026-11-10 addendum).
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
-    || trailers.locations || trailers.passageSearch || trailers.categorySearch || trailers.draftEditRun || controls.goTo || controls.highlights || controls.nextPrompt)
+    || trailers.locations || trailers.passageSearch || trailers.categorySearch || trailers.draftEditRun || trailers.reportBatch || controls.goTo || controls.highlights || controls.nextPrompt)
     && controls.rest.trim().length === 0) {
     return { text: workshopTrailersOnlyReplyLine(trailers), hostLine: true };
   }
