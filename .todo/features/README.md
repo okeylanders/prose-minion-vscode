@@ -140,7 +140,7 @@ Several of these notes still carry their build-time status line (for example
 
 ### In 2.20 (Okey, 2026-12-11)
 
-`release/v2.20.0` was cut from `main` at `7b3859a` (2.19.0's merge) on 2026-12-14; its first commit, `84fa41a`, points AGENTS.md at it, and `main` with the 2.19.0 release fixes merged in as `edec0cd`. Each item gets an epic branch cut from it; review queue: [`v2.20.0-review-queue.md`](../releases/v2.20.0-review-queue.md). Nothing has started.
+`release/v2.20.0` was cut from `main` at `7b3859a` (2.19.0's merge) on 2026-12-14; its first commit, `84fa41a`, points AGENTS.md at it, and `main` with the 2.19.0 release fixes merged in as `edec0cd`. Each item gets an epic branch cut from it; review queue: [`v2.20.0-review-queue.md`](../releases/v2.20.0-review-queue.md); orchestrator kickoff: [`v2.20.0-bundle-orchestrator-kickoff.md`](../releases/v2.20.0-bundle-orchestrator-kickoff.md) (written 2026-12-15, not yet started). Nothing has started.
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
