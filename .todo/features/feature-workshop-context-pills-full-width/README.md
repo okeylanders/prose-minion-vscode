@@ -1,6 +1,6 @@
 # The Workshop's context files list as full-width rows, so their × buttons line up
 
-**Status:** **In 2.20** (Okey, 2026-12-15: "put #87 in 2.20 🙂"), as a small standalone fix branch from `release/v2.20.0`. Leans W1–W5 stand as written.
+**Status:** **Merged into `release/v2.20.0`** as [#497](https://github.com/okeylanders/prose-minion-vscode/pull/497) (`6ab5223`, 2026-12-15), approved with no findings. In 2.20 by Okey's word (2026-12-15: "put #87 in 2.20 🙂"). Leans W1–W5 stand as written.
 **Priority:** Low to medium (an everyday friction)
 **Size:** Small; presentation only (CSS plus one focus rule), no ADR.
 **Index row:** 87
