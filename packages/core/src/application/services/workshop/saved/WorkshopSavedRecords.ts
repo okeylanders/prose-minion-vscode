@@ -20,10 +20,13 @@ export type ReportReads = ReportFiles & Pick<SavedReports, 'workspaceVersion'>;
 export type DictionaryReads = Pick<DictionaryHistoryStore, 'snapshot' | 'searchDefinitions' | 'get'>;
 type Row = NonNullable<Awaited<ReturnType<ReportReads['list']>>>['entries'][number];
 
+const standingLabel: Record<Row['standing'], string> = {
+  current: 'current', earlier: 'from an earlier version', unsaved: 'from unsaved text', unavailable: 'source unavailable'
+};
+
 function describe(row: Pick<Row, 'origin' | 'createdAt' | 'standing' | 'selection' | 'toolId'>): string {
   const span = row.selection ? 'lines ' + row.selection.startLine + '–' + row.selection.endLine : 'whole file';
-  const state = row.standing === 'current' ? 'current' : row.standing === 'earlier' ? 'from an earlier version' : 'source unavailable';
-  return [row.toolId, row.createdAt, row.origin, span, state].join(' · ');
+  return [row.toolId, row.createdAt, row.origin, span, standingLabel[row.standing]].join(' · ');
 }
 
 const unavailable = () => new Error('Saved record unavailable.');
