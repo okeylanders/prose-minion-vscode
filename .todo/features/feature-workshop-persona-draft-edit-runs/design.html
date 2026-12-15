@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Draft Edit runs · Prose Minion</title>
+<style>
+/* Self-contained study. Warm-dark follows fulltab/tokens.css. Light simulates VS Code follow mode. */
+:root{color-scheme:dark;--bg:#15110d;--surface:#221a13;--raised:#2b2017;--line:#4d3a28;--soft:#3a2c1f;--inset:#1b150f;
+ --ink:#f3ece1;--body:#c9bbab;--muted:#b1a18e;--accent:#ee7d49;--primary:#e0673a;--on:#1b150f;
+ --ok:#82d69c;--warn:#e2b24a;--bad:#ff9987;--focus:#79baff;--mono:ui-monospace,"SF Mono",Consolas,monospace}
+:root.light{color-scheme:light;--bg:#fff;--surface:#fdfaf6;--raised:#f5efe9;--line:#d5c5b8;--soft:#e8ded4;--inset:#fff;
+ --ink:#252525;--body:#4f4842;--muted:#6b6159;--accent:#a13b13;--primary:#0069b4;--on:#fff;
+ --ok:#1e7043;--warn:#835600;--bad:#ac2b1a;--focus:#0069b4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+:is(h1,h2,h3,p,pre){margin:0}
+h1{font-size:17px;letter-spacing:-.02em}
+h2{font-size:16px;letter-spacing:-.015em}
+h3{font-size:14px}
+code,pre{font:12px/1.55 var(--mono)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+svg{width:16px;height:16px;flex:none;vertical-align:middle}
+button,select,input{font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:6px 11px;max-width:100%}
+button,select,summary{cursor:pointer;font-size:12px;font-weight:550}
+button,.inline{display:inline-flex;gap:6px;align-items:center;justify-content:center}
+button:hover:enabled,select:hover,summary:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--primary);border-color:var(--primary);color:var(--on);font-weight:650;padding-inline:15px}
+button.primary:hover:enabled{color:var(--on);filter:brightness(1.09)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:var(--accent);color:var(--ink)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+button:disabled{cursor:default;opacity:.63}
+button.danger{color:var(--bad);background:none}
+button.danger:hover:enabled{border-color:var(--bad);color:var(--bad)}
+button.stop{background:#e2b24a;color:#15110d}
+.row,.stack{display:flex;gap:9px}
+.row{align-items:center;flex-wrap:wrap}
+.stack{flex-direction:column}
+.push{margin-left:auto}
+.grow{flex:1 1 auto}
+.small,small{font-size:12px;color:var(--muted)}
+.label{font:600 11px/1.5 var(--mono);letter-spacing:.075em;text-transform:uppercase;color:var(--muted)}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.brand{color:var(--accent)}
+main,header{width:min(calc(100% - 40px),805px);margin:auto}
+header{margin:clamp(15px,4vw,44px) auto 24px}
+header .tools{margin:14px 0 9px;gap:6px}
+.tools label{gap:8px}
+#preview{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0001}
+.ribbon{border-bottom:1px solid var(--line);padding:12px 20px;color:var(--body);font-size:13px}
+.thread{padding:22px;gap:15px}
+.byline{gap:7px;color:var(--ink);font-weight:600;font-size:13px}
+.byline::before{content:"";width:9px;height:9px;background:var(--accent);border-radius:50%}
+.byline small{font-weight:400}
+.byline+p{color:var(--body);margin-top:6px}
+.card{padding:16px;gap:12px;background:var(--inset);border-radius:9px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));font-size:13px}
+.card>h2 svg{color:var(--accent)}
+.pill{font:600 11px/1.5 var(--mono);padding:3px 8px;border:1px solid var(--line);border-radius:99px}
+.foot{padding-top:12px;border-top:1px solid var(--soft)}
+.strip{border-left:2px solid currentColor;padding:3px 0 3px 11px;font-size:12px}
+summary{color:var(--body)}
+details[open]>summary{margin-bottom:8px}
+.list{gap:5px}
+.list>div{padding-block:3px}
+.list>div+div{border-top:1px solid var(--soft)}
+.sub{background:var(--raised);border:1px solid var(--soft);border-radius:8px;padding:10px 12px}
+.price{font:600 16px/1.5 var(--mono);white-space:nowrap}
+progress{display:block;width:100%;height:9px;accent-color:var(--primary)}
+input[type=radio]{accent-color:var(--primary);margin:0}
+label:has(input[type=radio]){cursor:pointer;padding:3px}
+footer{padding:14px 0 42px}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(520px,94%);padding:20px}
+dialog::backdrop{background:#0009}
+.visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:540px){
+ main,header{width:calc(100% - 20px)}
+ header{margin-bottom:14px}
+ .thread,.ribbon,.card,dialog{padding:12px}
+ .row{gap:7px}
+ #views{width:100%}
+ button,select{padding:6px 9px}
+ .tools label{flex:1 1 185px;justify-content:flex-start}
+ .tools select{flex:1 1 110px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><div class="grow"><p class="label brand">Prose Minion · 2.20 · #82</p><h1>Draft Edit runs</h1></div><button id="theme"></button></div>
+  <div class="row tools"><div class="row" id="views" role="group" aria-label="Choose a preview"></div>
+    <label class="small push inline">Example <select id="example"></select></label>
+    <button id="reset">Reset</button>
+  </div>
+  <p class="small">Offline design preview · Sample text and simulated actions only.</p>
+</header>
+<main>
+  <section id="preview" aria-label="Preview"></section>
+  <footer class="small" id="hint"></footer>
+</main>
+<span id="notice" class="visually-hidden" role="status"></span>
+<dialog aria-labelledby="dialog-title"></dialog>
+<script>
+const $=selector=>document.querySelector(selector)
+const glyphs={
+ book:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
+ file:'M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h6',
+ flag:'M5 22V4c5-5 9 4 15 0v11c-6 4-10-5-15 0',
+ add:'M14 2H5v20h14V7zM14 2v5h5M8 14h8M12 10v8',
+ folder:'M2 5h8l2 3h10v12H2zM12 11v6m-3-3h6',
+ check:'M4 12l5 5L20 6',play:'M6 3v18l14-9z',stop:'M5 5h14v14H5z',
+ trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ stack:'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5'
+}
+const icon=name=>name?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+glyphs[name]+'"/></svg>':''
+const btn=(action,label,style='',symbol='',extra='')=>`<button data-action="${action}" class="${style}" ${extra}>${icon(symbol)}${label}</button>`
+const state=(label,kind='')=>`<span class="pill push ${kind}">${label}</span>`
+const activeFile='chapters/book-2/07-the-tea-party.md'
+const room=(reply,card)=>`<div class="ribbon row">${icon('book')} <strong>Workshop</strong><span>／</span> The tea party</div>
+  <div class="thread stack">
+    <div><div class="row byline">Jill <small>Claude Sonnet 5</small></div><p>${reply}</p></div>
+    <section class="card stack" aria-labelledby="title">${card}</section>
+  </div>`
+function pop(title,body,buttons=btn('close','Close')){
+ const modal=$('dialog')
+ modal.innerHTML=`<div class="stack"><h2 id="dialog-title">${title}</h2>${body}<div class="row foot">${buttons}</div></div>`
+ modal.showModal()
+}
+function draw(html,hint,focus,announcement){
+ $('#preview').innerHTML=html
+ $('#hint').textContent=hint
+ if(focus) $(focus)?.focus({preventScroll:false})
+ $('#notice').textContent=announcement||''
+}
+function toggleTheme(light){
+ document.documentElement.classList.toggle('light',light)
+ $('#theme').textContent=light?'Dark theme':'Light theme'
+}
+const theme=new URLSearchParams(location.search).get('theme')
+toggleTheme(theme?theme==='light':matchMedia('(prefers-color-scheme: light)').matches)
+$('#theme').onclick=()=>toggleTheme(!document.documentElement.classList.contains('light'))
+let view,example,timer
+function setup(key){
+ view=key
+ $('#views').innerHTML=Object.entries(options).map(([id,item])=>btn('view-'+id,item.name,'','',`aria-pressed="${id===key}"`)).join('')
+ $('#example').innerHTML=Object.entries(options[key].cases).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')
+ restart()
+}
+function restart(){
+ clearTimeout(timer)
+ example=$('#example').value
+ start()
+}
+$('#example').onchange=restart
+$('#reset').onclick=()=>{ $('#example').selectedIndex=0; restart() }
+document.addEventListener('click',event=>{
+ const target=event.target.closest('[data-action]')
+ if(!target||target.disabled||target.getAttribute('aria-disabled')==='true')return
+ const action=target.dataset.action
+ if(action==='close')return $('dialog').close()
+ if(action.startsWith('view-')){
+   setup(action.slice(5))
+   $(`[data-action="${action}"]`).focus()
+ }else act(action)
+})
+/* Shared estimate and consent controls. A preview timer stands in for a host operation.
+   The representative costs, progress and outcomes are fixtures. */
+let phase,repriced
+const runCases={ready:'Ready',changed:'Change on Run',busy:'Room busy',running:'Running',done:'Complete',stopped:'Stopped'}
+function resetRun(){
+ repriced=false
+ phase=['running','done','stopped'].includes(example)?example:'ready'
+}
+function runAction(action){
+ if(action==='cancel')phase='cancelled'
+ if(action==='run'&&phase==='ready'){
+   if(example==='changed'&&!repriced){
+     repriced=true
+     return render('#title','Price changed. Nothing sent. Review the new estimate.')
+   }
+   phase='running'
+   timer=setTimeout(()=>{
+     const keepFocus=$('#preview').contains(document.activeElement)
+     phase='done'
+     render(keepFocus?'#title':null,'Run finished. Receipt available.')
+   },5000)
+ }
+ if(action==='stop'){
+   clearTimeout(timer)
+   phase='stopped'
+ }
+ render('#title',phase)
+}
+function paidCard({title,mark,scope,detail,requests,price,warning,progress,receipt}){
+ const busy=example==='busy', ready=phase==='ready'
+ const label={ready:warning?'Unavailable':busy?'Room busy':repriced?'Price changed':'Awaiting Run',running:'Running',done:example==='closed'?'Editor closed':example==='partial'?'Partial':'Complete',stopped:'Stopped',cancelled:'Cancelled'}
+ const kind=phase==='done'?(['closed','partial'].includes(example)?'warn':'ok'):warning||busy||repriced&&ready||phase==='stopped'?'warn':''
+ const head=`<h2 id="title" class="row" tabindex="-1">${icon(mark)} ${title} ${state(label[phase],kind)}</h2>${scope}`
+ if(phase==='cancelled')return head+'<p>Nothing sent.</p>'
+ if(phase==='done'||phase==='stopped')return head+receipt
+ if(phase==='running')return head+`<div class="stack foot"><p>${progress}</p><progress aria-label="Run in progress"></progress>
+  <div class="row">${btn('stop','Stop','stop','stop')}<span class="small">Requests already sent may incur charges.</span></div></div>`
+ if(warning)return head+`<p class="warn strip">${warning}</p><div>${btn('cancel','Cancel')}</div>`
+ return head+detail+`
+   ${repriced?'<p class="strip warn">The file changed. Nothing was sent. Check the new estimate before you press Run again.</p>':''}
+   <div class="row foot"><div class="grow"><p class="small">Claude Sonnet 5 · ${requests} request${requests===1?'':'s'}</p>
+    <strong class="price">≈ $${price}</strong> <span class="small">Estimated cost</span></div>
+    <div class="row">${btn('run','Run','primary','play',busy?'disabled':'')}${btn('cancel','Cancel')}</div>
+   </div>
+   <p class="small ${busy?'warn':''}">${busy?'Another run is using this room. Wait for it to finish.':'Only Run sends text to the model. Actual cost may vary.'}</p>`
+}
+const options={
+ proof:{name:'Proofread',cases:{...runCases,full:'No selection',closed:'Editor closed'}},
+ craft:{name:'Craft Flags',cases:{...runCases,full:'No selection',long:'Over word limit',off:'No categories',closed:'Editor closed'}}
+}
+let lines
+function start(){
+ lines=false
+ resetRun()
+ if(example==='closed')phase='done'
+ render()
+}
+document.addEventListener('change',event=>{
+ if(event.target.name!=='target')return
+ lines=event.target.value==='lines'
+ render('input:checked','Updated estimate for '+(lines?'lines 41 to 58':'the whole file'))
+})
+function act(action){runAction(action)}
+function render(focus,notice){
+ const craft=view==='craft', long=example==='long',off=example==='off'
+ const title=craft?'Craft Flags':'Proofread and Flag'
+ const reply=craft?'Alice checks the clock three times. I can look for repeated gestures and check whether the hands move between scenes.':'I can check the tea party for spelling, punctuation and agreement. You can review every flag in the editor.'
+ const verified=example!=='full'
+ const fileWords=long?'28,640':repriced?'3,612':'3,214'
+ const readSelection=lines&&(!craft||long)
+ const words=readSelection?(repriced?'341':'316'):fileWords
+ const requests=craft?2:lines?1:repriced?4:3
+ const price=craft?(long?'0.04':repriced?'0.15':'0.12'):(lines?(repriced?'0.04':'0.03'):repriced?'0.11':'0.09')
+ const choice=lines?'Lines 41–58':'Whole file'
+ const chooser=verified&&phase==='ready'&& !off?`<div class="row" role="radiogroup" aria-label="Flag scope">
+   <label class="inline"><input type="radio" name="target" value="whole" ${!lines?'checked':''}>Whole file</label>
+   <label class="inline"><input type="radio" name="target" value="lines" ${lines?'checked':''}>Excerpt · Lines 41–58</label>
+ </div>`:`<span class="small">${choice}</span>`
+ const scope=`<div class="stack sub"><code>${activeFile}</code>${chooser}</div>`
+ const warning=long&&!lines?'07-the-tea-party.md has 28,640 words, and Craft Flags reads up to 25,000 at once. Select a part of it to read that alone.':off?'All 3 requested categories are off in your settings. Nothing was sent.':''
+ const detail=`${craft?'<div><strong>Gesture · Continuity</strong><p class="small">1 category skipped. Register is off in your settings.</p></div>':''}
+   <p>Reads ${words} words${lines&&!readSelection?' for context and flags only lines 41–58':lines?' from the excerpt':''}. Flags appear in the editor and Problems. Your text stays unchanged.</p>`
+ const progress=`Reading ${words} words · ${requests} request${requests===1?'':'s'}. You can close Workshop while this runs.`
+ const counts=craft?(lines?'1 gesture · 1 continuity':'3 gesture · 1 continuity'):(lines?'1 punctuation':'2 spelling · 1 punctuation · 1 agreement')
+ const total=lines?(craft?2:1):4
+ const actual=readSelection?'0.02':craft?'0.10':'0.08'
+ const receipt=phase==='stopped'?'<p>Cancelled. No flags changed. Cost unavailable.</p>':example==='closed'?'<p class="strip warn">The editor closed before the run finished. No flags were shown. Cost unavailable.</p>':`
+  <div class="row"><h3 class="ok">${total} flag${total===1?'':'s'} in Problems</h3><span class="push">$${actual} spent</span></div>
+  <p>${counts}</p>
+  <p class="small">1 flag could not be placed.${lines?' Kept 2 earlier flags outside the selection.':''} Your text is unchanged.</p>
+  <p class="small foot">Your next message to Jill will include the file, pass and counts. Jill can read the flags with <code>problems.read</code>.</p>`
+ const card=paidCard({title,mark:'flag',scope,detail,requests,price,warning,progress,receipt})
+ draw(room(reply,card), 'Try the excerpt option, then Run or Cancel. Choose “Change on Run” to review a fresh price before approving. Reset restores the request.',focus,notice)
+}
+
+setup(Object.keys(options)[0])
+</script>
+</body>
+</html>
