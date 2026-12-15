@@ -39,6 +39,7 @@ Use `sprint/workshop-draft-edit-runs-03-consent` for the follow-up to slice 02. 
 - [#471](https://github.com/okeylanders/prose-minion-vscode/pull/471) · Slice 01 merged into `epic/workshop-draft-edit-runs` at [`972047bc0`](https://github.com/okeylanders/prose-minion-vscode/commit/972047bc0feb233479872d36a7c5129d79add655).
 - [#477](https://github.com/okeylanders/prose-minion-vscode/pull/477) · Slice 02 merged into `epic/workshop-draft-edit-runs` at [`503875554`](https://github.com/okeylanders/prose-minion-vscode/commit/503875554d9765ca74bad52cc05f324147a7773e).
 - [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481) · Held for a correction at [`253b22483`](https://github.com/okeylanders/prose-minion-vscode/commit/253b22483dafdca9fc978eabe65bd42b79cc4199).
+- [#485](https://github.com/okeylanders/prose-minion-vscode/pull/485) · Slice 03 is in review.
 
 ## Finish
 
