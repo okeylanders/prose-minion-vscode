@@ -1,4 +1,5 @@
 import type { ContextPathGroup } from '@shared/types/context';
+import type { TextEditOperation } from '@/utils/textEdits/textEditOperations';
 
 /** What a frame names (ADR 2026-11-05 D2): a configured resource by catalog key, or the room's excerpt. Never a path or URI to trust. */
 export type FileEditStagingTarget =
@@ -41,6 +42,8 @@ export type FileEditStagingResult =
       readonly target: FileEditIdentity;
       readonly class: FileEditClass;
       readonly baseline: FileEditBaseline;
+      /** The operations as anchored for review, when supplied by the caller. */
+      readonly operations?: readonly TextEditOperation[];
     }
   | { readonly kind: 'refused'; readonly reason: FileEditStagingRefusal };
 
@@ -50,6 +53,8 @@ export type FileEditResolutionResult =
   | { readonly kind: 'refused'; readonly reason: FileEditStagingRefusal };
 
 export interface FileEditStagingOptions {
+  /** Check for quotes copied from XML-escaped resource evidence while the live text is in hand. */
+  readonly operations?: readonly TextEditOperation[];
   /**
    * The document `<excerpt/>` names for this reply, when its run was bound
    * to one (the answer to a reply's excerpt offer, ADR 2026-11-10 D2; PR

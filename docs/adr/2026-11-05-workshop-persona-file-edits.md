@@ -97,18 +97,27 @@ memory's "Ask first", and in v1 it is the only approval (D12).
   | Bound | Value |
   |---|---|
   | `proposalsPerReply` | 5 |
-  | `frameCharacters` | 24,000 (a longer frame is dropped whole, unread past its bound) |
+  | `frameCharacters` | 24,000 for a frame of replacements, append or prepend |
+  | `rewriteFrameCharacters` | 34,000 for a standalone rewrite including its target, reason and markup |
   | `whyCharacters` | 200 |
   | `editReplaces` | 8 |
   | `findCharacters` | 2,000 |
   | `replaceWithCharacters` | 4,000 |
   | `insertWords` / `insertCharacters` | 400 / 4,000, for each append and prepend |
-  | `rewriteCharacters` | 16,000 |
+  | `rewritePromptCharacters` | 24,000 in the persona prompt and retry feedback |
+  | `rewriteCharacters` | 32,000 for the new text at decoding, in saved sessions and in the writer's warning |
   | `fileBytes` | 2 MiB (any target) |
   | `rewriteFileBytes` | 32 KiB (the content a rewrite replaces) |
 
   Frames past the cap, malformed frames and frames while the setting is off
   are dropped and counted, and never reach the reply's text.
+
+  **Whole-note headroom (2026-12-14).** Models estimate character counts
+  imprecisely. The host accepts up to 8,000 characters beyond the requested
+  length. A separate 2,000 characters allow for the envelope. The reader
+  checks the absolute frame bound before decoding, then applies the ordinary
+  frame bound to other operations. Earlier strict readers can reject saved
+  cards whose replacement text exceeds the former 16,000-character limit.
 
 ### D3. One pure edit planner, shared vocabulary
 
@@ -234,6 +243,17 @@ attempt:
 | `append` / `prepend` | Always: they overwrite nothing. D8's claim prevents a second landing. |
 
 A frame's operations must all be fresh.
+
+**Resource quotes (2026-12-14).** Staging prefers a literal match in the
+live text. If absent, it can undo one layer of the resource reader's
+`&amp;`, `&lt;` and `&gt;` escaping when the decoded quote occurs exactly
+once. In the replacement, each escape must match an occurrence in the
+quote by spelling and at least one adjacent word with its exact spacing.
+Two matching neighbors outrank one. Each occurrence must be the other's
+unique best match. The spelling already in the file competes with the
+escaped spelling. If it ties or wins, leave the escape literal. This also
+holds for nested escapes (`&amp;lt;` competes with `&lt;`). The card, saved
+session and Apply use this one pair. Apply always requires an exact match.
 
 **The card's before and after for a rewrite** come from the host on request
 (D9). The host returns them only while the baseline holds; otherwise the card
@@ -404,6 +424,12 @@ Each proposal is a card under its bubble:
   - **Apply** applies directly (`review: 'direct'`); the card was the review.
   - **Review in editor…** goes through Refactor Preview (`review: 'preview'`).
   - **Decline.**
+- **Copy replacement** is available for nonempty replacements on cards
+  blocked by protected Markdown or a missing quote. On a `partial` card,
+  only a nonempty replacement marked `not-applied` offers it. The saved
+  outcome covers both blocked and unticked changes. Copy uses the existing
+  clipboard route. Fenced examples retain the same protection as other
+  code blocks.
 - **Correlation.** Every route carries a webview-minted request id, and an
   answer to an earlier room is ignored (the #221 receipt pattern). This
   correlates answers only. D8's claim is what serializes writes.

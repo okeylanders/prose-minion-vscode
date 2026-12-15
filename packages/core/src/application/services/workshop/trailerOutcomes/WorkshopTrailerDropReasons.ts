@@ -177,7 +177,15 @@ export function workshopMemoryTrailerDropReason(drop: WorkshopMemoryProposalDrop
 
 /** The recorded reason for a file-edit frame's drop, whichever step dropped it. */
 export function workshopFileEditTrailerDropReason(drop: WorkshopFileEditProposalDrop): WorkshopFileEditTrailerDropReason {
-  return workshopTrailerDropReason(drop.reason);
+  // The decoder groups size faults with syntax errors. A retry needs to
+  // shorten the specific field, even when the rest of the frame was valid.
+  switch (drop.reason) {
+    case 'malformed:rewrite-too-long': return 'rewrite-too-long';
+    case 'malformed:find-too-long': return 'find-too-long';
+    case 'malformed:replace-with-too-long': return 'replace-with-too-long';
+    case 'malformed:insert-too-long': return 'insert-too-long';
+    default: return workshopTrailerDropReason(drop.reason);
+  }
 }
 
 /** The one recorded frame reason for each highlight parse or settlement verdict. */

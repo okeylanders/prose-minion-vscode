@@ -1,5 +1,7 @@
 # A persona's word search gives the stats, and chooses which sections come back (Category Search too)
 
+**2.20** · ADR landed in the epic. Implementation follows numbered reads. [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
+
 **Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). W1–W9 stand, and Q1–Q2 are settled as leaned:
 - **Q1:** `measure.search` defaults to `summary` and `files`, with `context` and `clusters` on request.
 - **Q2:** Category Search keeps today's default (`summary` and `context`), with `files` on request.
