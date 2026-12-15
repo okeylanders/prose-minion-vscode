@@ -301,6 +301,19 @@ describe('resource search continuations', () => {
       .toMatchObject({ kind: 'invalid', reason: 'duplicate-field', field: 'page' });
   });
 
+  it.each([10, 13])('keeps a query containing &#%i; intact on one hint line', async (code) => {
+    const original = codec.inspect(`<prose-minion-tool-call name="resource.search"><query>Alice&#${code};tea</query></prose-minion-tool-call>`);
+    if (original.kind !== 'request' || original.request.capability !== 'resource.search') {
+      throw new Error('Expected a search');
+    }
+    expect(original.request.query).toBe(`Alice${String.fromCharCode(code)}tea`);
+    const { capability } = aliceCapability(Array.from({ length: 21 }, (_, i) => manuscript(`Alice ${i}.md`, '')));
+    const hints = hintsIn(await capability.fulfill(original.request));
+    expect(hints).toHaveLength(1);
+    expect(hints[0]).not.toMatch(/[\r\n]/);
+    expect(codec.inspect(hints[0])).toEqual({ kind: 'request', request: { ...original.request, page: 2 } });
+  });
+
   it.each([undefined, 'manuscript'] as const)('decodes each emitted page for %s', async (group) => {
     const query = 'tea & <cake>';
     const { capability } = aliceCapability([manuscript('party.md', (query + '\n').repeat(41))]);
