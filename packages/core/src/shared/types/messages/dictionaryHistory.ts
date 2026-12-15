@@ -88,6 +88,7 @@ export interface RequestDictionaryHistoryEntryMessage
 
 export interface DeleteDictionaryHistoryEntryPayload {
   id: string;
+  workspaceVersion: number;
 }
 
 export interface DeleteDictionaryHistoryEntryMessage
@@ -95,7 +96,9 @@ export interface DeleteDictionaryHistoryEntryMessage
   type: MessageType.DELETE_DICTIONARY_HISTORY_ENTRY;
 }
 
-export type ClearDictionaryHistoryPayload = Record<string, never>;
+export interface ClearDictionaryHistoryPayload {
+  workspaceVersion: number;
+}
 
 export interface ClearDictionaryHistoryMessage
   extends MessageEnvelope<ClearDictionaryHistoryPayload> {
@@ -105,6 +108,8 @@ export interface ClearDictionaryHistoryMessage
 // Host → webview
 
 export interface DictionaryHistoryPayload {
+  /** Clear and Delete apply only to the workspace that supplied this list. */
+  workspaceVersion: number;
   /** Newest first. */
   entries: DictionaryHistorySummary[];
   durability: DictionaryHistoryDurability;

@@ -56,3 +56,43 @@ it.each(['standard', 'fast'])('refreshes the popup and leaves a late %s answer o
   expect((await history.searchDefinitions('drink')).matches.map(hit => hit.id)).toEqual([fresh]);
   handler.dispose();
 });
+
+it.each(['clear', 'delete'])('refuses a previous popup’s %s even before the new project list arrives', async action => {
+  const folders = [{ name: 'novel', path: '/novel' }];
+  const workspace = createFakeWorkspace({ workspaceFolders: () => folders });
+  const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
+  const fs = new MemoryFileSystem();
+  const open = () => new DictionaryHistoryStore(fs, workspace, log, { createId: () => 'same-id' });
+  const record = (ledger: DictionaryHistoryStore, word: string) => ledger.record({
+    request: { word, mode: 'standard', context: '', includeEncyclopedia: false, includePalettes: false },
+    result: 'definition', modelIds: [], toolName: 'dictionary_lookup'
+  });
+  const original = await record(open(), 'project');
+  const before = new Map(fs.files);
+  folders.push({ name: 'notes', path: '/notes' });
+  const ledger = open();
+  const post = jest.fn().mockResolvedValue(undefined);
+  const handler = new DictionaryHandler({} as never, ledger, post, log);
+  const previous = await record(ledger, 'session');
+  await flush();
+  const displayed = ledger.workspaceVersion;
+  const change = (workspaceVersion?: number) => {
+    const payload = workspaceVersion === undefined ? {} : { workspaceVersion };
+    return action === 'clear'
+      ? handler.handleClearHistory({ payload } as never)
+      : handler.handleDeleteHistoryEntry({ payload: { ...payload, id: previous.id } } as never);
+  };
+
+  folders.pop();
+  ledger.workspaceChanged();
+  await change(displayed);
+  await change();
+  await flush();
+  expect(await ledger.get(original.id)).toEqual(original);
+  expect(fs.files).toEqual(before);
+  const current = post.mock.calls.at(-1)![0].payload.workspaceVersion;
+  expect(current).toBe(ledger.workspaceVersion);
+  await change(current);
+  expect(await open().get(original.id)).toBeUndefined();
+  handler.dispose();
+});

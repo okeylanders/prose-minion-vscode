@@ -65,13 +65,13 @@ describe('UtilitiesTab prior-lookup check', () => {
       <button onClick={() => dictionaryHistory.handleHistory({
         type: MessageType.DICTIONARY_HISTORY,
         source: 'extension.dictionary',
-        payload: { entries: SUMMARIES, durability: { kind: 'session', reason: 'no-workspace' }, limit: 500 },
+        payload: { workspaceVersion: 0, entries: SUMMARIES, durability: { kind: 'session', reason: 'no-workspace' }, limit: 500 },
         timestamp: 1
       })}>Host sends list</button>
       <button onClick={() => dictionaryHistory.handleHistory({
         type: MessageType.DICTIONARY_HISTORY,
         source: 'extension.dictionary',
-        payload: { entries: [UMBRA], durability: { kind: 'session', reason: 'no-workspace' }, limit: 500 },
+        payload: { workspaceVersion: 0, entries: [UMBRA], durability: { kind: 'session', reason: 'no-workspace' }, limit: 500 },
         timestamp: 1
       })}>Host deletes luminous</button>
       <button onClick={() => dictionaryHistory.handleHistoryEntry({

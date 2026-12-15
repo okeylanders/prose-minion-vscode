@@ -416,21 +416,25 @@ export class DictionaryHandler {
 
   /** The store's change event broadcasts the new list. */
   async handleDeleteHistoryEntry(message: DeleteDictionaryHistoryEntryMessage): Promise<void> {
+    if (message.payload?.workspaceVersion !== this.history.workspaceVersion) { return; }
     await this.history.delete(message.payload.id);
   }
 
   /** The store's change event broadcasts the new list. */
-  async handleClearHistory(_message: ClearDictionaryHistoryMessage): Promise<void> {
+  async handleClearHistory(message: ClearDictionaryHistoryMessage): Promise<void> {
+    if (message.payload?.workspaceVersion !== this.history.workspaceVersion) { return; }
     await this.history.clear();
   }
 
   private async sendHistory(): Promise<void> {
     try {
+      const workspaceVersion = this.history.workspaceVersion;
       const snapshot = await this.history.snapshot();
+      if (workspaceVersion !== this.history.workspaceVersion) { return; }
       const message: DictionaryHistoryMessage = {
         type: MessageType.DICTIONARY_HISTORY,
         source: 'extension.dictionary',
-        payload: snapshot,
+        payload: { ...snapshot, workspaceVersion },
         timestamp: Date.now()
       };
       void this.postMessage(message);
