@@ -1,6 +1,6 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Starter in progress** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Run request next** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 
@@ -29,6 +29,8 @@ Let a persona suggest a priced Proofread or Craft Flags run on one file. The wri
 ## Progress
 
 - [#466](https://github.com/okeylanders/prose-minion-vscode/pull/466) · Slice 00 merged into `epic/workshop-draft-edit-runs` at [`9373e77d7`](https://github.com/okeylanders/prose-minion-vscode/commit/9373e77d7721991e18d55101add072c273b53dff).
+| Bind every priced Workshop attempt to the approved tier. | A model provider can decline Economy. A silent Standard retry would bypass the approved price. The editor commands retain their current fallback. |
+- [#471](https://github.com/okeylanders/prose-minion-vscode/pull/471) · Slice 01 merged into `epic/workshop-draft-edit-runs` at [`972047bc0`](https://github.com/okeylanders/prose-minion-vscode/commit/972047bc0feb233479872d36a7c5129d79add655).
 
 ## Finish
 
