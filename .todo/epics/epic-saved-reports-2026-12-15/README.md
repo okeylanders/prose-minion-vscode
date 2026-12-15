@@ -36,6 +36,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | Keep the session available when persistent report storage cannot safely publish. | Remote, WSL and unsupported volumes must retain results without a failure after every analysis. |
 | Keep the analysed editor span and mark it as unsaved only when the saved bytes differ. | A report on a dirty selection should explain what it describes. When the file later matches, it becomes current. |
 | Select session-only storage for linked roots and unverified providers or volumes. Keep passive checks out of the project and avoid probes after opt-out. | Unsupported storage must keep working in memory without making the writer dismiss repeated warnings. |
+| Preserve the provider address for Assistant. Require verified file authority for a configured persona read. | A path without the provider and workspace identity can point to unrelated content. |
 
 ## Progress
 
