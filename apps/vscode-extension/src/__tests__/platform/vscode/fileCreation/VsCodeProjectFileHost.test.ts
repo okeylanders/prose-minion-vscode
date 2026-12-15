@@ -214,6 +214,19 @@ describe('VS Code host on the local filesystem', () => {
     expect(trash).toHaveBeenCalledTimes(1);
   });
 
+  it('reports a leftover private area when Trash refuses and the original has been restored', async () => {
+    const receipt = create();
+    const attempt = randomUUID();
+    const hidden = path.join(root, '.pm-remove-' + attempt, 'out', 'late.txt');
+    trash.mockImplementationOnce(async () => {
+      fs.writeFileSync(hidden, 'Another writer.', { flag: 'wx' });
+      throw Error('No trash');
+    });
+    expect(await host.trash(file, receipt, attempt, current)).toEqual({ kind: 'refused', reason: 'no-trash', privateCleanupFailed: true });
+    expect(fs.readFileSync(target, 'utf8')).toBe(content);
+    expect(fs.readFileSync(hidden, 'utf8')).toBe('Another writer.');
+  });
+
   it('leaves an arrival during trash untouched and reveals the held original if rollback is blocked', async () => {
     const receipt = create();
     const attempt = randomUUID();

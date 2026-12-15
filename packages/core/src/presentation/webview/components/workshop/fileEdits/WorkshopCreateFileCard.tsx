@@ -108,7 +108,7 @@ export const WorkshopCreateFileCard: React.FC<Props> = ({ turnId, index, proposa
         <pre>{operations[0].text}</pre>
       </details>
       <div ref={status} className="pm-ws-file-edit-status" role="status" tabIndex={-1} aria-describedby={created ? hint : undefined}>
-        {result} {retained && (state !== 'created' || recovering) && words.retained} {privateCleanupFailed && words.cleanup}
+        {result} {retained && (state !== 'created' || recovering) && words.retained} {(privateCleanupFailed || state === 'unknown' || removal === 'unknown') && words.cleanup}
         {feedback && <div>{feedback.message}</div>}
       </div>
       {created && <div id={hint}><Recovery path={path} recovered={recovered} /></div>}

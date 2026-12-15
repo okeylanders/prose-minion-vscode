@@ -97,6 +97,7 @@ const MEMORY_EDIT: Record<WorkshopMemoryEditDropReason, WorkshopMemoryTrailerDro
 
 /** The file-edit drops staging and completion make. */
 const FILE_EDIT_SETTLEMENT: Record<Exclude<WorkshopFileEditProposalDrop, { at: 'read' }>['reason'], WorkshopFileEditTrailerDropReason> = {
+  'one-folder': 'one-folder',
   exists: 'exists',
   'not-in-group': 'not-in-group',
   'unsafe-path': 'unsafe-path',

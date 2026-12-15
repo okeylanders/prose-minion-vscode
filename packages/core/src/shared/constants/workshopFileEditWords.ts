@@ -164,7 +164,7 @@ export const WORKSHOP_CREATION_LABELS = Object.freeze({
 });
 export const WORKSHOP_CREATION_WORDS = Object.freeze({
   pending: 'Create saves a new file to disk and opens it beside Workshop. Existing files stay untouched.',
-  pendingFolders: 'Create makes the missing folders, saves the file and opens it beside Workshop. If the file cannot be saved, the folders may remain.',
+  pendingFolders: 'Create makes the missing folders, saves the file and opens it beside Workshop. Folders stay in place even if Create stops partway through.',
   declined: 'Nothing was created.',
   creating: 'Checking the path and creating the file…',
   created: 'Saved to disk. Remove moves the unchanged file to Trash and keeps the folders in place.',
@@ -176,7 +176,7 @@ export const WORKSHOP_CREATION_WORDS = Object.freeze({
   interrupted: 'Workshop could not confirm removal. Check the project folder and Trash. Workshop will not try again.',
   recovered: 'Inspect the held item before moving anything. It may belong to another writer.',
   retained: 'We couldn’t verify which folders Workshop made, so we left them in the project.',
-  cleanup: 'Workshop could not finish cleaning up its private folder.',
+  cleanup: 'Check hidden folders before committing or sharing this project. Draft text or other work may remain. See Suggested file edits in Help.',
   proof: 'Workshop could not verify ownership. Use Explorer to inspect the file.',
   confirm: 'Workshop checks the file again and moves it to Trash only if it’s unchanged.',
   existing: 'Existing folders stay in place.',
@@ -195,8 +195,9 @@ export const WORKSHOP_CREATION_FAULT_WORDS: Readonly<Record<import('@messages').
   'folder-is-file': 'A file occupies a folder name. Choose another folder.',
   link: 'The path contains a link. Choose a folder inside the project.',
   empty: 'The file has no contents.',
+  'one-folder': 'Open one trusted local folder by itself in VS Code desktop to work with new files.',
   ambiguous: 'This path matches more than one project location.',
-  unavailable: 'Workshop could not check the file. Use a trusted local project on desktop.',
+  unavailable: 'Workshop could not check the file. Open one trusted local folder in VS Code desktop.',
   changed: 'The file or its location changed. Check it in Explorer.',
   dirty: 'There are unsaved edits. Remove is unavailable to protect your work.',
   busy: 'Another file action is in progress.',

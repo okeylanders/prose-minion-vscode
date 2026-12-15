@@ -37,7 +37,7 @@ const expectNoText = (logs: readonly string[]) => {
 describe('new files at reply settlement', () => {
   const reply = '<prose-minion-file-edit><group>characters</group><path>' + SECRET_PATH + '</path><why>' + WHY_SENTINEL +
     '</why><create>' + PASSAGE_SENTINEL + '</create></prose-minion-file-edit>';
-  it.each(['exists', 'not-in-group', 'unsafe-path', 'wrong-type', 'too-long', 'folder-is-file', 'link'] as const)(
+  it.each(['one-folder', 'exists', 'not-in-group', 'unsafe-path', 'wrong-type', 'too-long', 'folder-is-file', 'link'] as const)(
     'counts a declined creation once as %s with no card or text in logs', async reason => {
       const resolved = await resolveWorkshopReplyFileEdits({
         reply, open: true, staging: fakeFileEditStaging(),

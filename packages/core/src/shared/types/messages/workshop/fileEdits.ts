@@ -150,7 +150,7 @@ export type WorkshopCreationState = typeof WORKSHOP_CREATION_STATES[number];
 
 export const WORKSHOP_CREATION_FAULTS = [
   'exists', 'not-in-group', 'unsafe-path', 'wrong-type', 'too-long', 'folder-is-file', 'link',
-  'empty', 'ambiguous', 'unavailable', 'changed', 'dirty', 'busy', 'off', 'checkpoint', 'no-trash', 'ownership'
+  'empty', 'one-folder', 'ambiguous', 'unavailable', 'changed', 'dirty', 'busy', 'off', 'checkpoint', 'no-trash', 'ownership'
 ] as const;
 export type WorkshopCreationFault = typeof WORKSHOP_CREATION_FAULTS[number];
 

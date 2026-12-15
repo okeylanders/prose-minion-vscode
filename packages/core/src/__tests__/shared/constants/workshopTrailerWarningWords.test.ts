@@ -55,6 +55,11 @@ describe('the warning\'s sentences', () => {
     expect(text.why).toBe('the whole-note rewrite exceeded the 32,000-character limit.');
   });
 
+  it('explains why no creation was staged across multiple roots', () => {
+    const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 0, reasons: [{ reason: 'one-folder', count: 1 }] }]), 'Jill');
+    expect(text.why).toContain('exactly one trusted local folder');
+  });
+
   it('names both fixed limits for an oversized new file request', () => {
     const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 0, reasons: [{ reason: 'too-long', count: 1 }] }]), 'Jill');
     expect(text.why).toBe('the new file exceeded the 16,000-character limit or its path exceeded the 500-character limit.');

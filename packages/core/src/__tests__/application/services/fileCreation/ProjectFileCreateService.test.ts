@@ -16,7 +16,7 @@ function setup() {
     })
   };
   const epoch = { current: jest.fn(() => 1) };
-  const resolver = { prospective: jest.fn(() => ({ kind: 'matched' as const, root: '/alice' })) };
+  const resolver = { prospective: jest.fn((): { kind: 'matched'; root: string } | { kind: 'ambiguous' } => ({ kind: 'matched', root: '/alice' })) };
   const host: ProjectFileHost = {
     available: jest.fn(() => true),
     inspect: jest.fn(() => ({ kind: 'ready' as const, ...folders })),
@@ -32,6 +32,16 @@ function setup() {
 }
 
 describe('Project file creation authority', () => {
+  it('requires one root for staging and an existing card, before any write or checkpoint', async () => {
+    const { service, press, host, resolver } = setup();
+    resolver.prospective.mockReturnValue({ kind: 'ambiguous' });
+    expect(service.stage(proposal)).toEqual({ kind: 'refused', reason: 'one-folder' });
+    expect(await service.create(stage, press)).toEqual({ kind: 'refused', reason: 'one-folder' });
+    expect(host.inspect).not.toHaveBeenCalled();
+    expect(press.checkpoint).not.toHaveBeenCalled();
+    expect(host.publish).not.toHaveBeenCalled();
+  });
+
   it('stages a complete inert proposal without disk mutation or persistent state', () => {
     const { service, host, memory } = setup();
     expect(service.stage(proposal)).toEqual({ kind: 'staged', file: stage });

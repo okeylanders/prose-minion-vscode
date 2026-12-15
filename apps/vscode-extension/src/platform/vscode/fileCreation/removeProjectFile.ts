@@ -126,7 +126,7 @@ export async function removeProjectFile(
       if (out) { chain.releasePrivate(out, current); }
       if (privateDir) { chain.releasePrivate(privateDir, current); }
     } catch {
-      if (result!.kind === 'removed') { result!.privateCleanupFailed = true; }
+      if (result!.kind !== 'unknown') { result!.privateCleanupFailed = true; }
     }
     if (placeholder) { close(placeholder.fd); }
     chain.close();

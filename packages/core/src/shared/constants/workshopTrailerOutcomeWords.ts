@@ -38,6 +38,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'over-cap': 'past the number one reply may carry',
   off: 'not open in this conversation just then',
   oversized: 'too long',
+  'one-folder': 'creating a file requires one trusted local folder. Ask the writer to open that project folder by itself',
   exists: 'the file already exists. Suggest an edit instead',
   'not-in-group': 'the path is outside the configured group. Suggest a project location first',
   'unsafe-path': 'a new file needs a safe path relative to one project folder',

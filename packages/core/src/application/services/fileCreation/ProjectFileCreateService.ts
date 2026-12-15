@@ -101,7 +101,7 @@ export class ProjectFileCreateService {
   /** The room persists the created result before asking for the first Open. */
   async open(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): Promise<boolean> {
     try {
-      const allowed = this.authority(file, current);
+      const { allowed } = this.authority(file, current);
       return validId(receipt.id) && allowed() && this.deps.memory.get(proof(receipt.id)) === evidence(file, receipt) &&
         await this.deps.host.open(file, receipt, allowed);
     } catch { return false; }
@@ -110,8 +110,10 @@ export class ProjectFileCreateService {
   /** Read-only advice for the card. Removal repeats every check at dispatch. */
   checkRemoval(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): ProjectFileFault | undefined {
     try {
-      const allowed = this.authority(file, current);
-      if (!allowed() || !this.deps.host.checkRemoval) { return 'unavailable'; }
+      const { allowed, fault } = this.authority(file, current);
+      const blocked = fault();
+      if (blocked) { return blocked; }
+      if (!this.deps.host.checkRemoval) { return 'unavailable'; }
       if (!validId(receipt.id) || this.deps.memory.get(proof(receipt.id)) !== evidence(file, receipt)) { return 'ownership'; }
       return this.deps.host.checkRemoval(file, receipt, allowed);
     } catch { return 'unavailable'; }
@@ -119,7 +121,7 @@ export class ProjectFileCreateService {
 
   async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, checkOnly = false): Promise<boolean> {
     try {
-      const allowed = this.authority(file, current);
+      const { allowed } = this.authority(file, current);
       if (!validId(attempt) || !validId(receipt.id) || !allowed() || this.busy) { return false; }
       const expected = evidence(file, receipt, attempt);
       if (this.deps.memory.get(recovery(attempt)) !== expected) { return false; }
@@ -136,19 +138,21 @@ export class ProjectFileCreateService {
     if (!this.deps.host.available()) { return refuse('unavailable'); }
     const membership = this.deps.resolver.prospective(file.group, file.path);
     if (membership.kind === 'matched') { return membership; }
-    return refuse(membership.kind === 'unmatched' ? 'not-in-group' : membership.kind === 'ambiguous' ? 'ambiguous' : 'unavailable');
+    return refuse(membership.kind === 'unmatched' ? 'not-in-group' : membership.kind === 'ambiguous' ? 'one-folder' : 'unavailable');
   }
 
-  private authority(file: StagedProjectFile, current: ProjectFileAuthority): ProjectFileAuthority {
+  private authority(file: StagedProjectFile, current: ProjectFileAuthority) {
     const epoch = this.deps.epoch.current();
     const original = JSON.stringify(file);
-    return () => {
+    const fault = (): ProjectFileFault | undefined => {
       try {
-        if (!current() || this.deps.epoch.current() !== epoch || JSON.stringify(file) !== original) { return false; }
+        if (!current() || this.deps.epoch.current() !== epoch || JSON.stringify(file) !== original) { return 'changed'; }
         const result = this.resolve(file);
-        return result.kind === 'matched' && result.root === file.root;
-      } catch { return false; }
+        if (result.kind === 'refused') { return result.reason; }
+        return result.root === file.root ? undefined : 'changed';
+      } catch { return 'unavailable'; }
     };
+    return { fault, allowed: () => !fault() };
   }
 
   /** The claim owner joins duplicates. Across rooms a second press never queues behind a disk effect. */
@@ -162,12 +166,14 @@ export class ProjectFileCreateService {
     const attempt = randomUUID();
     let dispatched = false;
     try {
-      const current = this.authority(file, () => press.current());
-      if (!current()) { return refuse('changed'); }
+      const { allowed: current, fault } = this.authority(file, () => press.current());
+      const before = fault();
+      if (before) { return refuse(before); }
       if (owns && !owns()) { return refuse('ownership'); }
       const durable = await press.checkpoint({ action, attempt });
       if (durable?.attempt !== attempt || durable.action !== action) { return refuse('checkpoint'); }
-      if (!current()) { return refuse('changed'); }
+      const after = fault();
+      if (after) { return refuse(after); }
       dispatched = true;
       return await dispatch(attempt, current);
     } catch {

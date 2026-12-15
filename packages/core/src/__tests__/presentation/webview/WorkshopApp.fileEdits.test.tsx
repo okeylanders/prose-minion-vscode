@@ -159,6 +159,7 @@ describe('WorkshopApp file-edit cards', () => {
     deliver(session([reply(newFile)]));
     const card = screen.getByRole('group', { name: 'New file ' + PATH });
     expect(card.textContent).toContain('New folders · chapters/');
+    expect(card.textContent).toContain('Folders stay in place');
     expect(card.querySelector('details')?.open).toBe(false);
     expect(card.querySelector('pre')?.textContent).toBe(newFile.operations[0].text);
     expect(container.querySelector('.pm-ws-file-edit-ops')).toBeNull();
@@ -196,6 +197,18 @@ describe('WorkshopApp file-edit cards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove, ' + PATH }));
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
     expect(actions()[0].payload).toMatchObject({ action: 'remove', turnId: 'turn-2', index: 0 });
+  });
+
+  it('explains a one-folder refusal and how to inspect a leftover private area', () => {
+    render(<WorkshopApp />);
+    deliver(session([reply({ ...newFile, state: 'refused', reason: 'one-folder',
+      creation: { ...newFile.creation, retained: 'unproved', privateCleanupFailed: true } })]));
+    const card = screen.getByRole('group', { name: 'New file ' + PATH });
+    expect(card.textContent).toContain('one trusted local folder');
+    expect(card.textContent).toContain('left them in the project');
+    expect(card.textContent).toContain('hidden folders');
+    expect(card.textContent).toContain('before committing');
+    expect(actions()).toHaveLength(0);
   });
 
   it('closes confirmation on a room replacement that reuses the same turn and card', () => {

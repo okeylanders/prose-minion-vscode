@@ -57,7 +57,7 @@ export const WORKSHOP_FILE_EDIT_NOT_STAGED = 'not-staged';
  * dropped it (ADR 2026-11-17 D13): the extractor as the reply was read,
  * staging, or completion. Existing edits refused at staging are cards. Invalid requests for a new file are drops.
  */
-type CreateDrop = 'exists' | 'not-in-group' | 'unsafe-path' | 'wrong-type' | 'too-long' | 'folder-is-file' | 'link' | 'not-staged';
+type CreateDrop = 'one-folder' | 'exists' | 'not-in-group' | 'unsafe-path' | 'wrong-type' | 'too-long' | 'folder-is-file' | 'link' | 'not-staged';
 export type WorkshopFileEditProposalDrop =
   | { readonly at: 'read'; readonly reason: WorkshopReplyFileEditRejection }
   | { readonly at: 'staging'; readonly reason: typeof WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY | CreateDrop }
@@ -139,7 +139,7 @@ export async function resolveWorkshopReplyFileEdits(
         const result = input.creation?.stage({ group: target.group, path: target.path, text: operations[0].text });
         if (result?.kind !== 'staged') {
           switch (result?.reason) {
-            case 'exists': case 'not-in-group': case 'unsafe-path': case 'wrong-type':
+            case 'one-folder': case 'exists': case 'not-in-group': case 'unsafe-path': case 'wrong-type':
             case 'too-long': case 'folder-is-file': case 'link': return drop(result.reason);
             default: return drop('not-staged');
           }

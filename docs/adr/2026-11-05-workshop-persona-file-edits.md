@@ -698,8 +698,11 @@ remote and unsupported filesystems.
    Test against `listGroupFiles` on real files. If no supported pattern
    proves membership, distinguish an incomplete check from a known miss.
    Never create a probe in the project.
-4. Require exactly one matching root. A missing folder in a second root
-   leaves that root eligible too. Reject ambiguity and case collisions.
+4. Require exactly one open project folder. The same configuration
+   applies to every root. A missing folder in a second root still
+   leaves that root eligible, so a matching relative name cannot identify
+   a unique root. Return `one-folder` on that refusal and explain the
+   requirement on the card and in help. Reject case collisions separately.
    The browse catalog keeps the first hit and cannot prove uniqueness.
    If no pattern matches, tell the persona to propose a location first.
    `WorkshopSessionStore.availability` also requires one open root for
@@ -926,6 +929,8 @@ private item.
    could take the name. Explain a changed or populated folder separately.
    Give the reason on the affected card and describe each case in help.
    No folder move or trash request is authorized in these cases.
+   The bundled adapter always keeps public folders. Explain before
+   Create that even a partial attempt leaves its folders in place.
 
    On a capable provider, verify the private child is still empty and
    the same directory before reuse. Recheck the isolated folder's
@@ -963,6 +968,14 @@ Never open or follow a substituted entry. Reveal is read-only.
 It never moves, overwrites or automatically trashes anything.
 Never put a private path or token in the webview, notification or log.
 Use the approved guidance and recovery case in the card.
+
+An interrupted action or a failed private cleanup can leave draft text
+or other work in a hidden folder. The card asks the writer to check
+before committing or sharing the project. Help names the generic
+`.pm-create-` and `.pm-remove-` prefixes and explains where to look.
+Never sweep these folders on open or edit a project’s ignore rules.
+Even a failed Remove that restores the original must report a leftover
+private area if its cleanup also failed.
 
 | What the host knows | Card and recovery |
 |---|---|
@@ -1015,7 +1028,7 @@ shutdown never publish, retry, clean up or trash anything.
 - At reply commit, send invalid create requests through the existing
   file-edit drops so the persona hears the reason. Map `exists`,
   `not-in-group`, `unsafe-path`, `wrong-type`, `too-long`,
-  `folder-is-file` and `link` in `WorkshopTrailerDropReasons`. An existing
+  `folder-is-file`, `one-folder` and `link` in `WorkshopTrailerDropReasons`. An existing
   file calls for an edit. A path outside the group calls for a location
   proposal. A conflict discovered **after** the card was shown settles
   that card. Never amend earlier trailer outcomes with a writer's action.
@@ -1083,6 +1096,16 @@ under its original basename. Parent directories remained in place.
 A hidden dirty editor blocked a second removal. The fixture supplied
 the room checkpoint and settings. The actual room, card, recovery flow,
 and native APFS and NTFS checks remain part of the live pass.
+
+**C02 host check on Linux.** In a fresh VS Code 1.148.0 profile
+with workspace trust disabled, the production file handler, coordinator,
+store, resolver and adapter used an offline fixture. The new file joined
+the catalog and opened beside the room. Changing just CRLF to LF after
+preview blocked removal and saved the refusal in the named and rolling
+copies. After reopening the room and restoring the original bytes on
+the same inode, a fresh preview succeeded. One confirmed Remove sent
+those bytes to the isolated XDG Trash. Replay caused no second write.
+The integrated live pass and native platform checks remain separate.
 
 Use invented Alice projects and regressions that fail before the fix.
 
