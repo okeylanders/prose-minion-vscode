@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · List in review** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Storage fallback and private reads in review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -33,12 +33,21 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | Show Saved reports and a count beside the file name in Assistant. Open the existing modal for that source. | Keep reports from all three producers together and make the active file explicit. |
 | Read only the editor identity when checking a file address. Give an explicit user opt-out priority over a workspace opt-in. | A short selection should never cause an unbounded copy of a dirty document. A project cannot reverse the writer’s choice. |
 | Give the sidebar an opaque file reference. After clearing the excerpt, show the active file when available. | The list needs a verified source for Open and Delete without sending a local path in a request. |
+| Keep the session available when persistent report storage cannot safely publish. | Remote, WSL and unsupported volumes must retain results without a failure after every analysis. |
+| Keep the analysed editor span and mark it as unsaved only when the saved bytes differ. | A report on a dirty selection should explain what it describes. When the file later matches, it becomes current. |
+| Select session-only storage for linked roots and unverified providers or volumes. Keep passive checks out of the project and avoid probes after opt-out. | Unsupported storage must keep working in memory without making the writer dismiss repeated warnings. |
 
 ## Progress
 
 - [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 merged into `epic/saved-reports` at [`a9c898ba3`](https://github.com/okeylanders/prose-minion-vscode/commit/a9c898ba3d65270702c400079cca574fc4eaa3fc).
 - [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475) · Slice 01a merged into `epic/saved-reports` at [`44aa3572a`](https://github.com/okeylanders/prose-minion-vscode/commit/44aa3572a27ff19cff67c902bc4e4e02d048edc2).
-- [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b is in review.
+- [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b merged into `epic/saved-reports` at [`fec4172df`](https://github.com/okeylanders/prose-minion-vscode/commit/fec4172dfc62d045c6a172aac729425fefef9192).
+
+## Integration checks
+
+The combined rehearsal with the other four lanes passed all three type checks. Keep both `openPrimaryRollingGuard` and `prepareLocalFile` in the VS Code adapter and both complete interfaces in `FileSystem`. Keep the report source notifications and workspace version together. The composition checks must pin the reports and dictionary dependencies in order. Recheck the native fields for saved reads alongside paging, numbered reads and result sections. Repeat these checks against the latest release before review.
+- [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c is in review.
+- [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 is in review.
 
 ## Finish
 
