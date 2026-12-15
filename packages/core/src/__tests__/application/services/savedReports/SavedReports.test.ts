@@ -8,7 +8,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
 import { AnalysisHandler } from '@/application/handlers/domain/AnalysisHandler';
-import { SavedReports } from '@/application/services/savedReports/SavedReports';
+import { SavedReports, type ReportStandings } from '@/application/services/savedReports/SavedReports';
 import { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
 import { reportDigest } from '@/infrastructure/storage/SavedReportCodec';
 import { SavedReportFileSystem } from '@/__tests__/mocks/SavedReportFileSystem';
@@ -56,6 +56,27 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
 }
 
 describe('file report provenance and adoption', () => {
+  it('counts without opening a manuscript and checks all versions against one saved snapshot per read', async () => {
+    const { analyze, reports, fileSystem, write } = setup();
+    await analyze('fresh');
+    await analyze('fresh');
+    const rows = (await reports.list(path, true))!.entries;
+    const read = jest.spyOn(fileSystem, 'readFile');
+    expect(await reports.count(path)).toBe(2);
+    const manuscriptReads = () => read.mock.calls.filter(([file]) => file === path).length;
+    expect(manuscriptReads()).toBe(0);
+    const standings: ReportStandings = new Map();
+    expect((await reports.open(path, rows[0].id, standings))?.standing).toBe('current');
+    write('The text changed.');
+    expect((await reports.open(path, rows[1].id, standings))?.standing).toBe('current');
+    expect(manuscriptReads()).toBe(1);
+    expect((await reports.open(path, rows[1].id))?.standing).toBe('earlier');
+    expect(manuscriptReads()).toBe(2);
+    const version = reports.workspaceVersion;
+    reports.workspaceChanged();
+    expect(reports.workspaceVersion).toBeGreaterThan(version);
+  });
+
   it('saves each catalog id once across all three Assistant paths and retains both UI messages', async () => {
     const { analyze, reports, send } = setup();
     await Promise.all(WORKSHOP_TOOL_CATALOG.map(tool => analyze(tool.id)));

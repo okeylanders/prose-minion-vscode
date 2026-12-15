@@ -15,6 +15,9 @@ import { type SavedReportStore, type SavedReportAddress, type ReportSave } from 
 import type { SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
 import { reportStanding, verifyReportText, type ReportProvenance } from './SavedReportProvenance';
 
+// The reader owns a fresh cache per operation, shared only across versions of each file.
+export type ReportStandings = Map<string, ReturnType<typeof reportStanding>>;
+
 type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell'>;
 type Origin = SavedReportDraft['origin'];
 export interface ReportCapture {
@@ -46,6 +49,8 @@ export class SavedReports {
     private readonly ports: ReportPorts,
     private readonly peekBounded: (uri: string, maximumBytes: number) => { text: string } | 'too-large' | undefined
   ) {}
+
+  get workspaceVersion(): number { return this.store.workspaceVersion; }
 
   private enabled(): boolean {
     const { settings } = this.ports;
@@ -177,12 +182,22 @@ export class SavedReports {
       recoveryNeeded: listing.recoveryNeeded, durability: address.kind };
   }
 
-  async open(file: string, id: string) {
+  /** A group inventory needs counts only. Skip the manuscript read and standing calculation. */
+  async count(file: string): Promise<number | undefined> {
+    const address = this.store.address(file);
+    return address ? (await this.store.list(address))?.entries.length : undefined;
+  }
+
+  async open(file: string, id: string, standings?: ReportStandings) {
     const address = this.store.address(file);
     if (!address) { return undefined; }
     const read = await this.store.get(address, id);
     if (!read) { return undefined; }
-    const standing = reportStanding(await this.savedText(file).catch(() => undefined));
+    let standing = standings?.get(file);
+    if (!standing) {
+      standing = reportStanding(await this.savedText(file).catch(() => undefined));
+      standings?.set(file, standing);
+    }
     return this.store.current(address) ? { ...read, standing: standing(read.report) } : undefined;
   }
 
