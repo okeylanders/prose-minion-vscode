@@ -69,21 +69,29 @@ workspace retains its reports. Renaming a file leaves its reports under its
 old path. Never search by digest to follow a rename.
 
 With zero or several roots, keep reports in the host window’s memory and say
-**Session only** on save, list and batch. Key them by the verified host file
-identity, including its root. A file the editor supplies without a workspace
-can have a session entry. A label alone cannot supply an identity. No
-absolute locator leaves the host. Reopening a tab in the same window keeps
-these entries. Ending the window loses them. Bind a run to its workspace
-and storage mode at dispatch. A root change invalidates pending access.
-Never copy an old session into a newly opened project.
+**Session only** on save, list and batch. The host assigns an opaque key
+to each verified file identity in that window, including its root when
+present. Without a workspace, the host verifies the editor’s file directly.
+A label alone cannot establish identity. A session record holds that key,
+a fresh report id and the analysis metadata, digest, span and Markdown.
+It has no `relativePath` or `formatVersion`. Never invent a relative path.
 
-### D2. The record is exact
+Only the host keeps the key and its mapping to the file. For Open and
+Delete the view sends the report id. The host checks it against the key
+for the file in view. Neither the key nor the absolute locator leaves the
+host. Reopening a tab keeps these entries until the window ends. Bind a run
+to its workspace and storage mode at dispatch. A root change invalidates
+pending access. Never copy an old session into a newly opened project.
 
-Format 1 is a strict UTF-8 JSON object. The following keys are required
-unless marked optional. All nested objects have closed keys too. Reject
-missing, duplicate, extra, ill-typed or inconsistent fields and unknown
-formats. Check byte bounds before and after reading.
-Check the encoded record with the production decoder before staging.
+### D2. The on-disk record is exact
+
+Only persistent reports use the Format 1 disk codec and require a path
+relative to the workspace folder. Each file is a strict UTF-8 JSON object.
+The following keys are required unless marked optional. All nested objects
+have closed keys too. Reject missing, duplicate, extra, ill-typed or
+inconsistent fields and unknown formats. Check byte bounds before and
+after reading. Check the encoded record with the production decoder
+before staging.
 
 | Key | Admitted value |
 | --- | --- |
@@ -183,9 +191,10 @@ content deduplication. Opening a row shows its Markdown as a snapshot.
 Neither Open nor Delete runs an analysis or changes the source file.
 
 Correlate replies to request and source. Only a host-issued id for that
-source and the observed record revision can address a delete. At its turn
-in the queue, claim that file under a private name without overwrite,
-decode it and compare the claimed bytes with the observed revision.
+source and the observed record revision can address a delete. For a
+persistent record, claim the file at its turn in the queue under a
+private name without overwrite. Decode it and compare the claimed bytes
+with the observed revision.
 Delete only the matching claim. On mismatch or failure restore without
 overwrite. Preserve a blocked claim for explicit recovery and report the
 failure. A missing or busy record refreshes the list. Never remove a
@@ -214,8 +223,11 @@ separate request.
   Treat every component as untrusted. Resolve the group’s current listing,
   match the hash to one source and check that pair through
   [resolveConfiguredResource](../../packages/core/src/application/services/ConfiguredResourceLookup.ts).
-  Derive the location from the authorized file. Check record id, path and
-  folder again. No id gives permission to read a filesystem path.
+  Derive the location from the authorized file. For persistent reports
+  check record id, path and folder again. For session reports verify the
+  record id against that file’s host-only key. A rootless editor file
+  has no configured group and stays outside persona discovery. No id
+  gives permission to read a filesystem path.
 - Apply that same resolver to catalog entries. Share one root-aware
   `listGroupFiles` result per group per operation. Check current workspace
   and scope again before delivery. Reject missing, ambiguous, cross-group,
@@ -409,7 +421,8 @@ Use invented Alice fixtures and assert absence of sentinels in every log.
 | Slice | Regression witnesses |
 | --- | --- |
 | 01 | Drive all sixteen tools through the three Assistant paths and configured chat calls. Assert one copy for each successful eligible run, none on disable, refusal, cancellation, stale adoption, sourceless paste or prepend. Hold a request during an edit. Check partial lines, CRLF, edits inside and outside, same text at two paths and rename. |
-| 01 | Race two stores at the same timestamp and a competitor at rename. Fail staging, commit and deletion. Preserve corrupt, future and replaced records. Check root changes, two roots with the same filename, no folder, count after Delete, restart and drain during failed session flush. |
+| 01 | Race two stores at the same timestamp and a competitor at rename. Fail staging, commit and deletion. Preserve corrupt, future and replaced records. Check root changes, two roots with the same filename, count after Delete, restart and drain during failed session flush. |
+| 01 | Without a workspace, save reports for two editor files with the same name. Open and delete by id. Reject an id for the other file. Assert zero disk writes and no absolute path or host key in Saved reports messages. Closing the window clears both mappings. |
 | 02 | Walk every page, decode every emitted hint and fit hostile Markdown, a single huge item and mixed sizes. Test guest, sidecar, publication, scope removal, stale ids, malformed first load and eviction. Assert zero writes and provider sends for reads and one row per successful paid operation. Check native/XML parity and frozen prompts. |
 | 03 | Change text, model, scope, price or room during planning. Assert zero stale sends. Race search, document and batch presses. Stop mid-run, fail one write, mix billed failure with missing usage, close and replace a room, then verify counts, saved copies, one receipt and one hint without bodies. |
 | All | Keep failing-then-passing regressions, codec fixtures, boundary lists, prompt and help sync, full tests, lint, typecheck, build and CI. Include light and dark browser evidence at sidebar and tab widths and the linked live pass. |
