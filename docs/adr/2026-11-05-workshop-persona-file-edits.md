@@ -591,7 +591,7 @@ until he says otherwise.
 
 ## Addendum 2026-12-15 · Create a file in a project location
 
-**Proposed for 2.20** · [#85, C1–C12](../../.todo/features/feature-workshop-persona-new-files/README.md)
+**Decided for 2.20** · [#85, C1–C12](../../.todo/features/feature-workshop-persona-new-files/README.md)
 · [Slice order and live pass](../../.todo/epics/epic-workshop-create-files-2026-12-15/README.md)
 
 The writer can review a whole new file and its missing folders, press
@@ -605,12 +605,12 @@ Linux implementation using the bundled runtime. Require the same evidence
 on each supported filesystem. Unsupported operations fail closed. Okey
 reviews the HTML before work on the card.
 
-**Open decision for C4 and C6.** The bundled local adapter can make a
-missing folder. It cannot prove ownership across a public mkdir and
-first open, or guarantee that a folder stays empty until desktop trash
-takes it. D17 and D18 propose retaining those folders and telling the
-writer why. Okey's approval of that fallback is pending. The original
-folder cleanup requirement remains open.
+**C4 and C6, approved by Okey on 2026-12-15.** “Yes, preserve folders
+when cleanup is unsafe”. Create may make missing folders in order.
+Remove may trash the verified, unchanged file. If an operation cannot
+prove ownership or guarantee safe folder cleanup, leave the folders in
+place and tell the writer why. This applies after both a failed Create
+and a successful Remove. The card still needs separate design approval.
 
 ### D14. A fifth operation in the same trailer (C1, C2, C7)
 
@@ -823,7 +823,7 @@ and rewrite preview cannot act on a creation. Only `pending` offers Create.
    Never replace a competitor. Stop on a link, non-directory, changed
    ancestor or ambiguous result.
 
-   **Proposed fallback pending approval.** With the bundled Node API,
+   **Bundled Node adapter.** For each missing folder,
    use single-component `mkdirSync` with `recursive: false`. Inspect and
    open each directory without following links, including after
    `EEXIST`. Bind each safe observed identity for traversal. Treat every
@@ -902,14 +902,15 @@ private item.
    the listing and passing `recursive: false` cannot provide this on
    VS Code desktop. Never permanently delete a project folder on Remove.
 
-   **Proposed fallback pending approval.** Leave an unowned folder in
+   **When safe cleanup is unavailable.** Leave an unowned folder in
    place and say “We couldn't verify which folders Workshop made, so
    we left them in the project.” If ownership is proved but the provider
    lacks safe folder trash, say “Another file could go to Trash with
    these folders. We left them in the project.” Where safe restoration
    is unavailable after a failed Create, explain that another folder
-   could take the name. Keep these outcomes distinct in the card and
-   help. No folder move or trash request is authorized in these cases.
+   could take the name. Explain a changed or populated folder separately.
+   Give the reason on the affected card and describe each case in help.
+   No folder move or trash request is authorized in these cases.
 
    On a capable provider, verify the private child is still empty and
    the same directory before reuse. Recheck the isolated folder's
@@ -966,8 +967,8 @@ shutdown never publish, retry, clean up or trash anything.
   a bounded host target and missing suffix. An in-flight action or
   recovery record carries the host attempt id. Only a confirmed creation
   carries its receipt and optional removal status (`removing`, `removed`,
-  `unknown`). If the fallback is approved, persist a closed retention
-  reason on the affected action for unproved ownership, unavailable
+  `unknown`). Persist a closed retention reason on the affected action
+  for unproved ownership, a changed or populated folder, unavailable
   empty-only trash or unavailable safe restoration. Validate combinations
   and closed reasons. Reject edit
   class, baseline, intent, per-edit outcomes and landed records on this
@@ -1064,7 +1065,9 @@ Use invented Alice projects and regressions that fail before the fix.
   stages, a competing mkdir, moved parents and unavailable capabilities.
   Exchange the empty directory between public mkdir and first open.
   Assert the replacement cannot enter the owned set or receive a cleanup
-  call. On a capable provider, race an empty competitor against private
+  call. In a nested project, verify a failed Create and a successful
+  Remove both retain unproved folders and explain why. On a capable
+  provider, race an empty competitor against private
   tree publication and verify both identities survive.
 - **Remove and recovery.** Exercise changed bytes, identical replacement
   bytes, dirty hidden buffers, late edits, missing trash, changed ownership,
