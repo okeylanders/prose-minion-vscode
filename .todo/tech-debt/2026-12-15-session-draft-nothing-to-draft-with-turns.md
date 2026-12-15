@@ -1,7 +1,7 @@
 # Save session says "Nothing to draft from yet" in a room that plainly has a conversation
 
 **Date:** 2026-12-15
-**Status:** Identified; cause likely, not yet confirmed
+**Status:** **Cause confirmed, in 2.20** (Okey, 2026-12-15: "You're right! I hadn't typed a message yet … Yes put it 2.20"). The room had only a Tools run and what followed it, with no typed message. "Overnight" was incidental: Okey started a report and came back to it the next day. The restart hypothesis below is ruled out.
 **Priority:** Medium (a writer-visible failure of a 2.18 feature; no data at risk)
 **Found by:** Okey, 2026-12-15: "after a long period of time in a new workshop tab (like overnight) … when I go to save it for the first time with a name the auto naming and summary feature doesn't work. Even when I click suggest." With a screenshot (not stored here because it shows the manuscript). In it:
 - the Save session sheet's Summary reads "Nothing to draft from yet: the helper drafts once you and a persona have each said something";
@@ -27,7 +27,7 @@ Three things make it worse:
 
 ## Recommendation
 
-- **First, confirm with Okey's room.** The Output channel's session-draft log line gives the outcome and reason with no text. Check whether the room has a typed message to Jill (in the main thread, not "Talk directly to…"), and what its turns are by kind.
+- **Confirmed by Okey** (2026-12-15): no message was typed in that room.
 - **One rule for both sides.** Move "does this room have something to draft from" into one pure function, used by the webview's ask-on-open and the host's check, so they can't disagree.
 - **Widen what counts, deliberately:**
   - a writer's Tools run counts as the writer's side;
