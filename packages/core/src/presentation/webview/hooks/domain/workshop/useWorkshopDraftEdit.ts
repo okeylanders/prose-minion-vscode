@@ -43,13 +43,19 @@ export function useWorkshopDraftEdit(
   const current = React.useRef(generation);
   current.current = generation;
   const [version, refresh] = React.useReducer((n: number) => n + 1, 0);
+  // Each request or reply replaces just its own card. Keep the rendered scope and price together.
+  const cards = React.useMemo(() => new Map(generation.cards), [generation, version]);
   const sequence = React.useRef({ prefix: Math.random().toString(36).slice(2), count: 0 });
 
   const request = React.useCallback((action: Action, turnId: string, scope?: Scope, runRequestId?: string) => {
     if (generation !== current.current || generation.roomRevision === undefined) {
       return;
     }
-    const held = generation.cards.get(turnId);
+    const held = cards.get(turnId);
+    // An earlier button must never pick up a newer quote, even before React renders the change.
+    if (held !== generation.cards.get(turnId)) {
+      return;
+    }
     if (action !== 'stop' && (held?.action === 'run' || held?.action === 'cancel')) {
       return;
     }
@@ -69,7 +75,7 @@ export function useWorkshopDraftEdit(
         ...(action === 'run' && { planKey: held!.estimate!.planKey }), ...(runRequestId && { runRequestId })
       }
     });
-  }, [generation, port]);
+  }, [cards, generation, port]);
 
   const result = React.useCallback(({ payload }: WorkshopDraftEditExtensionMessage) => {
     const room = current.current;
@@ -101,6 +107,6 @@ export function useWorkshopDraftEdit(
     stop: (turnId: string, runRequestId: string) => request('stop', turnId, undefined, runRequestId)
   }), [request]);
   return React.useMemo(() => ({
-    ...actions, locked, cards: new Map(generation.cards), persistedState: {}
-  }), [actions, generation, locked, version]);
+    ...actions, locked, cards, persistedState: {}
+  }), [actions, cards, locked]);
 }
