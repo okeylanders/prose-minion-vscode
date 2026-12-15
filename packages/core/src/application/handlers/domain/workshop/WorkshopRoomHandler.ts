@@ -17,6 +17,7 @@
  * in-flight one, reset aborts, and zombie completions are refused + logged.
  */
 
+import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
 import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import { pendingReportBatches } from '@/application/services/workshop/reportBatch/WorkshopReportBatchRecords';
@@ -2246,12 +2247,13 @@ export class WorkshopRoomHandler {
   // Reads that never throw mid-run: the full ledger and the snapshot's to-dos, never the committed export.
   private roomDescriptionView(todos: WorkshopSessionSnapshot['todos']): WorkshopSessionDescriptionView {
     const topics = this.sessionPersistence.roomDescription()?.topics;
+    const turns = this.session.readRoomLedger();
     const changes = workshopSessionChanges({
-      turns: this.session.readRoomLedger(),
+      turns,
       todos,
       startedAt: this.roomStart().startedAt
     });
-    return { ...(topics ? { topics: { ...topics } } : {}), changes };
+    return { ...(topics ? { topics: { ...topics } } : {}), changes, draftStatus: workshopSessionDraftStatus(turns) };
   }
 
   private roomStart(): WorkshopRoomStart {

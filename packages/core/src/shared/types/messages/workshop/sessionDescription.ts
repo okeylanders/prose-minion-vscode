@@ -41,8 +41,13 @@ export interface WorkshopSessionChanges {
   searches: { passage: number; category: number };
 }
 
+export type WorkshopSessionDraftReason = 'empty' | 'private-only' | 'runs-only' | 'needs-writer' | 'needs-reply';
+export type WorkshopSessionDraftStatus = 'ready' | WorkshopSessionDraftReason;
+
 /** A row's or a sheet's summary as the webview draws it: display-safe, no paths beyond the three names. */
 export interface WorkshopSessionDescriptionView {
   topics?: WorkshopSessionTopics;
   changes: WorkshopSessionChanges;
+  /** Open room only. Derived from all turns, even when the thread shows only the latest ones. */
+  draftStatus?: WorkshopSessionDraftStatus;
 }

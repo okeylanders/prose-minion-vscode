@@ -208,7 +208,7 @@ default until he says otherwise.
 One call returns both halves the Save session sheet drafts: the name's middle (#3) and the summary's topics (#18).
 
 1. **When.**
-   - **On opening** (`trigger: 'open'`): Save session or Export session opens on an unnamed room that has at least one exchange (a writer message and a reply). Gated by D8's setting.
+   - **On opening** (`trigger: 'open'`): Save session or Export session opens on an unnamed room that has at least one exchange under [the session summary rule](2026-12-04-workshop-session-summary.md#d7-amendment-2026-12-15--rooms-that-start-in-tools). Gated by D8's setting.
    - **On a press** (`trigger: 'press'`): Draft again, Suggest a draft or Try again, in the sheet or a browser row's summary editor. Not gated by the setting: a press is its own consent, as Settings' "Suggest from my folders" is (design Q6).
    - **Never on autosave** (design Q5), and never on opening a named room.
 2. **What is sent: a few turns, never the room** (design Q12). The host picks, in ledger order, without repeats:
@@ -216,7 +216,9 @@ One call returns both halves the Save session sheet drafts: the name's middle (#
    - the latest writer message and its reply;
    - for topics on a room longer than that, the latest three writer messages too, cut shorter.
 
-   Each turn goes through `projectWorkshopTranscriptTurn`, so attachment text, widget payloads, context bodies, capability evidence and tool reports never enter; a turn the projection leaves out is skipped. Each is cut to `turnCharacters` (`recentWriterCharacters` for the extra three), and the whole to `inputCharacters`, by sending fewer turns. The excerpt's text and context files are never sent. The input also carries D3 of the summary ADR's changes lines, so the topics don't repeat them, and whether the room has a named excerpt.
+   **Tools amendment, 2026-12-15.** Count the transcript’s direct-run label as the writer’s request. Prefer the persona’s public reply or synthesis. If a public report is the only reply, use a label that says which instrument returned a report. Keep the report body and private conversations with an instrument out of the sample.
+
+   Each turn goes through `projectWorkshopTranscriptTurn`, so attachment text, widget payloads, context bodies, capability evidence and tool report bodies never enter; a turn the projection leaves out is skipped. Each is cut to `turnCharacters` (`recentWriterCharacters` for the extra three), and the whole to `inputCharacters`, by sending fewer turns. The excerpt's text and context files are never sent. The input also carries D3 of the summary ADR's changes lines, so the topics don't repeat them, and whether the room has a named excerpt.
 3. **The answer is `{ nameSummary, topics }`**, read with exact fields through `parseModelJson`:
    - `nameSummary`: one line, 1–10 words, within `nameSummaryCharacters`, holding no date (no four-digit year, no month name beside a number); otherwise `holds-a-date`, a new closed fault.
    - `topics`: one line, within the description's 600 characters (`PROMPT_BUDGETS.workshopSessionDescription.topicsCharacters`).

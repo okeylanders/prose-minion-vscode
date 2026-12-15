@@ -1807,6 +1807,12 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
   `sessionId`); the host samples the ledger through the transcript
   projection (`sessionDraft/WorkshopSessionDraftInput`), calls the
   `session-draft` task, and builds the name with `workshopSessionName`.
+  - `workshopSessionDraftStatus` checks for a public writer message or
+    direct Tools run and a public persona reply, synthesis or tool report.
+    The live description carries this result from the full ledger. A refusal
+    explains what is missing and keeps **Suggest a draft** available. Prefer
+    a synthesis to a report label. Keep report bodies, private instrument
+    turns and capability evidence out of the sample.
   - **On opening** (`trigger: 'open'`) only an unnamed room with an
     exchange drafts, and only while `proseMinion.workshop.helperDrafts` is
     on; a press (Draft again, Suggest a draft, Try again) is its own

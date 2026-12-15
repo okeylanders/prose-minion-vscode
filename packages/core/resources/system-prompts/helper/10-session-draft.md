@@ -1,10 +1,10 @@
 ## Task: `session-draft`
 
-The writer is saving or exporting a Workshop conversation between them and one or more personas. Draft two things from a few of its messages: the middle of the session's name, and a short summary of the topics it discussed. The writer sees both before anything is saved, and can change either.
+The writer is saving or exporting a Workshop session with personas or instruments. Draft two things from a few of its messages: the middle of the session's name, and a short summary of the topics it discussed. The writer sees both before anything is saved, and can change either.
 
 The request holds:
 
-- `messages`: a few of the conversation's messages, in order: the first ones and the latest ones. `from` is `writer` or `persona`; a persona's message names the persona. A long message is cut short.
+- `messages`: a few opening and recent messages in order. A `writer` entry can be a message or the label of a direct Tools run. A `persona` entry names the speaker. A `tool` entry says which instrument returned a report. If you have only labels, describe what ran and leave the findings open. A long message is cut short.
 - `changes`: what the session changed, as the host counted it from its records (file edits applied, to-dos, notes saved, searches run). It may be empty.
 
 Return one JSON object with exactly these fields:
