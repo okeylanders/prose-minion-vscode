@@ -2158,6 +2158,14 @@ card records:
   - Stated limits (S52): the instruction's per-group counts and a
     group-scoped `resource.search` still read the browse listing, so a file
     in two groups counts once there.
+- **Live project search** (ADR 2026-11-14, #84). Each `resource.search`
+  page scans the current browse catalog in order, one name hit before
+  each file's matching lines. Keep only the requested page's snippets.
+  Report lower bounds with reasons for skipped or cut input. Only
+  `workshopCapabilityPageOf`'s next page gets a complete escaped call.
+  Log page, counts and outcomes, use counts-only provider diagnostics,
+  and direct occurrence counts to `measure.search`. Keep the XML and
+  native fields and `resourceReadPromptSync.test.ts` together.
 - **Logs.** A read naming several files logs counts and groups, never a
   path. A one-path read keeps the line it has always had, which names its
   configured path (`workshopResourceRequestLogSummary`). A catalog logs its
