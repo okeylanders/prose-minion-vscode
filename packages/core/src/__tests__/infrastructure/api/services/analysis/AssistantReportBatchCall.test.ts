@@ -216,3 +216,60 @@ it('keeps a billed interruption out of the reports and makes no continuation cal
   expect(outcome.result).toBeUndefined();
   expect(complete).toHaveBeenCalledTimes(1);
 });
+
+it.each(['context', 'output'])('respects the selected route’s %s limit even when the catalog fits', async limit => {
+  const { service, context, controller, options, complete } = batch;
+  context.mockReturnValue(128_000);
+  const source = limit === 'context' ? 'Alice '.repeat(12_000) : text;
+  if (limit === 'output') { options.maxTokens = 4097; }
+  const route = jest.spyOn(capabilities, 'getModelRunTokenLimits').mockReturnValue({ context: 128_000, output: 8000 });
+  const estimate = () => service.prepareReportBatchCall('prose', source, label, controller.signal);
+  expect(await estimate()).toMatchObject({ usd: expect.any(Number) });
+  route.mockReturnValue({ context: 16_384, output: 4096 });
+  expect(await estimate()).toBe('too-large');
+  expect(route).toHaveBeenCalledWith(model, 'economy');
+  expect(complete).not.toHaveBeenCalled();
+});
+
+it.each(['context', 'output'] as const)('requires fresh consent when a route’s %s limit changes at the same price', async limit => {
+  const { prepare, controller, complete } = batch;
+  const initial = { context: 16_384, output: 4096 };
+  const route = jest.spyOn(capabilities, 'getModelRunTokenLimits').mockReturnValue(initial);
+  const original = await prepare();
+  expect(original.current()).toBe(true);
+  route.mockReturnValue({ ...initial, [limit]: initial[limit] * 2 });
+  const next = await prepare();
+  expect(next.usd).toBe(original.usd);
+  expect(next.fingerprint).not.toBe(original.fingerprint);
+  expect(original.current()).toBe(false);
+  await original.send(controller.signal, () => true);
+  expect(complete).not.toHaveBeenCalled();
+});
+
+it('rejects a tier change between starting the engine and admitting the provider request', async () => {
+  const { prepare, controller, preferences, start, complete } = batch;
+  const call = await prepare();
+  const pending = call.send(controller.signal, () => true);
+  expect(start).toHaveBeenCalledTimes(1);
+  preferences.serviceTier = 'fast';
+  expect((await pending).status).not.toBe('success');
+  expect(complete).not.toHaveBeenCalled();
+});
+
+it('runs without AbortSignal.any on older hosts and releases cancellation listeners on completion', async () => {
+  const { prepare, controller, complete, engine } = batch;
+  const stop = new AbortController();
+  const descriptor = Object.getOwnPropertyDescriptor(AbortSignal, 'any');
+  try {
+    Reflect.deleteProperty(AbortSignal, 'any');
+    const call = await prepare();
+    expect((await call.send(stop.signal, () => true)).status).toBe('success');
+    const signal = complete.mock.calls[0][1]?.signal;
+    controller.abort();
+    stop.abort();
+    engine.detachProvider();
+    expect(signal?.aborted).toBe(false);
+  } finally {
+    if (descriptor) { Object.defineProperty(AbortSignal, 'any', descriptor); }
+  }
+});
