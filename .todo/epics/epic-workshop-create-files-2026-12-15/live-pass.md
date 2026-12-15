@@ -8,3 +8,5 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] Check that Remove explains the Trash restore location. Drag a trashed file to its project folder. Repeat with OS Restore and reveal the verified item from the card. A new file at the original name must survive.
 - [ ] Reopen a saved room and inspect card state, export and retry after a failed creation. No duplicate write or exported body.
 - [ ] Use the competing-writer fixture. Replace the file with a populated folder just before Remove. Its child must remain accessible. Repeat with a competing regular file and another arrival. Both survive, with the verified holding folder available for recovery.
+- [ ] Open Remove, switch to another room with a proposal in the same position, then return. Confirm that the dialog closed and neither file changed. Repeat with a delayed Create.
+- [ ] Make an unsaved change before Remove, then discard that change and reopen the room. Verify that the refusal is clear and Remove becomes available after the host confirms the unchanged file. Simulate a failed pre-removal checkpoint and check that the file remains and the card explains the refusal.
