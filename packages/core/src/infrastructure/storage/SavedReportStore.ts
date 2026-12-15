@@ -33,6 +33,7 @@ export class SavedReportStore {
 
   /** Distinguish a return to the same folder set from an uninterrupted run. */
   workspaceChanged(): void { this.generation++; }
+  get workspaceVersion(): number { return this.generation; }
 
   /** Called with a trusted host file only. The returned address and the key map stay in this process. */
   address(absolutePath: string): SavedReportAddress | undefined {
