@@ -206,6 +206,8 @@ export class WorkshopSliceComposition {
         discardConversations: (conversationIds) => host.discardConversations(conversationIds)
       }
     );
+    // A paid Passage or Category Search shares the room's live run slot with file sync and recovery.
+    const sessionRunActive = () => host.activeRunLabel() !== undefined || this.passageSearchHandler.searchState() === 'running';
     this.sessionMessageHandler = new WorkshopSessionMessageHandler(
       sessionPersistence,
       postMessage,
@@ -223,6 +225,7 @@ export class WorkshopSliceComposition {
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
         reserveWorkshopBranch: dependencies.reserveWorkshopBranch,
         activeRunLabel: host.activeRunLabel,
+        sessionRunActive,
         readRoomRevision: () => session.readRoomRevision(),
         rewindCutForBubble: (turnId) => session.rewindCutForBubble(turnId)
       }
@@ -380,7 +383,7 @@ export class WorkshopSliceComposition {
       session,
       // A reply, the Context wizard or a running paid search defers the check (ADR 2026-12-09 D6). A paid search,
       // running or holding a result not yet sent, holds a clean reload: the tab says it waits for Send or Discard.
-      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.searchState() === 'running',
+      runActive: sessionRunActive,
       reloadHeld: () => this.passageSearchHandler.searchState() !== undefined,
       postSessionState: host.postSessionState,
       postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),

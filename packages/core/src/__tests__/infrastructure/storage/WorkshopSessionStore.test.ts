@@ -208,6 +208,33 @@ describe('WorkshopSessionStore', () => {
     expect(logLines.some(line => line.includes('could not remove search index'))).toBe(true);
   });
 
+  it('refuses malformed UTF-8 in an otherwise valid checkpoint before autosave or recovery can replace it', async () => {
+    const fixture = path.join(__dirname, '../../fixtures/workshop-session-v2-before-category-search-rolling.json');
+    const bytes = await fs.readFile(fixture);
+    const valid = JSON.parse(bytes.toString('utf8'));
+    const offset = bytes.indexOf('Brass lamp');
+    expect(offset).toBeGreaterThan(0);
+    bytes[offset] = 0xff;
+    // Ordinary decoding would silently change the title, leaving well-formed JSON.
+    expect(JSON.parse(bytes.toString('utf8')).title).toBe('\uFFFDrass lamp');
+    const current = path.join(sessionsDirectory, 'current.json');
+    await fileSystem.writeFile(current, bytes);
+    const store = createStore();
+    await expect(store.readCurrentWithRecovery()).rejects.toThrow(WorkshopSessionFileReadError);
+    await expect(store.writeCurrent(valid)).rejects.toThrow();
+    expect(Buffer.from(await fileSystem.readFile(current))).toEqual(bytes);
+
+    const owner = path.join(sessionsDirectory, '.current.json.lock', 'owner-' + roomId + '.json');
+    fileSystem.setJson(owner, { token: roomId, at: 0 });
+    const evidence = await store.primaryRecovery.observe();
+    expect(evidence).toBeDefined();
+    await expect(store.primaryRecovery.confirm(evidence!, () => true, async () => undefined))
+      .rejects.toThrow(/previous checkpoint/);
+    expect(Buffer.from(await fileSystem.readFile(current))).toEqual(bytes);
+    expect(fileSystem.files.has(owner)).toBe(true);
+    expect([...fileSystem.files.keys()].some(file => /^current-/.test(path.basename(file)))).toBe(false);
+  });
+
   it('protects an unreadable checkpoint without hiding other content', async () => {
     const store = createStore();
     fileSystem.setJson(rollingPath(roomId), { schemaVersion: 77, manuscript: 'Unrecognized format' });

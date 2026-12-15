@@ -48,11 +48,30 @@ export interface FileStat {
 export interface LocalRollingClaim {
   /** Atomically replace the existing file with its staged sibling, after the store checks its observed revision. */
   replace(stagedPath: string): Promise<void>;
+  /** A guarded primary keeps the first publication and the derived index under the same native guard. */
+  create?(stagedPath: string): Promise<void>;
+  replaceIndex?(stagedPath: string): Promise<void>;
+  removeIndex?(): Promise<void>;
   /** False requests ordinary port cleanup. */
   release(): boolean;
 }
 
+/** One nonblocking OS lock, continuously held through publication or confirmed retirement (Tabs D9). */
+export interface PrimaryRollingGuard {
+  readonly protocol: string;
+  install(staged: string, token: string): void;
+  publisher(token: string): LocalRollingClaim;
+  observe(): { identity: string; token: string; at: number } | undefined;
+  /** Hash the verified slot under the guard. D9a permits only its exact interrupted first publication pair. */
+  revision(limit: number): string;
+  retire(identity: string): void;
+  close(): void;
+}
+
 export interface FileSystem {
+  /** Unsupported hosts keep their existing writer and copy-only recovery. A busy guard refuses the write. */
+  tryPrimaryRollingGuard?(filePath: string): PrimaryRollingGuard | 'busy' | undefined;
+
   /**
    * Optional operations bound to the exact local rolling file and acquired writer token.
    * Keep remote/provider operations on the regular port. Release after publication settles.

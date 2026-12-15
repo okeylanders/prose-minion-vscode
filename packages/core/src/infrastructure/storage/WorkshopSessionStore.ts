@@ -9,6 +9,8 @@
  */
 
 import * as path from 'path';
+import { needsCheckpointRecovery } from './WorkshopCheckpointProtection';
+import { WorkshopPrimaryRollingRecovery } from './WorkshopPrimaryRollingRecovery';
 import { createWorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfillPort';
 import type { WorkshopSessionIndexBackfill, WorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfill';
 import { openWorkshopTodoCorpus } from '@/infrastructure/storage/WorkshopSessionStoreTodoCorpus';
@@ -65,6 +67,8 @@ export type {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+// A replacement character in a title or excerpt can still be valid JSON. Only exact UTF-8 grants write authority.
+const checkpointDecoder = new TextDecoder('utf-8', { fatal: true });
 /** A search index is metadata, never a second full snapshot. */
 const MAXIMUM_SEARCH_INDEX_BYTES = 64 * 1024;
 
@@ -240,9 +244,15 @@ interface CachedNamedSessionPath {
  * filename generation out of UI code.
  */
 export class WorkshopSessionStore {
+  readonly primaryRecovery = new WorkshopPrimaryRollingRecovery(
+    this, this.fileSystem, this.now, this.limits.maximumExactFileBytes,
+    file => this.named.rollingClaim(file),
+    file => this.rollingRevisions.get(file) ?? 'absent'
+  );
   private readonly currentFileName: string;
   /** Exact revisions accepted by this view. Browser previews and read-back checks never advance them. */
   private readonly rollingRevisions = new Map<string, string>();
+  private protectedRollingRevision?: string;
   /** A named file's bytes the coordinator accepted as what its tab holds (ADR 2026-12-09 D3): a check's fast path. */
   private readonly namedRevisions = new Map<string, string>();
   constructor(
@@ -511,6 +521,7 @@ export class WorkshopSessionStore {
       // busy, never removed (PR #445 release review P3-4).
       if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
       if (!checkpoint) { return { state: 'removed' }; }
+      if (needsCheckpointRecovery(checkpoint)) { return { state: 'unreadable' }; }
       return { state: 'changed', checkpoint, revision };
     } catch {
       return { state: 'unreadable' };
@@ -647,11 +658,23 @@ export class WorkshopSessionStore {
     WorkshopPersistedSessionCheckpointDecodeResult | undefined
   > {
     const paths = this.requireAvailability();
-    return this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => {
-      if (!this.rollingRevisions.has(paths.currentPath)) {
-        this.rollingRevisions.set(paths.currentPath, rollingRevision(bytes));
-      }
+    let firstRead = false;
+    const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => {
+      if (this.rollingRevisions.has(paths.currentPath)) { return; }
+      firstRead = true;
+      const revision = rollingRevision(bytes);
+      this.rollingRevisions.set(paths.currentPath, revision);
+      // Start protected before decoding. An exception leaves a fingerprint for an explicit Open only.
+      if (bytes) { this.protectedRollingRevision = revision; }
     });
+    if (firstRead && checkpoint && !needsCheckpointRecovery(checkpoint)) { this.protectedRollingRevision = undefined; }
+    return checkpoint;
+  }
+
+  protectedRevisionForOpen(): string | undefined {
+    const paths = this.requireAvailability();
+    return this.rollingRevisions.get(paths.currentPath) === this.protectedRollingRevision
+      ? this.protectedRollingRevision : undefined;
   }
 
   /**
@@ -661,7 +684,7 @@ export class WorkshopSessionStore {
    */
   async writeCurrent(
     session: WorkshopPersistedSessionV2,
-    options: { beforeCommit?: () => Promise<void>; canCommit?: () => boolean } = {}
+    options: { beforeCommit?: () => Promise<void>; canCommit?: () => boolean; explicitOpenRevision?: string } = {}
   ): Promise<void> {
     const paths = this.requireAvailability();
     if (session.branchEdit && session.branchEdit.roomId !== roomIdFromWorkshopFile(this.currentFileName)) {
@@ -670,16 +693,22 @@ export class WorkshopSessionStore {
     const decoded = this.validateSessionForWrite(session);
     const expected = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
     try {
-      await this.named.withRollingLock(paths.currentPath, session.sessionId, async replace => {
+      await this.named.withRollingLock(paths.currentPath, session.sessionId, async local => {
         const verify = async () => {
           await options.beforeCommit?.();
           const latest = await this.readRollingRevision(paths.currentPath);
-          if (latest !== expected || options.canCommit?.() === false) { throw new WorkshopRollingCheckpointConflictError(); }
+          const replacingProtected = options.explicitOpenRevision !== undefined;
+          if (latest !== expected || options.canCommit?.() === false ||
+              (replacingProtected && latest !== options.explicitOpenRevision) ||
+              (latest === this.protectedRollingRevision && !replacingProtected)) {
+            throw new WorkshopRollingCheckpointConflictError();
+          }
         };
         const written = await this.writeSnapshotWithSearchIndex(
-          paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, replace
+          paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, local
         );
         this.rollingRevisions.set(paths.currentPath, rollingRevision(written));
+        this.protectedRollingRevision = undefined;
       });
     } catch (error) {
       if (error instanceof WorkshopNamedSessionBusyError) {
@@ -753,7 +782,14 @@ export class WorkshopSessionStore {
     if (decoded.sessionId !== sessionId) {
       throw new Error('Updated Workshop session identity does not match its target.');
     }
-    const written = await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
+    const written = await this.named.replace({
+      sessionId, filePath: found.filePath, session: decoded, expected,
+      readExact: async () => {
+        const latest = await this.readSessionFileExact(found.filePath, found.fileName);
+        if (latest && needsCheckpointRecovery(latest)) { throw new WorkshopNamedSessionChangedError(); }
+        return latest;
+      }
+    });
     // The lock's replace returns exactly the bytes it wrote.
     wrote?.(rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded, written);
@@ -1461,7 +1497,8 @@ export class WorkshopSessionStore {
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
     fullFileName: string,
     session: WorkshopPersistedSessionV2,
-    written: Uint8Array
+    written: Uint8Array,
+    replaceIndex?: LocalRollingClaim['replaceIndex']
   ): Promise<void> {
     const searchIndex = buildWorkshopSessionSearchIndexV1(session, fullFileName, workshopSessionSearchIndexSource(written));
     // Re-validate the exact compact contract before it reaches disk; a search index
@@ -1472,7 +1509,7 @@ export class WorkshopSessionStore {
       decoded,
       true,
       MAXIMUM_SEARCH_INDEX_BYTES,
-      'Workshop session search index'
+      'Workshop session search index', undefined, replaceIndex
     );
   }
 
@@ -1514,11 +1551,12 @@ export class WorkshopSessionStore {
     session: WorkshopPersistedSessionV2,
     overwrite: boolean,
     beforeCommit?: () => Promise<void>,
-    replace?: LocalRollingClaim['replace']
+    local?: LocalRollingClaim
   ): Promise<Uint8Array> {
     await this.ensureStorageDirectory(paths);
-    const bytes = await this.writeAtomically(targetPath, session, overwrite, beforeCommit, replace);
-    await this.writeSearchIndexAfterCommit(paths, fileName, session, bytes);
+    const publish = overwrite ? local?.replace : local?.create;
+    const bytes = await this.writeAtomically(targetPath, session, overwrite, beforeCommit, publish);
+    await this.writeSearchIndexAfterCommit(paths, fileName, session, bytes, local);
     return bytes;
   }
 
@@ -1526,13 +1564,15 @@ export class WorkshopSessionStore {
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
     fileName: string,
     session: WorkshopPersistedSessionV2,
-    written: Uint8Array
+    written: Uint8Array,
+    local?: LocalRollingClaim
   ): Promise<void> {
     try {
-      await this.writeSearchIndex(paths, fileName, session, written);
+      await this.writeSearchIndex(paths, fileName, session, written, local?.replaceIndex);
     } catch (error) {
       try {
-        await this.deleteSearchIndexIfPresent(paths, fileName);
+        if (local?.removeIndex) { await local.removeIndex(); }
+        else { await this.deleteSearchIndexIfPresent(paths, fileName); }
       } catch (cleanupError) {
         this.skip(
           workshopSessionSearchIndexFileName(fileName),
@@ -1594,7 +1634,7 @@ export class WorkshopSessionStore {
     try {
       await this.fileSystem.writeFile(temporaryPath, bytes);
       await beforeCommit?.();
-      if (overwrite && replace) {
+      if (replace) {
         await replace(temporaryPath);
       } else {
         await this.fileSystem.rename(temporaryPath, targetPath, { overwrite });
@@ -1662,7 +1702,7 @@ export class WorkshopSessionStore {
 }
 
 function decodeSessionFile(bytes: Uint8Array, displayName: string): WorkshopPersistedSessionCheckpointDecodeResult {
-  const text = decoder.decode(bytes);
+  const text = checkpointDecoder.decode(bytes);
   assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
   return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
 }
@@ -1816,14 +1856,6 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function needsCheckpointRecovery(decoded: WorkshopPersistedSessionCheckpointDecodeResult): boolean {
-  // Routine legacy defaults, migrated room offsets and unverified history marks do not drop
-  // writer content. Never prune a checkpoint whose widget, bookmark, or reaction had to be discarded.
-  return decoded.recoveryNotices.length > 0 || decoded.normalizations.some(change =>
-    change === 'dropped-dangling-bookmarks' || change === 'dropped-dangling-reactions' ||
-    change === 'discarded-nonpersona-widget-recommendation' || change === 'dropped-duplicate-pending-lightbox-tiles');
 }
 
 function rollingRevision(bytes: Uint8Array | undefined): string {

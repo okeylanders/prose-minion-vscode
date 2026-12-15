@@ -1376,6 +1376,7 @@ export interface WorkshopSessionSaveStatusMessage extends MessageEnvelope<{
   sessionId: string;
   status: 'unsaved' | 'saving' | 'saved' | 'error';
   error?: string;
+  rollingRecovery?: { offerId: string; roomRevision: number; copyOnly: boolean };
 }> {
   type: MessageType.WORKSHOP_SESSION_SAVE_STATUS;
 }

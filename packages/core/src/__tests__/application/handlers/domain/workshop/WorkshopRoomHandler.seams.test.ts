@@ -135,7 +135,9 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE)).toBe(true);
     // Workshop Drawings slice 2 added the HTML export's diagram answers (ADR 2026-12-09 D7).
     expect(router.hasHandler(MessageType.WORKSHOP_EXPORT_DIAGRAMS_RESULT)).toBe(true);
-    expect(router.handlerCount).toBe(133);
+    // Workshop Tabs D9 adds one direct route for the confirmed primary rolling checkpoint.
+    expect(router.hasHandler(MessageType.WORKSHOP_RECOVER_PRIMARY_ROLLING)).toBe(true);
+    expect(router.handlerCount).toBe(134);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {
