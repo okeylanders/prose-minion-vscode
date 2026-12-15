@@ -1564,7 +1564,7 @@ image files beside the sessions, or the `image` attachment kind:
   comes from `WorkshopSessionStore.imageAssetsFolder()`, so the session store
   stays the only module that builds the sessions folder's path; the asset
   store imports no session module (`boundaries.test.ts`).
-  - A write stages privately and renames without overwriting; a file already
+  - A write stages privately and requests a rename with `overwrite: false`. A file already
     under the name is verified and reused (`created: false`).
   - **Every read re-proves the reference:** a name built only from a 64-hex
     asset and a format in the table, a regular file (never a link) directly
@@ -2621,8 +2621,13 @@ queued work even when the Workshop checkpoint fails.
   Copy, dated Save, and the in-thread report independent of storage.
 - Use one immutable file per version in `prose-minion/reports/files/`.
   Publish exclusively. A corrupt or newer version stays in place. With
-  zero or multiple workspace folders, keep only session entries addressed
-  by an opaque host key. Log ids, counts and closed outcomes only.
+  zero or multiple workspace folders, Remote, WSL, a linked ancestor,
+  or an unsupported provider or volume, show Session only. Use the
+  window store’s decision for all producers, reads and batch planning.
+  Keep actual save failures visible. Preserve unsaved selection evidence,
+  compare against the saved span and use canonical directory spelling.
+  Keep temporary and recovery directories out of Git per the overview.
+  Log ids, counts and closed outcomes only.
 - `SavedReportsHandler` belongs to the sidebar. Bind the excerpt source
   first and use the active editor only when no excerpt source is set.
   Correlate each page and reply to that binding. Check the observed row
@@ -3330,11 +3335,16 @@ and a recovery copy's update. A new named-session writer joins it.
 
 A new module that renames or deletes joins the pinned list on purpose.
 
-- **The lock is `.<name>.lock/`,** taken by renaming a staged directory,
-  never over anything. It holds `owner-<token>.json` and the owner's own
+- **Provider limits.** The image store, Lightbox boards, named-session
+  creates and recovery copies request `overwrite: false`. VS Code 1.148’s
+  desktop provider checks the destination before renaming. A competing
+  file can arrive in between and be replaced. Verify directory behavior
+  separately. See the [tracked migration](.todo/tech-debt/2026-12-15-never-overwrite-rename-is-check-then-rename.md).
+- **The lock is `.<name>.lock/`,** taken by requesting a non-replacing
+  rename of a staged directory. It holds `owner-<token>.json` and the owner's own
   `<token>/` folder, where its staged `next.json` and its `prior.json`
-  live. Claim and publish are renames into and out of that folder, never
-  over anything, and renames never create a missing parent.
+  live. Claim and publish request non-replacing renames into and out of that
+  folder. Renames never create a missing parent.
 - **No automatic takeover** (D6e). A lock within its lease
   (`STORED_FILE_CLAIM_LEASE_MS`) is busy; one past it is
   `recovery-required`, in host words. Nothing in it is touched. Never add
@@ -3365,7 +3375,7 @@ A new module that renames or deletes joins the pinned list on purpose.
   `abandoned-<token>.json` (a rename), and answers recovery-required. A
   marker move that fails still keeps both copies.
 - **A refused room keeps its work in its own recovery session** (D6c), a
-  non-overwriting "<title> (local recovery)" create, one per refusal
+  "<title> (local recovery)" create requesting `overwrite: false`, one per refusal
   episode (`WorkshopNamedSessionRecoveryCopy`). Never rely on
   `current.json`: it is the workspace's, not the window's.
 - **The pinned-context lock is unchanged.** It still fences its own
@@ -4185,9 +4195,9 @@ records, when it saves, or how a saved one comes back:
 - **One store, one queue.** `LightboxBoardStore` is built only in
   `extension.ts`. It writes a new file per save through its queue: staged
   under a name with a random UUID (another window's store shares the
-  folder, not the queue), a synchronous commit point, then a rename that
-  never overwrites; a taken final name is never reported as this save. It
-  never deletes or overwrites a file it cannot read. Availability is read
+  folder), a synchronous commit point, then a rename requesting
+  `overwrite: false`. Treat a reported collision as a refusal. A provider
+  can still replace a file created after its destination check. Availability is read
   live: one folder saves; none, or several, is session-only.
 - **One folder per source, read whole.** `<source-slug>-<source-hash>/`:
   never a folder by slug alone. `LightboxBoardFiles` lists every board of
@@ -4220,7 +4230,7 @@ records, when it saves, or how a saved one comes back:
   keeps it and every save writes it. A rename, and a spark set aside,
   rewrite the file that holds the board through `LightboxBoardStore.replace`
   (`LightboxBoardRewrite`): checked, staged privately, the file *claimed*
-  by an atomic rename that never overwrites, then committed. Never rewrite
+  by a rename requesting `overwrite: false`, then committed. Never rewrite
   a saved file another way: a plain overwrite can bring back a board
   another window deleted. A new in-place change joins `LightboxBoardEdits`,
   finds its file at the rewrite's turn in the queue, changes only what the

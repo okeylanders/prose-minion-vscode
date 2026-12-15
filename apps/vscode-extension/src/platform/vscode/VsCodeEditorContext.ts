@@ -219,7 +219,8 @@ export class VsCodeEditorContext implements EditorContext, CadenceEditor, vscode
 
   currentFile(): Pick<ActiveSelectionInfo, 'fsPath' | 'uriString'> | undefined {
     const document = this.lastEditor?.document;
-    if (!document || document.isClosed || document.uri.scheme !== 'file') { return undefined; }
+    if (!document || document.isClosed || document.isUntitled || document.uri.scheme === 'untitled' || (document.uri.scheme !== 'file'
+      && !vscode.workspace.getWorkspaceFolder(document.uri))) { return undefined; }
     return { fsPath: document.uri.fsPath, uriString: document.uri.toString() };
   }
 

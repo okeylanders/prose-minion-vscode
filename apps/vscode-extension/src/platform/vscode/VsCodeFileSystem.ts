@@ -28,11 +28,14 @@ import * as fs from 'node:fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { prepareLocalFile } from './prepareLocalFile';
+import { reportSourceSpelling, reportStorage } from './reportStorage';
 import type { FileStat, FileSystem, FileType, LocalRollingClaim } from '@prose-minion/core';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 export class VsCodeFileSystem implements FileSystem {
+  readonly reportStorage = reportStorage;
+  readonly reportSourceSpelling = reportSourceSpelling;
   prepareRollingClaim(filePath: string, token: string): LocalRollingClaim | undefined {
     const folders = vscode.workspace.workspaceFolders;
     if (vscode.env?.remoteName || folders?.length !== 1 || !uuid.test(token)) {

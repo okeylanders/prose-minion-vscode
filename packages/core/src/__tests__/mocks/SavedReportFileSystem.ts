@@ -7,6 +7,7 @@ import { MemoryFileSystem } from './MemoryFileSystem';
 export class SavedReportFileSystem extends MemoryFileSystem {
   readonly dirs = new Set<string>(['/novel']);
   link?: string;
+  reportStorage(): 'project' { return 'project'; }
   async createDirectory(name?: string): Promise<void> { if (name) { this.dirs.add(name); } }
   async stat(name: string) {
     return this.dirs.has(name)

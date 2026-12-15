@@ -99,7 +99,10 @@ prove support, a private probe can check publication and collision using
 the shared exclusive link primitive in the OS temporary directory on the
 same volume, outside the project. Use random names and no manuscript data.
 No passive read may write in the project. Never probe on an automatic
-saving opt-out. Existing reports remain readable on eligible projects.
+saving opt-out. Where proof requires a probe, an opt-out reader can
+inspect prior project history without granting publication. Settle the
+one decision on opt-in or explicit batch planning before accepting any
+save and refresh a displayed count if the storage changed.
 Keep actual publication checks even after a successful capability check.
 
 Remote windows including WSL, linked workspace ancestors, unsupported

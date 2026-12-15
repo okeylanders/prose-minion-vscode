@@ -27,8 +27,9 @@ function setup(roots = ['/novel']) {
   });
   const focus = (name?: string) => { active = name; change(); };
   const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
+  const settings = createFakeSettings();
   const reports = new SavedReports(store, {
-    workspace, fileSystem, editor, settings: createFakeSettings(), shell: createFakeShellService()
+    workspace, fileSystem, editor, settings, shell: createFakeShellService()
   }, () => undefined);
   for (const name of [chapter, other]) { fileSystem.files.set(name, Buffer.from(text)); }
   const post = jest.fn().mockResolvedValue(undefined);
@@ -66,7 +67,7 @@ function setup(roots = ['/novel']) {
     if (result.kind !== 'list') { throw new Error('Expected a page'); }
     return result;
   };
-  return { handler, fileSystem, store, reports, focus, source, list, ask, seed, post, dispose, sent, issued };
+  return { handler, fileSystem, store, reports, settings, focus, source, list, ask, seed, post, dispose, sent, issued };
 }
 
 describe('Saved reports in the Assistant', () => {
@@ -87,6 +88,29 @@ describe('Saved reports in the Assistant', () => {
     expect(remaining.total).toBe(1);
     expect(remaining.entries[0].id).not.toBe(id);
     expect(fileSystem.files.get(chapter)).toEqual(Buffer.from(text));
+  });
+
+  it('refreshes a passive count when opting back in selects session storage', async () => {
+    const { reports, fileSystem, source, post, settings } = setup();
+    Object.assign(fileSystem, { reportStorage: (_root: string, probe: boolean) => probe ? 'volume' : 'deferred' });
+    settings.getUserValue = jest.fn().mockReturnValue(false);
+    expect((await source(sourceUri)).durability).toBe('project');
+    settings.getUserValue = jest.fn().mockReturnValue(true);
+    await saveAfterSnapshot(reports, sourceUri, 1);
+    expect(post.mock.calls.at(-1)![0].payload).toMatchObject({ kind: 'refresh', reason: 'source-changed' });
+    expect(await source(sourceUri)).toMatchObject({ durability: 'session', sessionReason: 'volume', total: 1 });
+  });
+
+  it('keeps excerpt deletion bound to the host file even when Workshop leaves no active text editor', async () => {
+    const { seed, focus, source, list, ask, store } = setup();
+    await seed(1, chapter);
+    await seed(2, other);
+    const { sourceKey } = await source(sourceUri);
+    const { id, revision } = (await list(sourceKey)).entries[0];
+    focus();
+    expect(await ask({ action: 'delete', sourceKey, id, revision })).toMatchObject({ kind: 'deleted' });
+    expect((await list(sourceKey)).total).toBe(0);
+    expect((await store.list(store.address(other)!))?.entries).toHaveLength(1);
   });
 
   it('pages all retained versions with a bounded reply and leaves unopened bodies on the host', async () => {

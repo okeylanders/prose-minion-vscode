@@ -50,6 +50,11 @@ function installFixture(light) {
     const { action, id, all } = message.payload;
     const reply = result => send('saved_reports_reply', result);
     const meta = { sourceKey, displayPath, total: rows.length, durability: 'project' };
+    if (window.sessionFixture) {
+      meta.durability = 'session';
+      meta.sessionReason = 'remote';
+      rows[0].standing = 'unsaved';
+    }
     if (action === 'source') { reply({ ...meta, kind: 'source' }); }
     if (action === 'list') {
       const filtered = rows.filter((row, i) => all || rows.findIndex(item => item.toolId === row.toolId) === i);
@@ -151,6 +156,13 @@ async function capture(browser, width, mode) {
   const requests = await page.evaluate(() => window.reportRequests);
   assert.deepEqual(requests.filter(item => item.action === 'source').map(item => item.excerptRef), ['issued', undefined, 'chosen']);
   assert.doesNotMatch(JSON.stringify(requests), /file:|novel|sourceUri/);
+  await page.evaluate(() => { window.sessionFixture = true; });
+  await button('Saved reports (2)').click();
+  await page.getByText(/Session only. Remote workspaces/).waitFor();
+  await page.getByText('From unsaved text', { exact: true }).waitFor();
+  await shot('session');
+  await key('Escape');
+  await focus('Saved reports (2)');
   assert.deepEqual(errors, []);
   console.log(mode, width, 'passed');
   await page.close();

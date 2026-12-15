@@ -45,7 +45,11 @@ export class SavedReportsHandler {
     });
     const unsubscribe = reports.onChanged(change => {
       if (change.reason === 'source-changed') { this.invalidate(); }
-      else if (change.reason === 'saved' && this.savesDuringLookup) {
+      else if (this.binding && this.binding.address.workspace === change.address.workspace
+        && this.binding.address.kind !== change.address.kind) {
+        // The writer opted back in and a deferred check selected session storage.
+        this.invalidate();
+      } else if (change.reason === 'saved' && this.savesDuringLookup) {
         this.savesDuringLookup.push(change.address);
       } else if (this.binding && sameSource(this.binding.address, change.address)) {
         this.send({ kind: 'refresh', reason: change.reason, sourceKey: this.binding.sourceKey });
@@ -124,12 +128,14 @@ export class SavedReportsHandler {
           this.send({ kind: 'unavailable', requestId });
           return;
         }
-        if (saves.some(address => sameSource(address, source.address))) { continue; }
+        if (saves.some(address => sameSource(address, source.address)
+          || (address.workspace === source.address.workspace && address.kind !== source.address.kind))) { continue; }
         this.savesDuringLookup = undefined;
         const sourceKey = randomUUID();
         this.binding = { ...source, sourceKey, rows: new Map() };
         this.send({ kind: 'source', requestId, sourceKey, displayPath: source.displayPath,
-          total: source.total, durability: source.address.kind });
+          total: source.total, durability: source.address.kind,
+          ...(source.address.kind === 'session' && { sessionReason: source.address.reason }) });
         return;
       }
     } finally {
@@ -158,6 +164,7 @@ export class SavedReportsHandler {
       for (const entry of entries) { binding.rows.set(entry.id, entry); }
       const { unreadable, recoveryNeeded, durability, total } = listing;
       return { kind: 'list', sourceKey, displayPath, all: payload.all, page, pages, matching, total, durability,
+        ...(binding.address.kind === 'session' && { sessionReason: binding.address.reason }),
         unreadable, recoveryNeeded, entries };
     }
     const entry = binding.rows.get(payload.id);

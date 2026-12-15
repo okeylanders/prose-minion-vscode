@@ -6,7 +6,6 @@ import type { WorkshopAnalysisInputMode } from '@shared/types/workshopCapabiliti
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
 import { FileType, type Platform } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { checkReportRoot } from '@/infrastructure/storage/SavedReportFiles';
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { hostFileIdentity } from '@/infrastructure/context/ContextGroupFiles';
 import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorkspaceResource';
@@ -49,6 +48,7 @@ type ReportChange = { reason: 'saved' | 'save-failed'; address: SavedReportAddre
 
 export class SavedReports {
   readonly sources = new SavedReportSources();
+  private announced?: string;
   private readonly changes = new Set<(change: ReportChange) => void>();
 
   constructor(
@@ -68,6 +68,12 @@ export class SavedReports {
     }
   }
 
+  get durability(): SavedReportAddress['kind'] { return this.store.durability; }
+
+  private sourcePath(uri: string): string | undefined {
+    return sourcePath(uri) ?? this.ports.workspace.reportSource?.(uri)?.uri;
+  }
+
   get workspaceVersion(): number { return this.store.workspaceVersion; }
 
   private enabled(): boolean {
@@ -80,17 +86,28 @@ export class SavedReports {
   private async inspect(file: string) {
     const { workspace, editor, fileSystem } = this.ports;
     const folders = workspace.workspaceFolders();
+    if (!path.isAbsolute(file)) {
+      const provider = workspace.reportSource?.(file);
+      const folder = folders.find(item => provider && item.nonLocal && item.providerRoot === provider.root);
+      if (!provider || !folder) { return undefined; }
+      const sizeBytes = await provider.size();
+      if (sizeBytes === undefined || !Number.isSafeInteger(sizeBytes) || sizeBytes < 0) { return undefined; }
+      return { folder, folders, sizeBytes, provider, relative: provider.relativePath };
+    }
     const folder = folders.find(item => !item.nonLocal && isPathWithinRoot(item.path, file));
     if (!folder) {
       const active = editor.currentFile?.();
       if (folders.length || !active || hostFileIdentity(active.fsPath) !== hostFileIdentity(file)) { return undefined; }
     }
     const root = folder?.path ?? path.dirname(file);
-    await checkReportRoot(fileSystem, root);
+    // A linked ancestor of a chosen workspace rules out publication. All source descendants must still be link-free.
+    const rootType = (await fileSystem.stat(root)).type;
+    if (rootType !== FileType.Directory && !(folder && (rootType & FileType.SymbolicLink)
+      && this.store.address(file, this.enabled())?.kind === 'session')) { return undefined; }
     const inspected = await inspectWorkspaceResource(fileSystem, root, file);
     if (inspected.kind !== 'ok' || inspected.fileType !== FileType.File || !Number.isSafeInteger(inspected.sizeBytes)
       || inspected.sizeBytes < 0) { return undefined; }
-    return { root, folder, folders, sizeBytes: inspected.sizeBytes };
+    return { folder, folders, sizeBytes: inspected.sizeBytes, relative: path.relative(root, file).split(path.sep).join('/') };
   }
 
   /** A rootless file is available only while its editor remains the host's current file. */
@@ -99,19 +116,22 @@ export class SavedReports {
   /** Recheck file metadata before each browser command, even for a previously valid source. */
   async browserFileAvailable(file: string, address: SavedReportAddress): Promise<boolean> {
     const source = await this.inspect(file).catch(() => undefined);
-    return !!source && this.store.current(address);
+    const latest = this.store.address(file, this.enabled());
+    return !!source && this.store.current(address) && (address.kind === 'session'
+      ? latest?.kind === 'session' && latest.key === address.key
+      : latest?.kind === 'project' && latest.relativePath === address.relativePath);
   }
 
-  /** The label from a view never chooses a file. Resolve a local source and count only valid records. */
+  /** The label from a view never chooses a file. Resolve a host source and count only valid records. */
   async browserSource(uri: string) {
-    const file = sourcePath(uri);
+    const file = this.sourcePath(uri);
     if (!file) { return undefined; }
-    const address = this.store.address(file);
+    const address = this.store.address(file, this.enabled());
     if (!address) { return undefined; }
     const source = await this.inspect(file);
     if (!source || !this.store.current(address)) { return undefined; }
     const prefix = source.folders.length > 1 && source.folder ? source.folder.name + '/' : '';
-    const displayPath = assistantSourceDisplayPath(prefix + path.relative(source.root, file).split(path.sep).join('/'));
+    const displayPath = assistantSourceDisplayPath(prefix + source.relative);
     if (!displayPath) { return undefined; }
     const listing = await this.store.list(address);
     if (!listing) { throw new Error('listing-unavailable'); }
@@ -123,7 +143,7 @@ export class SavedReports {
     const max = PROMPT_BUDGETS.fileExcerpt.bytes;
     if (!inspected || inspected.sizeBytes > max) { return undefined; }
     const { fileSystem } = this.ports;
-    const bytes = await (fileSystem.readFileBounded?.(file, max) ?? fileSystem.readFile(file));
+    const bytes = await (inspected.provider?.read() ?? fileSystem.readFileBounded?.(file, max) ?? fileSystem.readFile(file));
     return bytes !== 'too-large' && bytes.byteLength === inspected.sizeBytes ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : undefined;
   }
 
@@ -133,7 +153,7 @@ export class SavedReports {
   ): Promise<ReportCapture | undefined> {
     try {
       if (!this.enabled()) { return undefined; }
-      const absolute = sourcePath(source.uri);
+      const absolute = this.sourcePath(source.uri);
       if (!absolute) { return undefined; }
       const address = this.store.address(absolute);
       if (!address) { return undefined; }
@@ -142,6 +162,7 @@ export class SavedReports {
       const live = savedFile ? undefined : this.peekBounded(source.uri, PROMPT_BUDGETS.fileExcerpt.bytes);
       if (live === 'too-large') { return undefined; }
       const provenance = verifyReportText(live?.text ?? disk, text, source, mode);
+      if (provenance && live && reportStanding(disk)(provenance) !== 'current') { provenance.unsaved = true; }
       return provenance && { address, toolId, origin, provenance };
     } catch { return undefined; }
   }
@@ -210,7 +231,8 @@ export class SavedReports {
     if (origin !== 'batch') {
       if (outcome.kind === 'failed') {
         void this.ports.shell.showWarningMessage('Couldn’t save this report. The result is still available.').catch(() => undefined);
-      } else if (outcome.kind === 'session') {
+      } else if (outcome.kind === 'session' && this.announced !== address.workspace) {
+        this.announced = address.workspace;
         void this.ports.shell.showInformationMessage('Saved reports · Session only. Closing this window clears these reports.').catch(() => undefined);
       }
     }
@@ -219,7 +241,7 @@ export class SavedReports {
 
   /** Callers must first resolve the source on the host. Never accept an absolute path from a view or persona. */
   async list(file: string, allVersions = false) {
-    const address = this.store.address(file);
+    const address = this.store.address(file, this.enabled());
     if (!address) { return undefined; }
     const listing = await this.store.list(address);
     if (!listing) { return undefined; }
@@ -237,12 +259,12 @@ export class SavedReports {
 
   /** A group inventory needs counts only. Skip the manuscript read and standing calculation. */
   async count(file: string): Promise<number | undefined> {
-    const address = this.store.address(file);
+    const address = this.store.address(file, this.enabled());
     return address ? (await this.store.list(address))?.entries.length : undefined;
   }
 
   async open(file: string, id: string, standings?: ReportStandings) {
-    const address = this.store.address(file);
+    const address = this.store.address(file, this.enabled());
     if (!address) { return undefined; }
     const read = await this.store.get(address, id);
     if (!read) { return undefined; }
@@ -255,11 +277,13 @@ export class SavedReports {
   }
 
   delete(file: string, id: string, revision: string, stillViewing?: () => boolean): Promise<boolean> {
-    const address = this.store.address(file);
+    const address = this.store.address(file, this.enabled());
     if (!address) { return Promise.resolve(false); }
     return this.store.delete(address, id, revision, stillViewing ?? (() => {
       const active = this.ports.editor.currentFile?.();
-      return !!active && hostFileIdentity(active.fsPath) === hostFileIdentity(file);
+      return !!active && (path.isAbsolute(file)
+        ? hostFileIdentity(active.fsPath) === hostFileIdentity(file)
+        : active.uriString === file);
     }));
   }
 

@@ -1,30 +1,32 @@
 /** One instance in the host. All file versions, including session-only results, share its ordered queue. */
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
-import type { FileSystem, LogSink, Workspace } from '@/platform';
-import { hostFileIdentity } from '@/infrastructure/context/ContextGroupFiles';
+import type { FileSystem, LogSink, ReportStorage, Workspace } from '@/platform';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 import { isPathWithinRoot } from './pathContainment';
 import { isSavedReport, reportDigest, type SavedReportDraft } from './SavedReportCodec';
 import { SavedReportFiles, reportSummary, type ProjectReportFile, type ReportListing, type ReportVersion } from './SavedReportFiles';
 
+type Availability = ReportStorage | 'folders';
 export type SavedReportAddress = { readonly workspace: string } & (
   | ({ readonly kind: 'project' } & ProjectReportFile)
-  | { readonly kind: 'session'; readonly key: string }
+  | { readonly kind: 'session'; readonly key: string; readonly reason: Exclude<Availability, 'project' | 'deferred'> }
 );
 export type ReportSave = { kind: 'saved' | 'session'; id: string } | { kind: 'failed' | 'withdrawn' };
 
 export class SavedReportStore {
+  private readonly windowId = randomUUID();
   private queue = Promise.resolve();
   private closed = false;
   private generation = 0;
+  private mode?: { workspace: string; result: Availability };
   private readonly files: SavedReportFiles;
   private readonly keys = new Map<string, string>();
   private readonly memory = new Map<string, Map<string, ReportVersion>>();
 
   constructor(
-    fs: FileSystem,
-    private readonly workspace: Pick<Workspace, 'workspaceFolders'>,
+    private readonly fs: FileSystem,
+    private readonly workspace: Pick<Workspace, 'workspaceFolders' | 'reportSource'>,
     private readonly log: Pick<LogSink, 'appendLine'>,
     private readonly mintId: () => string = randomUUID
   ) {
@@ -32,39 +34,80 @@ export class SavedReportStore {
   }
 
   /** Distinguish a return to the same folder set from an uninterrupted run. */
-  workspaceChanged(): void { this.generation++; }
+  workspaceChanged(): void {
+    this.generation++;
+    this.mode = undefined;
+    this.keys.clear();
+    this.memory.clear();
+  }
   get workspaceVersion(): number { return this.generation; }
 
+  private scope(roots: ReturnType<Workspace['workspaceFolders']>): string {
+    return JSON.stringify([this.windowId, this.generation, roots.map(folder => [folder.path, folder.nonLocal, folder.providerRoot])]);
+  }
+
+  private storage(roots: ReturnType<Workspace['workspaceFolders']>, allowProbe: boolean): Availability {
+    const workspace = this.scope(roots);
+    if (this.mode?.workspace === workspace && (this.mode.result !== 'deferred' || !allowProbe)) { return this.mode.result; }
+    let result: Availability = 'folders';
+    if (roots.length === 1) {
+      const [folder] = roots;
+      if (folder.nonLocal) {
+        result = folder.providerRoot?.startsWith('vscode-remote:') ? 'remote' : 'provider';
+      } else {
+        result = this.fs.preparePrivateFile && this.fs.reportStorage
+          ? this.fs.reportStorage(folder.path, allowProbe) : 'provider';
+      }
+    }
+    this.mode = { workspace, result };
+    return result;
+  }
+
+  /** The batch planner has explicit storage consent and must use the same decision. */
+  get durability(): SavedReportAddress['kind'] {
+    return this.storage(this.workspace.workspaceFolders(), true) === 'project' ? 'project' : 'session';
+  }
+
   /** Called with a trusted host file only. The returned address and the key map stay in this process. */
-  address(absolutePath: string): SavedReportAddress | undefined {
-    if (this.closed || !path.isAbsolute(absolutePath)) { return undefined; }
+  address(file: string, allowProbe = true): SavedReportAddress | undefined {
+    if (this.closed) { return undefined; }
     const roots = this.workspace.workspaceFolders();
-    const workspace = JSON.stringify([this.generation, roots.map(folder => [folder.path, folder.nonLocal])]);
-    const folder = roots.find(item => !item.nonLocal && isPathWithinRoot(item.path, absolutePath));
-    if (roots.length && !folder) { return undefined; }
-    if (roots.length === 1 && folder) {
-      const relativePath = path.relative(folder.path, absolutePath).split(path.sep).join('/');
+    const workspace = this.scope(roots);
+    const provider = path.isAbsolute(file) ? undefined : this.workspace.reportSource?.(file);
+    if (!provider && !path.isAbsolute(file)) { return undefined; }
+    const folder = roots.find(item => provider
+      ? item.nonLocal && item.providerRoot === provider.root
+      : !item.nonLocal && isPathWithinRoot(item.path, file));
+    if ((roots.length || provider) && !folder) { return undefined; }
+    const mode = this.storage(roots, allowProbe);
+    const physical = provider?.uri ?? (folder && this.fs.reportSourceSpelling
+      ? this.fs.reportSourceSpelling(folder.path, file) : file);
+    if (!physical) { return undefined; }
+    if (mode === 'project' || mode === 'deferred') {
+      if (!folder || folder.nonLocal || !isPathWithinRoot(folder.path, physical)) { return undefined; }
+      const relativePath = path.relative(folder.path, physical).split(path.sep).join('/');
       return isSafeConfiguredResourcePath(relativePath)
         ? { kind: 'project', workspace, root: folder.path, relativePath } : undefined;
     }
-    const identity = JSON.stringify([roots.map(root => root.path), hostFileIdentity(absolutePath)]);
+    const identity = JSON.stringify([workspace, physical]);
     const key = this.keys.get(identity) ?? randomUUID();
     this.keys.set(identity, key);
-    return { kind: 'session', workspace, key };
+    return { kind: 'session', workspace, key, reason: mode };
   }
 
   current(address: SavedReportAddress): boolean {
     const roots = this.workspace.workspaceFolders();
-    if (address.workspace !== JSON.stringify([this.generation, roots.map(folder => [folder.path, folder.nonLocal])])) { return false; }
+    if (address.workspace !== this.scope(roots) || this.mode?.workspace !== address.workspace) { return false; }
     return address.kind === 'project'
-      ? roots.length === 1 && !roots[0].nonLocal && roots[0].path === address.root && isSafeConfiguredResourcePath(address.relativePath)
-      : roots.length !== 1;
+      ? (this.mode.result === 'project' || this.mode.result === 'deferred')
+        && roots.length === 1 && !roots[0].nonLocal && roots[0].path === address.root && isSafeConfiguredResourcePath(address.relativePath)
+      : this.mode.result === address.reason;
   }
 
   save(target: SavedReportAddress, draft: SavedReportDraft, consent: () => boolean = () => true): Promise<ReportSave> {
     const address = { ...target };
     const frozen = structuredClone(draft);
-    const permitted = () => this.current(address) && consent();
+    const permitted = () => this.mode?.result !== 'deferred' && this.current(address) && consent();
     return this.enqueue<ReportSave>({ kind: 'failed' }, async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const id = this.mintId();
