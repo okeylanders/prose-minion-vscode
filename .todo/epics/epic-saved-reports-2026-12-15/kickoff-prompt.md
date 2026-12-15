@@ -15,6 +15,10 @@ Write a new ADR under `docs/adr/` first. Map F1–F8 and F10–F12 through the t
 - Exercise all Assistant completion paths and unchanged inherited file excerpts. Extend the Scansion-only configured path gate with each tool's own limits. Exclude pasted sourceless, supplied or prepended text. Test a file changed during the request. Honour default-on `proseMinion.reports.saveAutomatically`. A save failure leaves the analysis available.
 - Use `SavedItemBrowserModal` for the file's count, dates, version label, Open and Delete. Okey approved the list and batch designs. The entry point is **Saved reports** with a count beside the file name for a whole file or editor selection in Assistant. Open the modal over Assistant. Recheck the selected file on every action.
 
+### 01c · Storage availability
+
+Follow up the [design check](../../releases/v2.20.0-design-check.md) before merging private reads. Verify that single-folder Remote, WSL, linked-ancestor and unsupported volumes can keep reports in the session. Explain the reason on the list. Keep real storage errors visible. Make the availability decision consistent for all producers and the future batch price. A passive read may not create project files. Bind Delete to the displayed Assistant source even when another file or no text editor is active.
+
 ## 02 · Discover without spending
 
 Use group/path resolution and reauthorize IDs against current scope. Page catalog results and fit whole neutralized reports or entries to half the remaining window. Emit complete decodable continuations and avoid repeating an impossible request. Keep reads private, host/guest only, outside publication and sidecars. Reuse `DictionaryHistoryStore` for word/definition queries, file narrowing and entry reads. Read operations record nothing. A successful paid lookup or full entry records once as Workshop. Teach checking history first. Test cross-group access, missing or deleted ids, frozen prompts and prompt/native sync.
