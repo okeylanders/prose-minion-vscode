@@ -54,7 +54,7 @@ A disposable checkout combined reads and search (d813613a9), Draft Edit with the
 
 - Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) if both runs and recovery are present.
 - Resolve the four collisions with Draft Edit by keeping its starter and then the creation service in `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`. Keep both independent ownership checks in `boundaries.test.ts`. Preserve both sets of outcome words.
-- With only these four changes, expect 138 room handlers and 143 owner pairs. Check again after the reports work lands.
+- The old rehearsal included the deferred recovery route. Use the actual integrated counts after its removal and the reports work.
 
 ## Finish
 

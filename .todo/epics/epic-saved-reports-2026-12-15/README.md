@@ -17,7 +17,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | 1b | `sprint/saved-reports-01-list` | Saved reports list with approved design, count, Open and Delete for the selected file. |
 | 1c | `sprint/saved-reports-01c-availability` | Session-only fallback on unsupported storage. Keep count, reads, automatic saves, Delete and later batch consistent. |
 | 2 | `sprint/saved-reports-02-reads` | Private `reports.catalog`, `reports.read`, `dictionary.history`, `dictionary.entry` and Workshop attribution on paid lookups. |
-| 2b | `sprint/saved-reports-02b-publication` | Shared exclusive publication with C and E, competing destination and error tests. |
+| 2b | `sprint/saved-reports-02b-publication` | Shared exclusive publication with C, competing destination and error tests. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
 
 **Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Slice 3 waits for B’s card in `release/v2.20.0` and an approved batch design.
@@ -54,7 +54,7 @@ Keep exact counts in 2.20. Another window can save or delete a report without no
 
 ## Integration checks
 
-The combined rehearsal with the other four lanes passed all three type checks. Keep both `openPrimaryRollingGuard` and `prepareLocalFile` in the VS Code adapter and both complete interfaces in `FileSystem`. Keep the report source notifications and workspace version together. The composition checks must pin the reports and dictionary dependencies in order. Recheck the native fields for saved reads alongside paging, numbered reads and result sections. Repeat these checks against the latest release before review.
+The earlier five-lane rehearsal passed all three type checks before the deferral of item 1. Retain shared publication, private report preparation, storage admission, canonical spelling, source notifications and workspace identity. Keep reports and dictionary services in order. Check the native fields alongside paging, numbered reads and result sections. Recount the routes after the recovery removal.
 
 ## Progress
 
