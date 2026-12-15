@@ -1,6 +1,6 @@
 # Feature #77: A Persona Can Ask `resource.read` for Line Numbers
 
-**2.20** · ADR merged into the epic. Numbered reads next. [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
+**2.20** · In [release review #480](https://github.com/okeylanders/prose-minion-vscode/pull/480). [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
 
 **Date Identified:** 2026-12-08
 **Status:** **Decided, in 2.20** (Okey, 2026-12-11: "add 77 with your leans, plus 81 and the bugs"). N1–N8 stand as written. Small to medium; an amendment to [ADR 2026-11-14](../../../docs/adr/2026-11-14-everyday-conveniences.md) D1–D8 (File Reads), no new ADR.

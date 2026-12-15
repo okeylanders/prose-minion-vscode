@@ -1,6 +1,6 @@
 # C · Create a file in a project location
 
-**2.20 · Medium · ADR in review** · `epic/workshop-create-files` → `release/v2.20.0`
+**2.20 · Medium · Host service in review** · `epic/workshop-create-files` → `release/v2.20.0`
 
 A persona can propose a new note or chapter, including missing parent folders. Only the writer can create it or move an unchanged creation to the trash.
 
@@ -18,6 +18,12 @@ A persona can propose a new note or chapter, including missing parent folders. O
 
 **Owners and dependencies.** C owns the creation service and file-edit extension. Read #465's actual merged file-edit ADR and retry changes before editing shared paths. Sequence outcomes with B. Coordinate prospective path matching with D.
 
+## Folder cleanup · C4 and C6
+
+In a two-process test, a replacement directory arrived between creation and the first identity check. In VS Code 1.148, an open directory handle allowed a writer to add a file after the last empty check. Trash moved that new file too. See the [ADR proposal and evidence](https://github.com/okeylanders/prose-minion-vscode/pull/473).
+
+**Okey approved this fallback on 2026-12-15.** “Yes, preserve folders when cleanup is unsafe”. Create nested folders as needed. Move the unchanged file to the trash on Remove. Clean up a folder only if the adapter can prove it made that folder and the operation will refuse a late child. Otherwise preserve it and explain why, including after an interrupted Create.
+
 ## Defaults taken
 
 | Implementation choice | Reason |
@@ -25,10 +31,12 @@ A persona can propose a new note or chapter, including missing parent folders. O
 | Keep a separate 16,000-character create bound. | C7 defines it independently of the larger rewrite allowance in #465. |
 | Record invalid creates as closed drops at reply commit. Resolve later conflicts on the existing card. | Preserve retry counts and keep a durable outcome for an authorized operation. |
 | On a trusted local disk, publish the private stage with an exclusive hard link and then remove the private name. Require a verified no-replace primitive on each supported provider. | The desktop disk provider can overwrite a competing file between the existence check and rename. On Linux, 125 two-worker races produced one complete winner and one refusal each. |
+| Verify absent paths against the catalog matcher without creating a probe file. Treat ambiguous Unicode wildcard matches as incomplete. | The Linux VS Code matcher and ordinary character matching differ for some non-ASCII single-character names. |
 
 ## Progress
 
-- [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 is in review.
+- [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 merged into `epic/workshop-create-files` at [`3cd106658`](https://github.com/okeylanders/prose-minion-vscode/commit/3cd1066589721dbed74d414e95e7ba4007d27e0a).
+- [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479) · Slice 01 is in review.
 
 ## Finish
 
