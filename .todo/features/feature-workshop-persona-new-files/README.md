@@ -105,6 +105,7 @@ The Linux desktop probe reproduced a new child being trashed after the provider 
 The [2.20 design check](../../releases/v2.20.0-design-check.md) (P2-6) found Create's safety proven on Linux only. Okey: "yes".
 - The D20 provider probes run on Okey's Mac before the Create and Remove cards (#484) merge.
 - Until Windows is proven, Create refuses there and shows the provider-limits help.
+- **Result (Okey, 2026-12-15: "yes, accept the partial mac result"):** the Mac run at `da8c8b1` passed all 488 tests, Restricted Mode and every APFS provider check. The Finder steps (recovery and reveal) couldn't run under VS Code's extension test mode, so they move to the live pass (items 9–10), before 2.20 ships.
 
 ### C5 implementation finding
 
