@@ -53,6 +53,7 @@ import {
   WorkshopEditOffer,
   WorkshopEditOfferAnswer,
   WorkshopEditOfferRequest,
+  WorkshopCreateFileProposal,
   WorkshopFileEditProposal,
   WorkshopMemoryHold,
   WorkshopMemoryProposalState,
@@ -185,6 +186,7 @@ import {
 import { cloneTurnModel } from '@/application/services/workshop/WorkshopTurnModel';
 import { cloneWorkshopMemoryProposal } from '@/application/services/workshop/session/WorkshopMemoryProposalRecords';
 import {
+  assertWorkshopFileEditProposalShape,
   cloneWorkshopFileEditProposal,
   settleWorkshopFileEditProposal,
   settleWorkshopFileEditProposalsOnReopen,
@@ -2371,6 +2373,17 @@ export class WorkshopSessionService {
       throw Object.assign(new Error('That message no longer holds this suggested edit.'), { reason: 'no-card' });
     }
     return cloneTurn(turn);
+  }
+
+  /** D19. A claimed new-file card gets a complete, codec-checked replacement at its own index. */
+  setFileCreationProposal(turnId: string, index: number, card: WorkshopCreateFileProposal): void {
+    const turn = this.turnLedger.update(turnId, current => {
+      if (!current.fileEditProposals?.[index]?.creation) { throw new Error('Missing new file suggestion.'); }
+      const next = current.fileEditProposals.map((proposal, at) => at === index ? cloneWorkshopFileEditProposal(card) : proposal);
+      assertWorkshopFileEditProposalShape({ ...current, fileEditProposals: next }, 'turn', false);
+      current.fileEditProposals = next;
+    });
+    if (!turn) { throw new Error('Missing new file suggestion.'); }
   }
 
   /** An edit card whose Save found its note changed since it was suggested (Slice 6c): only Dismiss is offered now. */

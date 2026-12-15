@@ -17,16 +17,18 @@ export interface WorkshopFileEditControlsInput {
 }
 
 export function useWorkshopFileEditControls({ fileEdits, locked, running }: WorkshopFileEditControlsInput): WorkshopFileEditControls {
-  const { busyCards, cardFeedback, previews, apply, review, decline, requestPreview } = fileEdits;
+  const { roomRevision, busyCards, cardFeedback, previews, projectFile, apply, review, decline, requestPreview } = fileEdits;
   return React.useMemo<WorkshopFileEditControls>(() => ({
+    roomRevision,
     disabled: locked,
     ...(running ? { disabledReason: workshopFileEditReasonWords('run-active') } : {}),
     busyCards,
     cardFeedback,
     previews,
+    onProjectFile: projectFile,
     onApply: apply,
     onReview: review,
     onDecline: decline,
     onRequestPreview: requestPreview
-  }), [locked, running, busyCards, cardFeedback, previews, apply, review, decline, requestPreview]);
+  }), [locked, running, roomRevision, busyCards, cardFeedback, previews, projectFile, apply, review, decline, requestPreview]);
 }

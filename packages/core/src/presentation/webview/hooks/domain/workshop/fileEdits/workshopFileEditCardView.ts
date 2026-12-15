@@ -58,6 +58,7 @@ export interface WorkshopFileEditCardView {
 }
 
 export function workshopFileEditCardView(proposal: WorkshopFileEditProposal): WorkshopFileEditCardView {
+  if (proposal.creation) { throw new Error('A new file uses the creation card.'); }
   const outcomes = proposal.outcomes ?? [];
   const landed = outcomes.filter((outcome) => outcome === 'landed').length;
   const unknown = outcomes.filter((outcome) => outcome === 'unknown').length;

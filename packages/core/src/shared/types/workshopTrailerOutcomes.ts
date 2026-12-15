@@ -34,6 +34,7 @@ export type WorkshopMemoryEditTrailerDropReason = typeof WORKSHOP_MEMORY_EDIT_TR
 
 /** A file edit can exceed the frame limit or a smaller limit on one operation. */
 export const WORKSHOP_FILE_EDIT_ONLY_TRAILER_DROP_REASONS = [
+  'provider-limit', 'one-folder', 'exists', 'not-in-group', 'unsafe-path', 'wrong-type', 'too-long', 'folder-is-file', 'link',
   'oversized', 'not-staged', 'rewrite-too-long', 'find-too-long', 'replace-with-too-long', 'insert-too-long'
 ] as const;
 

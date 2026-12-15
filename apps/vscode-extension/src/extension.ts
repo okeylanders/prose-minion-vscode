@@ -553,7 +553,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     resolver: contextResourceResolver,
     settings: platform.settings,
     epoch: fileEditAuthorityEpoch,
-    host: new VsCodeProjectFileHost(),
+    host: new VsCodeProjectFileHost(platform.fileSystem),
     memory: context.workspaceState
   });
   // Craft Flags (Slice 3c): one call per category on the manager-owned `craft` scope, priced from the live

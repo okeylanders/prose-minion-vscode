@@ -34,6 +34,8 @@
  * - **Logs** carry turn ids, indexes, states and reason kinds only.
  */
 
+import { actOnWorkshopCreation, previewWorkshopCreation } from './WorkshopProjectFileAction';
+import type { ProjectFileCreation } from '@/application/services/fileCreation/ProjectFileCreateService';
 import type { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport } from '@handlers/MessageHandlerContracts';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
@@ -41,6 +43,7 @@ import type { LogSink } from '@/platform';
 import type { FileEditApplyPort } from '@/domain/models/FileEdit';
 import {
   MessageType,
+  type WorkshopFileEditAction,
   type WorkshopFileEditActionMessage,
   type WorkshopFileEditPreview,
   type WorkshopFileEditPreviewRequestMessage,
@@ -49,9 +52,9 @@ import {
   type WorkshopFileEditResultMessage,
   type WorkshopFileEditResultPayload,
   type WorkshopFileEditsMode,
-  type WorkshopFileEditState
+  type WorkshopCreateFileProposal
 } from '@messages';
-import { workshopFileEditCardWords, workshopFileEditReasonWords } from '@shared/constants/workshopFileEditWords';
+import { WORKSHOP_CREATION_WORDS, workshopFileEditCardWords, workshopFileEditReasonWords } from '@shared/constants/workshopFileEditWords';
 import type { WorkshopFileEditCheckpointPort } from '@/application/services/workshop/fileEdits/WorkshopFileEditCheckpoint';
 import {
   WORKSHOP_FILE_EDIT_UNKNOWN_REASON,
@@ -78,9 +81,11 @@ type Answer = Omit<WorkshopFileEditResultPayload, 'requestId' | 'message'>;
 /** One card's claim: the requests that share its outcome. */
 interface Claim {
   readonly requestIds: string[];
+  readonly creationAction?: WorkshopFileEditAction;
 }
 
-const ACTIONS: readonly string[] = ['apply', 'review', 'decline'];
+const CREATION_ACTIONS: readonly string[] = ['create', 'open', 'remove', 'reveal'];
+const ACTIONS: readonly string[] = ['apply', 'review', 'decline', ...CREATION_ACTIONS];
 const LOG = '[WorkshopFileEditHandler]';
 
 export class WorkshopFileEditHandler {
@@ -93,8 +98,9 @@ export class WorkshopFileEditHandler {
     private readonly room: WorkshopFileEditRoomGate,
     private readonly effects: Effects,
     private readonly postMessage: MessageTransport,
-    private readonly outputChannel: LogSink
-  ) {}
+    private readonly outputChannel: LogSink,
+    private readonly creation?: ProjectFileCreation
+  ) { }
 
   registerRoutes(router: MessageRouter, registerMutation: WorkshopMutationRouteRegistrar): void {
     registerMutation(MessageType.WORKSHOP_FILE_EDIT_ACTION, this.handleAction.bind(this), undefined, (_reason, message: WorkshopFileEditActionMessage) => {
@@ -122,13 +128,17 @@ export class WorkshopFileEditHandler {
     // Nothing is awaited until the claim is taken.
     const { requestId, ids } = card;
     const generation = this.session.readRoomRevision();
-    const where = `turn=${ids.turnId} index=${ids.index}`;
+    const where = `room=${ids.roomRevision} index=${ids.index}`;
     if (ids.roomRevision !== generation) {
       this.answer(requestId, { ...ids, answer: 'room-changed', reason: 'room-changed' }, `${action} refused ${where} reason=room-changed`);
       return;
     }
     const key = claimKey(generation, ids.turnId, ids.index);
     const claim = this.claims.get(key);
+    if (claim && (claim.creationAction || CREATION_ACTIONS.includes(action)) && claim.creationAction !== action) {
+      this.answer(requestId, { ...ids, answer: 'held', reason: 'creation-busy' }, 'file action held ' + where);
+      return;
+    }
     if (claim && action === 'decline') {
       this.answer(requestId, { ...ids, answer: 'held', state: 'applying', reason: 'applying' }, `decline held ${where}`);
       return;
@@ -141,6 +151,33 @@ export class WorkshopFileEditHandler {
     const proposal = this.proposalAt(ids.turnId, ids.index);
     if (!proposal) {
       this.answer(requestId, { ...ids, answer: 'no-card', reason: 'no-card' }, `${action} refused ${where} reason=no-card`);
+      return;
+    }
+    if (proposal.creation) {
+      const held: Claim = { requestIds: [requestId], creationAction: action };
+      this.claims.set(key, held);
+      try {
+        const result = await actOnWorkshopCreation(action, proposal, {
+          service: this.creation,
+          ownsClaim: () => this.claims.get(key) === held && generation === this.session.readRoomRevision(),
+          allowed: () => this.room.fileEditsMode() === 'ask' && !this.room.isRoomRunActive(),
+          read: () => this.creationAt(ids.turnId, ids.index),
+          record: (next, dirty) => {
+            this.session.setFileCreationProposal(ids.turnId, ids.index, next);
+            if (dirty) { this.effects.markDirty('project file settled'); }
+            this.effects.postSessionState();
+          },
+          persist: async next => {
+            try { return (await this.checkpoint.checkpointProjectFile?.(generation, ids.turnId, ids.index, next))?.ok === true; }
+            catch { return false; }
+          }
+        });
+        this.answerAll(held, { ...ids, ...result }, action + ' ' + result.answer + ' ' + where);
+      } finally { if (this.claims.get(key) === held) { this.claims.delete(key); } }
+      return;
+    }
+    if (CREATION_ACTIONS.includes(action)) {
+      this.answer(requestId, { ...ids, answer: 'refused', reason: 'no-card' }, 'file action refused ' + where);
       return;
     }
     if (proposal.state !== 'pending') {
@@ -179,7 +216,7 @@ export class WorkshopFileEditHandler {
     staged: NonNullable<ReturnType<typeof workshopStagedFileEditOf>>
   ): Promise<void> {
     const { turnId, index } = ids;
-    const where = `turn=${turnId} index=${index}`;
+    const where = `room=${generation} index=${index}`;
     const key = claimKey(generation, turnId, index);
     const sameRoom = () => this.session.readRoomRevision() === generation;
     this.session.setFileEditProposalState(turnId, index, { state: 'applying' });
@@ -236,7 +273,7 @@ export class WorkshopFileEditHandler {
       if ((error as { reason?: string }).reason === 'no-card') {
         return undefined;
       }
-      this.log(`outcome refused by the session codec turn=${turnId} index=${index} state=${settlement.state}; held as unknown`);
+      this.log(`outcome refused by the session codec index=${index} state=${settlement.state}; held as unknown`);
       const unknown: WorkshopFileEditSettlement = {
         state: 'unknown',
         reason: WORKSHOP_FILE_EDIT_UNKNOWN_REASON,
@@ -254,7 +291,7 @@ export class WorkshopFileEditHandler {
       return;
     }
     const { requestId, ids } = card;
-    const where = `turn=${ids.turnId} index=${ids.index}`;
+    const where = `room=${ids.roomRevision} index=${ids.index}`;
     const generation = this.session.readRoomRevision();
     const refused = (reason: string): WorkshopFileEditPreview => ({ kind: 'refused', reason, message: workshopFileEditReasonWords(reason) });
     if (ids.roomRevision !== generation) {
@@ -262,6 +299,12 @@ export class WorkshopFileEditHandler {
       return;
     }
     const proposal = this.proposalAt(ids.turnId, ids.index);
+    if (proposal?.creation) {
+      const current = () => this.session.readRoomRevision() === generation && this.room.fileEditsMode() === 'ask';
+      const preview = await previewWorkshopCreation(proposal, this.creation, current);
+      this.answerPreview(requestId, ids, current() ? preview : refused('room-changed'), 'new file checked ' + where);
+      return;
+    }
     const staged = proposal ? workshopStagedFileEditOf(ids.turnId, ids.index, proposal) : undefined;
     if (!staged) {
       this.answerPreview(requestId, ids, refused('no-card'), `preview refused ${where} reason=no-card`);
@@ -292,6 +335,11 @@ export class WorkshopFileEditHandler {
       return undefined;
     }
     return { requestId, ids: { roomRevision: payload.roomRevision as number, turnId: payload.turnId, index: payload.index as number } };
+  }
+
+  private creationAt(turnId: string, index: number): WorkshopCreateFileProposal | undefined {
+    const card = this.proposalAt(turnId, index);
+    return card?.creation ? card : undefined;
   }
 
   private proposalAt(turnId: string, index: number): WorkshopFileEditProposal | undefined {
@@ -348,9 +396,13 @@ function claimKey(generation: number, turnId: string, index: number): string {
 
 /** An answer in the writer's words: the card's line when it names a state, else its reason's. */
 function wordsOf(answer: Answer, outcomes?: readonly string[]): string {
-  const state: WorkshopFileEditState | undefined = answer.state;
+  const state = answer.state;
+  if (answer.reason && ['creation-save-failed', 'open-failed', 'reveal-failed'].includes(answer.reason)) {
+    return workshopFileEditReasonWords(answer.reason);
+  }
   if (answer.answer === 'refused' || answer.answer === 'held' || state === undefined) {
     return workshopFileEditReasonWords(answer.reason);
   }
+  if (state === 'creating' || state === 'created' || state === 'exists') { return WORKSHOP_CREATION_WORDS[state]; }
   return workshopFileEditCardWords(state, answer.reason, outcomes);
 }

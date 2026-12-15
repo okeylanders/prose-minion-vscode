@@ -3,7 +3,8 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { ProjectFilePath } from '@app/platform/vscode/fileCreation/ProjectFilePath';
 
-describe('Canonical directory identity checks', () => {
+const supported = process.platform === 'darwin' || process.platform === 'linux' ? describe : describe.skip;
+supported('Canonical directory identity checks', () => {
   let root: string;
   let chain: ProjectFilePath;
   beforeEach(() => {

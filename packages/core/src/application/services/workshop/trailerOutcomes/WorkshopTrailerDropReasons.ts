@@ -121,6 +121,16 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
     case 'pinned-budget':
       return 'pinned-budget';
     // A file edit, at staging and at completion.
+    case 'provider-limit':
+    case 'one-folder':
+    case 'exists':
+    case 'not-in-group':
+    case 'unsafe-path':
+    case 'wrong-type':
+    case 'too-long':
+    case 'folder-is-file':
+    case 'link':
+      return code;
     case 'duplicate-identity':
       return 'duplicate';
     case 'not-staged':
@@ -180,6 +190,9 @@ export function workshopFileEditTrailerDropReason(drop: WorkshopFileEditProposal
   // The decoder groups size faults with syntax errors. A retry needs to
   // shorten the specific field, even when the rest of the frame was valid.
   switch (drop.reason) {
+    case 'malformed:unsafe-path': return 'unsafe-path';
+    case 'malformed:wrong-type': return 'wrong-type';
+    case 'malformed:too-long': return 'too-long';
     case 'malformed:rewrite-too-long': return 'rewrite-too-long';
     case 'malformed:find-too-long': return 'find-too-long';
     case 'malformed:replace-with-too-long': return 'replace-with-too-long';

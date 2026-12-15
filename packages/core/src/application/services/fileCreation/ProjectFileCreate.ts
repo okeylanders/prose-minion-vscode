@@ -27,9 +27,7 @@ export interface ProjectFileReceipt {
   readonly retained?: 'unproved';
 }
 
-export type ProjectFileFault =
-  | 'exists' | 'not-in-group' | 'unsafe-path' | 'wrong-type' | 'too-long' | 'folder-is-file' | 'link'
-  | 'empty' | 'ambiguous' | 'unavailable' | 'changed' | 'dirty' | 'busy' | 'off' | 'checkpoint' | 'no-trash' | 'ownership';
+export type ProjectFileFault = import('@messages/workshop/fileEdits').WorkshopCreationFault;
 
 export type ProjectFileRefusal = { kind: 'refused'; reason: ProjectFileFault; retained?: 'unproved'; privateCleanupFailed?: true };
 export type ProjectFileInspection = ({ kind: 'ready' } & ProjectDirectoryChain) | ProjectFileRefusal;
@@ -58,10 +56,12 @@ export type ProjectFileAuthority = () => boolean;
 
 /** Only the window service receives this port. All methods recheck at dispatch. */
 export interface ProjectFileHost {
+  providerLimited(): boolean;
   available(): boolean;
   inspect(root: string, path: string): ProjectFileInspection;
   publish(file: StagedProjectFile, id: string, current: ProjectFileAuthority): ProjectFilePublication;
   trash(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<ProjectFileRemoval>;
   open(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): Promise<boolean>;
-  reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, interrupted?: boolean): Promise<boolean>;
+  checkRemoval?(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): ProjectFileFault | undefined;
+  reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, interrupted?: boolean, checkOnly?: boolean): Promise<boolean>;
 }

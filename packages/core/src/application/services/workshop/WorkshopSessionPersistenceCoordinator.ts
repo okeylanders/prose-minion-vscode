@@ -82,6 +82,7 @@ import { hasWorkshopRoomWork, workshopRoomHoldsWork, workshopUnsavedRoomPreview,
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import {
   workshopCheckpointHoldsApplying,
+  workshopCheckpointHoldsProjectFile,
   type WorkshopFileEditCheckpointResult
 } from '@/application/services/workshop/fileEdits/WorkshopFileEditCheckpoint';
 import { cleanRollingCheckpoint, isCleanRollingCheckpoint, withoutRollingProvenance } from '@/application/services/workshop/WorkshopRollingCheckpoint';
@@ -97,7 +98,7 @@ import type {
   WorkshopRoomSeed,
   WorkshopRoomSeedReport
 } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
-import type { WorkshopSessionStart, WorkshopTurn } from '@messages';
+import type { WorkshopCreateFileProposal, WorkshopSessionStart, WorkshopTurn } from '@messages';
 import { WorkshopOpenRoomInstance, type WorkshopOpenRoomInstancePort } from '@/application/services/workshop/WorkshopOpenRoomInstance';
 import { workshopBranchCheckpoint } from '@/application/services/workshop/WorkshopSessionBranch';
 import { workshopSessionFileReadRefusal, type WorkshopSessionFileBanner, type WorkshopSessionFileSyncOutcome } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
@@ -916,6 +917,12 @@ export class WorkshopSessionPersistenceCoordinator {
    */
   checkpointFileEdit(generation: number, turnId: string, index: number): Promise<WorkshopFileEditCheckpointResult> {
     return this.checkpointHolding(generation, (turns) => workshopCheckpointHoldsApplying(turns, turnId, index), `File edit checkpoint turn=${turnId} index=${index}`);
+  }
+
+  /** Read the exact attempt or settlement back from every recoverable session before proceeding. */
+  checkpointProjectFile(generation: number, turnId: string, index: number, card: WorkshopCreateFileProposal): Promise<WorkshopFileEditCheckpointResult> {
+    return this.checkpointHolding(generation, turns => workshopCheckpointHoldsProjectFile(turns, turnId, index, card),
+      'Project file checkpoint room=' + generation + ' index=' + index);
   }
 
   /** The same durable checkpoint for a reply's `saving` to-do receipt, before any saved session is written (ADR 2026-11-19 D5). */

@@ -16,8 +16,9 @@ function setup() {
     })
   };
   const epoch = { current: jest.fn(() => 1) };
-  const resolver = { prospective: jest.fn(() => ({ kind: 'matched' as const, root: '/alice' })) };
+  const resolver = { prospective: jest.fn((): { kind: 'matched'; root: string } | { kind: 'ambiguous' } => ({ kind: 'matched', root: '/alice' })) };
   const host: ProjectFileHost = {
+    providerLimited: jest.fn(() => false),
     available: jest.fn(() => true),
     inspect: jest.fn(() => ({ kind: 'ready' as const, ...folders })),
     publish: jest.fn((_target, id) => ({ kind: 'created' as const, receipt: { id, parents: folders.parents, identity: '1:4:5', digest: 'a'.repeat(64), byteLength: 9 } })),
@@ -32,6 +33,36 @@ function setup() {
 }
 
 describe('Project file creation authority', () => {
+  it('blocks a disabled provider before resolving a new path or writing a restored proposal', async () => {
+    const { service, host, memory, press, resolver } = setup();
+    host.providerLimited = () => true;
+    const refused = { kind: 'refused', reason: 'provider-limit' };
+    expect(service.stage(proposal)).toEqual(refused);
+    expect(await service.create(stage, press)).toEqual(refused);
+    expect(resolver.prospective).not.toHaveBeenCalled();
+    expect(host.inspect).not.toHaveBeenCalled();
+    expect(press.checkpoint).not.toHaveBeenCalled();
+    expect(memory.update).not.toHaveBeenCalled();
+    expect(host.publish).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the provider after a durable checkpoint', async () => {
+    const { service, host, press } = setup();
+    press.checkpoint = async ticket => { host.providerLimited = () => true; return ticket; };
+    expect(await service.create(stage, press)).toEqual({ kind: 'refused', reason: 'provider-limit' });
+    expect(host.publish).not.toHaveBeenCalled();
+  });
+
+  it('requires one root for staging and an existing card, before any write or checkpoint', async () => {
+    const { service, press, host, resolver } = setup();
+    resolver.prospective.mockReturnValue({ kind: 'ambiguous' });
+    expect(service.stage(proposal)).toEqual({ kind: 'refused', reason: 'one-folder' });
+    expect(await service.create(stage, press)).toEqual({ kind: 'refused', reason: 'one-folder' });
+    expect(host.inspect).not.toHaveBeenCalled();
+    expect(press.checkpoint).not.toHaveBeenCalled();
+    expect(host.publish).not.toHaveBeenCalled();
+  });
+
   it('stages a complete inert proposal without disk mutation or persistent state', () => {
     const { service, host, memory } = setup();
     expect(service.stage(proposal)).toEqual({ kind: 'staged', file: stage });
@@ -104,7 +135,7 @@ describe('Host proof and attempts', () => {
     expect(await service.reveal(stage, receipt, receipt.id, press.current)).toBe(false);
     expect(await service.reveal(stage, receipt, removed.attempt, press.current)).toBe(true);
     expect(host.reveal).toHaveBeenCalledTimes(1);
-    expect(host.reveal).toHaveBeenCalledWith(stage, receipt, removed.attempt, expect.any(Function), false);
+    expect(host.reveal).toHaveBeenCalledWith(stage, receipt, removed.attempt, expect.any(Function), false, false);
   });
 
   it('keeps a proved creation when host proof cannot be persisted and denies Remove', async () => {
@@ -152,7 +183,7 @@ describe('Removal reservation', () => {
     expect(await reopened.reveal({ ...stage, path: 'Cast/Queen.md' }, created.receipt, outcome.attempt, press.current)).toBe(false);
     expect(host.reveal).not.toHaveBeenCalled();
     expect(await reopened.reveal(stage, created.receipt, outcome.attempt, press.current)).toBe(true);
-    expect(host.reveal).toHaveBeenCalledWith(stage, created.receipt, outcome.attempt, expect.any(Function), true);
+    expect(host.reveal).toHaveBeenCalledWith(stage, created.receipt, outcome.attempt, expect.any(Function), true, false);
     expect(await reopened.remove(stage, created.receipt, press)).toMatchObject({ reason: 'ownership' });
     expect(host.trash).toHaveBeenCalledTimes(1);
   });

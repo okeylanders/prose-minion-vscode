@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { ProjectFileReceipt, StagedProjectFile } from '@prose-minion/core';
 import { VsCodeProjectFileHost } from '@app/platform/vscode/fileCreation/VsCodeProjectFileHost';
-import * as publication from '@app/platform/vscode/linkExclusive';
+import { VsCodeFileSystem } from '@app/platform/vscode/VsCodeFileSystem';
 
 jest.mock('vscode', () => ({
   version: '1.148.0', ['UIKind']: { ['Desktop']: 1 }, ['ViewColumn']: { ['Beside']: -2 },
@@ -16,7 +16,8 @@ jest.mock('vscode', () => ({
   workspace: { isTrusted: true, workspaceFolders: [], textDocuments: [], fs: { isWritableFileSystem: () => true, delete: jest.fn() } }
 }), { virtual: true });
 
-const nativeLink = publication.linkExclusive;
+const nativeLink = new VsCodeFileSystem().publishExclusive;
+const publishExclusive = jest.fn(nativeLink);
 const editor = vscode.workspace as unknown as {
   isTrusted: boolean;
   workspaceFolders: { uri: vscode.Uri }[];
@@ -43,11 +44,37 @@ function create(): ProjectFileReceipt {
   return result.receipt;
 }
 
-// Descriptor traversal and trash are verified on local Linux only.
-describe('VS Code host on the local filesystem', () => {
+it.each(['win32', 'missing publication port'])('refuses an already staged card before touching disk on %s', async limit => {
+  const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'alice-disabled-')));
+  try {
+    const record = { root: folder, path: 'Cast/Alice.md', group: 'characters', text: content, parents: ['1:2:3'], missing: ['Cast'] } as const;
+    const receipt = { id: randomUUID(), identity: '1:4:5', digest: '1'.repeat(64), byteLength: 10, parents: record.parents };
+    editor.workspaceFolders = [{ uri: vscode.Uri.file(folder) }];
+    const publish = jest.fn(nativeLink);
+    const adapter = new VsCodeProjectFileHost(limit === 'win32' ? { publishExclusive: publish } : {});
+    if (limit === 'win32') { Object.defineProperty(process, 'platform', { ...original, value: 'win32' }); }
+    const refused = { kind: 'refused', reason: 'provider-limit' };
+    expect(adapter.available()).toBe(false);
+    expect(adapter.inspect(folder, record.path)).toEqual(refused);
+    expect(adapter.publish(record, randomUUID(), current)).toEqual(refused);
+    expect(adapter.checkRemoval(record, receipt, current)).toBe(refused.reason);
+    expect(await adapter.trash(record, receipt, randomUUID(), current)).toEqual(refused);
+    expect(publish).not.toHaveBeenCalled();
+    expect(trash).not.toHaveBeenCalled();
+    expect(fs.readdirSync(folder)).toEqual([]);
+  } finally {
+    Object.defineProperty(process, 'platform', original);
+    fs.rmdirSync(folder);
+  }
+});
+
+// These tests use the actual supported filesystem with a controlled Trash answer.
+const supported = process.platform === 'darwin' || process.platform === 'linux' ? describe : describe.skip;
+supported('VS Code host on the local filesystem', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    host = new VsCodeProjectFileHost();
+    host = new VsCodeProjectFileHost({ publishExclusive });
     root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'alice-project-')));
     editor.isTrusted = true;
     editor.workspaceFolders = [{ uri: vscode.Uri.file(root) }];
@@ -80,7 +107,7 @@ describe('VS Code host on the local filesystem', () => {
   });
 
   it('preserves a contender arriving at the exclusive link', () => {
-    jest.spyOn(publication, 'linkExclusive').mockImplementationOnce((source, destination) => {
+    publishExclusive.mockImplementationOnce((source, destination) => {
       fs.writeFileSync(target, 'Another Alice.', { flag: 'wx' });
       nativeLink(source, destination);
     });
@@ -100,6 +127,7 @@ describe('VS Code host on the local filesystem', () => {
   it('refuses a dirty hidden editor with equal text', async () => {
     const receipt = create();
     editor.textDocuments = [{ uri: vscode.Uri.file(target), isDirty: true, isClosed: false, version: 2, getText: () => content }];
+    expect(host.checkRemoval(file, receipt, current)).toBe('dirty');
     expect(await host.trash(file, receipt, randomUUID(), current)).toMatchObject({ kind: 'refused', reason: 'dirty' });
     expect(trash).not.toHaveBeenCalled();
     expect(fs.readFileSync(target, 'utf8')).toBe(content);
@@ -170,6 +198,35 @@ describe('VS Code host on the local filesystem', () => {
     expect(fs.readdirSync(path.join(root, 'first'))).toEqual([]);
   });
 
+  it('keeps partial bytes off the public path and cleans only the private stage', () => {
+    const native = jest.requireActual<typeof fs>('node:fs');
+    jest.spyOn(native, 'writeFileSync').mockImplementationOnce(fd => {
+      if (typeof fd !== 'number') { throw Error('Unexpected path'); }
+      fs.writeSync(fd, 'Half an Alice.');
+      throw Error('Disk full.');
+    });
+    expect(host.publish(file, randomUUID(), current)).toEqual({ kind: 'refused', reason: 'unavailable', retained: 'unproved' });
+    expect(publishExclusive).not.toHaveBeenCalled();
+    expect(fs.readdirSync(path.dirname(target))).toEqual([]);
+  });
+
+  it('refuses a swapped private stage without publishing or sweeping either file', () => {
+    const attempt = randomUUID();
+    const stage = path.join(path.dirname(target), '.pm-create-' + attempt, 'stage.tmp');
+    const native = jest.requireActual<typeof fs>('node:fs');
+    const flush = native.fsyncSync;
+    jest.spyOn(native, 'fsyncSync').mockImplementationOnce(fd => {
+      flush(fd);
+      fs.renameSync(stage, stage + '.saved');
+      fs.writeFileSync(stage, 'Another writer.', { flag: 'wx' });
+    });
+    expect(host.publish(file, attempt, current)).toMatchObject({ kind: 'refused', reason: 'changed', privateCleanupFailed: true });
+    expect(publishExclusive).not.toHaveBeenCalled();
+    expect(fs.existsSync(target)).toBe(false);
+    expect(fs.readFileSync(stage, 'utf8')).toBe('Another writer.');
+    expect(fs.readFileSync(stage + '.saved', 'utf8')).toBe(content);
+  });
+
   it('cleans up only the private stage on a failed flush and records retained folders', () => {
     const native = jest.requireActual<typeof fs>('node:fs');
     jest.spyOn(native, 'fsyncSync').mockImplementationOnce(() => { throw Error('Alice'); });
@@ -203,14 +260,72 @@ describe('VS Code host on the local filesystem', () => {
     expect(fs.existsSync(target)).toBe(true);
   });
 
+  it('permits creation when Trash is absent and refuses Remove before detaching anything', async () => {
+    Object.assign(vscode.workspace.fs, { delete: undefined });
+    try {
+      const receipt = create();
+      expect(host.checkRemoval(file, receipt, current)).toBe('no-trash');
+      expect(await host.trash(file, receipt, randomUUID(), current)).toEqual({ kind: 'refused', reason: 'no-trash' });
+      expect(fs.readFileSync(target, 'utf8')).toBe(content);
+      expect(fs.readdirSync(root)).toEqual(['Cast']);
+    } finally { Object.assign(vscode.workspace.fs, { delete: trash }); }
+  });
+
+  it('restores a late dirty editor through the port and leaves the project build folder alone', async () => {
+    const receipt = create();
+    const build = path.join(root, 'out');
+    fs.mkdirSync(build);
+    fs.writeFileSync(path.join(build, 'Alice.md'), 'Build result.');
+    const native = jest.requireActual<typeof fs>('node:fs');
+    const rename = native.renameSync;
+    jest.spyOn(native, 'renameSync').mockImplementationOnce((source, destination) => {
+      rename(source, destination);
+      editor.textDocuments = [{ uri: vscode.Uri.file(target), isDirty: true, isClosed: false, version: 1, getText: () => content }];
+    });
+    expect(await host.trash(file, receipt, randomUUID(), current)).toEqual({ kind: 'refused', reason: 'dirty' });
+    expect(trash).not.toHaveBeenCalled();
+    expect(publishExclusive).toHaveBeenCalledTimes(2);
+    expect(fs.readFileSync(target, 'utf8')).toBe(content);
+    expect(fs.readFileSync(path.join(build, 'Alice.md'), 'utf8')).toBe('Build result.');
+  });
+
   it('restores exclusively on trash failure without using a permanent deletion fallback', async () => {
     const receipt = create();
+    expect(publishExclusive).toHaveBeenCalledTimes(1);
+    expect(publishExclusive).toHaveBeenCalledWith(expect.stringMatching(/stage\.tmp$/u), expect.stringMatching(/Alice\.md$/u));
     trash.mockRejectedValueOnce(Error('no provider'));
     expect(await host.trash(file, receipt, randomUUID(), current)).toEqual({ kind: 'refused', reason: 'no-trash' });
     expect(fs.readFileSync(target, 'utf8')).toBe(content);
     expect(fs.statSync(target).nlink).toBe(1);
     expect(fs.readdirSync(root)).toEqual(['Cast']);
+    expect(publishExclusive).toHaveBeenCalledTimes(2);
+    expect(publishExclusive.mock.calls[1][0]).toMatch(/Alice\.md$/u);
+    expect(publishExclusive.mock.calls[1][1]).toMatch(/Alice\.md$/u);
     expect(trash).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the detached item if the rollback port refuses the link', async () => {
+    const receipt = create();
+    const attempt = randomUUID();
+    trash.mockRejectedValueOnce(Error('no provider'));
+    publishExclusive.mockImplementationOnce(() => { throw Error('volume refused'); });
+    expect(await host.trash(file, receipt, attempt, current)).toEqual({ kind: 'unknown', attempt });
+    expect(publishExclusive).toHaveBeenCalledTimes(2);
+    expect(fs.existsSync(target)).toBe(false);
+    expect(fs.readFileSync(trash.mock.calls[0][0].fsPath, 'utf8')).toBe(content);
+  });
+
+  it('reports a leftover private area when Trash refuses and the original has been restored', async () => {
+    const receipt = create();
+    const attempt = randomUUID();
+    const hidden = path.join(root, '.pm-remove-' + attempt, 'out', 'late.txt');
+    trash.mockImplementationOnce(async () => {
+      fs.writeFileSync(hidden, 'Another writer.', { flag: 'wx' });
+      throw Error('No trash');
+    });
+    expect(await host.trash(file, receipt, attempt, current)).toEqual({ kind: 'refused', reason: 'no-trash', privateCleanupFailed: true });
+    expect(fs.readFileSync(target, 'utf8')).toBe(content);
+    expect(fs.readFileSync(hidden, 'utf8')).toBe('Another writer.');
   });
 
   it('leaves an arrival during trash untouched and reveals the held original if rollback is blocked', async () => {
@@ -224,6 +339,8 @@ describe('VS Code host on the local filesystem', () => {
     const held: vscode.Uri = trash.mock.calls[0][0];
     expect(fs.readFileSync(target, 'utf8')).toBe('Another Alice.');
     expect(fs.readFileSync(held.fsPath, 'utf8')).toBe(content);
+    expect(await host.reveal(file, receipt, attempt, current, false, true)).toBe(true);
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
     expect(await host.reveal(file, receipt, attempt, current)).toBe(true);
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('revealFileInOS', held);
     fs.renameSync(held.fsPath, held.fsPath + '.backup');

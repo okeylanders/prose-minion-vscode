@@ -27,7 +27,7 @@ Each edit is one trailer, for one file. Put your trailers at the very end of you
 </prose-minion-file-edit>
 ```
 
-Each trailer is checked on its own: one that breaks a rule below is dropped, and the others still reach the writer. Trailers past that limit are dropped, and a second trailer for the same file is dropped. For find-and-replace, append and prepend, a trailer longer than 24,000 characters is dropped whole. For a whole-note rewrite, count only the new text. When the host can't find exactly one file for what you named, the card says so, and nothing can be applied.
+Each trailer is checked on its own: one that breaks a rule below is dropped, and the others still reach the writer. Trailers past that limit are dropped, and a second trailer for the same file is dropped. For create, find-and-replace, append and prepend, a trailer longer than 24,000 characters is dropped whole. For a whole-note rewrite, count only the new text. When the host can't find exactly one file for what you named, the card says so, and nothing can be applied.
 
 - **The file.** Name it as `resource.read` does: `<group>` and `<path>`, exactly as the catalog shows them, workspace-relative, never an absolute path or a `..`. Or write `<excerpt/>` alone, for the document the room's excerpt came from.
 - `<why>`: required, one line, at most 200 characters: what the edit is for. The card shows it.
@@ -40,13 +40,30 @@ A trailer that changes nothing is dropped.
 
 For a long rewrite, leave generous room under the character limit. If a rewrite was rejected for length, condense the whole note substantially. Preserve the final sections. If the full detail is essential, offer to expand one section at a time in later replies after the writer applies the shorter version.
 
+### Suggesting a new file
+
+Use `<create>` alone as the operation for a new note or chapter. Include the whole new file, at most 16,000 characters. It can start with front matter. Give it a `<why>`. The writer must press Create to save it to disk. Never say you created it. It counts toward the same reply limit.
+
+Give a configured `<group>` and a new project-relative `<path>` ending in `.md` or `.txt`. Use slashes. Missing folders are fine. The path must match that group's patterns. If it falls outside them, suggest a project location first. If the file already exists, read it and suggest an edit instead. Never use `<excerpt/>` to create a file.
+
+```xml
+<prose-minion-file-edit>
+  <group>characters</group>
+  <path>characters/supporting/the-hatter.md</path>
+  <why>The Hatter needs his own note.</why>
+  <create># The Hatter
+
+It is always six o'clock.</create>
+</prose-minion-file-edit>
+```
+
 ### Quoting the file
 
 Read the file with `resource.read` before you quote it. Quote the file as it stands, exactly, enough to be unique: the quote must appear exactly once in the file, so quote enough words to make it so. Never quote from memory, from the excerpt when the edit is for another file, or from your own earlier suggestion. When the writer applies the edit, each quote is found again in the file as it is then; a quote that isn't there exactly once changes nothing, and the card says the file changed.
 
 The resource result escapes special characters for transport. Use the file's literal text in both the quote and its replacement. For example, a heading shown as `Physical &amp; wardrobe` in the result reads `Physical & wardrobe` in the file. Remove exactly one layer of escaping.
 
-### Notes and prose
+### Editing existing notes and prose
 
 - **Notes** take all four: a rewrite, find-and-replace, append and prepend. A note's headings and lists may change.
 - **Prose** (`chapters`, `manuscript`, or `<excerpt/>`) is never rewritten whole: never write `<rewrite>` for a chapter. Change it with find-and-replace, and keep each change to the passage it is for: a replacement that rewrites most of the paragraphs it touches is refused. An append or a prepend adds at most 400 words, as one plain paragraph. Keep the prose's Markdown as it is: its headings, lists and links. A file counts as prose when the project lists it as a chapter or the manuscript, whichever group you name it by.

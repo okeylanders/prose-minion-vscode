@@ -70,13 +70,12 @@ export function checkCase(parent: Directory, name: string): void {
   } finally { dir.closeSync(); }
 }
 
-// On Windows lstat checks symlinks and junctions. Directory enumeration also identifies other reparse points.
 // Native realpath detects redirects. Refuse unavailable identities rather than relying on a lexical prefix.
 function canonical(entry: string): void {
   const key = (name: string) => path.normalize(name).normalize('NFC');
   const real = key(fs.realpathSync.native(entry));
   const expected = key(entry);
-  if (real !== expected && !(process.platform === 'win32' && real.toLowerCase() === expected.toLowerCase())) {
+  if (real !== expected) {
     throw new PathFailure('link');
   }
 }
@@ -101,8 +100,7 @@ export class ProjectFilePath {
     if (!observed.isDirectory()) { throw new PathFailure('folder-is-file'); }
     if (device !== undefined && device !== observed.dev) { throw new PathFailure('unavailable'); }
     if (this.traversal === 'canonical') { canonical(entry); }
-    // libuv opens directories with FILE_FLAG_BACKUP_SEMANTICS on Windows. No public O_NOFOLLOW there.
-    const flags = process.platform === 'win32' ? fs.constants.O_RDONLY : fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+    const flags = fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
     const fd = fs.openSync(entry, flags);
     try {
       const id = identity(fs.fstatSync(fd, { bigint: true }));
@@ -123,10 +121,8 @@ export class ProjectFilePath {
       throw new PathFailure('unsafe-path');
     }
     const base = path.parse(root).root;
-    if (process.platform === 'win32' && !/^[A-Za-z]:\\$/u.test(base)) { throw new PathFailure('unsafe-path'); }
     let folder = this.hold(base);
     for (const segment of root.slice(base.length).split(path.sep).filter(Boolean)) {
-      if (process.platform === 'win32') { checkCase(folder, segment); }
       folder = this.hold(child(folder, segment));
     }
     this.workspace = this.folder = folder;
@@ -172,11 +168,9 @@ export class ProjectFilePath {
       this.check(current);
       fs.mkdirSync(entry, { mode: 0o700, recursive: false });
     }
-    if (process.platform === 'win32') { checkCase(parent, name); }
     const held = this.hold(entry, parent.device);
     const stat = fs.fstatSync(held.fd, { bigint: true });
-    // Windows inherits the trusted project's ACL. POSIX permissions must belong to this account.
-    if (process.platform !== 'win32' && ((stat.mode & 0o077n) !== 0n || stat.uid !== BigInt(process.getuid!()))) {
+    if ((stat.mode & 0o077n) !== 0n || stat.uid !== BigInt(process.getuid!())) {
       throw new PathFailure('unavailable');
     }
     return held;

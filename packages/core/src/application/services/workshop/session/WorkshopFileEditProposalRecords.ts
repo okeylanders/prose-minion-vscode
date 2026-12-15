@@ -47,12 +47,14 @@ import {
   WORKSHOP_FILE_EDIT_REOPENED_APPLYING_REASON,
   WORKSHOP_FILE_EDIT_STATES,
   workshopFileEditIdentityHoldable,
+  type WorkshopFileEditState,
   type WorkshopFileEditOperation,
   type WorkshopFileEditOperationOutcome,
   type WorkshopFileEditProposal,
   type WorkshopFileEditRequestedTarget,
   type WorkshopTurn
 } from '@messages';
+import { assertWorkshopCreation, reopenWorkshopCreation } from './WorkshopCreationRecords';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   boundedArrayAt,
@@ -90,10 +92,21 @@ export function assertWorkshopFileEditProposalShape(turn: Record<string, unknown
   boundedArrayAt(turn.fileEditProposals, at, 1, BUDGETS.proposalsPerReply, 'file edit suggestions');
   const requested: WorkshopFileEditRequestedTarget[] = [];
   const identities = new Set<string>();
+  const creationPaths = new Set<string>();
+  const resourcePaths = new Set<string>();
   turn.fileEditProposals.forEach((item, index) => {
     const target = assertProposal(item, `${at}[${index}]`);
     if (requested.some((earlier) => sameWorkshopFileEditTarget(earlier, target))) {
       shapeError(`${at}[${index}].requested`, 'a file no earlier card names');
+    }
+    if (target.kind === 'resource') {
+      const name = target.path.normalize('NFC').toLowerCase();
+      const creating = (item as WorkshopFileEditProposal).creation !== undefined;
+      if (creationPaths.has(name) || (creating && resourcePaths.has(name))) {
+        shapeError(at, 'a new file named by no other card');
+      }
+      resourcePaths.add(name);
+      if (creating) { creationPaths.add(name); }
     }
     requested.push(target);
     // One card per file, by identity too (two requests may stage to one document).
@@ -108,6 +121,12 @@ export function assertWorkshopFileEditProposalShape(turn: Record<string, unknown
 }
 
 function assertProposal(value: unknown, at: string): WorkshopFileEditRequestedTarget {
+  const item = objectAt(value, at);
+  if ('creation' in item) {
+    const target = assertRequested(item.requested, at + '.requested');
+    assertWorkshopCreation(item, at, target);
+    return target;
+  }
   const proposal = exactObject(
     value,
     at,
@@ -293,19 +312,21 @@ function countAt(value: unknown, at: string): void {
  * outcome `unknown`. Returns the turn itself when it holds no such card.
  */
 export function settleWorkshopFileEditProposalsOnReopen(turn: WorkshopTurn): WorkshopTurn {
-  if (!turn.fileEditProposals?.some((proposal) => proposal.state === 'applying')) {
+  if (!turn.fileEditProposals?.some((proposal) => proposal.state === 'applying' ||
+    proposal.state === 'creating' || proposal.creation?.removal === 'removing')) {
     return turn;
   }
   return {
     ...turn,
-    fileEditProposals: turn.fileEditProposals.map((proposal): WorkshopFileEditProposal => proposal.state !== 'applying'
-      ? proposal
-      : {
-        ...proposal,
-        state: 'unknown',
-        reason: WORKSHOP_FILE_EDIT_REOPENED_APPLYING_REASON,
-        outcomes: proposal.operations.map(() => 'unknown' as const)
-      })
+    fileEditProposals: turn.fileEditProposals.map((proposal): WorkshopFileEditProposal => proposal.creation
+      ? reopenWorkshopCreation(proposal)
+      : proposal.state !== 'applying' ? proposal
+        : {
+          ...proposal,
+          state: 'unknown',
+          reason: WORKSHOP_FILE_EDIT_REOPENED_APPLYING_REASON,
+          outcomes: proposal.operations.map(() => 'unknown' as const)
+        })
   };
 }
 
@@ -315,7 +336,7 @@ export function cloneWorkshopFileEditProposal(proposal: WorkshopFileEditProposal
 
 /** One card's settlement (D8, D10): what Apply, Decline or a preview leaves on it. */
 export interface WorkshopFileEditSettlement {
-  readonly state: WorkshopFileEditProposal['state'];
+  readonly state: WorkshopFileEditState;
   readonly reason?: string;
   readonly outcomes?: readonly WorkshopFileEditOperationOutcome[];
   readonly landed?: WorkshopFileEditProposal['landed'];
@@ -340,7 +361,7 @@ export function settleWorkshopFileEditProposal(
 ): WorkshopFileEditProposal[] {
   const proposals = turn.fileEditProposals;
   const current = workshopFileEditProposalAt(turn, index);
-  if (!proposals || !current) {
+  if (!proposals || !current || current.creation) {
     throw Object.assign(new Error('That message no longer holds this suggested edit.'), { reason: 'no-card' });
   }
   const { state: _state, reason: _reason, outcomes: _outcomes, landed: _landed, ...kept } = current;

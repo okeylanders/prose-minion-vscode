@@ -139,7 +139,7 @@ const PendingRewrite: React.FC<{ preview?: WorkshopFileEditPreviewView; onOpenPr
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 const RewritePreview: React.FC<{ preview?: WorkshopFileEditPreviewView }> = ({ preview }) => {
-  if (!preview || preview.status === 'loading') {
+  if (!preview || preview.status === 'loading' || preview.status === 'creation') {
     return <p className="pm-ws-file-edit-note">Reading the file…</p>;
   }
   if (preview.status === 'ready') {

@@ -53,6 +53,7 @@ import { workshopNextPromptForWebview } from '@/utils/workshopReplyNextPrompt';
 export interface WorkshopEditOfferRoomView {
   /** `proseMinion.workshop.fileEdits` is `ask` now. */
   readonly fileEditsOpen: boolean;
+  readonly creationLimited?: boolean;
   /** `proseMinion.workshop.instructions.nextPrompt`, the optional instructions' `nextPrompt` entry is on now (ADR 2026-12-04, addendum 2026-12-09, N6). Absent reads as on. */
   readonly nextPromptOpen?: boolean;
   /** A reply is running. */
@@ -110,7 +111,13 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     ...(suggestion ? { nextPrompt: { text: suggestion } } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
-    ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(workshopFileEditProposalForWebview) } : {}),
+    ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(card => {
+      const view = workshopFileEditProposalForWebview(card);
+      if (room?.creationLimited && view.creation && (view.state === 'pending' || (view.state === 'created' && !view.creation.removal))) {
+        return { ...view, reason: 'provider-limit' as const };
+      }
+      return view;
+    }) } : {}),
     ...(todoStatusChanges ? { todoStatusChanges: workshopTodoStatusChangesForWebview(todoStatusChanges, room?.liveSessionId?.()) } : {}),
     ...(offers
       ? { editOffers: offers.map((offer) => workshopEditOfferForWebview(offer, room && ((option) => statusOf(turn, offer.kind, option, room)))) }
