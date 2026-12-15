@@ -397,7 +397,9 @@ const capabilityMetadataRows = (turn: WorkshopTurn): string[] => {
   ) {
     rows.push(`lines ${metadata.startLine}–${metadata.endLine} of ${metadata.totalLines}`);
   }
-  if (typeof metadata?.bytes === 'number' && typeof metadata.totalBytes === 'number') {
+  if (turn.capability?.operation === 'resource.read' && metadata?.lineNumbers === true) {
+    rows.push(typeof metadata.bytes === 'number' ? `${metadata.bytes.toLocaleString()} bytes delivered with line numbers` : 'Line numbers requested');
+  } else if (typeof metadata?.bytes === 'number' && typeof metadata.totalBytes === 'number') {
     rows.push(`${metadata.bytes.toLocaleString()} of ${metadata.totalBytes.toLocaleString()} bytes read`);
   } else if (typeof metadata?.bytesScanned === 'number' && metadata.bytesScanned > 0) {
     rows.push(`${metadata.bytesScanned.toLocaleString()} bytes searched`);

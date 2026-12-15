@@ -121,6 +121,10 @@ describe('resource instruction forms, through the real codec', () => {
     },
     {
       kind: 'request',
+      request: { capability: 'resource.read', files: [{ group: 'chapters', path: 'chapters/chapter-02.md' }], startLine: 212, lineNumbers: true }
+    },
+    {
+      kind: 'request',
       request: {
         capability: 'resource.read',
         files: [
@@ -262,6 +266,21 @@ describe('resource instruction continuation, against the renderer', () => {
       // The plain one-path form: one file, a start line, nothing else.
       expect(Object.keys(request).sort()).toEqual(['capability', 'files', 'startLine']);
       expect(request.files).toHaveLength(1);
+    }
+  });
+
+  it('teaches exact quotes and decodes numbered continuations at each stopping point', async () => {
+    expect(prose).toContain('add <lineNumbers>on</lineNumbers> to resource.read');
+    expect(prose).toContain('Never copy a line number or its tab into a quote for a file edit, highlight or edit offer.');
+    const name = 'Alice & Hare.md';
+    for (const content of [aliceLines(450), aliceLines(400, 250), longLine(budgets.readBytes) + '\nAfter.']) {
+      const { capability } = aliceCapability([manuscript(name, content)]);
+      const request = { capability: 'resource.read' as const, files: [{ group: 'manuscript' as const, path: name }], lineNumbers: true as const };
+      const result = await capability.fulfill(request);
+      const hints = hintsIn(result);
+      expect(hints).toHaveLength(1);
+      expect(hints[0]).toContain('<lineNumbers>on</lineNumbers>');
+      expect(decodeHint(hints[0])).toEqual({ ...request, startLine: Number(result.metadata?.endLine ?? 1) + 1 });
     }
   });
 

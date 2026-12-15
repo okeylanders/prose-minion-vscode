@@ -52,6 +52,18 @@ describe('WorkshopResourceCapability', () => {
     expect(catalog.metadata).toMatchObject({ fileCount: 2, group: 'characters', page: 1, pages: 1, truncated: false });
   });
 
+  it('reads a new search hit with a fresh private listing after availability', async () => {
+    const providers = jest.mocked(factory.createProvider);
+    providers.mockResolvedValueOnce({ listResources: () => [], loadResources });
+    expect(await capability.availability()).toEqual([]);
+    await capability.fulfill({ capability: 'resource.search', query: 'raven' });
+    const result = await capability.fulfill({
+      capability: 'resource.read', files: [{ group: 'characters', path: summary.path }], lineNumbers: true
+    });
+    expect(result.content).toContain('1\tRaven waits.');
+    expect(providers.mock.calls.map(([, diagnostics]) => diagnostics)).toEqual(['counts', 'counts', 'counts']);
+  });
+
   it('pages literal search matches and reads returned paths', async () => {
     const lines = Array.from({ length: PROMPT_BUDGETS.workshopResource.searchMatches + 5 },
       (_, index) => `Threshold match ${index + 1}`

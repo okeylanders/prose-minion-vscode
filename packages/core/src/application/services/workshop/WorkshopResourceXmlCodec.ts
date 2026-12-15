@@ -160,7 +160,7 @@ function searchRequest(fields: ReadonlyMap<string, string>): WorkshopResourceIns
 function readRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'>): WorkshopResourceInspection {
   const operation = 'resource.read';
   const { fields } = call;
-  const fieldError = validateFields(operation, fields, ['group', 'path'], ['startLine', 'endLine']);
+  const fieldError = validateFields(operation, fields, ['group', 'path'], ['startLine', 'endLine', 'lineNumbers']);
   if (fieldError) {
     return fieldError;
   }
@@ -195,7 +195,11 @@ function readRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'
   if (files.length > 1 && lineField) {
     return reject(operation, 'ambiguous-lines', lineField);
   }
-  return { kind: 'request', request: { capability: operation, files, ...lines } };
+  const numbering = fields.get('lineNumbers');
+  if (numbering !== undefined && !/^(on|true)$/i.test(numbering)) {
+    return reject(operation, 'invalid-line-numbers', 'lineNumbers');
+  }
+  return { kind: 'request', request: { capability: operation, files, ...lines, ...(numbering && { lineNumbers: true }) } };
 }
 
 /** One `<path>`: its own `group` attribute or the call's, and a safe, bounded path. */

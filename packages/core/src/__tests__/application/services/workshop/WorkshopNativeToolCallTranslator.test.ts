@@ -385,3 +385,20 @@ describe('the Workshop\'s native tool-call translator', () => {
     }
   });
 });
+
+describe('only resource.read lineNumbers translates a native boolean', () => {
+  const file = { group: 'chapters', path: 'tea.md' };
+  it('passes both values through the XML codec', () => {
+    expect(decode('resource.read', { ...file, lineNumbers: true }))
+      .toEqual({ kind: 'request', request: { capability: 'resource.read', files: [file], lineNumbers: true } });
+    expect(decode('resource.read', { ...file, lineNumbers: false }))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-line-numbers' });
+  });
+
+  it('keeps unrelated scalars, attributes and lists closed', () => {
+    for (const fields of [{ startLine: true }, { path: { ...file, group: true } }, { paths: [true] }, { lineNumbers: [true] }]) {
+      expect(translate('resource.read', fields)).toEqual({ kind: 'untranslatable', fault: 'unmappable-value' });
+    }
+    expect(translate('resource.search', { lineNumbers: true })).toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
+  });
+});

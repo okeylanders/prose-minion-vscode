@@ -16,14 +16,18 @@ type ResourceRequest = Extract<WorkshopCapabilityRequest, {
   capability: 'resource.catalog' | 'resource.search' | 'resource.read';
 }>;
 
+/** Preserve control characters across XML normalization and keep each hint on one line. */
+export function resourceHintText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\r/g, '&#13;').replace(/\n/g, '&#10;');
+}
+
 /** A search continuation preserves the literal and its optional scope. */
 export function workshopResourceSearchCall(
   request: Pick<Extract<ResourceRequest, { capability: 'resource.search' }>, 'query' | 'group'>,
   page: number
 ): string {
-  // Keep the hint on one line and prevent XML newline normalization from changing a CR.
-  const query = request.query.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/\r/g, '&#13;').replace(/\n/g, '&#10;');
+  const query = resourceHintText(request.query);
   const group = request.group ? `<group>${request.group}</group>` : '';
   return `<prose-minion-tool-call name="resource.search"><query>${query}</query>${group}<page>${page}</page></prose-minion-tool-call>`;
 }

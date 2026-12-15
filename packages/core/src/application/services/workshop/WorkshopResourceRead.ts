@@ -147,7 +147,7 @@ export class WorkshopResourceReadOperation {
     plan: WorkshopResourceReadPlan,
     window: CapabilityContextWindow | undefined
   ): WorkshopResourceRenderedRead {
-    const options = { requestedEndLine: request.endLine, limitNote: this.limitNote(plan) };
+    const options = { requestedEndLine: request.endLine, limitNote: this.limitNote(plan), lineNumbers: request.lineNumbers };
     const provisional = renderWorkshopResourceRead(plan, { ...options, fitsAlone: () => false });
     // A one-path read never hints its own first line; the renderer holds that too.
     if (plan.files.length === 1 || !plan.files.some(file => file.kind === 'line-too-long')) {
@@ -173,7 +173,7 @@ export class WorkshopResourceReadOperation {
     }
     const halfAfter = Math.floor(Math.max(0, window.freeInputTokens - workshopReadEvidenceTokens(result)) / 2);
     return (file) => {
-      const line = file.file.lines[file.line - 1];
+      const line = (file.file.lineNumbers ? `${file.line}\t` : '') + file.file.lines[file.line - 1];
       const lineTokens = workshopReadEvidenceTokens({ capability: 'resource.read', status: 'success', requestSummary: '', content: line });
       return lineTokens + SOLO_READ_OVERHEAD_TOKENS <= halfAfter;
     };
@@ -209,7 +209,8 @@ export class WorkshopResourceReadOperation {
       status: 'failed',
       requestSummary: file.path,
       error: file.error,
-      metadata: { ...file.metadata, files: [{ group: file.group, path: file.path, outcome: file.fault }], filesNamed: 1, filesRead: 0 }
+      metadata: { ...file.metadata, ...(request.lineNumbers && { lineNumbers: true }),
+        files: [{ group: file.group, path: file.path, outcome: file.fault }], filesNamed: 1, filesRead: 0 }
     };
   }
 
