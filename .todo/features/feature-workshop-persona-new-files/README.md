@@ -1,6 +1,6 @@
 # A persona can create a new file in a project location
 
-**2.20** · Service in [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479). Hold [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) for Okey’s [Mac D20 check](https://github.com/okeylanders/prose-minion-vscode/blob/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b/scripts/workshop-create-files-mac/README.md). [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
+**2.20** · Lane C is in release review in [#498](https://github.com/okeylanders/prose-minion-vscode/pull/498) after the service in [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479) and cards in [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484). Okey [accepted the partial Mac result](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7746437769). [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md) · [Finder checks before publication](../../epics/epic-workshop-create-files-2026-12-15/live-pass.md#finder-before-publication)
 
 **Status:** **Decided, in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"; then "yes to your leans on #85"). C1–C12 stand, and Q1–Q3 are settled as leaned:
 - **Q1:** the path must match the group's patterns. A folder no group covers is refused, and the persona suggests the location first.
@@ -103,9 +103,9 @@ The Linux desktop probe reproduced a new child being trashed after the provider 
 ### Platform coverage (Okey, 2026-12-15)
 
 The [2.20 design check](../../releases/v2.20.0-design-check.md) (P2-6) found Create's safety proven on Linux only. Okey: "yes".
-- The D20 provider probes run on Okey's Mac before the Create and Remove cards (#484) merge.
+- Okey ran the [D20 provider probes](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7744952168) on his Mac before [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) merged into the epic.
 - Until Windows is proven, Create refuses there and shows the provider-limits help.
-- **Result (Okey, 2026-12-15: "yes, accept the partial mac result"):** the Mac run at `da8c8b1` passed all 488 tests, Restricted Mode and every APFS provider check. The Finder steps (recovery and reveal) couldn't run under VS Code's extension test mode, so they move to the live pass (items 9–10), before 2.20 ships.
+- **Result (Okey, 2026-12-15: "yes, accept the partial mac result"):** the Mac run at `da8c8b1` passed all 488 tests, Restricted Mode and every APFS provider check. The Finder steps (recovery and reveal) couldn't run under VS Code's extension test mode, so they move to the [live pass](../../epics/epic-workshop-create-files-2026-12-15/live-pass.md#finder-before-publication) before 2.20 ships.
 
 ### C5 implementation finding
 
