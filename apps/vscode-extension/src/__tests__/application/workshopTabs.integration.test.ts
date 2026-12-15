@@ -10,6 +10,7 @@ import { WorkshopRoomRegistry } from '@app/application/WorkshopRoomRegistry';
 import { WorkshopPanelTab } from '@app/application/providers/WorkshopPanelTab';
 import { AIResourceManager, MessageHandler, MessageType, WorkshopSessionPersistenceCoordinator, WorkshopSessionService, WorkshopSessionStore, type ExtensionToWebviewMessage, type WebviewToExtensionMessage } from '@prose-minion/core';
 /* eslint-disable no-restricted-imports -- real provider transport and reusable test fixtures live outside the host barrel. */
+import { generatedShowVsTellDraft } from '@/__tests__/application/services/workshop/widgets/showVsTell/showVsTellFixtures';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { deferred } from '@/__tests__/application/handlers/domain/lightboxHandlerHarness';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
@@ -83,6 +84,9 @@ function editorPanel(activatePanel: () => void) {
       receive(msg);
       return completed.promise;
     },
+    ipc(type: MessageType, payload: object) {
+      receive({ type, source: 'webview.workshop', payload, timestamp: Date.now() });
+    },
     posted,
     snapshot() {
       const last = posted.filter(msg => msg.type === MessageType.WORKSHOP_SESSION_STATE).at(-1);
@@ -92,6 +96,24 @@ function editorPanel(activatePanel: () => void) {
       return last.payload.session;
     }
   };
+}
+
+const offers = (panel: ReturnType<typeof editorPanel>) =>
+  panel.posted.filter(message => message.type === MessageType.WORKSHOP_BRANCH_EDIT_OFFERED).map(message => message.payload);
+const answers = (panel: ReturnType<typeof editorPanel>) =>
+  panel.posted.filter(message => message.type === MessageType.WORKSHOP_BRANCH_EDIT_SETTLED).map(message => message.payload);
+
+async function grantBranch(panel: ReturnType<typeof editorPanel>, receiver: string) {
+  panel.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver });
+  await panel.send(MessageType.WORKSHOP_REQUEST_SESSION);
+  const offered = offers(panel).at(-1)!;
+  expect(offered).toMatchObject({ roomRevision: panel.snapshot().roomRevision, receiver });
+  const claim = { receiver, kind: 'branch-edit', deliveryId: offered.deliveryId };
+  panel.ipc(MessageType.WORKSHOP_SEED_CLAIM, claim);
+  // Retry a lost grant on this same receiver.
+  panel.ipc(MessageType.WORKSHOP_SEED_CLAIM, claim);
+  expect(panel.posted.at(-1)?.payload).toMatchObject({ granted: true, deliveryId: claim.deliveryId });
+  return { offered, answer: { ...claim, opened: true } };
 }
 
 describe.each([
@@ -288,6 +310,117 @@ describe.each([
       expect(found.sort()).toEqual(['The door swung open.', 'The rabbit checked the time.']);
       expect([...mockFiles.files.keys()].filter(file => file.includes('/prose-minion/sessions/'))).toEqual([]);
       expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+    });
+  }
+
+  if (shape === 'single folder after reload' || shape === 'no folders') {
+    it.each([['composer', 'panel'], ['widget', 'panel'], ['composer', 'install'], ['widget', 'install']])(
+      'keeps a writer cut for %s when the %s fails, across a retry and lost answers', async (kind, failure) => {
+      const source = await open('newWorkshopTab', 'Alice followed the path past the tree.');
+      const text = 'Which path did she take?';
+      const draft = generatedShowVsTellDraft();
+      const chat = jest.spyOn(OpenRouterClient.prototype, 'createStreamingChatCompletion')
+        .mockImplementation(async function* () {
+          yield { token: 'The garden path.', done: false };
+          yield { token: '', done: true };
+        });
+      const known = new Set([...mockFiles.files.keys()].map(file => /^current-(.+)\.json$/.exec(path.basename(file))?.[1]));
+      for (const panel of panels) { known.add(mockSerializedSlots.get(panel.webview)); }
+      const failed = failure === 'panel'
+        ? jest.spyOn(vscode.window, 'createWebviewPanel').mockImplementationOnce(() => { throw new Error('panel failed'); })
+        : jest.spyOn(WorkshopSessionService.prototype, 'hydrateCommittedState').mockImplementationOnce(() => { throw new Error('install failed'); });
+      try {
+        if (kind === 'composer') { await source.send(MessageType.WORKSHOP_SEND_MESSAGE, { text }); }
+        else { await source.send(MessageType.WORKSHOP_COMMIT_WIDGET, { widgetId: 'show-vs-tell', requestToken: 'test', draft }); }
+        const before = source.snapshot();
+        const turnId = before.turns.find(turn => kind === 'composer' ? turn.content === text : turn.widgetCommit)!.id;
+        await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId, roomRevision: before.roomRevision });
+        expect(source.posted.filter(msg => msg.type === MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1)?.payload)
+          .toMatchObject({ action: 'branch', ok: false, message: expect.stringContaining('Unsaved Sessions') });
+        expect(source.snapshot()).toEqual(before);
+        let slot = '';
+        Object.assign(vscode.window, { showQuickPick: async (choices: {roomId: string; label: string}[]) => {
+          const matching = choices.filter(choice => choice.label.endsWith(' — branch') && !known.has(choice.roomId) && (!slot || choice.roomId === slot));
+          expect(matching).toHaveLength(1);
+          slot = matching[0].roomId;
+          return matching[0];
+        } });
+        if (folders.length) {
+          await deactivate();
+          subscriptions.splice(0).reverse().forEach(part => part.dispose());
+          await activateHost();
+        }
+        await commands.get('prose-minion.reopenWorkshopRoom')!();
+        const reopened = panels.at(-1)!;
+        expect(mockSerializedSlots.get(reopened.webview)).toBe(slot);
+        await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(reopened.snapshot().turns.some(turn => turn.id === turnId)).toBe(false);
+        expect(reopened.snapshot().excerpt?.text).toEqual(before.excerpt?.text);
+        expect(offers(reopened)).toHaveLength(0);
+        const post = reopened.webview.postMessage;
+        const declined = jest.spyOn(reopened.webview, 'postMessage')
+          .mockImplementation(async msg => msg.type === MessageType.WORKSHOP_BRANCH_EDIT_OFFERED ? false : post(msg));
+        reopened.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver: 'lost' });
+        await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(declined.mock.calls.some(([msg]) => msg.type === MessageType.WORKSHOP_BRANCH_EDIT_OFFERED)).toBe(true);
+        declined.mockRestore();
+        expect(offers(reopened)).toHaveLength(0);
+        const first = await grantBranch(reopened, 'first');
+        if (kind === 'composer') { expect(first.offered.content).toEqual({ kind, text }); }
+        else { expect(first.offered.content).toMatchObject({ kind, config: { id: 'wc-1', draft } }); }
+        const checkpoint = '/Book/prose-minion/sessions/current-' + slot + '.json';
+        const current = () => mockFiles.json(checkpoint) as { branchEdit: { kind: string; editId: string } };
+        if (folders.length) { expect(current().branchEdit.kind).toBe(kind); }
+        const second = await grantBranch(reopened, 'second');
+        expect(second.offered.editId).toBe(first.offered.editId);
+        expect(second.offered.deliveryId).not.toBe(first.offered.deliveryId);
+        reopened.ipc(MessageType.WORKSHOP_SEED_ANSWER, first.answer);
+        await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(answers(reopened)).toEqual([]);
+        if (folders.length) {
+          const write = jest.spyOn(WorkshopSessionStore.prototype, 'writeCurrent').mockRejectedValueOnce(new Error('disk full'));
+          reopened.ipc(MessageType.WORKSHOP_SEED_ANSWER, second.answer);
+          await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+          write.mockRestore();
+          expect(answers(reopened).at(-1)?.consumed).toBe(false);
+          expect(current().branchEdit.kind).toBe(kind);
+          const original = WorkshopSessionStore.prototype.writeCurrent;
+          const uncertain = jest.spyOn(WorkshopSessionStore.prototype, 'writeCurrent')
+            .mockImplementationOnce(async function(this: WorkshopSessionStore, ...args) {
+              await original.apply(this, args);
+              throw new Error('lost write reply');
+            });
+          const read = jest.spyOn(WorkshopSessionStore.prototype, 'readRollingForSync').mockResolvedValueOnce({ state: 'unreadable' });
+          reopened.ipc(MessageType.WORKSHOP_SEED_ANSWER, second.answer);
+          await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+          uncertain.mockRestore();
+          read.mockRestore();
+          expect(answers(reopened).at(-1)?.consumed).toBe(false);
+          expect(current().branchEdit.kind).toBe('consumed');
+        }
+        reopened.ipc(MessageType.WORKSHOP_SEED_ANSWER, second.answer);
+        await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(answers(reopened).at(-1)?.consumed).toBe(true);
+        reopened.ipc(MessageType.WORKSHOP_SEED_ANSWER, second.answer);
+        expect(answers(reopened).filter(answer => answer.consumed)).toHaveLength(2);
+        if (folders.length) {
+          expect(current().branchEdit).toEqual({ roomId: slot, sessionId: expect.any(String),
+            editId: first.offered.editId, kind: 'consumed' });
+        }
+        reopened.dispose();
+        await commands.get('prose-minion.reopenWorkshopRoom')!();
+        const settled = panels.at(-1)!;
+        expect(settled).not.toBe(reopened);
+        expect(mockSerializedSlots.get(settled.webview)).toBe(slot);
+        settled.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver: 'third' });
+        await settled.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(offers(settled)).toEqual([]);
+        expect(offers(source)).toEqual([]);
+        settled.dispose();
+      } finally {
+        failed.mockRestore();
+        chat.mockRestore();
+      }
     });
   }
 
@@ -862,8 +995,8 @@ describe.each([
         (mockFiles.json(file) as {title?: string}).title === 'Lantern source')!;
       const sourceBytes = await mockFiles.readFile(original);
       const { sessionId } = mockFiles.json(original) as { sessionId: string };
-      const drafts = (panel: typeof source) => panel.posted
-        .filter(msg => msg.type === MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).map(msg => msg.payload.text);
+      const drafts = (panel: typeof source) => offers(panel)
+        .map(({ content }) => content.kind === 'composer' ? content.text : undefined);
       source.viewColumn = 2;
       source.reveal();
       await source.send(MessageType.WORKSHOP_REQUEST_SESSION);
@@ -896,7 +1029,8 @@ describe.each([
         expect(destination.active).toBe(true);
         destination.reveal();
         expect(drafts(destination)).toEqual([]);
-        await destination.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        const { answer } = await grantBranch(destination, 'named-branch');
+        destination.ipc(MessageType.WORKSHOP_SEED_ANSWER, answer);
         await destination.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'mount' });
         const listed = destination.posted.filter(msg => msg.type === MessageType.WORKSHOP_SESSIONS_DATA).at(-1)!;
         expect(listed.payload.current).toMatchObject({ title: 'Lantern source — branch', kind: 'current' });

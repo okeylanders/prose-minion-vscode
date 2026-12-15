@@ -51,6 +51,8 @@ import {
   withoutRetainedHistoryMarkKeys
 } from '@/application/services/workshop/session/WorkshopRetainedHistoryMarks';
 
+import { parseWorkshopBranchEdit, type WorkshopBranchEdit } from './WorkshopBranchEdit';
+
 export const CURRENT_WORKSHOP_PERSISTED_SESSION_SCHEMA_VERSION = 2 as const;
 
 export interface WorkshopPersistedSummaryV1 {
@@ -99,6 +101,7 @@ export interface WorkshopPersistedSessionV1
 export interface WorkshopPersistedSessionV2
   extends WorkshopPersistedSessionData {
   schemaVersion: 2;
+  branchEdit?: WorkshopBranchEdit;
 }
 
 export interface WorkshopPersistedSessionCheckpointDecodeResult {
@@ -213,8 +216,11 @@ function assertSupportedWorkshopPersistedSessionEnvelope(
       'workshop',
       'conversations'
     ],
-    ['savedAt', 'rollingCleanHash', 'description']
+    ['savedAt', 'rollingCleanHash', 'description', 'branchEdit']
   );
+  if (value.branchEdit !== undefined && (value.schemaVersion !== 2 || value.savedAt !== undefined || value.rollingCleanHash !== undefined)) {
+    throw new Error('A Workshop branch edit belongs to an unsaved rolling checkpoint.');
+  }
   if (typeof value.sessionId !== 'string' || value.sessionId.trim().length === 0) {
     throw new Error('Workshop session id must be a non-empty string.');
   }
@@ -259,6 +265,7 @@ function decodeWorkshopPersistedSessionEnvelope(
     ...(value.savedAt !== undefined
       ? { savedAt: normalizeTimestamp(value.savedAt as string) }
       : {}),
+    ...(value.branchEdit !== undefined ? { branchEdit: parseWorkshopBranchEdit(value.branchEdit, value.sessionId as string, workshop) } : {}),
     ...(value.rollingCleanHash !== undefined ? { rollingCleanHash: value.rollingCleanHash as string } : {}),
     ...(value.description !== undefined ? { description: parseWorkshopSessionDescription(value.description) } : {}),
     temporal: parseWorkshopSessionTemporalStateV1(value.temporal),

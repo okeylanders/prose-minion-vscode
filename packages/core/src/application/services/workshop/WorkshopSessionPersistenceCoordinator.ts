@@ -6,6 +6,7 @@
  * `current.json` can never describe a room from two different moments.
  */
 
+import type { WorkshopBranchEdit } from './WorkshopBranchEdit';
 import type { WorkshopEffectiveModel } from '@messages';
 import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { workshopSessionName } from '@shared/utils/workshopSessionName';
@@ -125,6 +126,7 @@ interface LiveSessionIdentity {
 }
 
 interface LiveSessionRollback {
+  branchEdit?: WorkshopBranchEdit;
   identity: LiveSessionIdentity;
   activeNamedSessionId?: string;
   acceptedNamedCheckpoint?: WorkshopPersistedSessionV2;
@@ -326,6 +328,8 @@ export class WorkshopSessionPersistenceCoordinator {
   private reloadWaiting = false;
   private dirtyRevision = 0;
   private writtenRevision = 0;
+  private branchEdit?: WorkshopBranchEdit;
+  private uncertainReceipt?: WorkshopPersistedSessionV2;
   /** The Sessions browser reads the live cut here until its first edit or rolling write. */
   private initialBranchCheckpoint?: WorkshopPersistedSessionV2;
   private degradedConversationKeys: WorkshopConversationLogicalKey[] = [];
@@ -578,6 +582,9 @@ export class WorkshopSessionPersistenceCoordinator {
             this.initialized = true;
             return result;
           }
+          if (named && current.session.branchEdit?.kind && current.session.branchEdit.kind !== 'consumed') {
+            throw new Error('This unsaved branch has a conflicting saved session.');
+          }
           const authoritative = named ?? current;
           const cleanRolling = isCleanRollingCheckpoint(current.session);
           if (named && cleanRolling) {
@@ -812,7 +819,7 @@ export class WorkshopSessionPersistenceCoordinator {
           try {
             await this.store.writeCurrent(snapshot);
           } catch (error) {
-            if (error instanceof WorkshopRollingCheckpointConflictError) {
+            if (error instanceof WorkshopRollingCheckpointConflictError && !this.pendingBranchEdit()) {
               const kept = await this.withNamedOwnership(() => this.recoveryCopy.keep(snapshot, snapshot.title, 'rolling'));
               this.rememberCloseAlternative(kept, revision);
               throw new Error(`${error.message} Your changes are in Sessions under "${snapshot.title} (local recovery)".`);
@@ -992,6 +999,7 @@ export class WorkshopSessionPersistenceCoordinator {
     topics?: string
   ): Promise<WorkshopStoredSessionSummary> {
     return this.serializeNamedOperation(async () => {
+      if (this.pendingBranchEdit()) { throw new Error('Wait for the branch draft to open before saving.'); }
       const normalizedTitle = requireWorkshopSessionTitle(title);
       const now = normalizedIso(this.now());
       const description = this.descriptionAfterTopics(topics, now);
@@ -1014,6 +1022,7 @@ export class WorkshopSessionPersistenceCoordinator {
       const summary = await this.store.saveNamed(checkpoint);
       // A failed named write never changes the live identity. After success,
       // the live room follows the checkpoint so later Save updates by id.
+      this.branchEdit = undefined;
       this.identity = checkpointIdentity;
       this.activeNamedSessionId = checkpointIdentity.sessionId;
       this.acceptedNamedCheckpoint = checkpoint;
@@ -1232,6 +1241,7 @@ export class WorkshopSessionPersistenceCoordinator {
   /** The slot reloads by activation's rule: it locates the session, and its named checkpoint, when there is one, owns the truth. */
   private async syncRollingSlotFile(beforeReload: () => void, force: boolean): Promise<WorkshopSessionFileSyncOutcome> {
     const read = await this.store.readRollingForSync();
+    if (this.pendingBranchEdit() && (read.state === 'changed' || read.state === 'removed')) { return 'held'; }
     if (read.state !== 'changed') { return read.state; }
     if (!force && !this.followsItsFile()) { return 'dirty'; }
     if (!force && this.reloadHeld()) { return 'held'; }
@@ -1360,6 +1370,7 @@ export class WorkshopSessionPersistenceCoordinator {
     afterLoad?: () => Promise<void>
   ): Promise<WorkshopSessionHydrateResult> {
     return this.serializeNamedOperation(async () => {
+      if (this.pendingBranchEdit()) { throw new Error('Wait for the branch draft to open before replacing this room.'); }
       this.requireWritableSession(sessionId);
       const persisted = await this.readNamedCheckpoint(sessionId);
       if (!persisted) {
@@ -1591,6 +1602,7 @@ export class WorkshopSessionPersistenceCoordinator {
           ? this.describeClearedWorkingSet()
           : { attachmentLabels: [] };
         const discardedConversationIds = this.session.reset({ clearWorkingSet });
+        this.branchEdit = undefined;
         this.roomInstance.replaced();
         const seed = plan ? this.roomSeed.install(plan, this.session) : undefined;
         this.time.reset();
@@ -1647,7 +1659,7 @@ export class WorkshopSessionPersistenceCoordinator {
   ): Promise<WorkshopRewindOutcome> {
     // A pending operation may replace this room. A cut chosen against it must
     // not wait in line and then run against another one.
-    if (this.isSessionOperationPending()) {
+    if (this.pendingBranchEdit() || this.isSessionOperationPending()) {
       throw new WorkshopRewindRefusedError('busy');
     }
     return this.serializeSessionOperation(async () => {
@@ -1696,7 +1708,7 @@ export class WorkshopSessionPersistenceCoordinator {
 
   /** Capture the live room at the cut. The source remains installed in this slot. */
   async branchFrom(cut: WorkshopRewindCut, sourceTitle?: string): Promise<WorkshopBranchOutcome> {
-    if (this.isSessionOperationPending()) {
+    if (this.pendingBranchEdit() || this.isSessionOperationPending()) {
       throw new WorkshopRewindRefusedError('busy');
     }
     const revision = this.session.readRoomRevision();
@@ -1735,6 +1747,61 @@ export class WorkshopSessionPersistenceCoordinator {
         widgetRestore: branched.widgetRestore
       };
     });
+  }
+
+  /** A receiver can only ask about the edit of the live destination. The attempt stays panel-local. */
+  pendingBranchEdit() {
+    const edit = this.branchEdit;
+    return edit && edit.kind !== 'consumed' && edit.sessionId === this.identity.sessionId && edit.roomId === this.roomId
+      ? edit : undefined;
+  }
+
+  /** Serialize with even the first rolling flush. A merely posted seed never reaches here (Tabs D8). */
+  consumeBranchEdit(editId: string, current: () => boolean): Promise<boolean> {
+    return this.serializeSessionOperation(async () => {
+      const edit = this.pendingBranchEdit();
+      if (!edit || edit.editId !== editId || !current()) { return false; }
+      this.assertAcceptedWorkspace();
+      const receipt: WorkshopBranchEdit = { kind: 'consumed', editId, roomId: this.roomId, sessionId: edit.sessionId };
+      if (this.acceptedWorkspaceRoot && this.store.hasAcceptedRollingFile()) {
+        // Change only the handoff. Don't promote a hydrated projection over the exact checkpoint.
+        const previous = await this.store.readCurrent();
+        if (previous?.branchEdit?.editId !== editId || previous.sessionId !== edit.sessionId || !current()) { return false; }
+        if (previous.branchEdit.kind === 'consumed') {
+          // A prior write and the immediate read-back may both have lost their replies.
+          if (!this.uncertainReceipt || !await this.verifyBranchReceipt(this.uncertainReceipt)) { return false; }
+        } else {
+          const checkpoint = { ...previous, branchEdit: receipt };
+          try {
+            await this.store.writeCurrent(checkpoint, { canCommit: () => current() && !this.workspaceChangedSinceLoad() });
+          } catch (error) {
+            this.uncertainReceipt = checkpoint;
+            if (!await this.verifyBranchReceipt(checkpoint)) { throw error; }
+          }
+        }
+      }
+      this.uncertainReceipt = undefined;
+      this.branchEdit = receipt;
+      if (this.initialBranchCheckpoint) { this.initialBranchCheckpoint = { ...this.initialBranchCheckpoint, branchEdit: receipt }; }
+      return true;
+    });
+  }
+
+  private async verifyBranchReceipt(expected: WorkshopPersistedSessionV2): Promise<boolean> {
+    const read = await this.store.readRollingForSync();
+    const actual = read.state === 'changed' ? read.checkpoint.session
+      : read.state === 'unchanged' ? await this.store.readCurrent() : undefined;
+    if (!actual || !hasSameWorkshopCheckpoint(actual, expected)) { return false; }
+    this.assertAcceptedWorkspace();
+    if (read.state === 'changed') { this.store.acceptRollingRevision(read.revision); }
+    return true;
+  }
+
+  /** If importing a fresh destination failed, the validated cut itself can still close to this slot. */
+  async keepUninstalledBranch(branch: WorkshopPersistedSessionV2): Promise<void> {
+    this.assertAcceptedWorkspace();
+    if (!this.acceptedWorkspaceRoot) { return; }
+    await this.store.writeCurrent(branch, { canCommit: () => !this.workspaceChangedSinceLoad() });
   }
 
   /** Initialize a newly reserved slot from the cut, bypassing rolling restore and first-room seeding. */
@@ -1835,6 +1902,7 @@ export class WorkshopSessionPersistenceCoordinator {
     return {
       schemaVersion: CURRENT_WORKSHOP_PERSISTED_SESSION_SCHEMA_VERSION,
       sessionId: identity.sessionId,
+      ...(this.branchEdit?.sessionId === identity.sessionId ? { branchEdit: this.branchEdit } : {}),
       title: identity.title,
       createdAt: identity.createdAt,
       updatedAt: temporal.lastActivityAt,
@@ -1896,6 +1964,9 @@ export class WorkshopSessionPersistenceCoordinator {
     >
   ): Promise<WorkshopHydrationTransaction> {
     // Structural preflight happens before ConversationManager can mint ids.
+    if (persisted.branchEdit && persisted.branchEdit.roomId !== this.roomId) {
+      throw new Error('A branch can only restore an edit in its original room.');
+    }
     const temporal = parseWorkshopSessionTemporalStateV1(persisted.temporal);
     const installed = await this.installRoom(
       persisted.workshop,
@@ -1908,6 +1979,7 @@ export class WorkshopSessionPersistenceCoordinator {
         .filter((guest) => guest.liveness === 'live')
         .map((guest) => workshopGuestConversationKey(guest.personaId))
     ];
+    this.branchEdit = persisted.branchEdit;
     this.time.hydrate(temporal, personaResumeKeys);
     this.identity = {
       sessionId: persisted.sessionId,
@@ -2212,6 +2284,7 @@ export class WorkshopSessionPersistenceCoordinator {
       bindings[target.key] = target.conversationId;
     }
     return {
+      branchEdit: this.branchEdit,
       identity: { ...this.identity },
       activeNamedSessionId: this.activeNamedSessionId,
       acceptedNamedCheckpoint: this.acceptedNamedCheckpoint,
@@ -2283,6 +2356,7 @@ export class WorkshopSessionPersistenceCoordinator {
       );
     this.time.restoreRuntimeState(rollback.temporal);
     this.identity = { ...rollback.identity };
+    this.branchEdit = rollback.branchEdit;
     this.resumePending = rollback.resumePending;
     this.localWorkPending = rollback.localWorkPending;
     this.pendingRollingMirror = rollback.pendingRollingMirror;

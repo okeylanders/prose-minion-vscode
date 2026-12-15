@@ -24,6 +24,7 @@ interface RoomEntry {
   closedAt?: string;
   closeFailed?: boolean;
   unsavedInMemory?: boolean;
+  uninstalled?: WorkshopPersistedSessionV2;
 }
 
 type RoomCheckpointStore = Pick<WorkshopSessionStore,
@@ -99,7 +100,7 @@ export class WorkshopRoomRegistry {
     for (const [roomId, room] of this.rooms) {
       if (!room.attached && room.closedAt) {
         // A failed first write, or a window without a workspace, can leave the only copy in memory.
-        const { title } = room.services.workshopSessionPersistenceCoordinator.openRoomIdentity();
+        const { title } = room.uninstalled ?? room.services.workshopSessionPersistenceCoordinator.openRoomIdentity();
         recovering.set(roomId, { roomId, title, updatedAt: room.closedAt });
       }
     }
@@ -131,7 +132,7 @@ export class WorkshopRoomRegistry {
       const { title, namedSessionId } = sessions.openRoomIdentity();
       const prior = this.observations.get(roomId);
       const row = {
-        roomId, title, updatedAt: room.closedAt, preview: sessions.unsavedRoomPreview(),
+        roomId, title: room.uninstalled?.title ?? title, updatedAt: room.closedAt, preview: sessions.unsavedRoomPreview(),
         observation: prior?.memory === room && prior.workspaceKey === scope ? prior.row.observation : randomUUID(),
         canDelete: room.ephemeral && !room.closeFailed && !namedSessionId
       };
@@ -232,6 +233,15 @@ export class WorkshopRoomRegistry {
     if (room && branch) {
       throw new Error('The destination Workshop room is already in use.');
     }
+    if (room?.uninstalled) {
+      const where = this.store.availability();
+      if (room.attached || room.closing || (room.workspaceRoot && (!where.available || where.rootPath !== room.workspaceRoot))) {
+        throw staleRoom();
+      }
+      branch = room.uninstalled;
+      this.forgetRoom(roomId, room);
+      room = undefined;
+    }
     if (!room) {
       const services = this.build(roomId);
       const sessions = services.workshopSessionPersistenceCoordinator;
@@ -241,6 +251,11 @@ export class WorkshopRoomRegistry {
       const presence = workspaceRoot ? this.presence.enter(workspaceRoot, roomId) : undefined;
       const initial = branch ? sessions.installBranch(branch) : sessions.initialize();
       const hydrated = initial.then(() => undefined, error => {
+        if (branch && room) {
+          // No panel route ran. Close can keep the validated cut without exporting a partial install.
+          room.uninstalled = branch;
+          throw error;
+        }
         // A failed hydration never saw a panel route. A fresh acquire may retry from disk.
         presence?.dispose();
         sessions.releaseNamedOwnership();
@@ -312,9 +327,17 @@ export class WorkshopRoomRegistry {
     // Capture this attachment before a reopen can queue behind our close. An unavailable
     // prompt engine blocks model delivery, but cannot take away the room's checkpoint.
     const attachment = room.ready;
-    await room.hydrated;
+    await room.hydrated.catch(error => { if (!room.uninstalled) { throw error; } });
     await attachment.catch(() => undefined);
     const { workshopSessionPersistenceCoordinator: sessions, projectMemory } = room.services;
+    if (room.uninstalled) {
+      const [saved, drained] = await Promise.allSettled([sessions.keepUninstalledBranch(room.uninstalled), projectMemory.shutDown()]);
+      if (saved.status === 'rejected') { throw saved.reason; }
+      if (drained.status === 'rejected') { throw drained.reason; }
+      if (room.ephemeral) { room.unsavedInMemory = true; }
+      else { this.forgetRoom(roomId, room); }
+      return;
+    }
     // Await both owners even on failure; keep the full room and its named claim for retry.
     const [checkpoint, memories] = await Promise.allSettled([sessions.flushForClose(), projectMemory.shutDown()]);
     if (checkpoint.status === 'rejected') {

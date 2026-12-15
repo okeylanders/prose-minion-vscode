@@ -202,6 +202,7 @@ import {
   useGesturePlayground
 } from '@hooks/domain/workshop/widgets/useGesturePlayground';
 import { useLexicalGravity } from '@hooks/domain/workshop/widgets/useLexicalGravity';
+import { useWorkshopBranchEdit } from '@hooks/domain/workshop/useWorkshopBranchEdit';
 import { useWorkshopSeedReceiver } from '@hooks/domain/workshop/useWorkshopSeedReceiver';
 import { useWorkshopLightboxTiles } from '@hooks/domain/workshop/useWorkshopLightboxTiles';
 import { useWorkshopSelectedText } from '@hooks/domain/workshop/useWorkshopSelectedText';
@@ -473,7 +474,9 @@ export const WorkshopApp: React.FC = () => {
     (message: string) => showToast({ message, icon: 'x', tone: 'error' }),
     [showToast]
   );
+  const branchEdit = useWorkshopBranchEdit(seedReceiver, workshop.roomRevision, handleWidgetOpeningError);
   const widgetOpening = useWorkshopWidgetOpening({
+    branch: branchEdit.widget,
     host: widgetHost,
     lexicalGravityBuild: lexicalGravity,
     standingDirectives: workshop.standingDirectives,
@@ -630,7 +633,7 @@ export const WorkshopApp: React.FC = () => {
     find,
     workshopRoom: workshop,
     workshopSessions,
-    widgetHost,
+    branchEdit, widgetHost,
     gesturePlayground,
     lexicalGravity,
     lightboxTiles,
@@ -850,7 +853,7 @@ export const WorkshopApp: React.FC = () => {
     workshop.hiddenTurns > 0 || workshop.turns.some((turn) => turn.kind !== 'divider');
   // #74 U2: an Open replaces this room only when there is nothing to lose (an empty room, or a named
   // session with nothing unsaved); otherwise the session opens in another tab and this room stays.
-  const roomReplaceable = workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
+  const roomReplaceable = !branchEdit.pending && workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
     ...(workshopSessions.activeNamedSessionSummary ? { namedSessionId: workshopSessions.activeNamedSessionSummary.sessionId } : {}),
     ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus } : {})
   });
@@ -1940,7 +1943,8 @@ export const WorkshopApp: React.FC = () => {
             lastRequestCostUsd: tokenTracking.lastRequestCostUsd,
             openrouter: chrome.accountBalance.openrouter
           }}
-          canMessage={workshop.canMessage && !roomMutationLocked}
+          branch={branchEdit.composer}
+          canMessage={workshop.canMessage && !roomMutationLocked && !branchEdit.pending}
           scope={workshop.scope}
           hasExcerpt={hasExcerpt}
           roomHasMemory={workshop.roomHasMemory}
@@ -2124,7 +2128,7 @@ export const WorkshopApp: React.FC = () => {
           draft={creativeVariationsAuthoring.draft}
           generation={creativeVariationsAuthoring.generation}
           invalidationNotice={creativeVariationsAuthoring.invalidationNotice}
-          commitPending={creativeVariations.commitPending}
+          commitPending={creativeVariations.commitPending || branchEdit.pending}
           commitError={creativeVariationsAuthoring.commitError}
           commitBlockers={creativeVariationsAuthoring.commitBlockers}
           artifactUsage={creativeVariationsAuthoring.artifactUsage}
@@ -2181,7 +2185,7 @@ export const WorkshopApp: React.FC = () => {
           passageNotice={showVsTellAuthoring.passageNotice}
           generateBlockers={showVsTellAuthoring.generateBlockers}
           commitBlockers={showVsTellAuthoring.commitBlockers}
-          commitPending={showVsTell.commitPending}
+          commitPending={showVsTell.commitPending || branchEdit.pending}
           commitError={showVsTellAuthoring.commitError}
           artifactUsage={showVsTellAuthoring.artifactUsage}
           availableSources={showVsTellAuthoring.availableSources}
@@ -2241,7 +2245,7 @@ export const WorkshopApp: React.FC = () => {
           onWidgetModelChange={(modelId) =>
             modelsSettings.setModelSelection('widget', modelId)}
           onOpenWidgetModelBrowser={() => modelsSettings.requestModelData(true)}
-          roomRunActive={workshop.isRunning}
+          roomRunActive={workshop.isRunning || branchEdit.pending}
           onClose={widgetOpening.closeGesturePlayground}
         />
       )}

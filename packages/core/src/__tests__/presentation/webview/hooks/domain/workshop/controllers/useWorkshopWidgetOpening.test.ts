@@ -103,6 +103,31 @@ const emptyHost = (): WorkshopWidgetOpeningHost => ({
 });
 
 describe('useWorkshopWidgetOpening', () => {
+  it('opens an editable widget once, keeps a busy sheet and acknowledges after the selected clone mounts', () => {
+    const branch = { config: creativeConfig, editId: 'branch', applied: jest.fn(), busy: jest.fn() };
+    const host = emptyHost();
+    const { result, rerender } = renderHook((enabled: boolean) => useWorkshopWidgetOpening({
+      host, branch: enabled ? branch : undefined, standingDirectives: [], onError: jest.fn(),
+      onCloseGesturePlayground: jest.fn(), onCloseLexicalGravity: jest.fn(),
+      onCloseCreativeVariations: jest.fn(), onCloseShowVsTell: jest.fn()
+    }), { initialProps: false });
+    act(() => result.current.launchWidget('gesture-playground'));
+    rerender(true);
+    expect(branch.busy).toHaveBeenCalledTimes(1);
+    expect(branch.applied).not.toHaveBeenCalled();
+    expect(result.current.gesturePlaygroundOpening).toEqual({ kind: 'new' });
+    rerender(false);
+    act(() => result.current.closeGesturePlayground());
+    rerender(true);
+    const opened = result.current.creativeVariationsOpening;
+    expect(opened).toEqual({ kind: 'clone', config: creativeConfig });
+    expect(branch.applied).toHaveBeenCalledWith('branch');
+    rerender(false);
+    rerender(true);
+    expect(result.current.creativeVariationsOpening).toBe(opened);
+    expect(host.requestWidgetConfig).not.toHaveBeenCalled();
+  });
+
   it('owns fresh, recommendation, and close transitions', () => {
     const host = emptyHost();
     const onCloseGesturePlayground = jest.fn();

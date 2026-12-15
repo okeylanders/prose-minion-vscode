@@ -83,6 +83,7 @@ export interface WorkshopLexicalGravityBuildSeedHost {
 }
 
 export interface UseWorkshopWidgetOpeningOptions {
+  branch?: { editId: string; config: WorkshopWidgetConfigSnapshot; applied: (id: string) => void; busy: () => void };
   host: WorkshopWidgetOpeningHost;
   /** Absent where nothing can hand a subject over. */
   lexicalGravityBuild?: WorkshopLexicalGravityBuildSeedHost;
@@ -126,7 +127,7 @@ export type UseWorkshopWidgetOpeningReturn = WorkshopWidgetOpeningState &
   };
 
 export function useWorkshopWidgetOpening({
-  host,
+  host, branch,
   lexicalGravityBuild,
   standingDirectives,
   onError,
@@ -144,6 +145,28 @@ export function useWorkshopWidgetOpening({
   const [showVsTellOpening, setShowVsTellOpening] =
     React.useState<WorkshopShowVsTellOpening | null>(null);
   const [pendingWidgetConfigId, setPendingWidgetConfigId] = React.useState<string | null>(null);
+
+  // The config travelled with the granted edit. Acknowledge only after its own sheet has mounted.
+  const [branchId, setBranchId] = React.useState<string>();
+  React.useEffect(() => {
+    if (!branch) { return; }
+    const { config, editId } = branch;
+    const openings = [gesturePlaygroundOpening, creativeVariationsOpening, showVsTellOpening];
+    if (branchId === editId) {
+      if (openings.some(sheet => sheet?.kind === 'clone' && sheet.config.id === config.id)) { branch.applied(editId); }
+      return;
+    }
+    if (isAnyOverlayOpen() || pendingWidgetConfigId || lexicalGravityOpening || openings.some(Boolean)) {
+      branch.busy();
+      return;
+    }
+    if (config.widgetId === 'gesture-playground') { setGesturePlaygroundOpening({ kind: 'clone', config }); }
+    else if (config.widgetId === 'creative-variations') { setCreativeVariationsOpening({ kind: 'clone', config }); }
+    else if (config.widgetId === 'show-vs-tell') { setShowVsTellOpening({ kind: 'clone', config }); }
+    else { branch.busy(); return; }
+    setBranchId(editId);
+  }, [branch, branchId, gesturePlaygroundOpening, creativeVariationsOpening, showVsTellOpening,
+    lexicalGravityOpening, pendingWidgetConfigId]);
 
   const openWidgetConfig = React.useCallback((widgetConfigId: string) => {
     setPendingWidgetConfigId(widgetConfigId);
