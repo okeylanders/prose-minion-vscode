@@ -103,6 +103,78 @@ describe('ContextPanel', () => {
     expect(props.onRemove).toHaveBeenCalledWith('ctx-1');
   });
 
+  describe('focus after removing context', () => {
+    const alice = attachment({ id: 'a', label: 'Alice.md' });
+    const watch = attachment({ id: 'b', label: 'Watch.md', origin: 'wizard' });
+    const hatter = attachment({ id: 'c', label: 'Hatter.md' });
+    const remove = (file: WorkshopContextAttachmentSnapshot) =>
+      screen.getByRole('button', { name: `Remove ${file.label}` });
+    const activate = (button: HTMLElement) => {
+      button.focus();
+      fireEvent.click(button);
+    };
+
+    it('waits for the removal, then follows the next ×, the previous × and finally Add from project', () => {
+      const { props, rerender } = renderPanel({ attachments: [alice, watch, hatter] });
+      activate(remove(watch));
+      expect(props.onRemove).toHaveBeenCalledWith(watch.id);
+      rerender(<ContextPanel {...props} pendingDelivery />);
+      expect(document.activeElement).toBe(remove(watch));
+      rerender(<ContextPanel {...props} attachments={[alice, hatter]} />);
+      expect(document.activeElement).toBe(remove(hatter));
+      fireEvent.click(remove(hatter));
+      rerender(<ContextPanel {...props} attachments={[alice]} />);
+      expect(document.activeElement).toBe(remove(alice));
+      fireEvent.click(remove(alice));
+      rerender(<ContextPanel {...props} attachments={[]} />);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add from project/ }));
+      expect(props.onCancelWizard).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])('keeps the next neighbor when two removals overlap (batched: %s)', (batched) => {
+      const tea = attachment({ id: 'd', label: 'Tea.md' });
+      const key = attachment({ id: 'e', label: 'Key.md' });
+      const { props, rerender } = renderPanel({ attachments: [alice, watch, hatter, tea, key] });
+      activate(remove(alice));
+      activate(remove(hatter));
+      if (!batched) {
+        rerender(<ContextPanel {...props} attachments={[watch, hatter, tea, key]} />);
+        expect(document.activeElement).toBe(remove(hatter));
+      }
+      rerender(<ContextPanel {...props} attachments={[watch, tea, key]} />);
+      expect(document.activeElement).toBe(remove(tea));
+    });
+
+    it('does not reclaim focus if the writer moved before the host answered', () => {
+      const { props, rerender } = renderPanel({ attachments: [alice, watch] });
+      activate(remove(alice));
+      const other = screen.getByRole('button', { name: 'Add text' });
+      other.focus();
+      rerender(<ContextPanel {...props} attachments={[watch]} />);
+      expect(document.activeElement).toBe(other);
+    });
+
+    it('does not advance to Remove when the wizard finishes on its own', () => {
+      const { props, rerender } = renderPanel({ attachments: [alice], wizardRunning: true, isRunning: true });
+      screen.getByRole('button', { name: 'Cancel the Context wizard' }).focus();
+      rerender(<ContextPanel {...props} attachments={[alice, watch]} wizardRunning={false} isRunning={false} />);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('returns from an explicit wizard cancellation to the last file or Add from project', () => {
+      const { props, rerender } = renderPanel({ attachments: [alice, watch], wizardRunning: true, isRunning: true });
+      const cancel = () => activate(screen.getByRole('button', { name: 'Cancel the Context wizard' }));
+      cancel();
+      rerender(<ContextPanel {...props} wizardRunning={false} isRunning={false} />);
+      expect(document.activeElement).toBe(remove(watch));
+      rerender(<ContextPanel {...props} attachments={[]} />);
+      cancel();
+      rerender(<ContextPanel {...props} attachments={[]} wizardRunning={false} isRunning={false} />);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add from project/ }));
+      expect(props.onRemove).not.toHaveBeenCalled();
+    });
+  });
+
   it('sums the meter across attachments and warns near the cap', () => {
     const nearCap = Math.ceil(PROMPT_BUDGETS.contextAttachments.words * 0.8);
     const { container } = renderPanel({
