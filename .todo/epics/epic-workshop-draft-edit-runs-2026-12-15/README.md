@@ -1,6 +1,6 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Adding progress cancellation** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Progress cancellation in review** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 
@@ -44,6 +44,7 @@ Use `sprint/workshop-draft-edit-runs-04-stop` for the [design check](../../relea
 - [#477](https://github.com/okeylanders/prose-minion-vscode/pull/477) · Slice 02 merged into `epic/workshop-draft-edit-runs` at [`503875554`](https://github.com/okeylanders/prose-minion-vscode/commit/503875554d9765ca74bad52cc05f324147a7773e).
 - [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481) · Release review at [`1fd0c1daf`](https://github.com/okeylanders/prose-minion-vscode/commit/1fd0c1daf48176efbea6aed9fc7e18b040466fb1).
 - [#485](https://github.com/okeylanders/prose-minion-vscode/pull/485) · Slice 03 merged into `epic/workshop-draft-edit-runs` at [`426bbd4e3`](https://github.com/okeylanders/prose-minion-vscode/commit/426bbd4e3794119752545e656fa62deca83e7e85).
+- [#486](https://github.com/okeylanders/prose-minion-vscode/pull/486) · Slice 04 is in review.
 
 ## Finish
 
