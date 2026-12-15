@@ -64,6 +64,14 @@ Where you have not chosen a model, the Assistant, Workshop personas and conversa
 
 Temperature controls variation in generation. Max tokens limits response length. Context window trimming sizes the input for supported analysis tools. Include craft guides adds writing guidance at the cost of input tokens. Retained Claude conversations can reuse cached input. Choose a five-minute or one-hour cache in General settings. When you reopen a saved Workshop conversation, it keeps its OpenRouter routing key. If its estimated cache window is still open on the selected model, the Workshop clock shows the remaining time. A branch or rewind can reuse the shared prompt prefix within that window. The cached count on a reply shows the reuse the provider actually reported.
 
+## Saved reports
+
+By default, the Assistant and Workshop keep a copy of each completed analysis of a file or a verified selection. A persona can use any Assistant tool on one configured file. A pasted passage without a verified source and text a persona supplies or prepends do not create a file report. Copy and the Assistant’s dated Markdown Save still work as before. Turn off `proseMinion.reports.saveAutomatically` to stop new automatic copies.
+
+In a single-folder workspace, each report has its own file under `prose-minion/reports/files/`. A report can quote your manuscript. Check these files before sharing the project or committing it to Git. With no folder or multiple folders open, reports last only until you close the window. If a save fails, the analysis remains available in the Assistant or the chat.
+
+A report is current when the saved file or the selected span still matches the text that was analyzed. A change elsewhere can leave a selection current. Repeating a tool keeps both results. Reports stay with the old path when you rename a file.
+
 ## Using your OpenAI or Claude account
 
 Prose Minion reaches its models through OpenRouter, so it always needs an OpenRouter API key. To have requests for OpenAI or Anthropic (Claude) models billed to your own account with that company, add that company's API key to OpenRouter's Bring Your Own Key (BYOK) settings. OpenRouter then sends those requests with your key, and the provider bills you for them. OpenRouter may charge a small fee for BYOK use beyond a free allowance, and its terms change, so check [OpenRouter's BYOK guide](https://openrouter.ai/docs/guides/overview/auth/byok) for the current ones. There you also choose whether OpenRouter falls back to its own capacity when your key runs out or fails.
