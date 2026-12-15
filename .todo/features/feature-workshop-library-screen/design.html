@@ -1,0 +1,2850 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Saved reports and the Library · Prose Minion · #86</title>
+<!--
+  Design study for feature #86: a screen for everything Prose Minion has kept.
+  Phase 1 is every saved report across the project. Phase 2 is the project
+  Library, with a file's page and an on-demand, priced narration.
+  Each phase is drawn in two placements: A, inside the saved-items screen;
+  B, a full editor tab.
+
+  Self-contained. The first style block is the product's own stylesheets,
+  copied in by render.js (`node render.js --sync-css`), so the menu, the
+  browser modal, its rows and the full-tab shell are drawn by the product's
+  rules. The second block is what this feature would add. The third is the
+  page around the frames and never ships.
+
+  The four themes are the product's own palettes: "follow" with sample
+  VS Code variables for a dark, a light and a high-contrast theme, and the
+  fixed warm-dark. All text is Alice or made up. Nothing here is product code.
+-->
+<style id="product-css">
+/* ===== fulltab/tokens.css ===== */
+/* ============================================================
+   Prose Minion — full editor-tab design tokens (ADR 2026-10-19 D2, and its
+   addendum of 2026-12-10: the full tabs follow the VS Code theme, #80)
+
+   Frame Minion design language, ported from docs/design/pm-mock.css
+   (warm-brown tokens, coral accent) with layout adapted from the approved
+   Direction B prototype (pm-fulltab.css / pm-direction-b.css).
+
+   Scoped under [data-pm-frame="fulltab"] — the #root stamp the host writes
+   for every full editor tab (Workshop, Lightbox) — so the sidebar surface
+   (.app-container, styled in index.css) is untouched in both directions.
+   The roots never nest, so the --pm-* token names can safely mirror the
+   sidebar's vocabulary. Tab-specific tokens (the Workshop's participant
+   identity palette) stay with their tab.
+
+   TWO PALETTES, ONE RAMP — proseMinion.ui.theme, stamped on #root as
+   data-pm-theme by useFullTabChrome:
+     • warm-dark (the frame's own selector, below): the FM mock's fixed
+       values, pinned stop by stop, so its look never moves. --pm-anchor and
+       --pm-warm name the ramp it was drawn from.
+     • follow (the default; [data-pm-theme="follow"], further down): the
+       sidebar's structure. The anchor is re-pointed to the editor
+       background and every surface and hairline is mixed from it and the
+       warm hue by color-mix; text and buttons take the theme's. Keep it in
+       step with index.css's .app-container[data-pm-theme="follow"].
+   The coral accent is the brand mark in both.
+   ============================================================ */
+
+[data-pm-frame="fulltab"] {
+  /* The ramp's two dials: the backdrop and the warm hue mixed into surfaces
+     and hairlines. Warm-dark pins its stops below; follow derives them. */
+  --pm-anchor:      #15110d;
+  --pm-warm:        #cf9a57;
+
+  /* Warm dark browns (FM language — verbatim from pm-mock.css) */
+  --pm-bg:          #15110d;
+  --pm-bg-grad-top: #211910;
+  --pm-surface:     #221a13;
+  --pm-surface-2:   #2b2017;
+  --pm-surface-3:   #36281b;
+  --pm-inset:       #1b150f;
+  --pm-border:      #3a2c1f;
+  --pm-border-2:    #4d3a28;
+  --pm-border-soft: #2e231a;
+
+  --pm-text:        #f3ece1;
+  --pm-text-2:      #c9bbab;
+  --pm-muted:       #a4937f;
+  --pm-dim:         #7a6c5b;
+  --pm-faint:       #5c5044;
+
+  /* Accent — coral/orange (PM skull + FM brand) */
+  --pm-accent:      #e0673a;
+  --pm-accent-hi:   #ee7d49;
+  --pm-accent-lo:   #c8552c;
+  --pm-accent-soft: rgba(224, 103, 58, 0.14);
+  --pm-accent-ring: rgba(224, 103, 58, 0.30);
+  --pm-accent-line: linear-gradient(90deg, #e8763f 0%, #d2592f 48%, rgba(210, 89, 47, 0) 100%);
+
+  /* The primary button, under the sidebar's names, so a shared rule that reads
+     them (.settings-button on the Workshop's paid-search and context-paths
+     cards) draws a button in both frames. Warm-dark maps it to the coral
+     accent; follow mode reads VS Code's button colors, with these as its
+     fallback. The label is the frame's dark ink, not white: white on coral
+     is 3.4:1 (2.7:1 on hover), under WCAG's 4.5:1 for normal text; the ink is
+     5.3:1 and 6.6:1 (PR #398 review P2; sharedRuleTokens.test.ts holds it). */
+  --pm-primary:       var(--pm-accent);
+  --pm-primary-text:  var(--pm-inset);
+  --pm-primary-hover: var(--pm-accent-hi);
+
+  --pm-blue:   #5aa2f0;
+  --pm-green:  #6fc98a;
+  --pm-pink:   #e0589e;
+  --pm-amber:  #e2b24a;
+  --pm-red:    #ef7d66;
+
+  /* The palette as RGB triplets, for washes and lines at an alpha:
+     rgba(var(--pm-amber-rgb), 0.4). --pm-text-rgb and --pm-hi-rgb are the
+     light ink a dark backdrop's washes are drawn in. */
+  --pm-accent-rgb:    224, 103, 58;
+  --pm-accent-hi-rgb: 238, 125, 73;
+  --pm-amber-rgb:     226, 178, 74;
+  --pm-green-rgb:     111, 201, 138;
+  --pm-red-rgb:       239, 125, 102;
+  --pm-blue-rgb:      90, 162, 240;
+  --pm-pink-rgb:      224, 88, 158;
+  --pm-text-rgb:      243, 236, 225;
+  --pm-text-2-rgb:    201, 187, 171;
+  --pm-hi-rgb:        255, 255, 255;
+
+  /* Ink on a fill that never follows the theme (the read periwinkle, an
+     amber chip, the coral accent): the frame's dark, in every palette. */
+  --pm-ink: #15110d;
+  /* Amber as a fill (the composer's Stop) under dark ink: never follows. */
+  --pm-amber-fill: #e2b24a;
+  /* Status names some rules read; each was a fallback before #80. */
+  --pm-ok:      var(--pm-green);
+  --pm-warn:    var(--pm-amber);
+  --pm-err:     #e05a4e;
+  --pm-warning: #d7a84a;
+
+  --pm-r-card: 12px;
+  --pm-r-tile: 9px;
+  --pm-r-input: 8px;
+  --pm-r-button: 8px;
+  --pm-r-pill: 999px;
+
+  --pm-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --pm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+/* ---------- Follow the VS Code theme (the default; #80) ----------
+   Same ramp as the sidebar's, re-anchored on the editor background: surfaces
+   step off the anchor toward the warm hue, hairlines are the warm hue at an
+   alpha that reads on any anchor (srgb, to keep the hue as it fades), and
+   text and buttons are the theme's. Fallbacks are warm-dark's values, so a
+   host with no theme variables draws the brand palette. */
+[data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-anchor:      var(--vscode-editor-background, #15110d);
+
+  --pm-bg:          var(--pm-anchor);
+  --pm-bg-grad-top: color-mix(in oklab, var(--pm-anchor) 94%, var(--pm-warm));
+  --pm-surface:     color-mix(in oklab, var(--pm-anchor) 90%, var(--pm-warm));
+  --pm-surface-2:   color-mix(in oklab, var(--pm-anchor) 84%, var(--pm-warm));
+  --pm-surface-3:   color-mix(in oklab, var(--pm-anchor) 76%, var(--pm-warm));
+  --pm-inset:       color-mix(in oklab, var(--pm-anchor) 94%, #000);
+
+  --pm-border:      color-mix(in srgb, var(--pm-warm) 24%, transparent);
+  --pm-border-soft: color-mix(in srgb, var(--pm-warm) 14%, transparent);
+  --pm-border-2:    color-mix(in srgb, var(--pm-warm) 36%, transparent);
+
+  --pm-text:        var(--vscode-foreground, #f3ece1);
+  --pm-text-2:      var(--vscode-foreground, #c9bbab);
+  --pm-muted:       var(--vscode-descriptionForeground, #a4937f);
+  --pm-dim:         var(--vscode-disabledForeground, var(--vscode-descriptionForeground, #7a6c5b));
+  --pm-faint:       var(--vscode-disabledForeground, var(--vscode-descriptionForeground, #5c5044));
+
+  --pm-primary:       var(--vscode-button-background, var(--pm-accent));
+  --pm-primary-text:  var(--vscode-button-foreground, #1b150f);
+  --pm-primary-hover: var(--vscode-button-hoverBackground, var(--pm-primary));
+
+  /* A theme's surfaces sit lighter than warm-dark's: the two status colours
+     that fell under 4.5:1 there take lighter shades of their hues
+     (followModeContrast.test.ts). A light theme overrides them below. */
+  --pm-pink:     #ec7fb6;
+  --pm-err:      #ec7a6f;
+  --pm-pink-rgb: 236, 127, 182;
+}
+
+/* ---------- Follow, on a light theme (#80) ----------
+   The status colours and the coral's text shade are drawn for a dark
+   backdrop: on a light one they fall under WCAG's 4.5:1 (amber on white is
+   2:1). Darker shades of the same hues, held to 4.5:1 on the light anchor's
+   surfaces by followModeContrast.test.ts; washes and lines darken with them
+   through the triplets. The light ink of a dark backdrop's washes turns
+   dark. The coral fill (--pm-accent) is the brand mark and stays. */
+body.vscode-light [data-pm-frame="fulltab"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-accent-hi: #a8441f;
+  --pm-accent-lo: #9a3d1b;
+  --pm-amber:     #7f5c00;
+  --pm-green:     #2a7140;
+  --pm-red:       #ab3e28;
+  --pm-blue:      #1f64b0;
+  --pm-pink:      #a8306f;
+  --pm-err:       #b3261e;
+  --pm-warning:   #7f5c00;
+
+  --pm-accent-hi-rgb: 168, 68, 31;
+  --pm-amber-rgb:     127, 92, 0;
+  --pm-green-rgb:     42, 113, 64;
+  --pm-red-rgb:       171, 62, 40;
+  --pm-blue-rgb:      31, 100, 176;
+  --pm-pink-rgb:      168, 48, 111;
+  --pm-text-rgb:      42, 32, 24;
+  --pm-text-2-rgb:    74, 60, 47;
+  --pm-hi-rgb:        0, 0, 0;
+}
+
+/* ---------- Follow, on a high-contrast theme (#80) ----------
+   A high-contrast theme draws structure with borders, not tints: surfaces
+   sit on the theme's own backdrop, every hairline is the theme's contrast
+   border, secondary text is the theme's foreground, and focus is the theme's
+   focus border, drawn over any ring a control brings. */
+body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-bg-grad-top: var(--pm-anchor);
+  --pm-surface:     var(--pm-anchor);
+  --pm-surface-2:   var(--pm-anchor);
+  --pm-surface-3:   var(--pm-anchor);
+  --pm-inset:       var(--pm-anchor);
+
+  --pm-border:      var(--vscode-contrastBorder, var(--vscode-foreground));
+  --pm-border-soft: var(--vscode-contrastBorder, var(--vscode-foreground));
+  --pm-border-2:    var(--vscode-contrastBorder, var(--vscode-foreground));
+
+  --pm-text-2:      var(--vscode-foreground);
+  --pm-muted:       var(--vscode-foreground);
+  --pm-focus:       var(--vscode-focusBorder, var(--vscode-contrastActiveBorder, var(--vscode-foreground)));
+}
+body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"] :focus-visible,
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] :focus-visible {
+  outline: 1px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+
+
+/* ===== fulltab/shell.css ===== */
+/* ============================================================
+   Prose Minion — the shared full editor-tab frame (ADR 2026-10-19 D2)
+
+   The frame every full-tab surface renders through FullTabShell: the
+   surface base (background, type, disabled and focus treatment), the
+   branded header with its generic status chips (assistant model, processed
+   traffic, OpenRouter balance), the split with its side rails, the main
+   column frame, and the provider-paused banner.
+
+   Scoped under [data-pm-frame="fulltab"], which the host stamps on the
+   #root of every full editor tab (Workshop, Lightbox) beside its
+   data-pm-surface. Moved from styles/workshop/shell.css in Lightbox
+   Slice 1 with unchanged declarations and in the same relative order (the
+   provider-paused banner's shared base and override are folded into one
+   rule); everything a single tab owns stays under its own
+   [data-pm-surface="…"] scope. This sheet is
+   imported BEFORE the Workshop's sheets (index.tsx), so a tab's rule of
+   equal specificity still wins over the frame exactly as it did when the
+   two lived in one file.
+   ============================================================ */
+
+/* ---------- App shell ---------- */
+[data-pm-frame="fulltab"] .pm-ws {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--pm-sans);
+  color: var(--pm-text);
+  background: var(--pm-bg);
+  background-image: linear-gradient(180deg, var(--pm-bg-grad-top) 0%, var(--pm-bg) 220px);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Disabled controls (composer until Sprint 3, palette without an excerpt):
+   keep the designed look, just refuse the cursor. */
+[data-pm-frame="fulltab"] button:disabled,
+[data-pm-frame="fulltab"] input:disabled,
+[data-pm-frame="fulltab"] select:disabled,
+[data-pm-frame="fulltab"] textarea:disabled {
+  cursor: not-allowed;
+}
+
+/* ---------- Focus (scoped; PR #66 review #14) ----------
+   Each full-tab surface owns its focus story: index.css's unscoped
+   `input:focus` must never be what makes these controls legible. Keyboard
+   focus gets the accent ring; pointer clicks stay clean via :focus-visible. */
+[data-pm-frame="fulltab"] button:focus-visible,
+[data-pm-frame="fulltab"] select:focus-visible,
+[data-pm-frame="fulltab"] input:focus-visible,
+[data-pm-frame="fulltab"] textarea:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+
+/* ---------- Header ---------- */
+[data-pm-frame="fulltab"] .pm-ws-header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 28px 24px;
+  flex-shrink: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-header::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: var(--pm-accent-line);
+}
+
+[data-pm-frame="fulltab"] .pm-ws-brand {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  /* Shrinkable flex child: a long pinned-file path clips here rather than
+     squeezing the actions row into wrapping. */
+  min-width: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-brand > div:last-child {
+  min-width: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+[data-pm-frame="fulltab"] .pm-ws-logo svg {
+  width: 40px;
+  height: 40px;
+  color: var(--pm-ink);
+}
+[data-pm-frame="fulltab"] .pm-ws-title {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  margin: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pm-mono);
+  font-size: 12px;
+  color: var(--pm-muted);
+  margin: 3px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-pm-frame="fulltab"] .pm-ws-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* The actions row never squeezes: the brand side truncates instead. */
+  flex-shrink: 0;
+}
+/* The palette toggle (ThemeToggle, the sidebar's own control; #80) sits in
+   the actions row: index.css pads it for the sidebar's header band, which a
+   row item doesn't need. */
+[data-pm-frame="fulltab"] .pm-ws-header-actions .pm-theme-toggle {
+  padding: 0;
+  margin: 0;
+}
+/* The shared ModelSelector (trigger + ModelBrowserModal — the same component
+   the sidebar uses), reskinned so the trigger reads as a header chip. The
+   modal itself keeps its index.css styling: one browser, every surface.
+   index.css sizes the selector for the sidebar's STACKED layout
+   (.model-selector { width:100% } / .model-selector-trigger { width:100%;
+   min-height:48px }) — inside a flex ROW that demands the whole row and
+   wraps every sibling, so width/height are explicitly re-neutralized here. */
+[data-pm-frame="fulltab"] .pm-ws-header-actions .model-selector {
+  display: flex;
+  align-items: center;
+  width: auto;
+  flex: 0 0 auto;
+}
+[data-pm-frame="fulltab"] .pm-ws-header-actions .model-selector-label {
+  /* Compact header: the trigger's aria-label already carries the scope name. */
+  display: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-header-actions .model-selector-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 0;
+  background: var(--pm-surface-2);
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-input);
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pm-text);
+  font-family: var(--pm-sans);
+  max-width: 230px;
+}
+[data-pm-frame="fulltab"] .pm-ws-header-actions .model-selector-current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-header-actions .model-selector-trigger:not(:disabled):hover {
+  border-color: var(--pm-border-2);
+}
+[data-pm-frame="fulltab"] .pm-ws-balance {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-balance-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--pm-blue);
+  box-shadow: 0 0 7px rgba(var(--pm-blue-rgb), 0.6);
+}
+[data-pm-frame="fulltab"] .pm-ws-balance-dot-ok {
+  background: var(--pm-green);
+  box-shadow: 0 0 7px rgba(var(--pm-green-rgb), 0.6);
+}
+[data-pm-frame="fulltab"] .pm-ws-balance-dot-off {
+  background: var(--pm-faint);
+  box-shadow: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-balance-label {
+  font-size: 12.5px;
+  color: var(--pm-text-2);
+}
+[data-pm-frame="fulltab"] .pm-ws-balance-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pm-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Shared bits ---------- */
+[data-pm-frame="fulltab"] .pm-ws-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pm-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pm-dim);
+  margin: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-header-eyebrow {
+  margin-bottom: 4px;
+}
+
+/* ---------- Split layout ---------- */
+[data-pm-frame="fulltab"] .pm-ws-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 372px 1fr;
+}
+
+/* Left rail */
+[data-pm-frame="fulltab"] .pm-ws-rail {
+  border-right: 1px solid var(--pm-border-soft);
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--pm-surface);
+  overflow-y: auto;
+  min-height: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail::-webkit-scrollbar,
+[data-pm-frame="fulltab"] .pm-ws-aside::-webkit-scrollbar {
+  width: 10px;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail::-webkit-scrollbar-thumb,
+[data-pm-frame="fulltab"] .pm-ws-aside::-webkit-scrollbar-thumb {
+  background: var(--pm-border-2);
+  border-radius: 6px;
+  border: 3px solid var(--pm-bg);
+}
+/* Collapsible rail (Everyday Conveniences, item D). Opt-in through
+   FullTabShell's `railCollapse`; a tab that does not opt in gets none of
+   these classes. Plain grid and one transition, on the Chromium 114 floor.
+   - Collapsed, the rail's column is a strip the tab fills with its own icons.
+   - On a narrow tab the open rail lays over the main column
+     (.pm-ws-split-rail-overlay) instead of squeezing it: the column stays the
+     strip's width and the rail is positioned over the split.
+   The control sits in the rail's top trailing corner and scrolls with it; a
+   tab that opts in keeps that corner clear. */
+[data-pm-frame="fulltab"] .pm-ws-split-collapsible {
+  position: relative;
+  transition: grid-template-columns 160ms ease;
+}
+[data-pm-frame="fulltab"] .pm-ws-split-rail-collapsed,
+[data-pm-frame="fulltab"] .pm-ws-split-rail-overlay {
+  grid-template-columns: 52px 1fr;
+}
+[data-pm-frame="fulltab"] .pm-ws-split-collapsible > .pm-ws-main {
+  grid-column: 2;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail-collapsible {
+  position: relative;
+  overflow-x: hidden;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* The content stays mounted while collapsed; the display above would
+   otherwise override the hidden attribute. */
+[data-pm-frame="fulltab"] .pm-ws-rail-body[hidden] {
+  display: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail-toggle {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pm-muted);
+  cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail-toggle:hover {
+  border-color: var(--pm-border);
+  background: var(--pm-surface-2);
+  color: var(--pm-text);
+}
+[data-pm-frame="fulltab"] .pm-ws-rail-collapsed {
+  align-items: center;
+  padding: 9px 0 14px;
+}
+[data-pm-frame="fulltab"] .pm-ws-rail-collapsed .pm-ws-rail-toggle {
+  position: static;
+  flex-shrink: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-split-rail-overlay > .pm-ws-rail-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  width: 372px;
+  max-width: 100%;
+  box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pm-frame="fulltab"] .pm-ws-split-collapsible {
+    transition: none;
+  }
+}
+/* Rail sections: inset cards on the raised rail (2026-07-26 design drop).
+   Moved from styles/workshop/shell.css in Lightbox Slice 2A, declarations
+   unchanged, so the Lightbox rail can use them too. */
+[data-pm-frame="fulltab"] .pm-ws-block {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--pm-border-soft);
+  background: var(--pm-inset);
+  border-radius: 10px;
+  padding: 12px;
+}
+[data-pm-frame="fulltab"] .pm-ws-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Optional trailing aside (the Lightbox inspector, Slice 2A): a third column
+   with the rail's frame mirrored onto its leading edge. Tabs without an aside
+   (the Workshop) keep the two-column split above, untouched.
+
+   The three-column split narrows in two steps (the shell stamps
+   .pm-ws-with-aside on the root when it renders an aside):
+   - at 1240px and below, the whole tab scrolls as one page: the rail and the
+     aside share a left column beside the main column, and the aside fills
+     the rest of that column so its content can stick (a tab makes its aside
+     content sticky itself);
+   - at 760px and below, everything stacks: rail, main, then the aside.
+   A tab whose main column scrolls on its own at full width must stop doing
+   so at 1240px (see styles/lightbox/board.css). */
+[data-pm-frame="fulltab"] .pm-ws-split-with-aside {
+  grid-template-columns: 300px minmax(0, 1fr) 340px;
+}
+[data-pm-frame="fulltab"] .pm-ws-aside {
+  border-left: 1px solid var(--pm-border-soft);
+  display: flex;
+  flex-direction: column;
+  background: var(--pm-surface);
+  overflow-y: auto;
+  min-height: 0;
+}
+@media (max-width: 1240px) {
+  [data-pm-frame="fulltab"] .pm-ws-with-aside {
+    overflow-y: auto;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside {
+    flex: none;
+    min-height: auto;
+    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside > .pm-ws-rail {
+    grid-column: 1;
+    grid-row: 1;
+    overflow: visible;
+    min-height: auto;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside > .pm-ws-main {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-height: auto;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside > .pm-ws-aside {
+    grid-column: 1;
+    grid-row: 2;
+    overflow: visible;
+    min-height: auto;
+    border-left: 0;
+    border-right: 1px solid var(--pm-border-soft);
+    border-top: 1px solid var(--pm-border-soft);
+  }
+}
+@media (max-width: 760px) {
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside {
+    display: block;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside > .pm-ws-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--pm-border-soft);
+  }
+  [data-pm-frame="fulltab"] .pm-ws-split-with-aside > .pm-ws-aside {
+    border-right: 0;
+  }
+}
+
+/* ---------- Main column ---------- */
+[data-pm-frame="fulltab"] .pm-ws-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- Responsive header ---------- */
+@media (max-width: 1100px) {
+  [data-pm-frame="fulltab"] .pm-ws-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}
+@media (max-width: 520px) {
+  [data-pm-frame="fulltab"] .pm-ws-header-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* ---------- Provider paused (no API key) ----------
+   One rule where the Workshop's banner family used to share a base and
+   then override it; the computed values are unchanged. */
+[data-pm-frame="fulltab"] .pm-ws-provider-paused {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 45%, var(--pm-border));
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--pm-amber) 8%, transparent);
+  color: var(--pm-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+[data-pm-frame="fulltab"] .pm-ws-provider-paused > span {
+  flex: 1;
+}
+[data-pm-frame="fulltab"] .pm-ws-provider-paused strong {
+  color: var(--pm-text);
+}
+[data-pm-frame="fulltab"] .pm-ws-provider-paused button {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 58%, var(--pm-border));
+  border-radius: var(--pm-r-pill);
+  background: color-mix(in srgb, var(--pm-amber) 13%, var(--pm-surface-2));
+  color: var(--pm-text);
+  font: 600 11px var(--pm-sans);
+  cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-ws-provider-paused button:hover,
+[data-pm-frame="fulltab"] .pm-ws-provider-paused button:focus-visible {
+  border-color: var(--pm-amber);
+  outline: 0;
+  background: color-mix(in srgb, var(--pm-amber) 20%, var(--pm-surface-2));
+}
+
+
+/* ===== fulltab/modal.css ===== */
+/* ============================================================
+   Prose Minion — full-tab modal chrome and the project picker
+   (Lightbox source picker, 2026-10-20; ADR 2026-10-19 D1, D10)
+
+   The boxed-modal chrome (WorkshopModalShell: backdrop, dialog box, header,
+   close button), the two buttons its footers use, and the project picker
+   (ProjectResourcePickerModal, the `pm-ws-ctxsel-*` rules) that the
+   Workshop's context selector and the Lightbox both render. Moved verbatim from styles/workshop/shell.css, in the order they
+   had there, with the scope changed from the Workshop's surface stamp to
+   [data-pm-frame="fulltab"] (the same specificity). Nothing else in the
+   Workshop's sheets targets these elements at that specificity ahead of
+   where the rules stood, so the Workshop's cascade is unchanged: its
+   context selector parity witnesses pin its markup, and its
+   tab-specific modal rules (`.pm-ws-modal-sheet`, the tools grid, each
+   modal's own class) stay in its sheets, after these.
+   ============================================================ */
+
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  border-radius: var(--pm-r-input);
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--pm-sans);
+  color: #fff;
+  background: linear-gradient(180deg, var(--pm-accent-hi), var(--pm-accent-lo));
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-primary-btn:disabled {
+  filter: saturate(0.55) brightness(0.8);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: var(--pm-sans);
+  color: var(--pm-text-2);
+  background: var(--pm-surface-2);
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-input);
+  padding: 6px 11px;
+  cursor: pointer;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-action-btn:not(:disabled):hover {
+  border-color: var(--pm-accent-hi);
+  color: var(--pm-text);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* ---------- Context Selector modal (Sprint 12 Phase 4) ---------- */
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: min(660px, 90vh);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  border: 1px solid var(--pm-border-2);
+  background: var(--pm-surface-2);
+  border-radius: var(--pm-r-input);
+  padding: 7px 10px;
+  color: var(--pm-muted);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--pm-text);
+  font-family: var(--pm-sans);
+  font-size: 12.5px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-modes {
+  display: inline-flex;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  overflow: hidden;
+  flex: none;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-mode {
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  font-family: var(--pm-sans);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-mode-active {
+  background: var(--pm-accent-hi);
+  color: #fff;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 120px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-pill {
+  border: 1px solid var(--pm-border-2);
+  background: var(--pm-surface-2);
+  border-radius: var(--pm-r-pill);
+  color: var(--pm-text-2);
+  font-family: var(--pm-sans);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 11px;
+  cursor: pointer;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-pill-active {
+  border-color: var(--pm-accent-hi);
+  color: var(--pm-text);
+  background: color-mix(in srgb, var(--pm-accent-hi) 14%, transparent);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-cats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-cat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  border: 1px solid var(--pm-border-2);
+  background: var(--pm-surface-2);
+  border-radius: var(--pm-r-input);
+  padding: 11px 12px;
+  cursor: pointer;
+  text-align: left;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-cat:hover {
+  border-color: var(--pm-accent-hi);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-cat-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pm-text);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-cat-meta {
+  font-family: var(--pm-mono);
+  font-size: 10px;
+  color: var(--pm-muted);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-cat-selected {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  font-family: var(--pm-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--pm-accent-hi);
+  border: 1px solid color-mix(in srgb, var(--pm-accent-hi) 40%, transparent);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-crumb {
+  font-family: var(--pm-mono);
+  font-size: 11px;
+  color: var(--pm-text-2);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-file {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--pm-r-input);
+  padding: 7px 8px;
+  cursor: pointer;
+  color: var(--pm-text-2);
+  font-family: var(--pm-sans);
+  font-size: 12.5px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-file:hover {
+  background: rgba(var(--pm-hi-rgb, 255, 255, 255), 0.03);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-check {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid var(--pm-border-2);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-file-selected {
+  color: var(--pm-text);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-file-selected .pm-ws-ctxsel-check {
+  background: var(--pm-accent-hi);
+  border-color: var(--pm-accent-hi);
+  color: #fff;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-file-attached {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-path {
+  font-family: var(--pm-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-tag {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pm-muted);
+  border: 1px solid var(--pm-border-2);
+  border-radius: 4px;
+  padding: 1px 5px;
+  flex: none;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-size {
+  font-family: var(--pm-mono);
+  font-size: 10.5px;
+  color: var(--pm-muted);
+  white-space: nowrap;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-explore {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 10px;
+  border: 1px dashed var(--pm-border-2);
+  background: none;
+  border-radius: var(--pm-r-input);
+  padding: 9px 10px;
+  color: var(--pm-muted);
+  font-family: var(--pm-sans);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-explore:hover {
+  border-color: var(--pm-accent-hi);
+  color: var(--pm-text);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-explore small {
+  color: var(--pm-muted);
+  font-size: 10.5px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-note,
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-empty {
+  font-size: 11.5px;
+  color: var(--pm-muted);
+  margin: 8px 2px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--pm-border-2);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-total {
+  font-size: 11.5px;
+  color: var(--pm-muted);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-total-over {
+  color: var(--pm-warn, #e2b24a);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-spacer {
+  flex: 1;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-overmsg {
+  font-size: 11px;
+  color: var(--pm-warn, #e2b24a);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.48);
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-tools-modal {
+  width: min(760px, 100%);
+  max-height: min(760px, 92vh);
+  overflow-y: auto;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-card);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55);
+  padding: 20px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-tools-modal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-tools-modal-head h2 {
+  font-size: 20px;
+  line-height: 1.2;
+  margin: 7px 0 4px;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-tools-modal-head p {
+  color: var(--pm-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+}
+:is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-modal-close {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-input);
+  background: transparent;
+  color: var(--pm-muted);
+}
+
+@media (max-width: 760px) {
+  :is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-modal-backdrop {
+    padding: 12px;
+  }
+}
+
+
+/* ===== fulltab/savedItems.css ===== */
+/* ============================================================
+   Prose Minion — the full tabs' saved-item menu, name sheet and browser
+   (Lightbox Slice 5A.2; ADR 2026-10-19 D12 addendum)
+
+   The Workshop's session menu (SavedItemsMenu) and its Save-session sheet's
+   frame (head, field, path note, footer, buttons), which the Lightbox's
+   Boards menu and name sheet render too; the session browser's own rules
+   follow in savedBrowser.css. Moved verbatim from
+   styles/workshop/shell.css, in the order they had there, with the scope
+   changed from the Workshop's surface stamp to [data-pm-frame="fulltab"]
+   (the same specificity), as modal.css was for the project picker. Rules
+   only the Workshop's sheets use stay there: the degraded-memory banner,
+   the confirm dialog, the save sheet's manifest and the export sheet. The
+   Workshop's cascade is pinned by the before-and-after evidence in
+   docs/pr-reviews/evidence/lightbox-slice-5a2-visual/ (every element of its
+   sessions menu and browser has the same computed style). Rules after the
+   move are this slice's own.
+   ============================================================ */
+
+/* Session menu, focused Save sheet, and full browser (Sprint 10 design).
+   Persistence semantics follow the T3 ADR; visual hierarchy follows the
+   approved pm-sessions prototype. */
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-trigger-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--pm-dim);
+  font: 10px var(--pm-mono);
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pm-green);
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state-saving {
+  color: var(--pm-muted);
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state-saving > span {
+  background: var(--pm-amber);
+  animation: pm-ws-ticker-pulse 1s ease-in-out infinite;
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state-error {
+  color: var(--pm-red);
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state-error > span {
+  background: var(--pm-red);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pm-frame="fulltab"] .pm-ws-named-save-state-saving > span {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  [data-pm-frame="fulltab"] .pm-ws-sessions-trigger-label {
+    max-width: 120px;
+  }
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-trigger[aria-expanded="true"] {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(330px, calc(100vw - 32px));
+  padding: 10px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-card);
+  background: var(--pm-surface);
+  box-shadow: 0 22px 65px rgba(0, 0, 0, 0.58);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-heading {
+  padding: 5px 9px 6px;
+  color: var(--pm-faint);
+  font: 10px var(--pm-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent-heading {
+  margin-top: 4px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-item,
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent {
+  width: 100%;
+  border: 0;
+  border-radius: var(--pm-r-button);
+  background: transparent;
+  color: var(--pm-text-2);
+  text-align: left;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 7px 9px;
+  font: 500 12.5px var(--pm-sans);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-item kbd {
+  color: var(--pm-faint);
+  font: 10px var(--pm-mono);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent {
+  display: grid;
+  gap: 3px;
+  padding: 8px 9px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent strong {
+  overflow: hidden;
+  color: var(--pm-text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent span {
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-item:not(:disabled):hover,
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-item:not(:disabled):focus-visible,
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent:not(:disabled):hover,
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent:not(:disabled):focus-visible {
+  outline: 0;
+  background: var(--pm-surface-3);
+  color: var(--pm-text);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-item:disabled,
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-recent:disabled {
+  opacity: 0.42;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-rule {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--pm-border);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-menu-empty {
+  padding: 8px 9px 10px;
+  color: var(--pm-faint);
+  font-size: 11px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-unavailable,
+[data-pm-frame="fulltab"] .pm-ws-sessions-truncated {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 20px 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 45%, var(--pm-border));
+  border-radius: var(--pm-r-tile);
+  background: color-mix(in srgb, var(--pm-amber) 8%, transparent);
+  color: var(--pm-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-unavailable,
+[data-pm-frame="fulltab"] .pm-ws-sessions-truncated {
+  margin: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-modal,
+[data-pm-frame="fulltab"] .pm-ws-session-browser-modal {
+  padding: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-modal {
+  width: min(860px, 100%);
+  overflow-y: auto;
+}
+/* Save session keeps its header and its Save footer in view; the middle (name,
+   summary, snapshot list) scrolls in a well between them (2.19 design
+   patches, item 3). Opt-in by class, so Export and the Lightbox's name sheet,
+   which share these rules, are unchanged. Focus moving into the well scrolls
+   it into view, as any scrolling box does. */
+[data-pm-frame="fulltab"] .pm-ws-save-session-modal.pm-ws-save-session-pinned {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-session-sheet-head,
+[data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-session-sheet-foot {
+  flex: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-save-session-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 28px 16px;
+  padding: 16px 20px 6px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-card);
+  background: color-mix(in oklab, var(--pm-surface) 50%, var(--pm-inset));
+}
+@media (max-width: 520px) {
+  [data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-save-session-body {
+    margin: 0 14px 12px;
+    padding: 12px 14px 4px;
+  }
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-modal {
+  width: min(1180px, calc(100vw - 48px));
+  height: min(850px, calc(100vh - 48px));
+  max-height: none;
+  overflow: hidden;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 28px 18px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-sheet-head h2 {
+  margin: 7px 0 6px;
+  color: var(--pm-text);
+  font-size: 24px;
+  line-height: 1.15;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-sheet-head p {
+  max-width: 780px;
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-body {
+  padding: 8px 36px 10px;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-field {
+  display: grid;
+  gap: 8px;
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-field input,
+[data-pm-frame="fulltab"] .pm-ws-session-row-title input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-input);
+  background: var(--pm-inset);
+  color: var(--pm-text);
+  font: 600 16px var(--pm-sans);
+  padding: 12px 14px;
+  text-transform: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-field input:focus {
+  outline: 1px solid var(--pm-accent);
+  border-color: var(--pm-accent);
+  box-shadow: 0 0 0 3px var(--pm-accent-soft);
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  margin: 9px 2px 0;
+  color: var(--pm-faint);
+  font: 10.5px var(--pm-mono);
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-path span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-identity-note {
+  margin: 5px 2px 18px;
+  color: var(--pm-faint);
+  font-size: 10.5px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 28px;
+  border-top: 1px solid var(--pm-border);
+  background: var(--pm-surface);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-sheet-foot > span {
+  min-width: 0;
+  flex: 1;
+  color: var(--pm-faint);
+  font-size: 11px;
+  line-height: 1.45;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-sheet-foot strong {
+  color: var(--pm-muted);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-primary,
+[data-pm-frame="fulltab"] .pm-ws-session-secondary,
+[data-pm-frame="fulltab"] .pm-ws-session-quiet,
+[data-pm-frame="fulltab"] .pm-ws-session-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  border-radius: var(--pm-r-button);
+  font: 600 11.5px var(--pm-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-primary {
+  padding: 7px 13px;
+  border: 1px solid var(--pm-accent-lo);
+  background: var(--pm-accent);
+  color: #fff;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-primary-large,
+[data-pm-frame="fulltab"] .pm-ws-session-secondary {
+  min-height: 38px;
+  padding: 8px 16px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-secondary,
+[data-pm-frame="fulltab"] .pm-ws-session-quiet,
+[data-pm-frame="fulltab"] .pm-ws-session-icon {
+  border: 1px solid var(--pm-border);
+  background: var(--pm-surface-2);
+  color: var(--pm-text-2);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-quiet {
+  min-height: 29px;
+  padding: 5px 8px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-icon {
+  width: 31px;
+  min-height: 31px;
+  padding: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-primary:disabled,
+[data-pm-frame="fulltab"] .pm-ws-session-secondary:disabled,
+[data-pm-frame="fulltab"] .pm-ws-session-quiet:disabled,
+[data-pm-frame="fulltab"] .pm-ws-session-icon:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-delete:not(:disabled) {
+  color: var(--pm-red, #d66);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-delete-confirm:not(:disabled) {
+  color: var(--pm-green);
+}
+
+/* Lightbox Slice 5A.2: the trigger's look without the Workshop's own
+   `.pm-ws-reset` (the Workshop's sheet still sets the same declarations on
+   it), and a muted dot for "Not saved yet" and "This session only". */
+[data-pm-frame="fulltab"] .pm-ws-sessions-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 1px solid var(--pm-border);
+  color: var(--pm-muted);
+  border-radius: var(--pm-r-input);
+  padding: 9px 11px;
+  font-size: 12.5px;
+  font-family: var(--pm-sans);
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-trigger:not(:disabled):hover {
+  color: var(--pm-text);
+  border-color: var(--pm-border-2);
+}
+[data-pm-frame="fulltab"] .pm-ws-named-save-state-session > span {
+  background: var(--pm-faint);
+}
+
+
+/* ===== fulltab/savedBrowser.css ===== */
+/* ============================================================
+   Prose Minion — the full tabs' saved-item browser (Lightbox Slice 5A.2)
+
+   The Workshop's session browser (SavedItemBrowserModal, SavedItemRow),
+   which the Lightbox's saved-board browser renders too: its layout,
+   toolbar, groups, rows, actions, and its narrow widths. Moved verbatim from
+   styles/workshop/shell.css, in order, right after the rules now in
+   savedItems.css, with the scope changed from the Workshop's surface stamp
+   to [data-pm-frame="fulltab"] (the same specificity). The entry imports it
+   right after savedItems.css, so the two keep the order they had. Rules
+   after the move are this slice's own.
+   ============================================================ */
+
+[data-pm-frame="fulltab"] .pm-ws-session-browser-layout {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-head {
+  padding-bottom: 14px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 28px 16px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-search {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-input);
+  color: var(--pm-dim);
+  background: var(--pm-inset);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--pm-text);
+  font: 12px var(--pm-sans);
+  padding: 10px 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-search-scope {
+  flex: none;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-pill);
+  padding: 3px 7px;
+  color: var(--pm-faint);
+  font: 9px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-group-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--pm-faint);
+  font: 9.5px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-group-control > div {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--pm-r-input);
+  background: var(--pm-surface-2);
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-group-control button {
+  border: 1px solid transparent;
+  border-radius: var(--pm-r-button);
+  background: transparent;
+  color: var(--pm-muted);
+  font: 600 11px var(--pm-sans);
+  padding: 6px 10px;
+  text-transform: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-group-control .pm-ws-session-group-active {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-status {
+  display: grid;
+  gap: 8px;
+  padding: 0 28px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-status:empty {
+  display: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-unavailable .pm-ws-session-quiet {
+  margin-left: auto;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-pending,
+[data-pm-frame="fulltab"] .pm-ws-sessions-empty {
+  padding: 14px 6px;
+  color: var(--pm-dim);
+  font-size: 12px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 28px 24px;
+  scrollbar-gutter: stable;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-section {
+  display: grid;
+  gap: 10px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-section + .pm-ws-session-browser-section {
+  margin-top: 24px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-section-title {
+  color: var(--pm-faint);
+  font: 10px var(--pm-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-section-title span {
+  margin-left: 7px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-group {
+  display: grid;
+  gap: 9px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-group + .pm-ws-session-browser-group {
+  margin-top: 12px;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-group-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-sessions-group-label span {
+  color: var(--pm-faint);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-card);
+  background: var(--pm-surface-2);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-row:not(.pm-ws-session-current) {
+  cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-row:not(.pm-ws-session-current):hover,
+[data-pm-frame="fulltab"] .pm-ws-session-browser-row:focus-within {
+  border-color: var(--pm-border-2);
+  background: var(--pm-surface-3);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-current,
+[data-pm-frame="fulltab"] .pm-ws-session-active {
+  border-color: var(--pm-accent-lo);
+  background: color-mix(in srgb, var(--pm-accent) 8%, var(--pm-surface-2));
+}
+[data-pm-frame="fulltab"] .pm-ws-session-current .pm-ws-session-host-glyph,
+[data-pm-frame="fulltab"] .pm-ws-session-active .pm-ws-session-host-glyph {
+  border-color: var(--pm-accent-lo);
+  background: color-mix(in srgb, var(--pm-accent) 16%, var(--pm-surface-3));
+}
+[data-pm-frame="fulltab"] .pm-ws-session-host-glyph {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  color: var(--pm-accent-hi);
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-host-glyph svg:last-child {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-main {
+  min-width: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-title,
+[data-pm-frame="fulltab"] .pm-ws-session-row-actions,
+[data-pm-frame="fulltab"] .pm-ws-session-utility-actions {
+  display: flex;
+  align-items: center;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-title {
+  gap: 8px;
+  min-width: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-title strong {
+  overflow: hidden;
+  color: var(--pm-text);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-title input {
+  max-width: 480px;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-badge {
+  flex: none;
+  border: 1px solid var(--pm-accent-lo);
+  border-radius: var(--pm-r-pill);
+  padding: 2px 7px;
+  color: var(--pm-accent-hi);
+  background: var(--pm-accent-soft);
+  font: 600 9.5px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-meta {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  overflow: hidden;
+  margin-top: 5px;
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-host-name {
+  color: var(--pm-accent-hi);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-preview {
+  overflow: hidden;
+  margin-top: 6px;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-degraded {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  color: var(--pm-amber);
+  font-size: 10.5px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-actions {
+  flex: none;
+  align-self: center;
+  gap: 9px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-utility-actions {
+  position: absolute;
+  top: -14px;
+  right: 12px;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: calc(var(--pm-r-button) + 3px);
+  background: var(--pm-surface-3);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-browser-row:hover .pm-ws-session-utility-actions,
+[data-pm-frame="fulltab"] .pm-ws-session-browser-row:focus-within .pm-ws-session-utility-actions,
+[data-pm-frame="fulltab"] .pm-ws-session-utility-actions-live {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-open {
+  min-width: 68px;
+}
+@media (max-width: 760px) {
+  [data-pm-frame="fulltab"] .pm-ws-session-browser-modal {
+    width: calc(100vw - 24px);
+    height: calc(100vh - 24px);
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-sheet-head,
+  [data-pm-frame="fulltab"] .pm-ws-session-browser-toolbar,
+  [data-pm-frame="fulltab"] .pm-ws-session-browser-status,
+  [data-pm-frame="fulltab"] .pm-ws-session-browser-scroll,
+  [data-pm-frame="fulltab"] .pm-ws-session-sheet-foot {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-browser-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-sessions-group-control {
+    justify-content: space-between;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-browser-row {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-utility-actions {
+    position: static;
+    grid-column: 2;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-row-actions {
+    grid-column: 2;
+    justify-content: space-between;
+    min-width: 0;
+  }
+}
+@media (max-width: 520px) {
+  [data-pm-frame="fulltab"] .pm-ws-session-sheet-head {
+    padding-top: 18px;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-sheet-head h2 {
+    font-size: 20px;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-save-session-body {
+    padding: 4px 18px 8px;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-sheet-foot {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-sheet-foot > span {
+    flex-basis: 100%;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-row-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-utility-actions {
+    flex-wrap: wrap;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-open {
+    width: 100%;
+  }
+  [data-pm-frame="fulltab"] .pm-ws-session-search-scope {
+    display: none;
+  }
+}
+
+/* Lightbox Slice 5A.2: a refused rename's reason under its field. */
+[data-pm-frame="fulltab"] .pm-ws-session-rename-error {
+  margin: 5px 0 0;
+  color: var(--pm-red, #d66);
+  font-size: 11px;
+  line-height: 1.4;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-title input[aria-invalid="true"] {
+  border-color: var(--pm-red, #d66);
+}
+
+
+/* ===== workshop/tokens.css ===== */
+/* ============================================================
+   Prose Minion — Workshop editor-tab surface (ADR 2026-07-03)
+
+   Workshop-only tokens. The shared full-tab design tokens (colors, accent,
+   radii, type) live in styles/fulltab/tokens.css under
+   [data-pm-frame="fulltab"] (Lightbox Slice 1, ADR 2026-10-19 D2).
+
+   EVERYTHING in the Workshop's own sheets is scoped under
+   [data-pm-surface="workshop"] — the #root stamp the host writes for the
+   Workshop panel — so the sidebar surface (.app-container, styled in
+   index.css) and the other full-tab surfaces are untouched.
+   ============================================================ */
+
+[data-pm-surface="workshop"] {
+  /* Stable participant identity palette. Roster slots are assigned in
+     WORKSHOP_PERSONA_CATALOG order; these tokens can later travel from the
+     context dot into participant-card accents without re-deriving identity. */
+  --pm-identity-0:  #ee7d49;
+  --pm-identity-1:  #5aa2f0;
+  --pm-identity-2:  #6fc98a;
+  --pm-identity-3:  #e0589e;
+  --pm-identity-4:  #e2b24a;
+  --pm-identity-5:  #a78bfa;
+  --pm-identity-6:  #4fc3c8;
+  --pm-identity-7:  #f08aa6;
+  --pm-identity-8:  #a8c95f;
+  --pm-identity-9:  #7db7e8;
+  --pm-identity-10: #d99a62;
+  --pm-identity-11: #c69cf4;
+
+  /* Workshop surfaces drawn for a dark backdrop, named so follow mode can
+     draw them from the ramp (#80): a switched-off composer pill and the
+     error toast. */
+  --pm-ws-pill-off-text: #7d6a55;
+  --pm-ws-pill-off-icon: #6a5b4a;
+  --pm-ws-toast-error-bg: #3a1c16;
+}
+
+[data-pm-surface="workshop"][data-pm-theme="follow"] {
+  --pm-ws-pill-off-text: var(--pm-dim);
+  --pm-ws-pill-off-icon: var(--pm-faint);
+  --pm-ws-toast-error-bg: color-mix(in srgb, var(--pm-red) 16%, var(--pm-surface));
+}
+
+/* Follow, on a light theme (#80): the same hues, darkened to 3:1 on the
+   light anchor's surfaces (followModeContrast.test.ts), since the palette
+   marks dots, rings and bars, never body text. Slot order is unchanged. */
+body.vscode-light [data-pm-surface="workshop"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-surface="workshop"][data-pm-theme="follow"] {
+  --pm-identity-0:  #c2541f;
+  --pm-identity-1:  #2f6fbf;
+  --pm-identity-2:  #2f8a4d;
+  --pm-identity-3:  #b8327a;
+  --pm-identity-4:  #946a00;
+  --pm-identity-5:  #7353d6;
+  --pm-identity-6:  #1f8489;
+  --pm-identity-7:  #c2456d;
+  --pm-identity-8:  #5f7d1d;
+  --pm-identity-9:  #2f76b3;
+  --pm-identity-10: #a3622a;
+  --pm-identity-11: #8a55c8;
+}
+
+
+/* ===== workshop/savedScreens.css ===== */
+/* The saved-item screen (ADR 2026-12-04 D9, D10; #68's and #69's approved
+   designs): the tab row every tab shares, the filter chips the To-dos and
+   Reactions tabs share, and the Reactions tab's own rules. Plain CSS on the
+   frame's tokens; nothing above the Chromium 114 floor. */
+
+/* The tab row under each tab's description: Bookmarks · To-dos · Reactions. */
+[data-pm-surface="workshop"] .pm-ws-marks-tabs {
+  display: inline-flex;
+  padding: 2px;
+  margin-top: 10px;
+  border-radius: var(--pm-r-input);
+  background: var(--pm-surface-2);
+}
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--pm-r-button);
+  background: transparent;
+  color: var(--pm-muted);
+  font: 600 12px var(--pm-sans);
+  padding: 7px 12px;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button[aria-selected="true"] {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+
+/* A filter: its label, then chips (a radio group, or toggles). */
+[data-pm-surface="workshop"] .pm-ws-marks-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter > span {
+  color: var(--pm-faint);
+  font: 9.5px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+  font: 600 11.5px var(--pm-sans);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button[aria-checked="true"],
+[data-pm-surface="workshop"] .pm-ws-marks-filter button[aria-pressed="true"] {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button small {
+  font: 11px var(--pm-mono);
+  color: inherit;
+  opacity: 0.8;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+
+/* The Reactions tab: two filter rows sharing one label column. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-filters {
+  display: grid;
+  gap: 7px;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-filters > .pm-ws-marks-filter > span {
+  min-width: 62px;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-glyph {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* A row: the first reaction's glyph in the tile, the message's opening as its title. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-mark {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+  font-size: 19px;
+  line-height: 1;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-mark small {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 16px;
+  padding: 1px 4px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface);
+  color: var(--pm-text-2);
+  font: 600 9.5px var(--pm-mono);
+  text-align: center;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-modal .pm-ws-session-row-title {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-modal .pm-ws-session-row-title strong {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Who reacted, and with what: the thread's own cluster, read-only here. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 1px 9px 1px 7px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+  font: 11px var(--pm-sans);
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who > .pm-ws-reactscreen-who-writer {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text-2);
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who i {
+  font-style: normal;
+  font-size: 14px;
+  line-height: 1;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+@media (max-width: 800px) {
+  [data-pm-surface="workshop"] .pm-ws-reactscreen-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* The preview's line under its heading: who reacted, and the part reacted to. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-who {
+  margin-top: 6px;
+  color: var(--pm-text-2);
+  font-size: 12px;
+}
+
+</style>
+<style id="proposed-css">
+/* ============================================================
+   PROPOSED, PHASE 1: the Reports tab of the saved-items screen
+   (styles/workshop/savedScreens.css). Plain CSS on the frame's
+   tokens; nothing above the Chromium 114 floor.
+   ============================================================ */
+[data-pm-frame="fulltab"] .pm-ws-marks-coverage { color: var(--pm-text-2); font-size: 12px; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-filters { display: grid; gap: 7px; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-filters > .pm-ws-marks-filter > span { min-width: 62px; }
+
+/* A file as a group's heading: its folder muted, its name strong, then its counts and Open file. */
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-file {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  text-transform: none; letter-spacing: 0; color: var(--pm-muted); font: 12px var(--pm-mono);
+}
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-file h3 { margin: 0; min-width: 0; font: inherit; overflow-wrap: anywhere; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-file h3 strong { color: var(--pm-text); font-weight: 600; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-file > small { color: var(--pm-dim); font: 10.5px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-file > button { margin-left: auto; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-file-gone { color: var(--pm-amber); font: 11px var(--pm-sans); flex-basis: 100%; }
+
+/* Standing: current, or from an earlier version of the file. #81's two states. */
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-current,
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-earlier {
+  flex: none; border-radius: var(--pm-r-pill); padding: 2px 8px; font: 600 10.5px var(--pm-sans); border: 1px solid;
+}
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-current { color: var(--pm-green); border-color: rgba(var(--pm-green-rgb), 0.5); background: rgba(var(--pm-green-rgb), 0.1); }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-earlier { color: var(--pm-amber); border-color: rgba(var(--pm-amber-rgb), 0.5); background: rgba(var(--pm-amber-rgb), 0.1); }
+
+/* Earlier versions of the same tool on the same file, opened under their newest. */
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-more { margin-top: 8px; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-versions {
+  display: grid; gap: 6px; margin: 0 0 0 52px; padding: 0 0 0 14px; border-left: 2px solid var(--pm-border-2); list-style: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-versions li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px;
+  border: 1px solid var(--pm-border); border-radius: var(--pm-r-tile); background: var(--pm-surface-2);
+  color: var(--pm-dim); font: 10.5px var(--pm-mono);
+}
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-versions li > span:first-child { flex: 1 1 240px; min-width: 0; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-strip {
+  margin: 0; padding: 3px 0 3px 11px; border-left: 2px solid var(--pm-amber); color: var(--pm-amber); font-size: 12px; line-height: 1.45;
+}
+[data-pm-frame="fulltab"] .pm-ws-reportscreen-strip button { margin-left: 8px; }
+@media (max-width: 800px) {
+  [data-pm-frame="fulltab"] .pm-ws-reportscreen-actions { justify-content: flex-start; }
+  [data-pm-frame="fulltab"] .pm-ws-reportscreen-versions { margin-left: 0; }
+}
+
+/* The report, read: the Workshop's read-only text sheet, with the report's facts above it. */
+[data-pm-frame="fulltab"] .pm-ws-report-sheet { width: min(860px, 100%); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+[data-pm-frame="fulltab"] .pm-ws-report-body {
+  margin: 0 28px 16px; padding: 16px 20px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-tile);
+  background: var(--pm-inset); color: var(--pm-text-2); font-size: 13.5px; line-height: 1.6; overflow-y: auto; min-height: 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-report-body h3 { margin: 0 0 8px; color: var(--pm-text); font-size: 15px; }
+[data-pm-frame="fulltab"] .pm-ws-report-body h4 { margin: 14px 0 4px; color: var(--pm-text); font-size: 13px; }
+[data-pm-frame="fulltab"] .pm-ws-report-body p { margin: 0 0 8px; }
+[data-pm-frame="fulltab"] .pm-ws-report-facts { margin-top: 8px; color: var(--pm-dim); font: 10.5px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-ws-report-sheet .pm-ws-reportscreen-strip { margin: 0 28px 12px; }
+
+/* ============================================================
+   PROPOSED, PHASE 2: the Library (styles/library/, or
+   styles/workshop/savedScreens.css if it stays a modal).
+   ============================================================ */
+/* The section list: page navigation in the tab's rail, a vertical tablist in the modal. */
+[data-pm-frame="fulltab"] .pm-lib-nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+[data-pm-frame="fulltab"] .pm-lib-nav-heading {
+  margin: 10px 0 4px; padding: 0 10px; color: var(--pm-faint); font: 9.5px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-lib-nav button {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 6px 10px;
+  border: 1px solid transparent; border-radius: var(--pm-r-button); background: transparent;
+  color: var(--pm-text-2); font: 500 12.5px var(--pm-sans); text-align: left; cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-lib-nav button:hover { background: var(--pm-surface-2); }
+[data-pm-frame="fulltab"] .pm-lib-nav button[aria-current="page"],
+[data-pm-frame="fulltab"] .pm-lib-nav button[aria-selected="true"] {
+  border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); font-weight: 600;
+}
+[data-pm-frame="fulltab"] .pm-lib-nav button svg { flex: none; color: var(--pm-muted); }
+[data-pm-frame="fulltab"] .pm-lib-nav button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-pm-frame="fulltab"] .pm-lib-nav button small { flex: none; color: var(--pm-dim); font: 11px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-lib-nav-file span { font-family: var(--pm-mono); font-size: 11.5px; }
+
+/* The rail's strip, when the rail is collapsed: one icon per section. */
+[data-pm-frame="fulltab"] .pm-lib-strip { display: grid; gap: 4px; justify-items: center; }
+[data-pm-frame="fulltab"] .pm-lib-strip button {
+  display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid transparent;
+  border-radius: var(--pm-r-button); background: transparent; color: var(--pm-muted); cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-lib-strip button[aria-current="page"] { border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); }
+
+/* The main column: a toolbar, then one scrolling page. */
+[data-pm-frame="fulltab"] .pm-lib-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 28px; border-bottom: 1px solid var(--pm-border-soft);
+}
+[data-pm-frame="fulltab"] .pm-lib-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--pm-dim); font: 11.5px var(--pm-sans); }
+[data-pm-frame="fulltab"] .pm-lib-crumbs li + li::before { content: "›"; margin-right: 6px; color: var(--pm-faint); }
+[data-pm-frame="fulltab"] .pm-lib-crumbs button { border: 0; padding: 0; background: none; color: var(--pm-accent-hi); font: inherit; cursor: pointer; text-decoration: underline; }
+[data-pm-frame="fulltab"] .pm-lib-bar .pm-ws-sessions-search { flex: 1 1 260px; }
+[data-pm-frame="fulltab"] .pm-lib-page { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 28px 32px; display: grid; gap: 24px; align-content: start; }
+[data-pm-frame="fulltab"] .pm-lib-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 20px; }
+[data-pm-frame="fulltab"] .pm-lib-head > div:first-child { flex: 1 1 380px; min-width: 0; }
+[data-pm-frame="fulltab"] .pm-lib-head h2 { margin: 6px 0 4px; color: var(--pm-text); font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+[data-pm-frame="fulltab"] .pm-lib-head p { margin: 0; color: var(--pm-muted); font-size: 12.5px; line-height: 1.5; }
+[data-pm-frame="fulltab"] .pm-lib-head code { font: 11.5px var(--pm-mono); color: var(--pm-dim); }
+[data-pm-frame="fulltab"] .pm-lib-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-pm-frame="fulltab"] .pm-lib-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+[data-pm-frame="fulltab"] .pm-lib-facts li {
+  padding: 3px 9px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-pill); background: var(--pm-surface-2);
+  color: var(--pm-text-2); font: 11px var(--pm-sans);
+}
+[data-pm-frame="fulltab"] .pm-lib-facts li b { color: var(--pm-text); font: 600 11px var(--pm-mono); margin-right: 4px; }
+
+/* A section of a page: its heading, the host's order in words, and a way to the whole list. */
+[data-pm-frame="fulltab"] .pm-lib-section { display: grid; gap: 9px; }
+[data-pm-frame="fulltab"] .pm-lib-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+[data-pm-frame="fulltab"] .pm-lib-section-head h3 { margin: 0; color: var(--pm-text); font-size: 14px; }
+[data-pm-frame="fulltab"] .pm-lib-section-head small { color: var(--pm-dim); font: 10.5px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-lib-section-head button { margin-left: auto; }
+[data-pm-frame="fulltab"] .pm-lib-compact.pm-ws-session-browser-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; padding: 10px 12px; cursor: default; }
+[data-pm-frame="fulltab"] .pm-lib-compact .pm-ws-session-host-glyph { width: 30px; height: 30px; }
+[data-pm-frame="fulltab"] .pm-lib-compact .pm-ws-session-row-meta { margin-top: 3px; }
+[data-pm-frame="fulltab"] .pm-lib-cited { border-color: var(--pm-accent-lo); box-shadow: 0 0 0 2px var(--pm-accent-ring); }
+[data-pm-frame="fulltab"] .pm-lib-num {
+  flex: none; min-width: 18px; padding: 0 5px; border: 1px solid var(--pm-accent-lo); border-radius: var(--pm-r-pill);
+  background: var(--pm-accent-soft); color: var(--pm-accent-hi); font: 600 10.5px/16px var(--pm-mono); text-align: center;
+}
+
+/* Overview: one tile per section, then what was kept lately. */
+[data-pm-frame="fulltab"] .pm-lib-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+[data-pm-frame="fulltab"] .pm-lib-tile {
+  display: grid; gap: 3px; width: 100%; padding: 13px 14px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-card);
+  background: var(--pm-surface-2); color: var(--pm-text-2); text-align: left; font: 12px var(--pm-sans); cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-lib-tile:hover { border-color: var(--pm-border-2); background: var(--pm-surface-3); }
+[data-pm-frame="fulltab"] .pm-lib-tile > span:first-child { display: flex; align-items: center; gap: 7px; color: var(--pm-muted); font-weight: 600; }
+[data-pm-frame="fulltab"] .pm-lib-tile b { color: var(--pm-text); font: 600 22px/1.2 var(--pm-sans); }
+[data-pm-frame="fulltab"] .pm-lib-tile small { color: var(--pm-dim); font: 10.5px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-lib-also { margin: 0; color: var(--pm-muted); font-size: 12px; line-height: 1.6; }
+[data-pm-frame="fulltab"] .pm-lib-also button { margin-left: 8px; }
+
+/* Narrate: the card that prices a run, the run, and what it wrote. #81's batch card vocabulary. */
+[data-pm-frame="fulltab"] .pm-lib-narrate {
+  display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--pm-accent-lo); border-radius: var(--pm-r-card); background: var(--pm-inset);
+}
+[data-pm-frame="fulltab"] .pm-lib-narrate-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-pm-frame="fulltab"] .pm-lib-narrate-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--pm-text); font-size: 15px; }
+[data-pm-frame="fulltab"] .pm-lib-narrate-head h3 svg { color: var(--pm-accent-hi); }
+[data-pm-frame="fulltab"] .pm-lib-state { margin-left: auto; padding: 3px 9px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); color: var(--pm-text-2); font: 600 10.5px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-lib-state-ok { color: var(--pm-green); border-color: rgba(var(--pm-green-rgb), 0.5); }
+[data-pm-frame="fulltab"] .pm-lib-state-warn { color: var(--pm-amber); border-color: rgba(var(--pm-amber-rgb), 0.5); }
+[data-pm-frame="fulltab"] .pm-lib-narrate p { margin: 0; color: var(--pm-text-2); font-size: 13px; line-height: 1.6; }
+[data-pm-frame="fulltab"] .pm-lib-narrate .pm-lib-small { color: var(--pm-muted); font-size: 11.5px; line-height: 1.5; }
+[data-pm-frame="fulltab"] .pm-lib-reads { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 18px; margin: 0; padding: 12px 14px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-tile); background: var(--pm-surface-2); }
+[data-pm-frame="fulltab"] .pm-lib-reads legend { padding: 0 6px; color: var(--pm-muted); font: 600 11px var(--pm-sans); }
+[data-pm-frame="fulltab"] .pm-lib-reads label { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--pm-text-2); font-size: 12.5px; cursor: pointer; }
+[data-pm-frame="fulltab"] .pm-lib-reads input { accent-color: var(--pm-accent); margin: 0; }
+[data-pm-frame="fulltab"] .pm-lib-reads small { color: var(--pm-dim); font: 10.5px var(--pm-mono); }
+[data-pm-frame="fulltab"] .pm-lib-narrate-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--pm-border); }
+[data-pm-frame="fulltab"] .pm-lib-narrate-foot > div:first-child { flex: 1 1 220px; min-width: 0; }
+[data-pm-frame="fulltab"] .pm-lib-narrate-foot > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-pm-frame="fulltab"] .pm-lib-price { color: var(--pm-text); font: 600 16px var(--pm-mono); white-space: nowrap; }
+[data-pm-frame="fulltab"] .pm-lib-by { display: inline-flex; align-items: center; gap: 8px; color: var(--pm-muted); font-size: 12px; }
+[data-pm-frame="fulltab"] .pm-lib-by select {
+  border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-surface-2); color: var(--pm-text); font: 12px var(--pm-sans); padding: 5px 8px;
+}
+[data-pm-frame="fulltab"] .pm-lib-run {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 7px 16px; border: 1px solid var(--pm-accent-lo);
+  border-radius: var(--pm-r-button); background: var(--pm-accent); color: #fff; font: 650 12px var(--pm-sans); cursor: pointer;
+}
+/* The saved-item screen's own primary (.pm-ws-session-primary), so a page has one primary colour. */
+[data-pm-frame="fulltab"] .pm-lib-prose p { color: var(--pm-text); font-size: 14px; line-height: 1.65; max-width: 74ch; }
+[data-pm-frame="fulltab"] .pm-lib-prose p + p { margin-top: 10px; }
+/* A citation: a numbered link to the item the sentence drew on. */
+[data-pm-frame="fulltab"] .pm-lib-cite {
+  display: inline-block; min-width: 18px; margin: 0 1px; padding: 0 5px; border: 1px solid var(--pm-accent-lo); border-radius: var(--pm-r-pill);
+  background: var(--pm-accent-soft); color: var(--pm-accent-hi); font: 600 10.5px/16px var(--pm-mono); text-align: center;
+  text-decoration: none; vertical-align: 1px; cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-lib-cite:hover, [data-pm-frame="fulltab"] .pm-lib-cite:focus-visible { background: var(--pm-accent); color: var(--pm-ink); outline: 2px solid var(--pm-accent-hi); outline-offset: 1px; }
+[data-pm-frame="fulltab"] .pm-lib-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+[data-pm-frame="fulltab"] .pm-lib-sources li { display: flex; align-items: baseline; gap: 7px; font-size: 12px; color: var(--pm-muted); }
+[data-pm-frame="fulltab"] .pm-lib-sources li > span:last-child { flex: none; white-space: nowrap; }
+[data-pm-frame="fulltab"] .pm-lib-sources button { border: 0; padding: 0; background: none; color: var(--pm-text-2); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+[data-pm-frame="fulltab"] .pm-lib-progress { height: 6px; border-radius: 3px; background: var(--pm-surface-3); overflow: hidden; }
+[data-pm-frame="fulltab"] .pm-lib-progress > i { display: block; width: 45%; height: 100%; background: var(--pm-accent); }
+[data-pm-frame="fulltab"] .pm-lib-stop { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 14px; border: 1px solid var(--pm-amber-fill); border-radius: var(--pm-r-button); background: var(--pm-amber-fill); color: var(--pm-ink); font: 650 12px var(--pm-sans); }
+
+/* Placement A, phase 2: the saved-items modal with the section list in place of the tab row. */
+[data-pm-frame="fulltab"] .pm-lib-modal-body { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 0; border-top: 1px solid var(--pm-border); }
+[data-pm-frame="fulltab"] .pm-lib-modal-body > nav { padding: 10px 10px 14px; border-right: 1px solid var(--pm-border-soft); background: var(--pm-surface); overflow-y: auto; min-height: 0; }
+[data-pm-frame="fulltab"] .pm-lib-modal-body > .pm-lib-page { padding: 18px 24px 24px; gap: 18px; }
+[data-pm-frame="fulltab"] .pm-lib-modal-select { display: none; }
+[data-pm-frame="fulltab"] .pm-lib-modal .pm-ws-session-browser-layout { grid-template-rows: auto minmax(0, 1fr) auto; }
+@media (max-width: 800px) {
+  [data-pm-frame="fulltab"] .pm-lib-modal-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  [data-pm-frame="fulltab"] .pm-lib-modal-body > nav { display: none; }
+  [data-pm-frame="fulltab"] .pm-lib-modal-select { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--pm-border-soft); color: var(--pm-muted); font-size: 12px; }
+  [data-pm-frame="fulltab"] .pm-lib-modal-select select { flex: 1; min-width: 0; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-surface-2); color: var(--pm-text); font: 12.5px var(--pm-sans); padding: 7px 9px; }
+  [data-pm-frame="fulltab"] .pm-lib-modal-body > .pm-lib-page { padding: 14px 18px 18px; }
+  [data-pm-frame="fulltab"] .pm-lib-page { padding: 16px 18px 24px; }
+  [data-pm-frame="fulltab"] .pm-lib-bar { padding: 12px 18px; }
+  [data-pm-frame="fulltab"] .pm-lib-compact.pm-ws-session-browser-row { grid-template-columns: 30px minmax(0, 1fr); }
+}
+
+/* Placement B, phase 1: a file's reports beside the report being read. */
+[data-pm-frame="fulltab"] .pm-lib-reader-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); }
+[data-pm-frame="fulltab"] .pm-lib-reader-split > .pm-lib-page { padding: 18px 18px 24px; gap: 14px; border-right: 1px solid var(--pm-border-soft); }
+[data-pm-frame="fulltab"] .pm-lib-reader { min-height: 0; overflow-y: auto; padding: 20px 28px 28px; display: grid; gap: 12px; align-content: start; }
+[data-pm-frame="fulltab"] .pm-lib-reader h2 { margin: 0; font-size: 20px; color: var(--pm-text); }
+[data-pm-frame="fulltab"] .pm-lib-reader .pm-ws-report-body { margin: 0; }
+[data-pm-frame="fulltab"] .pm-lib-reader-back { display: none; }
+@media (max-width: 1100px) {
+  [data-pm-frame="fulltab"] .pm-lib-reader-split { grid-template-columns: minmax(0, 1fr); }
+  [data-pm-frame="fulltab"] .pm-lib-reader-split > .pm-lib-page { display: none; }
+  [data-pm-frame="fulltab"] .pm-lib-reader-back { display: inline-flex; justify-self: start; }
+}
+</style>
+<style id="mock-css">
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+/* Sample VS Code theme variables, so the product's "follow" palette has a theme to follow. */
+body.t-dark  { --vscode-editor-background: #1f1f1f; --vscode-foreground: #cccccc; --vscode-descriptionForeground: #9d9d9d; --vscode-disabledForeground: #8a8a8a; --vscode-button-background: #0078d4; --vscode-button-foreground: #ffffff; --vscode-button-hoverBackground: #026ec1; --vscode-focusBorder: #0078d4; }
+body.t-light { --vscode-editor-background: #ffffff; --vscode-foreground: #3b3b3b; --vscode-descriptionForeground: #5f5f5f; --vscode-disabledForeground: #6f6f6f; --vscode-button-background: #005fb8; --vscode-button-foreground: #ffffff; --vscode-button-hoverBackground: #0258a8; --vscode-focusBorder: #005fb8; }
+body.t-hc    { --vscode-editor-background: #000000; --vscode-foreground: #ffffff; --vscode-descriptionForeground: #ffffff; --vscode-disabledForeground: #a5a5a5; --vscode-button-background: #000000; --vscode-button-foreground: #ffffff; --vscode-button-hoverBackground: #000000; --vscode-focusBorder: #f38518; --vscode-contrastBorder: #6fc3df; --vscode-contrastActiveBorder: #f38518; }
+html, body { height: auto; }
+body { margin: 0; padding: 24px 24px 60px; background: #0d0a08; color: #c9bbab; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; overflow: auto; }
+body.t-light { background: #e9e6e1; color: #3b3530; }
+body.t-hc { background: #000; color: #fff; }
+.mk-top { max-width: 1100px; margin: 0 0 26px; }
+.mk-top h1 { margin: 4px 0 6px; font-size: 24px; color: inherit; }
+.mk-top p { margin: 0 0 8px; max-width: 86ch; }
+.mk-eyebrow { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; }
+body.t-light .mk-eyebrow, body.t-light .mk-frame > h2, body.t-light .mk-part > h2 { color: #a13b13; }
+.mk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 14px 0; }
+.mk-tools fieldset { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 3px; border: 1px solid #6b5a49; border-radius: 9px; }
+.mk-tools legend { padding: 0 6px; font-size: 12px; }
+.mk-tools label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+.mk-tools label:focus-within { outline: 2px solid #79baff; outline-offset: 1px; }
+.mk-tools input { margin: 0; accent-color: #e0673a; }
+.mk-toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.mk-toc a, .mk-note a { color: #ee7d49; }
+body.t-light .mk-toc a, body.t-light .mk-note a { color: #a13b13; }
+body.t-hc .mk-toc a, body.t-hc .mk-note a { color: #6fc3df; }
+.mk-rec { max-width: 1100px; margin: 0 0 30px; padding: 14px 18px; border: 1px solid #c8552c; border-radius: 10px; }
+.mk-rec h2 { margin: 0 0 6px; font-size: 16px; }
+.mk-rec ul { margin: 6px 0 0; padding-left: 20px; }
+.mk-rec table { border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+.mk-rec th, .mk-rec td { padding: 5px 12px 5px 0; text-align: left; vertical-align: top; border-top: 1px solid #6b5a4977; }
+.mk-part { margin: 44px 0 18px; max-width: 1100px; }
+.mk-part > h2 { margin: 0 0 4px; font-size: 19px; color: #ee7d49; }
+.mk-part > p { margin: 0; max-width: 86ch; }
+.mk-frame { margin: 0 0 34px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 4px; }
+body.t-hc .mk-frame > h2, body.t-hc .mk-part > h2, body.t-hc .mk-eyebrow { color: #f38518; }
+.mk-note { margin: 0 0 10px; max-width: 86ch; font-size: 13px; }
+.mk-stage { display: inline-block; max-width: 100%; vertical-align: top; font-family: var(--pm-sans); color: var(--pm-text); }
+.mk-modal { width: 1100px; max-width: 100%; }
+.mk-modal.mk-sheet { width: 860px; }
+.mk-modal.mk-narrow { width: 440px; }
+.mk-modal .pm-ws-tools-modal { position: relative; width: 100%; height: auto; max-height: none; overflow: hidden; }
+.mk-modal .pm-ws-session-browser-layout { display: block; }
+.mk-modal .pm-ws-session-browser-scroll { overflow: visible; }
+/* The Library modal is drawn at the product's real size, so what fits is what would fit. */
+.mk-modal.mk-real { width: 1180px; }
+.mk-modal.mk-real .pm-ws-tools-modal { height: 850px; }
+.mk-modal.mk-real .pm-ws-session-browser-layout { display: grid; height: 100%; }
+.mk-narrow .pm-ws-session-sheet-head { padding: 18px 18px 12px; }
+.mk-narrow .pm-ws-session-sheet-head h2 { font-size: 20px; }
+.mk-narrow .pm-ws-session-browser-toolbar { flex-direction: column; align-items: stretch; gap: 10px; padding: 0 18px 12px; }
+.mk-narrow .pm-ws-sessions-group-control { justify-content: space-between; }
+.mk-narrow .pm-ws-session-search-scope { display: none; }
+.mk-narrow .pm-ws-session-browser-status { padding: 0 18px; }
+.mk-narrow .pm-ws-session-browser-scroll { padding: 8px 18px 18px; }
+.mk-narrow .pm-ws-session-browser-row { grid-template-columns: 38px minmax(0, 1fr); }
+.mk-narrow .pm-ws-session-row-actions { grid-column: 2; }
+.mk-narrow .pm-ws-session-utility-actions { position: static; grid-column: 2; opacity: 1; pointer-events: auto; justify-self: start; }
+.mk-narrow .pm-ws-reportscreen-actions { justify-content: flex-start; }
+.mk-narrow .pm-ws-reportscreen-versions { margin-left: 0; }
+.mk-narrow .pm-ws-session-sheet-foot { flex-wrap: wrap; padding: 14px 18px; }
+.mk-narrow .pm-ws-session-sheet-foot > span { flex-basis: 100%; }
+.mk-narrow .pm-ws-marks-tabs { flex-wrap: wrap; }
+.mk-menus { display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start; padding: 18px; background: var(--pm-bg); border: 1px solid var(--pm-border); border-radius: 8px; }
+.mk-menus figure { margin: 0; }
+.mk-menus figcaption { margin: 0 0 8px; color: var(--pm-muted); font: 10.5px var(--pm-mono); letter-spacing: .1em; text-transform: uppercase; }
+.mk-menus .pm-ws-sessions-menu { position: static; width: 290px; }
+.mk-new { margin-left: auto; padding: 1px 6px; border: 1px solid var(--pm-accent-lo); border-radius: 99px; color: var(--pm-accent-hi); font: 600 9px var(--pm-mono); letter-spacing: .06em; text-transform: uppercase; }
+.mk-launch { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-launch span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--pm-border-2); border-radius: 7px; background: var(--pm-surface-2); color: var(--pm-text-2); font-size: 12px; }
+.mk-tab { width: 1392px; max-width: 100%; height: 880px; border: 1px solid var(--pm-border-2); border-radius: 8px; overflow: hidden; }
+.mk-tab.mk-tall { height: 1180px; }
+.mk-tab .pm-ws { height: 100%; }
+.mk-tab .pm-ws-split { flex: 1; }
+.mk-tab .pm-ws-header-actions { display: flex; gap: 8px; align-items: center; }
+.mk-tab .pm-ws-logo svg { width: 30px; height: 30px; }
+.mk-tab .mk-strip { display: none; }
+@media (max-width: 900px) {
+  .mk-tab .pm-ws-split { grid-template-columns: 52px 1fr; }
+  .mk-tab .pm-ws-rail { align-items: center; padding: 9px 0 14px; }
+  .mk-tab .pm-ws-rail > :not(.mk-strip) { display: none !important; }
+  .mk-tab .mk-strip { display: grid; }
+}
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 2px; }
+.mk-live.pm-ws-session-utility-actions { opacity: 1; pointer-events: auto; }
+@media (max-width: 800px) { body { padding: 24px 12px 40px; } }
+</style>
+</head>
+<body class="t-dark vscode-dark">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><polyline points="3 6 4 7 6 5"/><polyline points="3 12 4 13 6 11"/><polyline points="3 18 4 19 6 17"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h0M15 9h0"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7z"/><path d="M14 2v5h5M8 12h8M8 16h6"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6v20h12V6z"/><path d="M14 2v4h4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4z"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/></symbol>
+    <symbol id="i-az" viewBox="0 0 24 24"><path d="M3 18l4-11 4 11M4.5 14h5M14 8h6l-6 10h6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 6h10M4 12h14M4 18h8"/><path d="M19 4l1.2 2.8L23 8l-2.8 1.2L19 12l-1.2-2.8L15 8l2.8-1.2z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3v18l14-9z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 5h8l2 3h10v12H2z"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+  </defs>
+</svg>
+
+<header class="mk-top">
+  <div class="mk-eyebrow">Prose Minion · #86 · design study · 15 Dec 2026</div>
+  <h1>Saved reports, then the Library</h1>
+  <p>A screen for everything Prose Minion has kept. Phase 1 shows every saved report across the project. Phase 2 is the project Library: nine sections, a page for each manuscript file, and a narration you ask for and see priced first. Each phase is drawn twice: <strong>A</strong>, inside the saved-items screen, and <strong>B</strong>, a full editor tab.</p>
+  <p>Offline preview. The frames are still images of states, drawn by the product's own stylesheets. Sample text is <em>Alice</em> or made up.</p>
+  <div class="mk-tools">
+    <fieldset id="themes"><legend>Theme</legend>
+      <label><input type="radio" name="theme" value="dark" checked>Dark</label>
+      <label><input type="radio" name="theme" value="light">Light</label>
+      <label><input type="radio" name="theme" value="hc">High contrast</label>
+      <label><input type="radio" name="theme" value="warm">Warm dark</label>
+    </fieldset>
+  </div>
+  <ul class="mk-toc" id="toc"></ul>
+</header>
+
+<section class="mk-rec" aria-labelledby="rec-h">
+  <h2 id="rec-h">Recommendation: A for phase 1, B for phase 2</h2>
+  <p><strong>Phase 1 is a fourth tab, “Reports”, in the saved-items screen</strong>, opened by “Saved reports…” in the sessions menu. It is a list with Open and Delete, which is exactly what that screen already does well, and it reuses the screen's search, grouping, rows and keyboard behaviour.</p>
+  <p><strong>Phase 2 is a full editor tab, “Library”.</strong> The modal can list nine sections, but it is the wrong home for a file's page and its narration:</p>
+  <ul>
+    <li><strong>It covers the conversation.</strong> A file's page is for reading while you work. A tab sits beside the Workshop or the chapter; a modal has to be closed first.</li>
+    <li><strong>It is the Workshop's.</strong> Boards, lenses, the dictionary and reports belong to the whole project. A tab opens from the Assistant sidebar, the Lightbox and the command palette as well.</li>
+    <li><strong>Narration is a paid run.</strong> Escape closes a modal. A run with a Stop button shouldn't sit under a key that dismisses it.</li>
+    <li><strong>Citations move you around.</strong> A source link goes to another item, which wants a way back. In a modal that is a sheet over a sheet.</li>
+    <li><strong>Room.</strong> At the modal's real size (frame 12) the file's head and the priced card fill the first screen, and the nine-item list no longer fits the tab row.</li>
+  </ul>
+  <p>Nothing from phase 1 is thrown away. The Reports tab stays as the Workshop's quick view, and its rows, routes and report sheet are the Library's Reports section.</p>
+  <table>
+    <tr><th></th><th>A · in the saved-items screen</th><th>B · a full tab</th></tr>
+    <tr><th>Phase 1</th><td><strong>Recommended.</strong> Small. One tab, one menu item.</td><td>A good reader (list beside report), but a new surface for one list.</td></tr>
+    <tr><th>Phase 2</th><td>Works for browsing. Strained for a file's page, and wrong for a paid run.</td><td><strong>Recommended.</strong> Room to read, stays open, opens from anywhere.</td></tr>
+  </table>
+</section>
+
+<div id="frames"></div>
+
+<script>
+/* The frames are built from small templates. Nothing here is product code. */
+const icon = (name, size = 14) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const stage = (surface, html, cls = '') => `<div class="mk-stage ${cls}" data-pm-frame="fulltab" data-pm-surface="workshop" data-mk-tab="${surface}" data-pm-theme="follow">${html}</div>`;
+const btn = (label, name, kind = 'secondary', extra = '') => `<button class="pm-ws-session-${kind}" type="button"${name ? ` aria-label="${name}"` : ''} ${extra}>${label}</button>`;
+
+/* ---------- Sample data: Alice, and made-up reports ---------- */
+const DIR = 'chapters/book-1/';
+const F = { tea: '07-a-mad-tea-party.md', pig: '06-pig-and-pepper.md', cat: '05-advice-from-a-caterpillar.md', hole: '01-down-the-rabbit-hole.md', croquet: '08-the-queens-croquet-ground.md' };
+const R = (tool, date, from, range, current, cost, o = {}) => ({ tool, date, from, range, current, cost, ...o });
+const TEA = [
+  R('Stock & Signature', '15 Dec 2026 · 14:08', 'Batch', 'Whole file', true, '$0.04', { earlier: [['11 Dec 2026 · 19:18', 'Assistant', 'Lines 52–66', 'Cost unavailable'], ['2 Dec 2026 · 08:51', 'Workshop', 'Whole file', '$0.04']] }),
+  R('Fresh', '15 Dec 2026 · 14:06', 'Batch', 'Whole file', true, '$0.05', { earlier: [['12 Dec 2026 · 10:17', 'Workshop', 'Whole file', '$0.04']] }),
+  R('Dialogue & Beats', '14 Dec 2026 · 09:42', 'Assistant', 'Lines 41–58', true, '$0.02')
+];
+const PIG = [
+  R('Fresh', '15 Dec 2026 · 14:05', 'Batch', 'Whole file', true, '$0.05'),
+  R('Stock & Signature', '9 Dec 2026 · 16:30', 'Assistant', 'Whole file', false, '$0.04')
+];
+const CAT = [R('Scansion', '8 Dec 2026 · 11:02', 'Workshop', 'Lines 12–31', false, '$0.03')];
+
+/* ---------- Phase 1, placement A: the Reports tab ---------- */
+const standing = (current) => current ? '<span class="pm-ws-reportscreen-current">Current</span>' : '<span class="pm-ws-reportscreen-earlier">From an earlier version</span>';
+const utility = (title, mode) => mode === 'confirm'
+  ? `<div class="pm-ws-session-utility-actions mk-live"><button class="pm-ws-session-icon pm-ws-session-delete-confirm" type="button" aria-label="Confirm delete ${title}">${icon('check')}</button><button class="pm-ws-session-icon mk-focus" type="button" aria-label="Keep ${title}">${icon('x', 13)}</button></div>`
+  : `<div class="pm-ws-session-utility-actions${mode === 'live' ? ' mk-live' : ''}"><button class="pm-ws-session-icon pm-ws-session-delete" type="button" aria-label="Delete ${title}">${icon('trash')}</button></div>`;
+/* One report. `o.file` puts the file in the meta line and adds Open file (the by-date and by-tool views). */
+const reportRow = (r, o = {}) => {
+  const file = o.file || o.of || F.tea;
+  const title = `${r.tool}, ${r.date.split(' · ')[0]}`;
+  const name = `${r.tool} on ${file}, ${r.date.replace(' · ', ' at ')}`;
+  const more = r.earlier && !o.flat ? `<button class="pm-ws-session-quiet pm-ws-reportscreen-more${o.focusMore ? ' mk-focus' : ''}" type="button" aria-expanded="${!!o.open}">${icon('chev', 12)}${r.earlier.length} earlier ${r.earlier.length === 1 ? 'version' : 'versions'}</button>` : '';
+  const versions = r.earlier && o.open ? `<ul class="pm-ws-reportscreen-versions" aria-label="Earlier versions of ${r.tool} on ${file}">${r.earlier.map(([date, from, range, cost]) =>
+    `<li><span>${date} · ${from} · ${range} · Claude Sonnet 5 · ${cost}</span>${standing(false)}${btn('Open', `Open ${r.tool} on ${file}, ${date.replace(' · ', ' at ')}`, 'quiet')}<button class="pm-ws-session-icon pm-ws-session-delete" type="button" aria-label="Delete ${r.tool} on ${file}, ${date.replace(' · ', ' at ')}">${icon('trash')}</button></li>`).join('')}</ul>` : '';
+  return `<article class="pm-ws-session-browser-row${o.cls ? ' ' + o.cls : ''}">
+    <div class="pm-ws-session-host-glyph" aria-hidden="true">${icon('report', 17)}<span></span></div>
+    <div class="pm-ws-session-row-main">
+      <div class="pm-ws-session-row-title"><strong>${o.byTool ? file : r.tool}</strong>${standing(r.current)}${o.badge ? `<span class="pm-ws-session-badge">${o.badge}</span>` : ''}</div>
+      <div class="pm-ws-session-row-meta">${o.file && !o.byTool ? `<span class="pm-ws-session-host-name">${file}</span><span>·</span>` : ''}<span>${r.date}</span><span>·</span><span>${r.from}</span><span>·</span><span>${r.range}</span><span>·</span><span>Claude Sonnet 5</span><span>·</span><span>${r.cost}</span></div>
+      ${more}
+    </div>
+    ${utility(name, o.utility)}
+    <div class="pm-ws-session-row-actions"><div class="pm-ws-reportscreen-actions">${o.file ? btn('Open file', `Open file ${file}`) : ''}${btn('Open', `Open ${name}`, 'primary')}</div></div>
+  </article>${versions}`;
+};
+const fileGroup = (file, rows, o = {}) => `<div class="pm-ws-session-browser-group">
+  <div class="pm-ws-sessions-group-label pm-ws-reportscreen-file"><h3>${DIR}<strong>${file}</strong></h3><small>${o.count}</small>
+    ${btn('Open file', `Open file ${file}`, 'quiet', o.gone ? 'aria-disabled="true" aria-describedby="gone-note" style="opacity:.5"' : '')}
+    ${o.gone ? '<span class="pm-ws-reportscreen-file-gone" id="gone-note">No file at this path now. Its reports are kept. Renames aren’t followed.</span>' : ''}</div>
+  ${rows}</div>`;
+const group = (title, count, rows) => `<div class="pm-ws-session-browser-group"><div class="pm-ws-sessions-group-label">${title} <span>${count}</span></div>${rows}</div>`;
+
+const tabsRow = (active, extra = []) => `<div class="pm-ws-marks-tabs" role="tablist" aria-label="Saved items">${[['bookmark', 'Bookmarks'], ['list', 'To-dos'], ['smile', 'Reactions'], ['report', 'Reports'], ...extra].map(([glyph, label]) =>
+  `<button type="button" role="tab" aria-selected="${label === active}" tabindex="${label === active ? 0 : -1}">${icon(glyph, 13)}${label}</button>`).join('')}</div>`;
+const filters = (o = {}) => {
+  const show = o.show || 'Newest per tool';
+  const version = o.version || 'Any';
+  const counts = o.counts || [14, 41, 27, 14];
+  return `<div class="pm-ws-reportscreen-filters">
+    <div class="pm-ws-marks-filter" role="radiogroup" aria-label="Report versions"><span>Show</span>
+      ${[['Newest per tool', counts[0]], ['All versions', counts[1]]].map(([f, n]) => `<button type="button" role="radio" aria-checked="${f === show}" tabindex="${f === show ? 0 : -1}">${f} <small>${n}</small></button>`).join('')}</div>
+    <div class="pm-ws-marks-filter" role="radiogroup" aria-label="Report standing"><span>Version</span>
+      ${[['Any', counts[1]], ['Current', counts[2]], ['Earlier', counts[3]]].map(([f, n]) => `<button type="button" role="radio" aria-checked="${f === version}" tabindex="${f === version ? 0 : -1}">${f} <small>${n}</small></button>`).join('')}</div>
+  </div>`;
+};
+const reportsScreen = (o) => `<div class="mk-modal${o.narrow ? ' mk-narrow' : ''}"><div class="pm-ws-tools-modal pm-ws-session-browser-modal pm-ws-reportscreen-modal" role="dialog" aria-modal="true" aria-labelledby="${o.id}-t">
+  <div class="pm-ws-session-browser-layout">
+    ${o.head === false ? '' : `<div class="pm-ws-session-sheet-head pm-ws-session-browser-head"><div>
+      <div class="pm-ws-eyebrow">Workshop · Saved reports</div><h2 id="${o.id}-t">Saved reports</h2>
+      <p>Every report Prose Minion has saved on your files, from the Assistant, the Workshop and batch runs. Open one, delete it, or open its file.</p>
+      ${tabsRow('Reports')}
+    </div><button class="pm-ws-modal-close" type="button" aria-label="Close saved reports">${icon('x', 16)}</button></div>`}
+    <div class="pm-ws-session-browser-toolbar"${o.head === false ? ' style="padding-top:18px"' : ''}>
+      <label class="pm-ws-sessions-search">${icon('search', 16)}<input type="search" aria-label="Search saved reports" value="${o.query || ''}" placeholder="Search file names and tools…"${o.off ? ' disabled' : ''}><span class="pm-ws-session-search-scope">searches names</span></label>
+      <div class="pm-ws-sessions-group-control" role="group" aria-label="Group saved reports by"><span>Group by</span><div>${['File', 'Date', 'Tool'].map((g) => `<button type="button" aria-pressed="${g === (o.by || 'File')}"${g === (o.by || 'File') ? ' class="pm-ws-session-group-active"' : ''}>${g}</button>`).join('')}</div></div>
+    </div>
+    <div class="pm-ws-session-browser-status">
+      ${o.filters === false ? '' : filters(o.filters)}
+      ${o.coverage === false ? '' : `<div class="pm-ws-marks-coverage" role="status">${o.coverage || 'Read all 12 files with reports.'}</div>`}
+      ${o.status || ''}
+    </div>
+    <div class="pm-ws-session-browser-scroll">${o.body}</div>
+    <footer class="pm-ws-session-sheet-foot pm-ws-session-browser-foot">
+      <span>${o.foot || 'Reports stay until you delete them. Deleting a report never changes your chapter.'}</span>
+      ${o.more ? '<button class="pm-ws-session-secondary" type="button">Load more</button>' : ''}
+    </footer>
+  </div></div></div>`;
+const section = (title, note, html) => `<section class="pm-ws-session-browser-section"><div class="pm-ws-sessions-section-title">${title} <span>${note}</span></div>${html}</section>`;
+const empty = (text) => `<div class="pm-ws-sessions-empty">${text}</div>`;
+
+const byFile = section('Files', 'newest report first',
+  fileGroup(F.tea, reportRow(TEA[0], { open: true, focusMore: true }) + reportRow(TEA[1]) + reportRow(TEA[2], { utility: 'live' }), { count: '6 reports · 3 current' })
+  + fileGroup(F.pig, reportRow(PIG[0], { of: F.pig }) + reportRow(PIG[1], { of: F.pig }), { count: '2 reports · 1 current' })
+  + fileGroup(F.cat, reportRow(CAT[0], { of: F.cat }), { count: '1 report · from an earlier version' }));
+const byDate = section('Reports', 'newest first',
+  group('Today', 3, reportRow(TEA[0], { file: F.tea, flat: true }) + reportRow(TEA[1], { file: F.tea, flat: true }) + reportRow(PIG[0], { file: F.pig, flat: true }))
+  + group('This week', 3, reportRow(TEA[2], { file: F.tea, flat: true }) + reportRow(R('Fresh', '12 Dec 2026 · 10:17', 'Workshop', 'Whole file', false, '$0.04'), { file: F.tea, flat: true, utility: 'confirm' }) + reportRow(R('Stock & Signature', '11 Dec 2026 · 19:18', 'Assistant', 'Lines 52–66', false, 'Cost unavailable'), { file: F.tea, flat: true }))
+  + group('Earlier', 2, reportRow(PIG[1], { file: F.pig, flat: true }) + reportRow(CAT[0], { file: F.cat, flat: true })));
+const byTool = section('Tools', 'by name, then newest first',
+  group('Fresh', 2, reportRow(TEA[1], { file: F.tea, byTool: true, flat: true }) + reportRow(PIG[0], { file: F.pig, byTool: true, flat: true }))
+  + group('Stock & Signature', 2, reportRow(TEA[0], { file: F.tea, byTool: true, flat: true }) + reportRow(PIG[1], { file: F.pig, byTool: true, flat: true })));
+
+const reportSheet = () => `<div class="mk-modal mk-sheet"><div class="pm-ws-tools-modal pm-ws-report-sheet" role="dialog" aria-modal="true" aria-labelledby="rp-t">
+  <div class="pm-ws-session-sheet-head"><div>
+    <div class="pm-ws-eyebrow">Saved report · 12 Dec 2026 · 10:17</div><h2 id="rp-t">Fresh</h2>
+    <p>${DIR}${F.tea}</p>
+    <div class="pm-ws-report-facts">Whole file · Workshop · Claude Sonnet 5 · $0.04</div>
+  </div><button class="pm-ws-modal-close" type="button" aria-label="Close Fresh report">${icon('x', 16)}</button></div>
+  <p class="pm-ws-reportscreen-strip" role="note">From an earlier version. The file has changed since this report ran. <button class="pm-ws-session-quiet" type="button">Show the current one</button></p>
+  <div class="pm-ws-report-body" tabindex="0" aria-label="Report text">
+    <h3>Fresh</h3>
+    <p>Alice counts four spoons for three guests. The fourth spoon reads like a clue, and I kept waiting for its owner.</p>
+    <h4>What caught me</h4>
+    <p>The Hatter folds his napkin into a watch. It is the one gesture at the table nobody remarks on, which is why it stays.</p>
+    <h4>Where I drifted</h4>
+    <p>The third round of the riddle. By then I knew no answer was coming, and the Dormouse had not yet spoken.</p>
+  </div>
+  <footer class="pm-ws-session-sheet-foot"><span>Read-only · 68 words</span>${btn('Copy', 'Copy report')}${btn('Open file', `Open file ${F.tea}`)}<button class="pm-ws-session-secondary pm-ws-session-delete" type="button">Delete</button>${btn('Close', '', 'secondary')}</footer>
+</div></div>`;
+
+/* ---------- The sessions menu ---------- */
+const menu = (items, heading) => `<figure><figcaption>${heading}</figcaption><div class="pm-ws-sessions-menu" role="menu" aria-label="Workshop session commands">
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('cards')}<span>Open prior session…</span></button>
+  <div class="pm-ws-sessions-menu-rule"></div>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('search')}<span>Browse all sessions…</span></button>
+  ${items.map(([glyph, label, isNew, focus]) => label === '-' ? '<div class="pm-ws-sessions-menu-rule"></div>'
+    : `<button class="pm-ws-sessions-menu-item${focus ? ' mk-focus' : ''}" role="menuitem">${icon(glyph)}<span>${label}</span>${isNew ? '<i class="mk-new" aria-hidden="true">new</i>' : ''}</button>`).join('')}
+</div></figure>`;
+const KEPT = [['bookmark', 'Bookmarks…'], ['list', 'To-dos…'], ['smile', 'Reactions…']];
+const menus1 = `<div class="mk-menus">
+  ${menu([...KEPT, ['book', 'Memory…']], 'Today')}
+  ${menu([...KEPT, ['report', 'Saved reports…', true, true], ['book', 'Memory…']], 'Phase 1 · A: a fourth tab')}
+  ${menu([...KEPT, ['book', 'Memory…'], ['-', '-'], ['report', 'Open Saved Reports', true, true]], 'Phase 1 · B: its own tab')}
+</div>`;
+const menus2 = `<div class="mk-menus">
+  ${menu([...KEPT, ['report', 'Saved reports…'], ['book', 'Memory…'], ['-', '-'], ['stack', 'Library…', true, true]], 'Phase 2 · A: one screen, grown')}
+  ${menu([...KEPT, ['report', 'Saved reports…'], ['book', 'Memory…'], ['-', '-'], ['stack', 'Open Library', true, true]], 'Phase 2 · B: the Library tab')}
+  <figure><figcaption>B also opens from</figcaption>
+    <div class="mk-launch" style="margin-bottom:10px"><span>${icon('book')} Workshop</span><span>${icon('grid')} Lightbox</span><span class="mk-focus">${icon('stack')} Library</span></div>
+    <p style="margin:0 0 6px;max-width:300px;color:var(--pm-muted);font-size:12px;line-height:1.5">The Assistant sidebar’s launchers, the Lightbox’s header, and the command palette: <strong style="color:var(--pm-text)">Prose Minion: Open Library</strong>.</p>
+    <p style="margin:0;max-width:300px;color:var(--pm-muted);font-size:12px;line-height:1.5">The per-file list over the Assistant (#81) gains one link: <strong style="color:var(--pm-text)">Everything on this file</strong>.</p>
+  </figure>
+</div>`;
+
+/* ---------- The Library: shared parts ---------- */
+const SECTIONS = [['chat', 'Sessions', 37], ['bookmark', 'Bookmarks', 18], ['list', 'To-dos', 9], ['smile', 'Reactions', 31], ['report', 'Reports', 41], ['brain', 'Memory', 23], ['az', 'Dictionary', 126], ['grid', 'Boards', 7], ['lens', 'Lenses', 4]];
+const FILES = [[F.tea, 22], [F.pig, 9], [F.cat, 6], [F.croquet, 4], [F.hole, 3]];
+/* `mode` is 'page' in the tab’s rail (navigation, aria-current) and 'tab' in the modal (a vertical tablist). */
+const libNav = (active, mode = 'page') => {
+  const on = (label) => mode === 'page' ? (label === active ? ' aria-current="page"' : '') : ` role="tab" aria-selected="${label === active}" tabindex="${label === active ? 0 : -1}"`;
+  const item = (glyph, label, count, cls = '') => `<li${mode === 'tab' ? ' role="presentation"' : ''}${cls}><button type="button"${on(label)}>${icon(glyph)}<span>${label}</span>${count === undefined ? '' : `<small>${count}</small>`}</button></li>`;
+  const list = (items) => `<ul class="pm-lib-nav"${mode === 'tab' ? ' role="presentation"' : ''}>${items}</ul>`;
+  return `${list(item('home', 'Overview') + item('file', 'By file', 12))}
+    <div class="pm-lib-nav-heading" ${mode === 'tab' ? 'aria-hidden="true"' : 'id="kept-h"'}>Kept</div>
+    ${list(SECTIONS.map(([g, l, n]) => item(g, l, n)).join(''))}`;
+};
+const libFiles = (active) => `<div class="pm-lib-nav-heading" id="files-h">Files with something kept</div>
+  <label class="pm-ws-sessions-search" style="flex:none">${icon('search')}<input type="search" aria-label="Filter files" placeholder="Filter files…"></label>
+  <ul class="pm-lib-nav" aria-labelledby="files-h">${FILES.map(([f, n]) => `<li class="pm-lib-nav-file"><button type="button"${f === active ? ' aria-current="true"' : ''} style="${f === active ? 'border-color:var(--pm-accent-lo);background:var(--pm-accent-soft)' : ''}">${icon('file')}<span>${f}</span><small>${n}</small></button></li>`).join('')}</ul>
+  <button class="pm-ws-session-quiet" type="button" style="align-self:flex-start">Show all 12 files</button>`;
+const strip = (active) => `<div class="mk-strip pm-lib-strip" role="navigation" aria-label="Library sections"><button type="button" aria-label="Show sections" aria-expanded="false">${icon('chev')}</button>${[['home', 'Overview'], ['file', 'By file'], ...SECTIONS].map(([g, l]) => `<button type="button" aria-label="${l}"${l === active ? ' aria-current="page"' : ''}>${icon(g, 16)}</button>`).join('')}</div>`;
+const tab = (o) => `<div class="mk-tab${o.tall ? ' mk-tall' : ''}"><div class="pm-ws">
+  <header class="pm-ws-header"><div class="pm-ws-brand"><div class="pm-ws-logo">${icon(o.logo || 'stack', 30)}</div><div>
+    <div class="pm-ws-eyebrow pm-ws-header-eyebrow">Prose Minion</div><h1 class="pm-ws-title">${o.title}</h1><p class="pm-ws-subtitle">${o.subtitle}</p></div></div>
+    <div class="pm-ws-header-actions">${btn(`${icon('folder')} Reveal folder`, 'Reveal the prose-minion folder')}<button class="pm-ws-session-icon" type="button" aria-label="Theme: follow VS Code">${icon('sun')}</button></div></header>
+  <div class="pm-ws-split"><aside class="pm-ws-rail" aria-label="${o.railLabel}">${o.rail}</aside>
+    <section class="pm-ws-main" aria-label="${o.mainLabel}">${o.main}</section></div></div></div>`;
+const crumbs = (...parts) => `<nav aria-label="Where you are"><ol class="pm-lib-crumbs">${parts.map((p, i) => `<li>${i < parts.length - 1 ? `<button type="button">${p}</button>` : `<span aria-current="page">${p}</span>`}</li>`).join('')}</ol></nav>`;
+const bar = (crumb, placeholder = 'Search the Library…') => `<div class="pm-lib-bar">${crumb}<label class="pm-ws-sessions-search">${icon('search', 16)}<input type="search" aria-label="${placeholder.replace('…', '')}" placeholder="${placeholder}"><span class="pm-ws-session-search-scope">searches names</span></label></div>`;
+/* A compact row: the shared saved-item row, smaller. `n` marks it as a numbered source of the narration. */
+const item = (glyph, title, meta, o = {}) => `<article class="pm-ws-session-browser-row pm-lib-compact${o.cited ? ' pm-lib-cited' : ''}"${o.id ? ` id="${o.id}"` : ''}>
+  <div class="pm-ws-session-host-glyph" aria-hidden="true">${icon(glyph, 15)}<span></span></div>
+  <div class="pm-ws-session-row-main"><div class="pm-ws-session-row-title">${o.n ? `<span class="pm-lib-num" aria-label="Source ${o.n}">${o.n}</span>` : ''}<strong>${title}</strong>${o.badge || ''}</div>
+    <div class="pm-ws-session-row-meta">${meta.map((m) => `<span>${m}</span>`).join('<span>·</span>')}</div></div>
+  <div class="pm-ws-session-row-actions">${btn(o.action || 'Open', `${o.action || 'Open'} ${o.name || title}`, o.primary ? 'primary' : 'secondary')}</div></article>`;
+const sect = (title, order, all, rows) => `<section class="pm-lib-section" aria-label="${title}"><div class="pm-lib-section-head"><h3>${title}</h3><small>${order}</small>${all ? `<button class="pm-ws-session-quiet" type="button">${all}</button>` : ''}</div>${rows}</section>`;
+
+/* ---------- A file’s page ---------- */
+const fileHead = (o = {}) => `<div class="pm-lib-head"><div>
+    <div class="pm-ws-eyebrow">Library · Everything on this file</div>
+    <h2>${F.tea}</h2>
+    <p><code>${DIR}${F.tea}</code> · 2,184 words · saved 15 Dec 2026</p>
+    <ul class="pm-lib-facts" aria-label="What is kept on this file"><li><b>6</b>reports</li><li><b>2</b>sessions</li><li><b>4</b>to-dos</li><li><b>3</b>bookmarks</li><li><b>3</b>memory notes</li><li><b>2</b>boards</li><li><b>6</b>lookups</li></ul>
+  </div><div class="pm-lib-head-actions">${btn('Open file', `Open file ${F.tea}`)}${o.narrate === false ? '' : `<button class="pm-lib-run${o.focusNarrate ? ' mk-focus' : ''}" type="button" aria-haspopup="false" aria-expanded="${!!o.expanded}">${icon('voice')}Narrate…</button>`}</div></div>`;
+const narrateAsk = () => `<section class="pm-lib-narrate" aria-labelledby="na-h">
+  <div class="pm-lib-narrate-head"><h3 id="na-h" tabindex="-1">${icon('voice', 16)}Narrate this file</h3><span class="pm-lib-state">Awaiting Run</span></div>
+  <p>A short guided overview of what is kept on this file, with a numbered link to each item it draws on. It reads only what you tick here. It does not read your chapter.</p>
+  <fieldset class="pm-lib-reads"><legend>It will read</legend>
+    <label><input type="checkbox" checked>3 current reports <small>2,910 words</small></label>
+    <label><input type="checkbox">3 reports from an earlier version <small>2,480 words</small></label>
+    <label><input type="checkbox" checked>4 to-dos <small>2 open</small></label>
+    <label><input type="checkbox" checked>3 bookmarked messages <small>212 words</small></label>
+    <label><input type="checkbox" checked>2 sessions <small>names and topics only</small></label>
+    <label><input type="checkbox" checked>3 memory notes <small>164 words</small></label>
+    <label><input type="checkbox" checked>2 boards <small>counted figures only</small></label>
+    <label><input type="checkbox" checked>6 dictionary lookups <small>the words only</small></label>
+  </fieldset>
+  <p class="pm-lib-small">Never read: your chapter’s text, a session’s conversation, and private tool conversations.</p>
+  <div class="pm-lib-narrate-foot"><div>
+      <label class="pm-lib-by">Narrated by <select aria-label="Narrated by"><option>Helper model · Claude Haiku 5</option><option>Jill · Claude Sonnet 5</option><option>Wren · Claude Sonnet 5</option></select></label>
+      <p class="pm-lib-small" style="margin-top:6px">1 request · <strong class="pm-lib-price">≈ $0.02</strong> Estimated cost</p></div>
+    <div><button class="pm-lib-run" type="button">${icon('play', 12)}Run</button>${btn('Cancel', '', 'secondary')}</div></div>
+  <p class="pm-lib-small">Only Run sends text to the model. Actual cost may vary.</p>
+</section>`;
+const cite = (n, what) => `<a class="pm-lib-cite" href="#src-${n}" aria-label="Source ${n}: ${what}">${n}</a>`;
+const SOURCES = [['Fresh report', '15 Dec 2026'], ['Stock & Signature report', '15 Dec 2026'], ['Dialogue & Beats report', '14 Dec 2026'], ['To-do: give the fourth spoon an owner', 'open'], ['To-do: cut one round of the riddle', 'open'], ['Memory note: the Dormouse speaks once', '2 Dec 2026'], ['Bookmark: who gets the last word', '29 Oct 2026'], ['Board: tea party, second pass', '14 Dec 2026']];
+const narrated = (o = {}) => `<section class="pm-lib-narrate" aria-labelledby="nr-h">
+  <div class="pm-lib-narrate-head"><h3 id="nr-h" tabindex="-1">${icon('voice', 16)}Narration</h3>${o.stale ? '<span class="pm-lib-state pm-lib-state-warn">2 items newer than this</span>' : '<span class="pm-lib-state pm-lib-state-ok">Matches what is kept</span>'}</div>
+  <div class="pm-lib-prose">
+    <p>Three reports are current on this chapter. Fresh ${cite(1, SOURCES[0][0])} kept returning to the fourth spoon and the chair nobody sits in, and Stock &amp; Signature ${cite(2, SOURCES[1][0])} counts Alice holding her breath four times, all at unanswered questions. Dialogue &amp; Beats ${cite(3, SOURCES[2][0])} looked only at lines 41 to 58, where the Hatter folds his napkin between questions.</p>
+    <p>Two to-dos are still open, and both come from those reports: give the fourth spoon an owner ${cite(4, SOURCES[3][0])} and cut one round of the riddle ${cite(5, SOURCES[4][0])}. Your memory note says the Dormouse speaks once ${cite(6, SOURCES[5][0])}, which a bookmarked reply from October argues for ${cite(7, SOURCES[6][0])}. The newest board ${cite(8, SOURCES[7][0])} counts 31 lines of speech for the Hatter and 2 for the Dormouse.</p>
+  </div>
+  <div><p class="pm-lib-small" id="drew-h" style="margin-bottom:6px"><strong>Drew on 8 of the 21 items it read.</strong> A model wrote this from them. Open a source to check a sentence.</p>
+    <ol class="pm-lib-sources" aria-labelledby="drew-h">${SOURCES.map(([s, d], i) => `<li id="src-${i + 1}"><span class="pm-lib-num" aria-hidden="true">${i + 1}</span><button type="button">${s}</button><span>${d}</span></li>`).join('')}</ol></div>
+  <div class="pm-lib-narrate-foot"><div><p class="pm-lib-small">Helper model · Claude Haiku 5 · 15 Dec 2026 · 14:31 · $0.02 · 1 citation to an item it wasn’t shown was dropped</p></div>
+    <div>${btn('Save as a report on this file', '')}${btn('Narrate again…', '')}${btn('Discard', '', 'quiet')}</div></div>
+</section>`;
+const narrating = () => `<section class="pm-lib-narrate" aria-labelledby="ng-h">
+  <div class="pm-lib-narrate-head"><h3 id="ng-h">${icon('voice', 16)}Narrate this file</h3><span class="pm-lib-state">Running</span></div>
+  <p>Reading 21 items with the helper model. You can keep browsing; the narration lands here.</p>
+  <div class="pm-lib-progress" role="progressbar" aria-label="Narration in progress"><i></i></div>
+  <div class="pm-lib-narrate-foot" style="border:0;padding:0"><div><button class="pm-lib-stop" type="button">${icon('stop', 12)}Stop</button></div><div><span class="pm-lib-small">A request already sent may be charged.</span></div></div>
+</section>`;
+const fileSections = (o = {}) => {
+  const n = (i) => o.cited ? { n: i, id: `row-${i}`, cited: i === o.cited } : {};
+  return sect('Reports', 'current first, then newest', 'All 6 in Reports',
+      item('report', 'Fresh', ['15 Dec 2026 · 14:06', 'Batch', 'Whole file'], { badge: standing(true), primary: true, name: 'Fresh report', ...n(1) })
+      + item('report', 'Stock & Signature', ['15 Dec 2026 · 14:08', 'Batch', 'Whole file'], { badge: standing(true), primary: true, name: 'Stock & Signature report', ...n(2) })
+      + item('report', 'Dialogue & Beats', ['14 Dec 2026 · 09:42', 'Assistant', 'Lines 41–58'], { badge: standing(true), primary: true, name: 'Dialogue & Beats report', ...n(3) }))
+    + sect('To-dos', 'open first', 'All 4 in To-dos',
+      item('list', 'Give the fourth spoon an owner', ['Open', 'from Jill', 'The tea party, second pass'], { action: 'Open at message', ...n(4) })
+      + item('list', 'Cut one round of the riddle', ['Open', 'from Wren', 'Who gets the last word at the tea party'], { action: 'Open at message', ...n(5) }))
+    + (o.short ? '' : sect('Sessions that read this file', 'newest first', '',
+      item('chat', `${F.tea} - Jill - Dec 14, 2026`, ['The tea party, second pass', '42 messages', 'as the excerpt'], { action: 'Open session' })
+      + item('chat', `${F.tea} - Wren - Oct 29, 2026`, ['Who gets the last word at the tea party', '18 messages', 'as a context file'], { action: 'Open session' }))
+    + sect('Memory notes that cite it', 'pinned first, then newest', '',
+      item('brain', 'The Dormouse speaks once', ['Story fact', '2 Dec 2026'], { action: 'Open note', ...n(6) }))
+    + sect('Boards', 'newest first', '',
+      item('grid', 'Tea party, second pass', ['14 Dec 2026', 'Current text', '5 lenses'], { action: 'Open in Lightbox', ...n(8) }))
+    + sect('Dictionary lookups made from it', 'newest first', 'All 6 in Dictionary',
+      item('az', 'treacle', ['11 Dec 2026', 'from line 77'], { action: 'Open entry' })));
+};
+
+/* ---------- Phase 1, placement B: Saved reports as its own tab ---------- */
+const p1b = tab({ title: 'Saved reports', subtitle: 'alice · 41 reports on 12 files', logo: 'report', railLabel: 'Files with saved reports', mainLabel: 'Saved reports',
+  rail: `${strip('Reports')}<div class="pm-lib-nav-heading" id="files-h" style="margin-top:0">Files with saved reports</div>
+    <label class="pm-ws-sessions-search" style="flex:none">${icon('search')}<input type="search" aria-label="Filter files" placeholder="Filter files and tools…"></label>
+    <div class="pm-ws-sessions-group-control" role="group" aria-label="List by"><span>List by</span><div><button type="button" class="pm-ws-session-group-active" aria-pressed="true">File</button><button type="button" aria-pressed="false">Date</button><button type="button" aria-pressed="false">Tool</button></div></div>
+    <ul class="pm-lib-nav" aria-labelledby="files-h">${[[F.tea, 6], [F.pig, 2], [F.cat, 1], [F.croquet, 4], [F.hole, 3]].map(([f, n]) => `<li class="pm-lib-nav-file"><button type="button"${f === F.tea ? ' aria-current="true" style="border-color:var(--pm-accent-lo);background:var(--pm-accent-soft)"' : ''}>${icon('file')}<span>${f}</span><small>${n}</small></button></li>`).join('')}</ul>
+    <button class="pm-ws-session-quiet" type="button" style="align-self:flex-start">Show all 12 files</button>`,
+  main: `<div class="pm-lib-reader-split">
+    <div class="pm-lib-page">
+      <div class="pm-ws-reportscreen-file"><h3>${DIR}<strong>${F.tea}</strong></h3>${btn('Open file', `Open file ${F.tea}`, 'quiet')}</div>
+      ${filters({ counts: [3, 6, 3, 3] })}
+      ${[TEA[1], TEA[0], TEA[2]].map((r, i) => item('report', r.tool, [r.date, r.from, r.range], { badge: standing(true), cited: i === 0, action: i === 0 ? 'Reading' : 'Open', name: `${r.tool} report` })).join('')}
+      <p class="pm-lib-small" style="margin:0;color:var(--pm-muted);font-size:11.5px">3 earlier versions are under All versions.</p>
+    </div>
+    <article class="pm-lib-reader" aria-labelledby="rd-h">
+      ${btn('‹ Reports on this file', 'Back to the reports on this file', 'quiet pm-lib-reader-back')}
+      <div><div class="pm-ws-eyebrow">Saved report · 15 Dec 2026 · 14:06</div><h2 id="rd-h" tabindex="-1">Fresh ${standing(true)}</h2>
+        <div class="pm-ws-report-facts">Whole file · Batch · Claude Sonnet 5 · $0.05</div></div>
+      <div class="pm-ws-report-body"><h3>Fresh</h3>
+        <p>The extra chair drew my eye before Alice sat down. I kept waiting for its guest.</p>
+        <h4>What caught me</h4><p>Four spoons for three guests. Nobody at the table counts them but Alice, and she does not say so.</p>
+        <h4>Where I drifted</h4><p>The third round of the riddle. By then I knew no answer was coming, and the Dormouse had not yet spoken.</p>
+        <h4>What I wanted next</h4><p>One line from inside the teapot.</p></div>
+      <div class="pm-lib-head-actions">${btn('Copy', 'Copy report')}${btn('Open file', `Open file ${F.tea}`)}<button class="pm-ws-session-secondary pm-ws-session-delete" type="button">Delete</button></div>
+    </article></div>` });
+
+/* ---------- Phase 2, placement A: the saved-items modal, grown ---------- */
+const p2a = (o = {}) => `<div class="mk-modal mk-real"><div class="pm-ws-tools-modal pm-ws-session-browser-modal pm-lib-modal" role="dialog" aria-modal="true" aria-labelledby="${o.id}-t">
+  <div class="pm-ws-session-browser-layout">
+    <div class="pm-ws-session-sheet-head pm-ws-session-browser-head"><div>
+      <div class="pm-ws-eyebrow">Workshop · Library</div><h2 id="${o.id}-t">Library</h2>
+      <p>Everything Prose Minion has kept for this project. Pick a kind, or a file to see all of it together.</p>
+    </div><button class="pm-ws-modal-close" type="button" aria-label="Close library">${icon('x', 16)}</button></div>
+    <div class="pm-lib-modal-body">
+      <nav role="tablist" aria-orientation="vertical" aria-label="Library sections">${libNav('By file', 'tab')}</nav>
+      <div class="pm-lib-modal-select"><label for="${o.id}-sel">Section</label><select id="${o.id}-sel"><option>Overview</option><option selected>By file · 12</option>${SECTIONS.map(([, l, n]) => `<option>${l} · ${n}</option>`).join('')}</select></div>
+      <div class="pm-lib-page" role="tabpanel" aria-label="By file">${crumbs('By file', F.tea)}${fileHead({ expanded: true })}${o.body}</div>
+    </div>
+    <footer class="pm-ws-session-sheet-foot pm-ws-session-browser-foot"><span>Gathered by Prose Minion from the project folder. No model reads any of it until you run a narration.</span>${btn('Close', '', 'secondary')}</footer>
+  </div></div></div>`;
+
+/* ---------- Phase 2, placement B: the Library tab ---------- */
+const libTab = (o) => tab({ title: 'Library', subtitle: 'alice · everything Prose Minion has kept · 296 items', railLabel: 'Library sections', mainLabel: o.label, tall: o.tall,
+  rail: `${strip(o.active)}<nav aria-label="Library sections" style="display:grid;gap:0">${libNav(o.active)}</nav>${o.files ? libFiles(o.files) : ''}`, main: o.main });
+const overview = libTab({ active: 'Overview', label: 'Overview', main: `${bar(crumbs('Library'))}
+  <div class="pm-lib-page">
+    <div class="pm-lib-head"><div><div class="pm-ws-eyebrow">Library · Overview</div><h2>What’s kept for alice</h2>
+      <p>Gathered from the <code>prose-minion/</code> folder, in a fixed order: by kind, newest first. No model has read any of it.</p></div>
+      <div class="pm-lib-head-actions"><button class="pm-lib-run" type="button" aria-expanded="false">${icon('voice')}Narrate the project…</button></div></div>
+    <ul class="pm-lib-tiles" aria-label="Sections">${[['chat', 'Sessions', 37, '2 unsaved · newest today'], ['bookmark', 'Bookmarks', 18, 'in 9 sessions'], ['list', 'To-dos', 9, '5 open'], ['smile', 'Reactions', 31, '22 yours'], ['report', 'Reports', 41, '27 current · 12 files'], ['brain', 'Memory', 23, '4 pinned'], ['az', 'Dictionary', 126, 'lookups'], ['grid', 'Boards', 7, '4 files'], ['lens', 'Lenses', 4, 'yours · 6 built in']].map(([g, l, n, note]) =>
+      `<li><button class="pm-lib-tile" type="button" aria-label="${l}, ${n}. ${note}"><span>${icon(g)}${l}</span><b>${n}</b><small>${note}</small></button></li>`).join('')}</ul>
+    ${sect('Files with the most kept', 'most items first', 'All 12 files',
+      FILES.slice(0, 3).map(([f, n]) => item('file', f, [`${n} items`, f === F.tea ? '6 reports · 4 to-dos · 2 boards' : f === F.pig ? '2 reports · 3 bookmarks' : '1 report · 2 lookups'], { action: 'Open page', name: `the page for ${f}`, primary: f === F.tea })).join(''))}
+    ${sect('Kept lately', 'newest first, every kind', '',
+      item('report', 'Stock & Signature', ['Report', F.tea, '15 Dec 2026 · 14:08'], { badge: standing(true) })
+      + item('grid', 'Tea party, second pass', ['Board', F.tea, '14 Dec 2026'], { action: 'Open in Lightbox' })
+      + item('brain', 'The Duchess sneezes before she speaks', ['Memory note', 'Story fact', '13 Dec 2026'], { action: 'Open note' }))}
+    <p class="pm-lib-also"><strong>Also in the folder:</strong> 12 exports, 9 images on messages, 1 recovery copy, and 4 pinned context files.${btn('Reveal folder', 'Reveal the prose-minion folder', 'quiet')}</p>
+  </div>` });
+const filePage = (inner, o = {}) => libTab({ active: 'By file', files: F.tea, label: `Everything on ${F.tea}`, tall: o.tall, main: `${bar(crumbs('Library', 'By file', F.tea), 'Search this file’s items…')}
+  <div class="pm-lib-page">${fileHead(o.head)}${inner}</div>` });
+const dictionary = libTab({ active: 'Dictionary', label: 'Dictionary', main: `${bar(crumbs('Library', 'Dictionary'), 'Search words and definitions…')}
+  <div class="pm-lib-page">
+    <div class="pm-lib-head"><div><div class="pm-ws-eyebrow">Library · Dictionary</div><h2>Dictionary</h2><p>Every word looked up, by you in the Assistant or by a persona in the Workshop. The newest 500 are kept.</p></div></div>
+    <div class="pm-ws-marks-filter" role="radiogroup" aria-label="Looked up by"><span>By</span><button type="button" role="radio" aria-checked="true">Anyone <small>126</small></button><button type="button" role="radio" aria-checked="false" tabindex="-1">You <small>98</small></button><button type="button" role="radio" aria-checked="false" tabindex="-1">A persona <small>28</small></button></div>
+    ${sect('This week', 'newest first', '',
+      item('az', 'treacle', ['11 Dec 2026', F.tea, 'You'], { action: 'Open entry', primary: true })
+      + item('az', 'dormouse', ['11 Dec 2026', F.tea, 'Jill, in the Workshop'], { action: 'Open entry', primary: true })
+      + item('az', 'hookah', ['8 Dec 2026', F.cat, 'You'], { action: 'Open entry', primary: true }))}
+    ${sect('Earlier', 'newest first', '',
+      item('az', 'curiouser', ['29 Nov 2026', F.hole, 'You'], { action: 'Open entry', primary: true })
+      + item('az', 'flamingo', ['21 Nov 2026', F.croquet, 'You'], { action: 'Open entry', primary: true }))}
+  </div>` });
+
+/* ---------- The frames ---------- */
+const PARTS = {
+  p1: ['Phase 1 · Every saved report', 'Placement A is a fourth tab in the saved-items screen (recommended). Placement B gives the reports their own tab.'],
+  p2: ['Phase 2 · The Library', 'Nine sections, a page per manuscript file, and a narration you ask for. Placement A grows the modal. Placement B is a full tab (recommended).']
+};
+const FRAMES = [
+  ['f01', 'p1', '1 · Sessions menu', 'A adds one item under Reactions…, which opens the screen on its Reports tab. B’s item opens a tab, so it has no ellipsis and sits apart.', stage('workshop', menus1)],
+  ['f02', 'p1', '2 · A · The Reports tab, grouped by file', 'The default. Each file is a group with its counts and Open file. A tool shows its newest report; earlier versions open under it. Delete is the row’s utility button, shown on hover or focus, with the shared confirm.', stage('workshop', reportsScreen({ id: 'f02', body: byFile }))],
+  ['f03', 'p1', '3 · A · By date, all versions', 'Rows name their file and gain Open file. One row shows the delete confirm: tick to delete, × to keep, focus on Keep.', stage('workshop', reportsScreen({ id: 'f03', head: false, by: 'Date', filters: { show: 'All versions' }, body: byDate }))],
+  ['f04', 'p1', '4 · A · By tool, current only', 'A tool’s reports across files: the same report run on each chapter, side by side.', stage('workshop', reportsScreen({ id: 'f04', head: false, by: 'Tool', filters: { version: 'Current', counts: [14, 41, 27, 14] }, body: byTool }))],
+  ['f05', 'p1', '5 · A · Search, with many files still being read', 'Folders are read a page at a time, as saved sessions are. Search covers what has been read and says so.', stage('workshop', reportsScreen({ id: 'f05', head: false, query: 'pepper', coverage: 'Read 40 of 112 files with reports.', filters: { counts: [2, 2, 1, 1] }, more: true,
+    status: '<div class="pm-ws-sessions-truncated" role="status">This search covers the 40 files read so far. <button class="pm-ws-session-quiet" type="button">Load more</button></div>',
+    body: section('Files', 'newest report first', fileGroup(F.pig, reportRow(PIG[0], { of: F.pig }) + reportRow(PIG[1], { of: F.pig }), { count: '2 reports · 1 current' })) }))],
+  ['f06', 'p1', '6 · A · A file that has moved, and files that didn’t read', 'Renames aren’t followed (#81’s stated limit). The reports stay; Open file is off, focusable, and says why. Unreadable report files are counted, never named.', stage('workshop', reportsScreen({ id: 'f06', head: false, filters: { counts: [1, 1, 0, 1] },
+    status: '<div class="pm-ws-sessions-truncated" role="status">2 report files couldn’t be read and aren’t listed. They were left as they are.</div>',
+    body: section('Files', 'newest report first', fileGroup('03-a-caucus-race.md', reportRow(R('Fresh', '20 Nov 2026 · 08:12', 'Assistant', 'Whole file', false, '$0.04'), { of: '03-a-caucus-race.md' }), { count: '1 report', gone: true })) }))],
+  ['f07', 'p1', '7 · A · Session only: no project folder, or several', '#81’s words. Reports made this session still list; nothing is on disk.', stage('workshop', reportsScreen({ id: 'f07', head: false, coverage: false, filters: { counts: [1, 1, 1, 0] }, foot: 'Reports here last until this window closes.',
+    status: '<p class="pm-ws-reportscreen-strip" role="status">Session only. Open a single project folder to keep new reports on disk.</p>',
+    body: section('Files', 'this session', fileGroup(F.tea, reportRow(TEA[2]), { count: '1 report · current' })) }))],
+  ['f08', 'p1', '8 · A · Nothing saved yet, and loading', 'The shared empty and loading states. The filters wait until there is something to filter.', stage('workshop', reportsScreen({ id: 'f08', head: false, filters: false, coverage: false, body: section('Files', 'newest report first', empty('No saved reports yet. Run an Assistant analysis on a file, or ask a persona for a batch, and its report is kept here.')) }))
+    + '<div style="height:14px"></div>' + stage('workshop', reportsScreen({ id: 'f08b', head: false, filters: false, coverage: false, off: true, body: '<div class="pm-ws-sessions-pending" role="status">Reading saved reports…</div>' }))],
+  ['f09', 'p1', '9 · A · Open: the report, read-only', 'The Workshop’s text sheet over the screen. Escape returns to the row that opened it. An earlier version says so, and offers the current one.', stage('workshop', reportSheet())],
+  ['f10', 'p1', '10 · B · Saved reports as a full tab', 'Files in the rail, a file’s reports, and the report beside them. Under 1100px the report takes the column, with a way back; under 900px the rail is its strip.', stage('library', p1b)],
+  ['f11', 'p2', '11 · Entry points', 'The four kept-item entries stay in both. A adds “Library…”, which opens the same modal on Overview. B’s “Open Library” opens the tab, and it has entries outside the Workshop.', stage('workshop', menus2)],
+  ['f12', 'p2', '12 · A · The modal, grown: a file’s page with the priced card', 'Drawn at the modal’s real size, 1180 by 850. The tab row becomes a vertical section list. The file’s head and the Narrate card fill the first screen; the file’s items start below the fold.', stage('workshop', p2a({ id: 'f12', body: narrateAsk() + fileSections({ short: true }) }))],
+  ['f13', 'p2', '13 · B · Library: Overview', 'One tile per section, files with the most kept, and what was kept lately. All of it is the host’s ordering. Narrate the project… is here; it is priced the same way.', stage('library', overview)],
+  ['f14', 'p2', '14 · B · A file’s page', 'Everything kept on one manuscript file, gathered by host code. Each section says its order and links to the whole list.', stage('library', filePage(fileSections(), { tall: true }))],
+  ['f15', 'p2', '15 · B · Narrate…: what it will read, and the price, before anything is sent', 'The card opens under the head and takes focus. Untick a kind to leave it out; the price follows. Run sends one request.', stage('library', filePage(narrateAsk() + fileSections({ short: true }), { tall: true, head: { expanded: true } }))],
+  ['f16', 'p2', '16 · B · Running', 'Stop is where Run was. The page stays usable.', stage('library', `<div style="width:900px;max-width:100%;padding:18px;background:var(--pm-bg);border:1px solid var(--pm-border);border-radius:8px">${narrating()}</div>`)],
+  ['f17', 'p2', '17 · B · The narration, with its sources', 'Each number is a link to the item it drew on, which is numbered and ringed in the page below. Save as a report on this file puts it in #81’s store.', stage('library', filePage(narrated() + fileSections({ cited: 1, short: true }), { tall: true, head: { narrate: false } }))],
+  ['f18', 'p2', '18 · B · A section: Dictionary', 'Each section is the list its own screen already draws, with its own filters. Sessions, Bookmarks, To-dos, Reactions and Reports are the rows of frames 2 to 4.', stage('library', dictionary)]
+];
+
+document.getElementById('frames').innerHTML = Object.entries(PARTS).map(([key, [title, lead]]) =>
+  `<div class="mk-part" id="${key}"><h2>${title}</h2><p>${lead}</p></div>` + FRAMES.filter((f) => f[1] === key).map(([id, , title, note, html]) =>
+    `<section class="mk-frame" aria-labelledby="${id}-h"><h2 id="${id}-h">${title}</h2><p class="mk-note">${note}</p><div id="${id}" style="display:inline-block;max-width:100%">${html}</div></section>`).join('')).join('');
+document.getElementById('toc').innerHTML = [['p1', 'Phase 1'], ['f02', 'A · Reports tab'], ['f10', 'B · Reports as a tab'], ['p2', 'Phase 2'], ['f12', 'A · Modal, grown'], ['f13', 'B · Library tab'], ['f15', 'Narrate']].map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('');
+
+/* Theme: the product’s own palettes. ?theme=dark|light|hc|warm picks one for a capture. */
+function setTheme(theme) {
+  document.body.className = { dark: 't-dark vscode-dark', light: 't-light vscode-light', hc: 't-hc vscode-high-contrast', warm: 't-dark vscode-dark' }[theme];
+  document.querySelectorAll('[data-pm-frame]').forEach((el) => { el.dataset.pmTheme = theme === 'warm' ? 'warm-dark' : 'follow'; });
+  const radio = document.querySelector(`#themes input[value="${theme}"]`);
+  if (radio) { radio.checked = true; }
+}
+document.getElementById('themes').addEventListener('change', (event) => setTheme(event.target.value));
+const asked = new URLSearchParams(location.search).get('theme');
+setTheme(['dark', 'light', 'hc', 'warm'].includes(asked) ? asked : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+
+/* The frames' tablists and radio groups answer the arrow keys, Home and End, as the product’s do. */
+document.addEventListener('keydown', (event) => {
+  const from = event.target.closest('[role="tab"], [role="radio"]');
+  if (!from) { return; }
+  const vertical = from.closest('[aria-orientation="vertical"]');
+  const group = from.closest('[role="tablist"], [role="radiogroup"]');
+  const all = [...group.querySelectorAll(`[role="${from.getAttribute('role')}"]`)];
+  const i = all.indexOf(from);
+  const next = event.key === (vertical ? 'ArrowDown' : 'ArrowRight') ? (i + 1) % all.length
+    : event.key === (vertical ? 'ArrowUp' : 'ArrowLeft') ? (i - 1 + all.length) % all.length
+      : event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : -1;
+  if (next < 0) { return; }
+  event.preventDefault();
+  const attr = from.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-checked';
+  all.forEach((el, n) => { el.setAttribute(attr, String(n === next)); el.tabIndex = n === next ? 0 : -1; });
+  all[next].focus();
+});
+</script>
+</body>
+</html>
