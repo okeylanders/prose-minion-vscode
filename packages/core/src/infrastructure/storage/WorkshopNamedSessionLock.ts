@@ -33,7 +33,7 @@
 import { isNamedSessionFileName } from '@/application/services/workshop/WorkshopRoomSlot';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { FileType, type FileSystem, type LocalRollingClaim, type LogSink } from '@/platform';
+import { FileType, type FileSystem, type LocalRollingClaim, type PrimaryRollingGuard, type LogSink } from '@/platform';
 import { STORED_FILE_CLAIM_LEASE_MS } from '@/infrastructure/storage/StoredFileClaims';
 import { assertPersistedJsonNestingDepth } from '@/application/services/workshop/persistedJson';
 import type { WorkshopPersistedSessionCheckpointDecodeResult, WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
@@ -320,11 +320,23 @@ export class WorkshopNamedSessionLock {
     return this.holding(filePath, sessionId, work);
   }
 
-  withRollingLock<T>(filePath: string, sessionId: string, work: (replace?: LocalRollingClaim['replace']) => Promise<T>): Promise<T> {
-    return this.holding(filePath, sessionId, (_held, local) => work(local?.replace), true);
+  async withRollingLock<T>(filePath: string, sessionId: string, work: (local?: LocalRollingClaim) => Promise<T>): Promise<T> {
+    const guard = path.basename(filePath) === 'current.json' ? this.fileSystem.tryPrimaryRollingGuard?.(filePath) : undefined;
+    if (guard === 'busy') { throw new WorkshopNamedSessionBusyError(); }
+    if (!guard) { return this.holding(filePath, sessionId, (_held, local) => work(local), true); }
+    // D9a holds one descriptor continuously. No guarded publisher can fall back to a late RPC release.
+    try {
+      const held = await this.acquire(filePath, sessionId, guard);
+      const publisher = guard.publisher(held.token);
+      try { return await work(publisher); }
+      finally {
+        await this.hooks.beforeRelease?.();
+        publisher.release();
+      }
+    } finally { guard.close(); }
   }
 
-  /** An expired rolling claim remains its writer's. A token authorizes only a copy into a different slot. */
+  /** A picker token authorizes only a copy. D9 settlement also requires proof from the native guard. */
   async rollingClaim(filePath: string): Promise<{ state: 'none' | 'busy' } | { state: 'recovery-required'; token: string }> {
     const lock = lockPathOf(filePath);
     const listed = await this.fileSystem.readDirectory(lock).catch(() => undefined);
@@ -336,8 +348,7 @@ export class WorkshopNamedSessionLock {
     if (state === 'busy') {
       return { state };
     }
-    // Bind a picker result to this workspace, slot and observed claim. A writer that resumes
-    // owns exactly the same lock; the recovery operation never moves or removes it.
+    // A picker result binds the workspace, slot and observed names. A resumed writer may still own this lock.
     const token = createHash('sha256').update(JSON.stringify([filePath, ...listed.map(([name]) => name).sort()])).digest('hex');
     return { state, token };
   }
@@ -390,21 +401,22 @@ export class WorkshopNamedSessionLock {
     }
   }
 
-  private async acquire(filePath: string, sessionId: string): Promise<Held> {
+  private async acquire(filePath: string, sessionId: string, guard?: PrimaryRollingGuard): Promise<Held> {
     const lock = lockPathOf(filePath);
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       const token = randomUUID();
       const staged = `${lock}.staged-${token}`;
       try {
         await this.fileSystem.createDirectory(path.join(staged, token));
-        await this.fileSystem.writeFile(path.join(staged, `owner-${token}.json`), encoder.encode(JSON.stringify({ token, at: this.now().getTime() })));
+        await this.fileSystem.writeFile(path.join(staged, `owner-${token}.json`), encoder.encode(JSON.stringify({ token, at: this.now().getTime(), guard: guard?.protocol })));
       } catch {
         await this.removeQuietly(staged);
         throw new Error('The saved Workshop session could not be locked for writing.');
       }
       let renameError: unknown;
       try {
-        await this.fileSystem.rename(staged, lock, { overwrite: false });
+        if (guard) { guard.install(staged, token); }
+        else { await this.fileSystem.rename(staged, lock, { overwrite: false }); }
         return { lock, token, own: path.join(lock, token) };
       } catch (error) {
         renameError = error;

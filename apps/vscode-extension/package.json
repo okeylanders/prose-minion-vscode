@@ -1047,7 +1047,8 @@
     "package": "vsce package --no-dependencies"
   },
   "dependencies": {
-    "@prose-minion/core": "*"
+    "@prose-minion/core": "*",
+    "fs-native-extensions": "1.5.5"
   },
   "devDependencies": {
     "cmu-pronouncing-dictionary": "3.0.0",

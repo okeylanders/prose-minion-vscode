@@ -9,6 +9,7 @@
  */
 
 import * as path from 'path';
+import { WorkshopPrimaryRollingRecovery } from './WorkshopPrimaryRollingRecovery';
 import { createWorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfillPort';
 import type { WorkshopSessionIndexBackfill, WorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfill';
 import { openWorkshopTodoCorpus } from '@/infrastructure/storage/WorkshopSessionStoreTodoCorpus';
@@ -240,6 +241,11 @@ interface CachedNamedSessionPath {
  * filename generation out of UI code.
  */
 export class WorkshopSessionStore {
+  readonly primaryRecovery = new WorkshopPrimaryRollingRecovery(
+    this, this.fileSystem, this.now, this.limits.maximumExactFileBytes,
+    file => this.named.rollingClaim(file),
+    file => this.rollingRevisions.get(file) ?? 'absent'
+  );
   private readonly currentFileName: string;
   /** Exact revisions accepted by this view. Browser previews and read-back checks never advance them. */
   private readonly rollingRevisions = new Map<string, string>();
@@ -670,14 +676,14 @@ export class WorkshopSessionStore {
     const decoded = this.validateSessionForWrite(session);
     const expected = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
     try {
-      await this.named.withRollingLock(paths.currentPath, session.sessionId, async replace => {
+      await this.named.withRollingLock(paths.currentPath, session.sessionId, async local => {
         const verify = async () => {
           await options.beforeCommit?.();
           const latest = await this.readRollingRevision(paths.currentPath);
           if (latest !== expected || options.canCommit?.() === false) { throw new WorkshopRollingCheckpointConflictError(); }
         };
         const written = await this.writeSnapshotWithSearchIndex(
-          paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, replace
+          paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, local
         );
         this.rollingRevisions.set(paths.currentPath, rollingRevision(written));
       });
@@ -1461,7 +1467,8 @@ export class WorkshopSessionStore {
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
     fullFileName: string,
     session: WorkshopPersistedSessionV2,
-    written: Uint8Array
+    written: Uint8Array,
+    replaceIndex?: LocalRollingClaim['replaceIndex']
   ): Promise<void> {
     const searchIndex = buildWorkshopSessionSearchIndexV1(session, fullFileName, workshopSessionSearchIndexSource(written));
     // Re-validate the exact compact contract before it reaches disk; a search index
@@ -1472,7 +1479,7 @@ export class WorkshopSessionStore {
       decoded,
       true,
       MAXIMUM_SEARCH_INDEX_BYTES,
-      'Workshop session search index'
+      'Workshop session search index', undefined, replaceIndex
     );
   }
 
@@ -1514,11 +1521,12 @@ export class WorkshopSessionStore {
     session: WorkshopPersistedSessionV2,
     overwrite: boolean,
     beforeCommit?: () => Promise<void>,
-    replace?: LocalRollingClaim['replace']
+    local?: LocalRollingClaim
   ): Promise<Uint8Array> {
     await this.ensureStorageDirectory(paths);
-    const bytes = await this.writeAtomically(targetPath, session, overwrite, beforeCommit, replace);
-    await this.writeSearchIndexAfterCommit(paths, fileName, session, bytes);
+    const publish = overwrite ? local?.replace : local?.create;
+    const bytes = await this.writeAtomically(targetPath, session, overwrite, beforeCommit, publish);
+    await this.writeSearchIndexAfterCommit(paths, fileName, session, bytes, local);
     return bytes;
   }
 
@@ -1526,13 +1534,15 @@ export class WorkshopSessionStore {
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
     fileName: string,
     session: WorkshopPersistedSessionV2,
-    written: Uint8Array
+    written: Uint8Array,
+    local?: LocalRollingClaim
   ): Promise<void> {
     try {
-      await this.writeSearchIndex(paths, fileName, session, written);
+      await this.writeSearchIndex(paths, fileName, session, written, local?.replaceIndex);
     } catch (error) {
       try {
-        await this.deleteSearchIndexIfPresent(paths, fileName);
+        if (local?.removeIndex) { await local.removeIndex(); }
+        else { await this.deleteSearchIndexIfPresent(paths, fileName); }
       } catch (cleanupError) {
         this.skip(
           workshopSessionSearchIndexFileName(fileName),
@@ -1594,7 +1604,7 @@ export class WorkshopSessionStore {
     try {
       await this.fileSystem.writeFile(temporaryPath, bytes);
       await beforeCommit?.();
-      if (overwrite && replace) {
+      if (replace) {
         await replace(temporaryPath);
       } else {
         await this.fileSystem.rename(temporaryPath, targetPath, { overwrite });

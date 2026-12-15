@@ -32,6 +32,10 @@ In a single-folder workspace, checkpoints survive a window reload. With no folde
 
 If two VS Code windows write to the same room checkpoint, the first successful save stays in place. Workshop preserves the other window’s edits in a separate local recovery session. If the recovery write also fails, keep the window open and reopen the room to retry. When you close that tab, choose **Open saved recovery** to continue in a fresh tab. You can also open the preserved session by name from Workshop Sessions.
 
+If a previous save stalled in your original Workshop tab, the save notice may offer **Recover…**. Close other windows on this workspace first. **Cancel** leaves everything in place. **Recover and retry** checks that your latest changes are in Sessions, keeps a separate copy of any previous checkpoint in **Unsaved Sessions**, then retries autosave. If the checkpoint changed or another window is still writing, Workshop leaves the stalled save alone.
+
+With an older save or a storage provider Workshop cannot verify, choose **Keep a copy** to rescue the previous checkpoint. The original stays blocked. Continue in the recovery session with your latest changes, or open the copy for the earlier version.
+
 If an interrupted write left a closed room locked, run **Reopen Closed Workshop Room…**. When the picker offers **Open a recovery copy**, choose it to continue from the last saved checkpoint in a separate room.
 
 Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available.

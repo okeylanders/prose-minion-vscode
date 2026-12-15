@@ -60,12 +60,14 @@ import {
   WorkshopNamedSessionChangedError,
   WorkshopNamedSessionNotFoundError,
   WorkshopRollingCheckpointConflictError,
+  WorkshopRollingCheckpointRecoveryRequiredError,
   WorkshopSessionStore,
   WorkshopSessionStoreAvailability,
   WorkshopSessionStoreUnavailableError,
   WorkshopSessionStoreUnavailableReason,
   WorkshopStoredSessionSummary
 } from '@/infrastructure/storage/WorkshopSessionStore';
+import { PrimaryRecoveryStopped, type PrimaryRecoveryEvidence } from '@/infrastructure/storage/WorkshopPrimaryRollingRecovery';
 import { ConversationArchiveEntryV1 } from '@orchestration/ConversationManager';
 import {
   WorkshopConversationDegradation,
@@ -251,6 +253,10 @@ export interface WorkshopSessionPersistenceCoordinatorOptions {
   ensureAssistantReady?: () => PromiseLike<unknown>;
 }
 
+class FailedRollingSave extends Error {
+  constructor(message: string, readonly rollingError: unknown) { super(message); }
+}
+
 export type WorkshopSessionSaveStatus = WorkshopSessionSaveStatusMessage['payload'];
 
 const normalizedIso = (date: Date): string => date.toISOString();
@@ -339,6 +345,10 @@ export class WorkshopSessionPersistenceCoordinator {
   private pendingRollingMirror?: WorkshopPersistedSessionV2;
   private closeAlternative?: { checkpoint: WorkshopPersistedSessionV2; sourceId: string; revision: number };
   private lastSessionSaveStatus?: WorkshopSessionSaveStatus;
+  private rollingOffer?: {
+    offerId: string; evidence: PrimaryRecoveryEvidence; roomRevision: number; instance: number;
+    sessionId: string; dirty: number; expiresAt: number;
+  };
   // These notices describe files already committed, so hydration/rollback must not erase them.
   private savedRecoveryNotices: WorkshopSessionRecoveryNoticeMessage['payload'][] = [];
   /** A refused named save's own recovery session, one per refusal episode (ADR 2026-11-19 D6c). */
@@ -689,8 +699,10 @@ export class WorkshopSessionPersistenceCoordinator {
         this.rememberCloseAlternative(checkpoint, this.writtenRevision);
       }
       const detail = `Saving is incomplete because ${this.rollingFileLabel()} could not be updated. ${this.errorMessage(error)}`;
-      this.outputChannel.appendLine(`[WorkshopSessionPersistence] Rolling mirror pending: ${detail}`);
-      this.emitSessionSaveStatus({ sessionId: checkpoint.sessionId, status: 'error', error: detail });
+      this.outputChannel.appendLine(error instanceof WorkshopRollingCheckpointRecoveryRequiredError
+        ? `[WorkshopSessionPersistence] Rolling mirror pending (id=${checkpoint.sessionId}, kind=recovery-required)`
+        : `[WorkshopSessionPersistence] Rolling mirror pending: ${detail}`);
+      await this.reportSaveError(checkpoint.sessionId, error, this.writtenRevision, detail);
     }
   }
 
@@ -822,7 +834,7 @@ export class WorkshopSessionPersistenceCoordinator {
             if (error instanceof WorkshopRollingCheckpointConflictError && !this.pendingBranchEdit()) {
               const kept = await this.withNamedOwnership(() => this.recoveryCopy.keep(snapshot, snapshot.title, 'rolling'));
               this.rememberCloseAlternative(kept, revision);
-              throw new Error(`${error.message} Your changes are in Sessions under "${snapshot.title} (local recovery)".`);
+              throw new FailedRollingSave(`${error.message} Your changes are in Sessions under "${snapshot.title} (local recovery)".`, error);
             }
             throw error;
           }
@@ -845,15 +857,18 @@ export class WorkshopSessionPersistenceCoordinator {
           );
           return;
         }
-        this.outputChannel.appendLine(
-          `[WorkshopSessionPersistence] Autosave failed ` +
-          `(id=${sessionId}, revision=${revision}, reason=${reason}): ${this.errorMessage(error)}`
+        this.outputChannel.appendLine(error instanceof FailedRollingSave
+          ? `[WorkshopSessionPersistence] Autosave refused (id=${sessionId}, revision=${revision}, kind=rolling-conflict)`
+          : `[WorkshopSessionPersistence] Autosave failed ` +
+            `(id=${sessionId}, revision=${revision}, reason=${reason}): ${this.errorMessage(error)}`
         );
         // While the changed-file banner shows, the room's work is in its kept session: the banner says so (D5).
         if (revision >= this.dirtyRevision) {
-          this.emitSessionSaveStatus(this.fileBanner?.state === 'changed'
-            ? { sessionId, status: 'unsaved' }
-            : { sessionId, status: 'error', error: this.errorMessage(error) });
+          if (this.fileBanner?.state === 'changed') {
+            this.emitSessionSaveStatus({ sessionId, status: 'unsaved' });
+          } else {
+            await this.reportSaveError(sessionId, error, revision);
+          }
         }
         this.sessionFileSuspectListeners.forEach((listener) => listener());
       }
@@ -2525,11 +2540,7 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       return summary;
     } catch (error) {
-      this.emitSessionSaveStatus({
-        sessionId,
-        status: 'error',
-        error: this.errorMessage(error)
-      });
+      await this.reportSaveError(sessionId, error, revision);
       throw error;
     }
   }
@@ -2569,7 +2580,7 @@ export class WorkshopSessionPersistenceCoordinator {
           this.rememberCloseAlternative(preserved, savedRevision);
         }
         if (preserved) {
-          throw new Error(`${this.errorMessage(namedError)} Rolling checkpoint: ${this.errorMessage(rollingError)} Your changes are in Sessions under "${preserved.title}".`);
+          throw new FailedRollingSave(`${this.errorMessage(namedError)} Rolling checkpoint: ${this.errorMessage(rollingError)} Your changes are in Sessions under "${preserved.title}".`, rollingError);
         }
         throw new Error(
           `${this.errorMessage(namedError)} Local recovery also failed: ${this.errorMessage(rollingError)}`
@@ -2609,7 +2620,73 @@ export class WorkshopSessionPersistenceCoordinator {
     await this.scheduleRollingMirror(checkpoint);
   }
 
+  /** Tabs D9. Observe only the typed failure and keep all file evidence on the host. */
+  private async reportSaveError(sessionId: string, error: unknown, dirty: number, detail = this.errorMessage(error)): Promise<void> {
+    const typed = error instanceof WorkshopRollingCheckpointRecoveryRequiredError ||
+      (error instanceof FailedRollingSave && error.rollingError instanceof WorkshopRollingCheckpointRecoveryRequiredError);
+    if (typed && this.roomId === PRIMARY_WORKSHOP_ROOM_ID && this.closeAlternative && dirty === this.dirtyRevision) {
+      const roomRevision = this.session.readRoomRevision();
+      const instance = this.openRoomInstance();
+      const evidence = await this.store.primaryRecovery?.observe().catch(() => undefined);
+      if (dirty !== this.dirtyRevision || sessionId !== this.identity.sessionId ||
+          instance !== this.openRoomInstance() || roomRevision !== this.session.readRoomRevision()) { return; }
+      if (evidence && !this.workspaceChangedSinceLoad()) {
+        const offerId = randomUUID();
+        this.rollingOffer = { offerId, roomRevision, sessionId, instance, dirty, evidence, expiresAt: this.now().getTime() + 300_000 };
+        this.emitSessionSaveStatus({
+          sessionId, status: 'error', error: 'A previous save stalled. Your latest changes are in Sessions.',
+          rollingRecovery: { offerId, roomRevision, copyOnly: !evidence.owner }
+        });
+        return;
+      }
+    }
+    this.emitSessionSaveStatus({ sessionId, status: 'error', error: detail });
+  }
+
+  async recoverPrimaryRolling(request: { offerId: string; roomRevision: number }, runActive: () => boolean): Promise<string> {
+    const evidence = await this.serializeSessionOperation(async () => {
+      const offer = this.rollingOffer;
+      if (!offer || offer.offerId !== request.offerId || request.roomRevision !== offer.roomRevision) {
+        throw new PrimaryRecoveryStopped('This recovery offer changed. Review the latest save notice.');
+      }
+      const current = () => this.rollingOffer === offer && this.roomId === PRIMARY_WORKSHOP_ROOM_ID &&
+        !this.workspaceChangedSinceLoad() && offer.sessionId === this.identity.sessionId &&
+        offer.roomRevision === this.session.readRoomRevision() && offer.instance === this.openRoomInstance() &&
+        offer.dirty === this.dirtyRevision && this.now().getTime() < offer.expiresAt && !runActive();
+      if (runActive()) { throw new PrimaryRecoveryStopped('Wait until Workshop finishes its current response or context run.'); }
+      if (!current()) { throw new PrimaryRecoveryStopped('This recovery offer expired or the room changed. Try saving again.'); }
+      await this.store.primaryRecovery.confirm(offer.evidence, current, async () => {
+        const alt = this.closeAlternative;
+        if (!alt || alt.revision !== offer.dirty || alt.sourceId !== offer.sessionId || !current()) {
+          throw new PrimaryRecoveryStopped('The open room changed. Try saving again.');
+        }
+        const disk = await this.readNamedCheckpoint(alt.checkpoint.sessionId);
+        if (!disk || !hasSameWorkshopCheckpoint(disk.session, alt.checkpoint)) {
+          throw new PrimaryRecoveryStopped('Workshop could not verify your latest changes in Sessions. The stalled claim was kept.');
+        }
+      });
+      if (this.rollingOffer === offer) {
+        this.rollingOffer = undefined;
+        if (!offer.evidence.owner) {
+          this.emitSessionSaveStatus({ sessionId: offer.sessionId, status: 'error',
+            error: 'Use Reopen Closed Workshop Room… to find the copy. The original save is still blocked.' });
+        }
+      }
+      return offer.evidence;
+    });
+    if (!evidence.owner) { return 'Workshop kept a copy. It could not safely clear the original save claim.'; }
+    // A new autosave waits for the session queue, so start the retry only after leaving it.
+    await this.flush();
+    if (this.hasPendingWrite() || this.lastSessionSaveStatus?.status === 'error') {
+      throw new PrimaryRecoveryStopped('Workshop cleared the stalled claim and kept your work. Autosave still needs attention.');
+    }
+    return evidence.copy
+      ? 'Autosave resumed. Use Reopen Closed Workshop Room… to find the previous checkpoint.'
+      : 'Autosave resumed. Your recovery session is still in Sessions.';
+  }
+
   private emitSessionSaveStatus(event: WorkshopSessionSaveStatus): void {
+    if (event.rollingRecovery?.offerId !== this.rollingOffer?.offerId) { this.rollingOffer = undefined; }
     if (event.status === 'saved') { this.initialBranchCheckpoint = undefined; }
     this.lastSessionSaveStatus = { ...event };
     this.sessionSaveStatusListeners.forEach((listener) => listener({ ...event }));

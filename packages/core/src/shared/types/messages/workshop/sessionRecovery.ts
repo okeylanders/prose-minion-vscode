@@ -27,3 +27,16 @@ export interface WorkshopNamedSessionRecoveryResultPayload {
 export interface WorkshopNamedSessionRecoveryResultMessage extends MessageEnvelope<WorkshopNamedSessionRecoveryResultPayload> {
   type: MessageType.WORKSHOP_NAMED_SESSION_RECOVERY_RESULT;
 }
+
+/** The host retains the workspace, slot and all file evidence. Only ids cross the webview seam (Tabs D9). */
+export interface WorkshopRecoverPrimaryRollingMessage extends MessageEnvelope<{
+  requestId: string; offerId: string; roomRevision: number;
+}> {
+  type: MessageType.WORKSHOP_RECOVER_PRIMARY_ROLLING;
+}
+
+export interface WorkshopPrimaryRollingRecoveryResultMessage extends MessageEnvelope<{
+  requestId: string; ok: boolean; message: string;
+}> {
+  type: MessageType.WORKSHOP_PRIMARY_ROLLING_RECOVERY_RESULT;
+}

@@ -56,6 +56,7 @@ import {
   workshopSessionStartOf,
   workshopSessionStartResult
 } from '@handlers/domain/workshop/WorkshopSessionStartResult';
+import { WorkshopPrimaryRollingRecoveryRoute } from '@handlers/domain/workshop/WorkshopPrimaryRollingRecoveryRoute';
 import { WorkshopNamedSessionRecoveryRoute } from '@handlers/domain/workshop/WorkshopNamedSessionRecoveryRoute';
 import { workshopRecoveryRequiredSessionId } from '@/infrastructure/storage/WorkshopNamedSessionLock';
 
@@ -116,6 +117,9 @@ export class WorkshopSessionMessageHandler {
     registerMutation(MessageType.WORKSHOP_DUPLICATE_SESSION, this.handleDuplicateSession.bind(this), 'duplicate');
     router.register(MessageType.WORKSHOP_REVEAL_SESSION, this.handleRevealSession.bind(this));
     registerMutation(MessageType.WORKSHOP_DELETE_SESSION, this.handleDeleteSession.bind(this), 'delete');
+    new WorkshopPrimaryRollingRecoveryRoute(
+      this.persistence, this.postMessage, this.outputChannel, () => !!this.options.activeRunLabel()
+    ).register(router);
     new WorkshopNamedSessionRecoveryRoute(this.persistence, this.postMessage, this.outputChannel).register(router);
   }
 
