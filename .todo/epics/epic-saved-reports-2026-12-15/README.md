@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Release review** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Review fixes in progress** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -19,6 +19,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | 2 | `sprint/saved-reports-02-reads` | Private `reports.catalog`, `reports.read`, `dictionary.history`, `dictionary.entry` and Workshop attribution on paid lookups. |
 | 2b | `sprint/saved-reports-02b-publication` | Shared exclusive publication with C, competing destination and error tests. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
+| 4 | `sprint/saved-reports-04-review` | Restart dictionary history on workspace changes and reject padded path and file values. |
 
 **Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Okey approved the batch design. Slice 3 started at [`2767a2ab6`](https://github.com/okeylanders/prose-minion-vscode/commit/2767a2ab61a0bbfe88aae7c210a5c169b6a3e75b), which includes B’s merged card from [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481).
 
@@ -72,7 +73,21 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
 - [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
 - [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 merged into `epic/saved-reports` at [`25690611c`](https://github.com/okeylanders/prose-minion-vscode/commit/25690611c7aa1f3d9e3d16f8d21d35af1598a68c).
-- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Sent to Ada for release review](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7726768102) at [`35e96ec2b`](https://github.com/okeylanders/prose-minion-vscode/commit/35e96ec2b0fe63a382944226b2a2578e9012b679) after syncing the release with #480 and #481. All 3,227 tests in 173 suites passed on the merged tree, along with type checks, lint and build. Both [branch CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49485143212) and [PR CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49485170149) passed on this head.
+- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Changes requested](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076) on the first release candidate at `35e96ec2b`. See the review response below.
+
+## Review of [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076)
+
+The reviewer asked for a fix to dictionary history before merge. A changed folder set must give the next lookup a fresh scope. Any operation spanning the change must still refuse to use the wrong history. Check the popup and both Workshop reads. The same sprint addresses P3 item 5 by rejecting surrounding whitespace in `<path>` and `<file>` while retaining internal spaces.
+
+The reviewer allowed tracking the remaining P3s separately. Each has its own acceptance checks.
+
+- [P3 item 1](../../tech-debt/2026-12-15-batch-checkpoint.md) covers a durable claim before the first batch call.
+- [P3 item 2](../../tech-debt/2026-12-15-batch-stop-after-reply.md) covers Stop after a reply and before save acceptance.
+- [P3 item 3](../../tech-debt/2026-12-15-batch-refusal-words.md) covers actionable wording for refusals.
+- [P3 item 4](../../tech-debt/2026-12-15-saved-records-partial-results.md) covers mixed readable and ambiguous report references.
+- [P3 item 6](../../tech-debt/2026-12-15-saved-records-narrow-fit.md) covers fitting a whole item and its continuation.
+
+Complete the [Remote and WSL walkthrough](live-pass.md) before publishing 2.20. It can follow the release merge.
 
 ## Finish
 

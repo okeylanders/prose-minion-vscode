@@ -150,6 +150,11 @@ elsewhere.
 | Medium | [Save session says "Nothing to draft from yet" in a room with a conversation](2026-12-15-session-draft-nothing-to-draft-with-turns.md) (Okey, 2026-12-15; confirmed: a room that began with a Tools run and had no typed message) | **In 2.20** |
 | Low | [measure.search's omission hint is a fragment that invites dropping the defaults](../archive/tech-debt/2026-12-15-measure-search-omission-hint-fragment.md) (2.20 design check P3-9) | **Resolved** in 2.20 by #493 |
 | Low | [The Assistant's "Choose file" button's accessible name doesn't start with its label](../archive/tech-debt/2026-12-09-assistant-choose-file-accessible-name.md) (2.18.0 installed smoke) | Resolved in 2.19 by [#453](https://github.com/okeylanders/prose-minion-vscode/pull/453) (design patches, item 1) |
+| Low | [Remember a batch that was running when Workshop closed](2026-12-15-batch-checkpoint.md) | Open · #494 P3 item 1 |
+| Low | [Handle Stop between a paid reply and its save](2026-12-15-batch-stop-after-reply.md) | Open · #494 P3 item 2 |
+| Low | [Distinguish skipped requests from paid failures in batch receipts](2026-12-15-batch-refusal-words.md) | Open · #494 P3 item 3 |
+| Low | [Keep authorized reports available when one reference is stale](2026-12-15-saved-records-partial-results.md) | Open · #494 P3 item 4 |
+| Low | [Fit a whole saved item when the continuation consumes the remaining space](2026-12-15-saved-records-narrow-fit.md) | Open · #494 P3 item 6 |
 
 ## Review Guidance
 

@@ -14,6 +14,12 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] Ask for two tools over two chapters. Check that Estimate shows file names, skipped pairs, call count, storage mode and price. A missing price must leave Run unavailable. Change a file after Estimate. Confirm no dispatch on stale price. Run again, Stop midway and verify the count, saved successes and short receipt. Compare the reported charges and any missing charges with the provider response. Check the next message for a hint without report text. Close and reopen the room. Confirm no replay and no duplicate hint.
 - [ ] In the storage harness, interrupt Delete after its claim and before the reply. Make sure a lost reply leaves a recoverable record. A competing replacement must never be deleted.
 
+## Dictionary after changing folders
+
+- [ ] In a disposable multi-root workspace, add a history entry and leave the popup open. Change the folder set. Confirm that an old lookup cannot appear in the new history.
+- [ ] Without a reload, perform a fresh lookup. Find the new entry in the popup and through `dictionary.history` and `dictionary.entry`. A lookup spanning the change must never write to the wrong location.
+- [ ] Before publication, run the session-only and no repeated warning check above on **both Remote and WSL**.
+
 ## Batch card checks
 
 Compare the [batch screens](https://github.com/okeylanders/prose-minion-vscode/blob/60f932891b74c8ce8540b01acbeb3f9f5add037f/docs/pr-reviews/evidence/report-batch/README.md) with the Workshop card in both themes. The screenshots use a simulated host and a production webview at 760 and 1,240 pixels.

@@ -1,6 +1,6 @@
 # E · Workshop tab recovery
 
-**2.20 · Medium · Branch retry only · Release review** · `epic/workshop-tab-recovery` → `release/v2.20.0`
+**2.20 · Medium · Branch retry merged in #482 · Item 1 deferred** · `epic/workshop-tab-recovery` → `release/v2.20.0`
 
 Keep the editable draft in the destination when opening a Branch fails. Only item 0b ships in 2.20. Under [Okey’s updated decision](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7725345988), item 1 stays open in the [tabs follow-up](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md).
 
@@ -38,7 +38,7 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 - [#472](https://github.com/okeylanders/prose-minion-vscode/pull/472) · Slice 01 merged into `epic/workshop-tab-recovery` at [`4e492250c`](https://github.com/okeylanders/prose-minion-vscode/commit/4e492250cb1346063daeaea0f6ae0a5cbf543cbb).
 - [#478](https://github.com/okeylanders/prose-minion-vscode/pull/478) · Slice 02 merged into `epic/workshop-tab-recovery` at [`1f7b48b73`](https://github.com/okeylanders/prose-minion-vscode/commit/1f7b48b736bca359cdabc510110d0a6f7880d8db).
 - [#491](https://github.com/okeylanders/prose-minion-vscode/pull/491) · Slice 03 merged into `epic/workshop-tab-recovery` at [`e230fd86d`](https://github.com/okeylanders/prose-minion-vscode/commit/e230fd86d6c2aac4c2fa8dd9b91a76b9feed07b2).
-- [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) · After #491, the release sync at [`e23b8751e`](https://github.com/okeylanders/prose-minion-vscode/commit/e23b8751e3f82d2909594b78c6759d9fc9f82ecb) includes #481 and #480. [PR CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49479583974) and [branch CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49479578771) passed. [Sent to Ada](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7726239563) for fresh review.
+- [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) · [Approved](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7733620251) at [`e23b8751e`](https://github.com/okeylanders/prose-minion-vscode/commit/e23b8751e3f82d2909594b78c6759d9fc9f82ecb). Ada merged this into `release/v2.20.0` at [`d6aa048cd`](https://github.com/okeylanders/prose-minion-vscode/commit/d6aa048cde7343c9ad96109a53bb1cfcb293f7c8).
 
 ## Integration with Draft Edit
 
@@ -46,4 +46,4 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 
 ## Finish
 
-Record each sprint PR and merge SHA here. Close after current-head release review, green CI and Ada’s release merge. Update the source note, help, agent guidance and [manual checks](live-pass.md).
+D8 is in release. Preserve the [manual checks](live-pass.md) for the integrated release pass. At release prep update the “Proposed amendment” heading on D8 in the 2026-11-25 ADR, keeping D9 and D9a deferred.
