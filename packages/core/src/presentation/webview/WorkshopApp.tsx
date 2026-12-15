@@ -202,6 +202,7 @@ import {
   useGesturePlayground
 } from '@hooks/domain/workshop/widgets/useGesturePlayground';
 import { useLexicalGravity } from '@hooks/domain/workshop/widgets/useLexicalGravity';
+import { useWorkshopBranchEdit } from '@hooks/domain/workshop/useWorkshopBranchEdit';
 import { useWorkshopSeedReceiver } from '@hooks/domain/workshop/useWorkshopSeedReceiver';
 import { useWorkshopLightboxTiles } from '@hooks/domain/workshop/useWorkshopLightboxTiles';
 import { useWorkshopSelectedText } from '@hooks/domain/workshop/useWorkshopSelectedText';
@@ -299,7 +300,9 @@ export const WorkshopApp: React.FC = () => {
   // Domain hooks — same rails the sidebar rides (epic thesis: reuse, not
   // reinvention). Balance/models/tokens arrive through this webview's own
   // MessageHandler, owned by the shared full-tab chrome (Lightbox Slice 1).
-  const workshop = useWorkshopRoom();
+  // Bind this mount's session request and all claims to the same receiver, in either IPC order.
+  const { receiver: seedReceiver } = useWorkshopSeedReceiver();
+  const workshop = useWorkshopRoom(seedReceiver);
   const activePersona = getWorkshopPersona(workshop.selectedPersonaId)
     ?? getWorkshopPersona(DEFAULT_WORKSHOP_PERSONA_ID)!;
   const guestTargetPersonaId = workshop.chatTarget.kind === 'personaGuest'
@@ -433,8 +436,6 @@ export const WorkshopApp: React.FC = () => {
   const sessionDraft = useWorkshopSessionDraft();
   const widgetHost = useWorkshopWidgetHost();
   const gesturePlayground = useGesturePlayground();
-  // Seeds handed over from other tabs name this mount's receiver (PR #150 F-08).
-  const { receiver: seedReceiver } = useWorkshopSeedReceiver();
   const lexicalGravity = useLexicalGravity({ seedReceiver });
   const lightboxTiles = useWorkshopLightboxTiles({ seedReceiver });
   const selectedText = useWorkshopSelectedText({
@@ -473,7 +474,9 @@ export const WorkshopApp: React.FC = () => {
     (message: string) => showToast({ message, icon: 'x', tone: 'error' }),
     [showToast]
   );
+  const branchEdit = useWorkshopBranchEdit(seedReceiver, workshop.roomRevision, handleWidgetOpeningError);
   const widgetOpening = useWorkshopWidgetOpening({
+    branch: branchEdit.widget,
     host: widgetHost,
     lexicalGravityBuild: lexicalGravity,
     standingDirectives: workshop.standingDirectives,
@@ -496,6 +499,7 @@ export const WorkshopApp: React.FC = () => {
     cancelGeneration: creativeVariations.cancelGeneration,
     roomRunActive: workshop.isRunning,
     toolTargetActive: workshop.chatTarget.kind === 'tool',
+    branchPending: branchEdit.pending,
     commitPending: creativeVariations.commitPending,
     commitOutcome: creativeVariations.commitResult,
     commit: (draft, clonedFromConfigId) => {
@@ -532,6 +536,7 @@ export const WorkshopApp: React.FC = () => {
     cancelGeneration: showVsTell.cancelGeneration,
     roomRunActive: workshop.isRunning,
     toolTargetActive: workshop.chatTarget.kind === 'tool',
+    branchPending: branchEdit.pending,
     commitPending: showVsTell.commitPending,
     commitOutcome: showVsTell.commitResult,
     commit: (draft, clonedFromConfigId) => {
@@ -630,7 +635,7 @@ export const WorkshopApp: React.FC = () => {
     find,
     workshopRoom: workshop,
     workshopSessions,
-    widgetHost,
+    branchEdit, widgetHost,
     gesturePlayground,
     lexicalGravity,
     lightboxTiles,
@@ -850,7 +855,7 @@ export const WorkshopApp: React.FC = () => {
     workshop.hiddenTurns > 0 || workshop.turns.some((turn) => turn.kind !== 'divider');
   // #74 U2: an Open replaces this room only when there is nothing to lose (an empty room, or a named
   // session with nothing unsaved); otherwise the session opens in another tab and this room stays.
-  const roomReplaceable = workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
+  const roomReplaceable = !branchEdit.pending && workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
     ...(workshopSessions.activeNamedSessionSummary ? { namedSessionId: workshopSessions.activeNamedSessionSummary.sessionId } : {}),
     ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus } : {})
   });
@@ -1940,7 +1945,8 @@ export const WorkshopApp: React.FC = () => {
             lastRequestCostUsd: tokenTracking.lastRequestCostUsd,
             openrouter: chrome.accountBalance.openrouter
           }}
-          canMessage={workshop.canMessage && !roomMutationLocked}
+          branch={branchEdit.composer}
+          canMessage={workshop.canMessage && !roomMutationLocked && !branchEdit.pending}
           scope={workshop.scope}
           hasExcerpt={hasExcerpt}
           roomHasMemory={workshop.roomHasMemory}
@@ -2241,7 +2247,7 @@ export const WorkshopApp: React.FC = () => {
           onWidgetModelChange={(modelId) =>
             modelsSettings.setModelSelection('widget', modelId)}
           onOpenWidgetModelBrowser={() => modelsSettings.requestModelData(true)}
-          roomRunActive={workshop.isRunning}
+          roomRunActive={workshop.isRunning || branchEdit.pending}
           onClose={widgetOpening.closeGesturePlayground}
         />
       )}

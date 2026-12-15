@@ -25,6 +25,7 @@ export type ShowVsTellGenerateBlocker =
 export type ShowVsTellCommitBlocker =
   | 'generation-in-flight'
   | 'commit-in-flight'
+  | 'branch-pending'
   | 'room-run-active'
   | 'tool-target'
   | 'no-workup'

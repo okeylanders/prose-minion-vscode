@@ -749,7 +749,8 @@ export class WorkshopSliceComposition {
         const reportBlocked = onBlocked
           ? (reason: string) => onBlocked(reason, message as never)
           : undefined;
-        if (this.rejectMutationDuringSessionOperation(owner, sessionAction, reportBlocked)) {
+        if (this.rejectMutationDuringSessionOperation(owner, sessionAction, reportBlocked,
+          messageType === MessageType.WORKSHOP_SEND_MESSAGE || messageType === MessageType.WORKSHOP_COMMIT_WIDGET)) {
           return;
         }
         await handler(message as never);
@@ -760,12 +761,14 @@ export class WorkshopSliceComposition {
   private rejectMutationDuringSessionOperation(
     owner: WorkshopMutationRouteOwner,
     sessionAction?: WorkshopSessionAction,
-    onBlocked?: (message: string) => void
+    onBlocked?: (message: string) => void,
+    needsEdit = false
   ): boolean {
-    if (!this.dependencies.sessionPersistence.isSessionOperationPending()) {
+    const pendingDraft = needsEdit && this.dependencies.sessionPersistence.pendingBranchEdit?.();
+    if (!pendingDraft && !this.dependencies.sessionPersistence.isSessionOperationPending()) {
       return false;
     }
-    const message =
+    const message = pendingDraft ? 'Wait for the branch draft to finish opening.' :
       'Wait for the current session save or replacement to finish before changing the room.';
     if (onBlocked) {
       onBlocked(message);

@@ -6,7 +6,7 @@ import {
 } from '@/application/services/workshop/WorkshopPersistedSession';
 
 export function withoutRollingProvenance(session: WorkshopPersistedSessionV2): WorkshopPersistedSessionV2 {
-  const { rollingCleanHash, ...checkpoint } = session;
+  const { rollingCleanHash, branchEdit, ...checkpoint } = session;
   return checkpoint;
 }
 

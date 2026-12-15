@@ -42,6 +42,23 @@ describe('WorkshopComposer', () => {
     return props;
   };
 
+  it('acknowledges a Branch after insertion and preserves newer typing through repeated grants', () => {
+    const props = renderComposer();
+    cleanup();
+    const { rerender } = render(<WorkshopComposer {...props} />);
+    const input = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'Newer typing' } });
+    const applied = jest.fn(() => input.value);
+    const branch = { editId: 'same-edit', text: 'Original message', applied };
+    rerender(<WorkshopComposer {...props} branch={branch} />);
+    expect(applied).toHaveReturnedWith('Original message\n\nNewer typing');
+    fireEvent.change(input, { target: { value: 'My replacement' } });
+    rerender(<WorkshopComposer {...props} />);
+    rerender(<WorkshopComposer {...props} branch={{ ...branch }} />);
+    expect(input.value).toBe('My replacement');
+    expect(applied).toHaveBeenLastCalledWith('same-edit');
+  });
+
   it.each([{}, { ctrlKey: true }, { metaKey: true }])('sends a multiline draft on Enter with %j and clears it', (modifiers) => {
     const { onSend } = renderComposer();
     const composer = screen.getByRole('textbox', { name: 'Message Choreography' });
