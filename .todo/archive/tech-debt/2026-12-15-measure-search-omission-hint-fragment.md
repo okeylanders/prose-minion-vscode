@@ -1,7 +1,7 @@
 # measure.search's omission hint is a fragment that invites dropping the defaults
 
 **Date:** 2026-12-15
-**Status:** Identified
+**Status:** **Resolved** in 2.20 by [#493](https://github.com/okeylanders/prose-minion-vscode/pull/493) (`d58e935`, 2026-12-15): the hint says to list every section wanted, with no XML fragment, and the sync test follows it with a fresh call. The release reviewer confirmed both completion criteria.
 **Priority:** Low
 **Found in:** the 2.20 design check (P3-9) and the release review of [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480#issuecomment-7725831547), which asked for this note before merge
 
@@ -29,7 +29,7 @@ Either way, add the hint to the measure prompt sync test's decoded forms.
 - `packages/core/src/application/services/workshop/measure/WorkshopMeasureCapability.ts`, the omitted-sections line
 - `packages/core/resources/system-prompts/workshop-personas/measure-capability.md`
 - The measure prompt sync test
-- [2.20 design check](../releases/v2.20.0-design-check.md), P3-9
+- [2.20 design check](../../releases/v2.20.0-design-check.md), P3-9
 
 ## Completion Criteria
 
