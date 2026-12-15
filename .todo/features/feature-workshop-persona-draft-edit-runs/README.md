@@ -1,6 +1,6 @@
 # A persona can start Proofread and Craft Flags on a file
 
-**2.20** · Shared starter merged into the epic in #471. Request handling in progress. [Epic progress](../../epics/epic-workshop-draft-edit-runs-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
+**2.20** · In [release review #481](https://github.com/okeylanders/prose-minion-vscode/pull/481). [Epic progress](../../epics/epic-workshop-draft-edit-runs-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 **Status:** **Decided** (Okey, 2026-12-10: "yes on #82's leans, all four"). P1–P11 stand, and Q1–Q4 are settled as leaned:
 - **Q1:** flag only; no Fix on the card.
