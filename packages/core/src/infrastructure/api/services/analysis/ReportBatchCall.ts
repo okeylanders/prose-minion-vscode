@@ -13,7 +13,7 @@ import type { ExecutionResult } from '@orchestration/AgentRunContracts';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { exceedsContextWindow, measureContextWindow } from '@orchestration/RequestContextPreflight';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
-import { getModelRunPricing } from '@providers/ModelRunCapabilities';
+import { getModelRunPricing, getModelRunTokenLimits } from '@providers/ModelRunCapabilities';
 import type { ToolOptionsProvider } from '../shared/ToolOptionsProvider';
 import type { ScansionReports } from './scansion/ScansionReports';
 
@@ -73,7 +73,9 @@ export async function prepareReportBatchCall(
   await OpenRouterModels.fetchModels().catch(() => undefined);
   const preferences = await manager.captureRunPreferences('assistant', model);
   const rates = getModelRunPricing(model, preferences.serviceTier);
-  const length = OpenRouterModels.getCachedContextLength(model);
+  const route = getModelRunTokenLimits(model, preferences.serviceTier);
+  if (route.output !== undefined && options.maxTokens > route.output) { return 'too-large'; }
+  const length = route.context;
   const window = length && measureContextWindow([
     { role: 'system', content: request.systemMessage }, { role: 'user', content: request.userMessage }
   ], length, options.maxTokens);
@@ -81,7 +83,7 @@ export async function prepareReportBatchCall(
   const estimate = window && rates && valid(rates.promptUsdPerToken) && valid(rates.completionUsdPerToken)
     ? window.requestTokens * rates.promptUsdPerToken + window.outputTokens * rates.completionUsdPerToken : undefined;
   const usd = valid(estimate) ? estimate : undefined;
-  const basis = JSON.stringify([options, preferences, rates, length]);
+  const basis = JSON.stringify([options, preferences, rates, route]);
   const fingerprint = createHash('sha256').update(JSON.stringify([
     toolId, generation, model, request, basis, ceiling, bytes, limits.characters, measured?.section
   ])).digest('hex');
@@ -89,7 +91,7 @@ export async function prepareReportBatchCall(
     && manager.getGeneration('assistant') === generation && manager.getEngine('assistant') === engine
     && manager.getResolvedModel('assistant') === model && engine.getModel() === model
     && basis === JSON.stringify([optionsNow(), manager.cachedRunPreferences('assistant', model),
-      getModelRunPricing(model, preferences.serviceTier), OpenRouterModels.getCachedContextLength(model)]);
+      getModelRunPricing(model, preferences.serviceTier), getModelRunTokenLimits(model, preferences.serviceTier)]);
   let used = false;
   return {
     model, fingerprint, usd, current,
@@ -97,7 +99,15 @@ export async function prepareReportBatchCall(
       if (used || stop.aborted || signal.aborted || !current()) { return { status: 'stopped' }; }
       used = true;
       let sent = false;
-      const abort = AbortSignal.any([signal, stop, lifetime]);
+      // The minimum VS Code host predates AbortSignal.any.
+      const cancellation = new AbortController();
+      const abort = cancellation.signal;
+      const forward = () => cancellation.abort();
+      const sources = new Set([signal, stop, lifetime]);
+      for (const source of sources) {
+        source.addEventListener('abort', forward, { once: true });
+        if (source.aborted) { forward(); }
+      }
       let cost: { costUsd?: number } = {};
       try {
         const response = await engine.runInitial({
@@ -128,6 +138,8 @@ export async function prepareReportBatchCall(
         return { status: 'success', result, ...cost };
       } catch (error) {
         return { status: abort.aborted ? 'stopped' : 'failed', ...cost, ...charge(inferenceCallsFromError(error)) };
+      } finally {
+        for (const source of sources) { source.removeEventListener('abort', forward); }
       }
     }
   };
