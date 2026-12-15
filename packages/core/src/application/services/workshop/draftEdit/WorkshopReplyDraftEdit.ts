@@ -8,13 +8,15 @@ import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import { WORKSHOP_DRAFT_EDIT_RUN_TAG, type WorkshopReplyDraftEditRunControl } from '@/utils/workshopReplyDraftEditRun';
 import type { WorkshopContextIntakeService } from '../WorkshopContextIntakeService';
 import { resolveWorkshopHistoryFile, workshopHistoryExcerptFile, type WorkshopHistoryFileFault } from '../history/WorkshopHistoryFiles';
+import { workshopIntakeCatalogScope } from '../WorkshopIntakeCatalogScope';
 import { validDraftEditLabel } from './WorkshopDraftEditRecords';
 
 export interface WorkshopDraftEditFiles {
-  readonly intake: Pick<WorkshopContextIntakeService, 'authorizeExcerptReread' | 'openCatalog' | 'configuredGroupFiles'>;
+  readonly intake: Pick<WorkshopContextIntakeService, 'authorizeExcerptReread' | 'openCatalog' | 'configuredGroupFiles' | 'workspaceRoots' | 'toDisplayPath'>;
   getExcerpt(): WorkshopExcerpt | undefined;
 }
 
+/* eslint-disable @typescript-eslint/naming-convention -- names from the history file resolver */
 const faults: Record<WorkshopHistoryFileFault, Drop> = {
   'no-excerpt': 'no-excerpt',
   'pasted-excerpt': 'pasted-excerpt',
@@ -23,6 +25,8 @@ const faults: Record<WorkshopHistoryFileFault, Drop> = {
   'ambiguous-path': 'ambiguous-file',
   'file-list-unreadable': 'catalog-unreadable'
 };
+
+/* eslint-enable @typescript-eslint/naming-convention */
 
 function fileKey(fsPath: string): string {
   return createHash('sha256').update(pathToFileURL(fsPath).href).digest('hex');
@@ -46,15 +50,22 @@ function excerptLines(excerpt: WorkshopExcerpt | undefined, key: string) {
 async function resolveFile(file: WorkshopDraftEditRequest['file'], files: WorkshopDraftEditFiles, excerpt?: WorkshopExcerpt) {
   const { intake } = files;
   try {
-    const target = await resolveWorkshopHistoryFile(file, workshopHistoryExcerptFile({ getExcerpt: () => excerpt }, intake),
-      async () => (await intake.openCatalog('counts')).entries(), intake.configuredGroupFiles);
+    // A scan failure can include a private glob and a host exception. Keep both catalog paths counts-only.
+    const scope = workshopIntakeCatalogScope({
+      openCatalog: () => intake.openCatalog('counts'), workspaceRoots: () => intake.workspaceRoots()
+    });
+    const source = workshopHistoryExcerptFile({ getExcerpt: () => excerpt }, {
+      authorizeExcerptReread: locator => intake.authorizeExcerptReread(locator, scope)
+    });
+    const target = await resolveWorkshopHistoryFile(file, source, async () => (await scope.catalog()).entries(), intake.configuredGroupFiles);
     if (target.kind === 'fault') {
       return faults[target.fault];
     }
-    if (!validDraftEditLabel(target.label)) {
+    const label = file.kind === 'excerpt' ? intake.toDisplayPath(target.fsPath) : target.label;
+    if (label !== target.label || !validDraftEditLabel(label)) {
       return file.kind === 'excerpt' ? 'excerpt-unreadable' as const : 'unknown-file' as const;
     }
-    return { key: fileKey(target.fsPath), uri: pathToFileURL(target.fsPath).href, label: target.label };
+    return { key: fileKey(target.fsPath), uri: pathToFileURL(target.fsPath).href, label };
   } catch {
     return 'catalog-unreadable' as const;
   }

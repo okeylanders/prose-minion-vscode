@@ -6,7 +6,9 @@ import type { DraftEditOutcome } from '@/domain/models/DraftEdit';
 export type DraftEditRunRequest = {
   readonly uri: string;
   /** Absence means the whole document. Check the verified excerpt again in the live buffer. */
-  readonly selection?: { readonly start: number; readonly end: number; readonly text: string };
+  readonly selection?:
+    | { readonly start: number; readonly end: number; readonly text: string }
+    | { readonly startLine: number; readonly endLine: number; readonly text: string };
 } & (
   | { readonly pass: 'proofread' }
   | { readonly pass: 'craft-flags'; readonly categories?: readonly CraftFlagCategory[] }

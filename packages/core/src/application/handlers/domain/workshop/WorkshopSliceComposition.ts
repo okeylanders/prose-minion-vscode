@@ -21,6 +21,7 @@ import { WorkshopLocationsProposalHandler } from '@handlers/domain/workshop/Work
 import { WorkshopHighlightProposal } from './WorkshopHighlightProposal';
 import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
+import { WorkshopDraftEditHandler } from '@handlers/domain/workshop/WorkshopDraftEditHandler';
 import { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
@@ -101,6 +102,7 @@ export class WorkshopSliceComposition {
   private readonly lexicalGravityHandler: WorkshopLexicalGravityHandler;
   private readonly todoHandler: WorkshopTodoHandler;
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
+  private readonly draftEdit: WorkshopDraftEditHandler;
   private readonly paidRuns: WorkshopPaidRunSlot;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
@@ -353,6 +355,12 @@ export class WorkshopSliceComposition {
       outputChannel,
       this.paidRuns
     );
+    this.draftEdit = new WorkshopDraftEditHandler({
+      paid: this.paidRuns, session, persistence: sessionPersistence, starter: dependencies.draftEditRunStarter,
+      files: { intake: contextIntakeService, getExcerpt: () => session.getExcerpt() },
+      postMessage, postSessionState: host.postSessionState, settled: () => this.afterRoomRunSettled(),
+      log: line => outputChannel.appendLine(line)
+    });
     this.bookmarkHandler = new WorkshopBookmarkHandler(
       session,
       outputChannel,
@@ -603,6 +611,7 @@ export class WorkshopSliceComposition {
       this.createMutationRegistrar(router, 'WorkshopTodoHandler')
     );
     this.locationsProposalHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopLocationsProposalHandler'));
+    this.draftEdit.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopDraftEditHandler'));
     this.passageSearchHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopPassageSearchHandler'));
     this.bookmarkHandler.registerRoutes(
       router,
@@ -674,6 +683,8 @@ export class WorkshopSliceComposition {
     resolveWorkshopReplySavedGoTo(reply, { wasSavedDelivered, savedSession: (...read) => this.dependencies.bookmarkBrowser.savedSession(...read) }, signal);
 
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): read when a turn is sent to the webview. */
+  runningDraftEdit = (turnId: string) => this.draftEdit.running(turnId);
+
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);
 
   /** The room's automatic saves, landed and in flight, for Save and tell me's cap (PR #201 F-04). */
@@ -735,6 +746,7 @@ export class WorkshopSliceComposition {
     this.reactionBrowserHandler.dispose();
     this.memoryDraftHandler.dispose();
     this.sessionDraftHandler.dispose();
+    this.draftEdit.dispose();
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();

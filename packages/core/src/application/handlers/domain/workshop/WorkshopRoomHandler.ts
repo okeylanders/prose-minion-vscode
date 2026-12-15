@@ -19,6 +19,7 @@
 
 import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
+import { pendingDraftEditReports } from '@/application/services/workshop/draftEdit/WorkshopDraftEditReport';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import {
   resolveWorkshopReplyLocations,
@@ -396,7 +397,8 @@ export class WorkshopRoomHandler {
     /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
     closeWorkshopRoom?: WorkshopSliceCompositionDependencies['closeWorkshopRoom'],
     /** The window's image files and which a removed pill may take (ADR 2026-12-09 D5, P10), built in `extension.ts`. */
-    private readonly images?: WorkshopImagePorts
+    private readonly images?: WorkshopImagePorts,
+    draftEditRunStarter?: WorkshopSliceCompositionDependencies['draftEditRunStarter']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -433,7 +435,7 @@ export class WorkshopRoomHandler {
         bookmarkBrowser,
         fileEditApply,
         memoryDrafts,
-        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
+        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, draftEditRunStarter, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         ...(sessionFiles ? { sessionFiles } : {}),
         ...(closeWorkshopRoom ? { closeWorkshopRoom } : {}),
         workshopHighlights: this.workshopHighlights,
@@ -1503,6 +1505,9 @@ export class WorkshopRoomHandler {
     }
     // A persona's run measures what it writes (ADR 2026-11-18 D6); a tool sidecar's does not.
     const contextTally = roomReader ? new WorkshopContextTallyRecorder() : undefined;
+    const reports = roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
+      ? pendingDraftEditReports(this.session.readRoomLedger(), guestPersonaId ?? personaId)
+      : [];
     const threadArtifactFrames = tallyWorkshopThreadFrames(contextTally, {
       // A Selected Text frame reads its lines from its attachment's meta (ADR 2026-11-14 D13).
       attachments: roomThreadArtifacts.map((artifact) =>
@@ -1515,7 +1520,10 @@ export class WorkshopRoomHandler {
       reminders: this.editOfferReminder(roomReader !== undefined, directedRun !== undefined, excerpt),
       // What became of the persona's last reply's trailers (ADR 2026-11-17 D14, D15): keyed to the ledger's latest
       // reply, so a fresh conversation's first message carries it too (PR #276 F-01). Never a press, never a tool.
-      trailerOutcomes: workshopTrailerOutcomeFrames(directedRun && !delivery ? undefined : roomReader, () => this.session.readRoomLedger(), this.logLine)
+      trailerOutcomes: [
+        ...workshopTrailerOutcomeFrames(directedRun && !delivery ? undefined : roomReader, () => this.session.readRoomLedger(), this.logLine),
+        ...reports.map(report => report.line)
+      ]
     });
     const widgetCommitRef: WorkshopTurnWidgetCommit | undefined = widgetArtifact
       ? {
@@ -1711,6 +1719,9 @@ export class WorkshopRoomHandler {
         // Everything this commit changes about the participant settles here,
         // before completion records its retained-history mark.
         settleCommittedRun: () => {
+          if (reports.length) {
+            this.session.commitDraftEditReports(userTurn.id, reports);
+          }
           if (roomDelivery) {
             try {
               this.roomDelivery.commit(roomDelivery);
@@ -2061,6 +2072,7 @@ export class WorkshopRoomHandler {
       ledger: () => this.session.readRoomLedger(),
       authorPresent: (turn) => workshopEditOfferAuthorTarget(this.session, turn) !== undefined,
       liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+      runningDraftEdit: (turnId) => this.sliceComposition.runningDraftEdit(turnId),
       passageSearch: (turnId) => this.sliceComposition.passageSearchWindowCard(turnId)
     };
   }

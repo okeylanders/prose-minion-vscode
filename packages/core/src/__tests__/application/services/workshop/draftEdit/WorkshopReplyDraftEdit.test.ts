@@ -27,6 +27,8 @@ function setup(session = new WorkshopSessionService()) {
   const files: WorkshopDraftEditFiles = {
     getExcerpt: () => session.getExcerpt(),
     intake: {
+      workspaceRoots: () => ['/project'],
+      toDisplayPath: (path: string) => path.replace(/^\/project\//, ''),
       authorizeExcerptReread: authorize,
       openCatalog: async () => ({ entries: () => [{ ...configured, path: label }] }),
       configuredGroupFiles: { listGroupFiles: list }
@@ -81,6 +83,20 @@ describe('a Draft Edit request on a reply', () => {
     session.setExcerpt({ text: 'Different', source });
     expect(bound?.authorized()).toBe(false);
     await expect(authorizeDraftEditPress(card, 'selection', files)).resolves.toBeUndefined();
+  });
+
+  it('never prices a private file under a different display path, including a reloaded excerpt', async () => {
+    const { authorize, resolve, files, session } = setup();
+    const original = (await resolve(proof))!.card!;
+    const privatePath = '/project/notes/private.md';
+    const forged = { ...source, sourceUri: 'file://' + privatePath };
+    session.setExcerpt({ text: 'Secret', source: forged });
+    authorize.mockResolvedValue({ kind: 'authorized', fsPath: privatePath });
+    expect((await resolve(proof))?.reason).toBe('excerpt-unreadable');
+    const key = require('crypto').createHash('sha256').update(forged.sourceUri).digest('hex');
+    await expect(authorizeDraftEditPress({
+      ...original, fileKey: key, excerptVersion: session.getExcerpt()!.version
+    }, 'document', files)).resolves.toBeUndefined();
   });
 
   it('accounts for a paste and an extra request once each, with no card or catalog read', async () => {
@@ -138,6 +154,16 @@ describe('the exact optional card and claim', () => {
       expect(session?.schemaVersion).toBe(2);
       expect(session?.workshop.turns).toEqual(before.workshop.turns);
     }
+  });
+
+  it.each([{ deliveredWith: 'invented-id' }, { excluded: 1 }])('rejects impossible saved reports %j', async change => {
+    const { session, complete } = setup();
+    const { id } = await complete(craft);
+    session.claimDraftEditRun(id, 'one', 'document');
+    const settled = session.settleDraftEditRun(id, 'one', { ...report, ...change })!;
+    const saved = named();
+    Object.assign(saved.workshop.turns[2], { draftEditRun: settled.draftEditRun, trailerOutcomes: settled.trailerOutcomes });
+    expect(() => parseWorkshopPersistedSession(saved)).toThrow();
   });
 
   it('releases only an unsent claim by id, retains a settled claim and rejects corrupt additions', async () => {

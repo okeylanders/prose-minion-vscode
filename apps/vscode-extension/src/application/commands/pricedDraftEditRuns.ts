@@ -17,6 +17,7 @@ export interface DraftEditBuffer {
 }
 
 export interface PricedDraftEditHost extends ProofreadPassSettings, CraftPassSettings {
+  canonicalUri(uri: string): string;
   openBuffer(uri: string, beside: boolean): Promise<DraftEditBuffer | undefined>;
   priceCurrent(scope: 'proofread' | 'craft', quote: DraftEditModelEstimate): boolean;
 }
@@ -30,6 +31,41 @@ function withdrawn(approval?: DraftEditRunApproval): boolean {
 /** The key stays opaque to the webview. Include even changes which cancel each other out in the USD total. */
 function digest(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+/** Convert one-based inclusive excerpt lines to an exact, unambiguous selection in the opened buffer. */
+function verifiedRange(text: string, source: NonNullable<DraftEditRunRequest['selection']>) {
+  if ('start' in source) {
+    const { start, end } = source;
+    return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start < end && end <= text.length
+      && text.slice(start, end) === source.text ? { start, end } : undefined;
+  }
+  const { startLine, endLine } = source;
+  if (!source.text.trim() || !Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine) || startLine < 1 || endLine < startLine) {
+    return undefined;
+  }
+  let first = 0;
+  for (let line = 1; line < startLine; line++) {
+    first = text.indexOf('\n', first) + 1;
+    if (!first) {
+      return undefined;
+    }
+  }
+  let last = first;
+  for (let line = startLine; line < endLine; line++) {
+    last = text.indexOf('\n', last) + 1;
+    if (!last) {
+      return undefined;
+    }
+  }
+  const newline = text.indexOf('\n', last);
+  const lines = text.slice(first, newline < 0 ? text.length : newline + 1);
+  const offset = lines.indexOf(source.text);
+  const start = first + offset;
+  const end = start + source.text.length;
+  const firstEnd = text.indexOf('\n', first);
+  return offset < 0 || (firstEnd >= 0 && start > firstEnd) || end <= last || lines.indexOf(source.text, offset + 1) >= 0
+    ? undefined : { start, end };
 }
 
 export class PricedDraftEditRuns implements DraftEditRunStarter {
@@ -64,21 +100,21 @@ export class PricedDraftEditRuns implements DraftEditRunStarter {
     if (request.pass !== 'proofread' && request.pass !== 'craft-flags') {
       return { kind: 'unsupported' };
     }
-    const buffer = await this.host.openBuffer(request.uri, !!approval);
+    const uri = this.host.canonicalUri(request.uri);
+    const buffer = await this.host.openBuffer(uri, !!approval);
     if (withdrawn(approval)) {
       return { kind: 'withdrawn' };
     }
     // From this read through begin, stay in the same synchronous turn. Never query activeEditor here.
     const live = buffer?.read();
-    if (!buffer || !live || live.uri !== request.uri) {
+    if (!buffer || !live || live.uri !== uri) {
       return { kind: 'unavailable' };
     }
     if (!DRAFT_EDIT_LANGUAGE_IDS.includes(live.languageId)) {
       return { kind: 'unsupported' };
     }
-    const range = request.selection;
-    if (range && (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) || range.start < 0
-        || range.start >= range.end || range.end > live.text.length || live.text.slice(range.start, range.end) !== range.text)) {
+    const range = request.selection && verifiedRange(live.text, request.selection);
+    if (request.selection && !range) {
       return { kind: 'selection-changed' };
     }
     const editor: ProofreadEditorSnapshot = {

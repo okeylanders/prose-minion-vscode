@@ -226,6 +226,16 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_SHOW_HIGHLIGHTS', 'WORKSHOP_CLEAR_HIGHLIGHTS', 'WORKSHOP_ANSWER_HIGHLIGHT_PROMPT']
   },
   {
+    owner: 'application/handlers/domain/workshop/WorkshopDraftEditHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_DRAFT_EDIT_ESTIMATE', 'WORKSHOP_DRAFT_EDIT_STOP']
+  },
+  {
+    owner: 'application/handlers/domain/workshop/WorkshopDraftEditHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_DRAFT_EDIT_RUN', 'WORKSHOP_DRAFT_EDIT_CANCEL']
+  },
+  {
     // A persona's passage-search card (ADR 2026-11-20 D20): the answers that lead to a room change wait behind the gate.
     owner: 'application/handlers/domain/workshop/WorkshopPassageSearchHandler.ts',
     registration: 'mutation',
@@ -613,6 +623,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopLightboxTileHandler',
   'WorkshopLocationsProposalHandler',
   'WorkshopMemoryDraftHandler',
+  'WorkshopDraftEditHandler',
   'WorkshopPassageSearchHandler',
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
@@ -2725,11 +2736,12 @@ describe('architectural boundaries', () => {
     // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
-    expect(expectedOwnerPairs).toHaveLength(138);
+    // Draft Edit adds Estimate and Stop directly, Run and Cancel behind the room mutation gate.
+    expect(expectedOwnerPairs).toHaveLength(142);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(67);
+      .toHaveLength(69);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(71);
+      .toHaveLength(73);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
