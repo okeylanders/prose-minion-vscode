@@ -32,8 +32,10 @@ export const WORKSHOP_MEMORY_EDIT_TRAILER_DROP_REASONS = [
 ] as const;
 export type WorkshopMemoryEditTrailerDropReason = typeof WORKSHOP_MEMORY_EDIT_TRAILER_DROP_REASONS[number];
 
-/** A file-edit frame alone: too long to read, or decoded and never staged. */
-export const WORKSHOP_FILE_EDIT_ONLY_TRAILER_DROP_REASONS = ['oversized', 'not-staged'] as const;
+/** A file edit can exceed the frame limit or a smaller limit on one operation. */
+export const WORKSHOP_FILE_EDIT_ONLY_TRAILER_DROP_REASONS = [
+  'oversized', 'not-staged', 'rewrite-too-long', 'find-too-long', 'replace-with-too-long', 'insert-too-long'
+] as const;
 
 /** Every reason a memory-note frame can be dropped for, in the order a record lists them. */
 export const WORKSHOP_MEMORY_TRAILER_DROP_REASONS = [

@@ -34,6 +34,8 @@ import type { LogSink } from '@/platform/LogSink';
 import type { Workspace } from '@/platform/Workspace';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isContextPathGroup } from '@shared/types/context';
+import { findExactlyOnce } from '@/utils/textEdits/findExactlyOnce';
+import type { TextEditOperation } from '@/utils/textEdits/textEditOperations';
 import { isSafeConfiguredResourcePath } from '@/application/services/workshop/WorkshopConfiguredResourceLookup';
 import {
   classOf,
@@ -48,6 +50,8 @@ import {
   samePath,
   type FileEditExcerptPort
 } from './fileEditIdentity';
+import { fileEditLineEndings } from './fileEditLineEndings';
+import { decodeCopiedEntities, decodeResourceQuote } from './fileEditResourceQuotes';
 
 export interface FileEditStagingDependencies {
   readonly candidates: ContextResourceCandidateReader;
@@ -60,13 +64,34 @@ export interface FileEditStagingDependencies {
 
 const BYTES = PROMPT_BUDGETS.workshopFileEdits.fileBytes;
 
+/**
+ * resource.read escapes &, < and > once. Prefer a literal quote, even if
+ * ambiguous. Only undo that transport layer when the file itself confirms
+ * one unique match. The writer reviews exactly what Apply will search for.
+ */
+function stageOperation(text: string, operation: TextEditOperation): TextEditOperation {
+  if (operation.op !== 'replace' || !operation.find.includes('&')) {
+    return operation;
+  }
+  const find = decodeResourceQuote(operation.find);
+  const inDocument = fileEditLineEndings(text);
+  if (
+    find === operation.find
+    || text.includes(inDocument(operation.find))
+    || !('start' in findExactlyOnce(text, inDocument(find)))
+  ) {
+    return operation;
+  }
+  return { op: 'replace', find, with: decodeCopiedEntities(operation.find, operation.with) };
+}
+
 export class FileEditStagingService implements FileEditStaging {
   constructor(private readonly dependencies: FileEditStagingDependencies) {}
 
   async stage(target: FileEditStagingTarget, options?: FileEditStagingOptions): Promise<FileEditStagingResult> {
     let result: FileEditStagingResult;
     try {
-      result = await this.stageTarget(target, options?.boundExcerpt);
+      result = await this.stageTarget(target, options);
     } catch {
       result = refused('unreadable');
     }
@@ -88,8 +113,8 @@ export class FileEditStagingService implements FileEditStaging {
     return result;
   }
 
-  private async stageTarget(target: FileEditStagingTarget, boundExcerpt?: FileEditIdentity): Promise<FileEditStagingResult> {
-    const identified = await this.identify(target, boundExcerpt);
+  private async stageTarget(target: FileEditStagingTarget, options?: FileEditStagingOptions): Promise<FileEditStagingResult> {
+    const identified = await this.identify(target, options?.boundExcerpt);
     if (identified.kind === 'refused') {
       return identified;
     }
@@ -107,6 +132,7 @@ export class FileEditStagingService implements FileEditStaging {
       kind: 'staged',
       target: identity,
       class: classOf(membershipsOf(candidates ?? [], fsPath), isExcerptDocument),
+      ...(options?.operations && { operations: options.operations.map(operation => stageOperation(text, operation)) }),
       baseline: fileEditBaseline(text, fsPath)
     };
   }

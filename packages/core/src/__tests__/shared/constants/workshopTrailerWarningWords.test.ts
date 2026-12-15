@@ -12,6 +12,7 @@ import {
 import { WORKSHOP_TRAILER_DROP_REASON_WORDS } from '@shared/constants/workshopTrailerOutcomeWords';
 import { WORKSHOP_HIGHLIGHT_FRAME_REASONS } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTrailerWarningView } from '@messages';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const PHRASES = [
   ...Object.values(WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS),
@@ -24,10 +25,13 @@ describe('the writer\'s reason phrases', () => {
     expect(Object.keys(WORKSHOP_HIGHLIGHT_FRAME_REASON_WRITER_WORDS).sort()).toEqual([...WORKSHOP_HIGHLIGHT_FRAME_REASONS].sort());
   });
 
-  it('name no one by pronoun, and hold no quotation mark or digit', () => {
+  it('name no one by pronoun and use digits only for fixed character limits', () => {
+    const limits = PROMPT_BUDGETS.workshopFileEdits;
+    const allowed = [limits.rewriteCharacters, limits.findCharacters, limits.replaceWithCharacters, limits.insertCharacters]
+      .map(value => `${value.toLocaleString('en-US')}-character limit`);
     for (const phrase of PHRASES) {
       expect(phrase).not.toMatch(/\b(she|he|her|his|him|they|them|their)\b/i);
-      expect(phrase).not.toMatch(/["“”0-9]/);
+      expect(allowed.reduce((text, limit) => text.replace(limit, ''), phrase)).not.toMatch(/["“”0-9]/);
     }
   });
 
@@ -43,6 +47,11 @@ const view = (rows: WorkshopTrailerWarningView['rows'], retry: WorkshopTrailerWa
   ({ rows, retry });
 
 describe('the warning\'s sentences', () => {
+  it('names the limit when a whole-note rewrite exceeded it', () => {
+    const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 2, reasons: [{ reason: 'rewrite-too-long', count: 1 }] }]), 'Jill');
+    expect(text.why).toBe('the whole-note rewrite exceeded the 32,000-character limit.');
+  });
+
   it('one dropped request: the design\'s first sentence', () => {
     expect(workshopTrailerWarningText(view([{ kind: 'passage-search', kept: 0, reasons: [{ reason: 'unknown-group', count: 1 }] }]), 'Jill'))
       .toEqual({
