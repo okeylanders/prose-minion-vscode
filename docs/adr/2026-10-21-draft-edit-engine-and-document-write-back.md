@@ -1562,3 +1562,20 @@ Extend both command lifetime tests with focus left elsewhere, an edit during
 pricing, a reopen at the same URI and version, and a changed model or tier
 at the same price. Assert zero stale calls, release on every exit, one send
 per approved call, and the surviving flags after Clear and a selection run.
+
+## Addendum, 2026-12-15 · Keep Cancel with the document
+
+A pass can outlive its Workshop tab. Give each dispatched card run the
+command's cancellable VS Code progress notification. Name the pass and
+the opened document so the writer can distinguish simultaneous runs.
+Estimate, repricing and refusal open no notification.
+
+Start the approved gesture synchronously as above. Progress observes that
+same promise. A delay or failure in the notification cannot postpone the
+handoff, start a second pass or release the watch early. Cancel reaches
+the same controller as Stop on the card. Remove the listener when the pass
+settles. A late Cancel has no effect on a later run, even at the same URI.
+
+Exercise both passes with the tab closed and the room replaced. Check
+completion without intervention, cancellation from the notification alone,
+and an old Cancel while the replacement room is running.

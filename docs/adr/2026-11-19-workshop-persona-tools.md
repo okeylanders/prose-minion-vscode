@@ -1470,6 +1470,14 @@ Search still abort on replacement and keep their own `WorkshopPaidSearchPlan`,
 held results and directed delivery. The batch owns its file and tool pairs,
 saved successes and receipt. The slot knows neither flags nor reports.
 
+**D30 addendum, 2026-12-15 · Stop after the room closes.** Once Draft
+Edit dispatches, [VS Code progress](2026-10-21-draft-edit-engine-and-document-write-back.md#addendum-2026-12-15--keep-cancel-with-the-document)
+offers Cancel until that pass ends. Bind it to the original operation's
+controller at handoff. Looking up the room slot again could stop someone
+else's run. Closing or replacing the room releases the slot and leaves
+that notification in place. Cancel there stops the outstanding work.
+Calls already sent may still cost money. No result goes to a detached room.
+
 ### D31. One run and one line back
 
 Keep an optional, exact card on the reply turn with pass, file reference,

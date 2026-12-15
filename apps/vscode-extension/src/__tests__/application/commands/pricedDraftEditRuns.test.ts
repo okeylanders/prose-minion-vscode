@@ -51,7 +51,7 @@ function setup() {
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   const proofPass = {
     estimate: jest.fn(async () => ({ kind: 'ready' as const, estimate: { ...quote } })),
-    proofread: jest.fn(async () => ({
+    proofread: jest.fn(async (): ReturnType<ConstructorParameters<typeof DraftEditUseCase>[0]['proofread']> => ({
       kind: 'completed' as const, chunks: [{ kind: 'read' as const, malformed: 0, findings: [{
         anchor: { quote: 'teh' }, category: 'spelling' as const, replacement: 'the', explanation: 'A typo.'
       }] }]
@@ -59,7 +59,7 @@ function setup() {
   };
   const craftPass = {
     estimate: jest.fn(async () => ({ ...quote })),
-    flag: jest.fn(async () => ({
+    flag: jest.fn(async (): ReturnType<ConstructorParameters<typeof CraftFlagsUseCase>[0]['flag']> => ({
       kind: 'completed' as const, calls: [{ kind: 'read' as const, malformed: 0, notesWithheld: 0, findings: [{
         anchor: { quote: 'Time stood still' }, category: 'cliche' as const, kind: 'cliche' as const, why: 'A stock phrase.'
       }] }]
@@ -67,6 +67,7 @@ function setup() {
   };
   const proofread = new DraftEditUseCase(proofPass, documents, proofs, new DraftEditApplier(documents), log);
   const flags = new CraftFlagsUseCase(craftPass, documents, crafts, log);
+  const progress: { title: string; notification: AbortController }[] = [];
   const host = {
     activeEditor: jest.fn(() => ({ ...live, uri: 'file:///other.md' })),
     canonicalUri: (value: string) => value,
@@ -81,7 +82,12 @@ function setup() {
     priceCurrent: jest.fn(() => settings.current),
     spellingConvention: () => settings.spelling, wordList: () => settings.list, proofreadReasoning: () => settings.reasoning,
     craftFlagCategories: () => settings.categories, craftFlagsReasoning: () => settings.reasoning,
-    document: jest.fn(), fixReview: jest.fn(), withProgress: jest.fn(), confirm: jest.fn(),
+    document: jest.fn(), fixReview: jest.fn(), confirm: jest.fn(),
+    withProgress: <T>(title: string, task: (signal: AbortSignal, report: (message: string) => void) => Promise<T>) => {
+      const notification = new AbortController();
+      progress.push({ title, notification });
+      return task(notification.signal, () => undefined);
+    },
     showInformation: jest.fn(), showWarning: jest.fn(), executeCommand: jest.fn()
   };
   const controller = new AbortController();
@@ -92,15 +98,71 @@ function setup() {
     if (price.kind !== 'ready') {
       throw new Error(price.kind);
     }
-    return { planKey: price.planKey, signal: controller.signal, stillAuthorized: () => settings.authorized, revalidate: jest.fn(async () => true), dispatched };
+    return { planKey: price.planKey, signal: controller.signal, stop: jest.fn(() => controller.abort()),
+      stillAuthorized: () => settings.authorized, revalidate: jest.fn(async () => true), dispatched };
   };
   return {
     live, settings, quote, events, dispose, documents, proofs, crafts, proofPass, craftPass, proofread,
-    host, controller, starter, approval, dispatched, log
+    host, controller, starter, approval, dispatched, log, progress
   };
 }
 
 describe('a priced flag gesture', () => {
+  it.each([proof, craft])('keeps Cancel for a detached $pass and targets the paid call already in flight', async request => {
+    const s = setup();
+    const approval = await s.approval(request);
+    expect(s.progress).toHaveLength(0);
+    s.dispatched.mockImplementation(() => { s.settings.authorized = false; });
+    const cancelled = async () => {
+      await new Promise<void>(resolve => approval.signal.addEventListener('abort', () => resolve(), { once: true }));
+      return { kind: 'cancelled' as const };
+    };
+    s.proofPass.proofread.mockImplementationOnce(cancelled);
+    s.craftPass.flag.mockImplementationOnce(cancelled);
+    const pending = s.starter.run(request, approval);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(s.dispatched).toHaveBeenCalledTimes(1);
+    expect(s.progress).toHaveLength(1);
+    const pass = request.pass === 'proofread' ? s.proofPass.proofread : s.craftPass.flag;
+    expect(pass).toHaveBeenCalledTimes(1);
+    expect(pass).toHaveBeenCalledWith(expect.objectContaining({ signal: approval.signal }));
+    expect(s.progress[0].title).toContain('chapter.md');
+    expect(s.controller.signal.aborted).toBe(false);
+    s.progress[0].notification.abort();
+    await expect(pending).resolves.toMatchObject({ kind: 'ran', outcome: { kind: 'cancelled' } });
+    expect(approval.stop).toHaveBeenCalledTimes(1);
+    expect(s.proofs.show).not.toHaveBeenCalled();
+    expect(s.crafts.show).not.toHaveBeenCalled();
+    expect(s.dispose).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes Cancel after completion and observes the run even if progress fails', async () => {
+    const s = setup();
+    const approval = await s.approval(proof);
+    await s.starter.run(proof, approval);
+    expect(s.progress).toHaveLength(1);
+    s.progress[0].notification.abort();
+    expect(approval.stop).not.toHaveBeenCalled();
+    s.host.withProgress = () => { throw new Error('Notification unavailable'); };
+    await expect(s.starter.run(proof, await s.approval(proof))).resolves.toMatchObject({ kind: 'ran', outcome: { kind: 'completed' } });
+    expect(s.proofPass.proofread).toHaveBeenCalledTimes(2);
+    expect(s.dispose).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not wait for the notification or let a delayed Cancel reach a finished call', async () => {
+    const s = setup();
+    const approval = await s.approval(proof);
+    let open!: () => Promise<unknown>;
+    s.host.withProgress = (_title, task) => new Promise(resolve => {
+      open = async () => resolve(await task(AbortSignal.abort(), () => undefined));
+    });
+    const result = await s.starter.run(proof, approval);
+    expect(result).toMatchObject({ kind: 'ran', outcome: { kind: 'completed' } });
+    await open();
+    expect(approval.stop).not.toHaveBeenCalled();
+    expect(s.proofPass.proofread).toHaveBeenCalledTimes(1);
+  });
+
   it('starts synchronously on the returned whole buffer, reuses the approved route and keeps paths out of logs', async () => {
     const s = setup();
     const approval = await s.approval(proof);
@@ -164,6 +226,7 @@ describe('a priced flag gesture', () => {
       expect(s.proofPass.proofread).not.toHaveBeenCalled();
       expect(s.craftPass.flag).not.toHaveBeenCalled();
       expect(s.dispatched).not.toHaveBeenCalled();
+      expect(s.progress).toHaveLength(0);
       expect(s.dispose).toHaveBeenCalledTimes(2);
     }
   );
@@ -191,6 +254,7 @@ describe('a priced flag gesture', () => {
     await expect(s.starter.run(request, approval)).resolves.toEqual({ kind: 'withdrawn' });
     expect(approval.revalidate).toHaveBeenCalledTimes(1);
     expect(s.dispatched).not.toHaveBeenCalled();
+    expect(s.progress).toHaveLength(0);
     expect(s.proofPass.proofread).not.toHaveBeenCalled();
     expect(s.craftPass.flag).not.toHaveBeenCalled();
   });
@@ -246,6 +310,7 @@ describe('a priced flag gesture', () => {
     await s.starter.run(craft, approval);
     expect(s.craftPass.flag).not.toHaveBeenCalled();
     expect(s.dispatched).not.toHaveBeenCalled();
+    expect(s.progress).toHaveLength(0);
     expect(s.dispose.mock.calls.length).toBe(s.documents.watch.mock.calls.length);
   });
 

@@ -164,6 +164,8 @@ export class WorkshopDraftEditHandler {
       }
       const result = await starter.run({ ...card, uri: target.uri, selection: target.selection }, {
         planKey: shown.estimate.planKey, signal, stillAuthorized,
+        // The notification outlives the room. Never look up a successor in the paid slot here.
+        stop: () => operation.controller.abort(),
         revalidate: async () => {
           const freshTarget = await authorizeDraftEditPress(card, press.scope, this.room.files);
           return !!freshTarget && freshTarget.uri === target.uri && freshTarget.authorized();

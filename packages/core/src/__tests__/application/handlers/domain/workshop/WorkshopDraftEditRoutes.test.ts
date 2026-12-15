@@ -171,7 +171,7 @@ describe('Draft Edit through the room routes', () => {
     expect(posted()).not.toHaveProperty('running');
   });
 
-  it.each(['stop', 'close', 'replace', 'before'] as const)('separates explicit Stop and document handoff on %s', async action => {
+  it.each(['stop', 'close', 'replace', 'before', 'progress-after-close', 'progress-after-replace'] as const)('separates explicit Stop and document handoff on %s', async action => {
     const { h, starter, press, turn, answers } = await setup();
     let finish!: (result: DraftEditRunResult) => void;
     const waiting = new Promise<DraftEditRunResult>(resolve => { finish = resolve; });
@@ -190,12 +190,16 @@ describe('Draft Edit through the room routes', () => {
       await press(stop, { runRequestId: 'wrong' });
       expect(approval.signal.aborted).toBe(false);
       await press(stop, { runRequestId: run });
-    } else if (action === 'close') {
+    } else if (action === 'close' || action === 'progress-after-close') {
       h.handler.dispose();
     } else {
       h.roomInstance.replaced();
     }
     expect(approval.signal.aborted).toBe(action === 'stop' || action === 'before');
+    if (action.startsWith('progress-')) {
+      approval.stop();
+      expect(approval.signal.aborted).toBe(true);
+    }
     finish(approval.signal.aborted ? { kind: 'ran', pass: 'proofread', outcome: { kind: 'cancelled' } } : success);
     await running;
     if (action === 'stop') {
@@ -206,7 +210,7 @@ describe('Draft Edit through the room routes', () => {
     }
   });
 
-  it('rejects old presses and late results after reopening identical turn, plan and request ids', async () => {
+  it.each(['finish', 'cancel'] as const)('isolates an old %s after reopening identical turn, plan and request ids', async action => {
     const { h, turn, starter, press, answers } = await setup();
     const roomRevision = h.session.readRoomRevision();
     const turnId = turn().id;
@@ -237,7 +241,13 @@ describe('Draft Edit through the room routes', () => {
     await press(stop, { roomRevision, runRequestId: run });
     expect(active.signal.aborted).toBe(false);
     const posted = answers().length;
-    finishes[0](success);
+    if (action === 'cancel') {
+      const original = starter.run.mock.calls[0][1];
+      original.stop();
+      expect(original.signal.aborted).toBe(true);
+      expect(active.signal.aborted).toBe(false);
+    }
+    finishes[0](action === 'cancel' ? { kind: 'ran', pass: 'proofread', outcome: { kind: 'cancelled' } } : success);
     await first;
     expect(answers()).toHaveLength(posted);
     expect(turn().draftEditRun?.claim?.result).toBeUndefined();

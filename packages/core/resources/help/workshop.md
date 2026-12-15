@@ -228,7 +228,7 @@ The card estimates a whole-file pass. If you pinned a selection from that file, 
 
 Review the file, scope, model, requests and estimated cost. **Run** opens the file beside Workshop and starts the pass. **Cancel** dismisses the request without sending text. A changed price needs another press. Only one paid run can use the room at a time.
 
-**Stop** cancels the run. Requests already sent may cost money. Once the run starts, closing Workshop lets the editor finish it. If a reopened card has no confirmed result, it cannot run again.
+**Stop** on the card cancels the run. Once it starts, the editor can finish it even if you close Workshop or switch rooms. To stop it then, choose **Cancel** in the VS Code progress notification for that file. Requests already sent may cost money. If a reopened card has no confirmed result, it cannot run again.
 
 Look in the editor and **Problems** for flags. You choose whether to fix anything. Your next message to the requesting persona carries counts. Ask that persona to read Problems to discuss individual flags.
 
