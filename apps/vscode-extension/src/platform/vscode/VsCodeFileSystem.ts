@@ -27,6 +27,7 @@
 import * as fs from 'node:fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { linkExclusive } from './linkExclusive';
 import type { FileStat, FileSystem, FileType, LocalRollingClaim } from '@prose-minion/core';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -79,6 +80,37 @@ export class VsCodeFileSystem implements FileSystem {
         }
       }
     };
+  }
+
+  /** VS Code's provider can check overwrite before rename. Publish locally in one operation. */
+  async publishExclusive(stagedPath: string, finalPath: string): Promise<void> {
+    this.requireLocalDirectory(stagedPath);
+    if (path.dirname(stagedPath) !== path.dirname(finalPath) || !fs.lstatSync(stagedPath).isFile()) {
+      throw new Error('Expected a regular staged sibling.');
+    }
+    linkExclusive(stagedPath, finalPath);
+  }
+
+  async writePrivateFile(filePath: string, bytes: Uint8Array): Promise<void> {
+    this.requireLocalDirectory(filePath);
+    await fs.promises.writeFile(filePath, bytes, { flag: 'wx', mode: 0o600 });
+  }
+
+  private requireLocalDirectory(filePath: string): void {
+    const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath))?.uri;
+    if (vscode.env?.remoteName || root?.scheme !== 'file' || root.authority) {
+      throw new Error('Exclusive publication needs a local file provider.');
+    }
+    const parent = path.dirname(filePath);
+    const relative = path.relative(root.fsPath, parent);
+    if (path.isAbsolute(relative) || relative.split(path.sep).includes('..')) {
+      throw new Error('The publication directory is outside the workspace.');
+    }
+    for (let dir = parent; dir !== root.fsPath; dir = path.dirname(dir)) {
+      if (!fs.lstatSync(dir).isDirectory() || path.dirname(dir) === dir) {
+        throw new Error('The publication directory is unavailable.');
+      }
+    }
   }
 
   readFile(filePath: string): Promise<Uint8Array> {

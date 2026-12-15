@@ -59,6 +59,14 @@ export interface FileSystem {
    */
   prepareRollingClaim?(filePath: string, token: string): LocalRollingClaim | undefined;
 
+  /** Create a private staged file exclusively in an existing directory. A collision throws. */
+  writePrivateFile?(path: string, bytes: Uint8Array): Promise<void>;
+  /**
+   * Publish a complete staged sibling without ever replacing an existing name.
+   * The stage remains the caller's responsibility. Unsupported volumes throw.
+   */
+  publishExclusive?(stagedPath: string, finalPath: string): Promise<void>;
+
   /** Read a file's bytes. Throws if missing (mirrors workspace.fs). */
   readFile(path: string): Promise<Uint8Array>;
   /** An optional bounded read. A supporting provider returns the whole file or 'too-large',
