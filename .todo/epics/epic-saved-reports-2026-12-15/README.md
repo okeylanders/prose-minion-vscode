@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Batch in progress** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Batch in sprint review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -47,6 +47,8 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 | Price the rendered request and the configured maximum output for each tool. Recheck model, tier, token ceilings and rates before dispatch. | A provider can accept fewer tokens than the model catalog advertises. Missing prices block Run. A changed plan requires a new confirmation. |
 | Send one request at a time. Keep accepted reports on Stop and separate reported costs from missing charges. | Serial dispatch limits Stop to one outstanding request. A started call can incur a charge even on failure. |
 | Preserve a charge reported with an unusable provider reply. Distinguish an explicit zero from an unknown cost. | A provider can return a successful HTTP response with no answer. The failed report can still cost money. |
+| Keep one immutable source per file. Share identical system prompts within the plan and assemble the frozen messages on demand. | Ten large files across sixteen tools retained 6.62 MiB after collection, down from 90.87 MiB. The sixteen reference payloads were byte-identical. This is a fixture result. |
+| Use the host’s verified name for a pinned file when showing the estimate and preparing its request. | A restored label can be stale even when the file bytes still match. |
 | P3-11 · Reconcile the shared lists against the actual release after every merge. | The [integration checks](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) cover route registration, native fields, prompts, session shapes, help and composition. |
 
 ## Large project performance
@@ -67,6 +69,7 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 - [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c merged into `epic/saved-reports` at [`ee93e8795`](https://github.com/okeylanders/prose-minion-vscode/commit/ee93e87958b5e26cc760b6555a091f55551cc170).
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
 - [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
+- [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 is in review.
 
 ## Finish
 

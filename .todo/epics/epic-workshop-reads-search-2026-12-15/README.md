@@ -1,6 +1,6 @@
 # D · Persona reads and search
 
-**2.20 · Medium · Merged into release · Omission hint follow-up** · `epic/workshop-reads-search` → `release/v2.20.0`
+**2.20 · Medium · Merged in #480 · Omission hint in release review** · `epic/workshop-reads-search` → `release/v2.20.0`
 
 A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
 
@@ -42,7 +42,8 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 - [#474](https://github.com/okeylanders/prose-minion-vscode/pull/474) · Slice 02 merged into `epic/workshop-reads-search` at [`978a7f0ac`](https://github.com/okeylanders/prose-minion-vscode/commit/978a7f0ac25405ebc6ea51a693c1601dcc9b7aae).
 - [#476](https://github.com/okeylanders/prose-minion-vscode/pull/476) · Slice 03 merged into `epic/workshop-reads-search` at [`c0fb4a1f1`](https://github.com/okeylanders/prose-minion-vscode/commit/c0fb4a1f1d08e99bf0cafcc2ddf7d0fb81659e76).
 - [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480) · [Approved](https://github.com/okeylanders/prose-minion-vscode/pull/480#issuecomment-7725831547) at [`d813613a9`](https://github.com/okeylanders/prose-minion-vscode/commit/d813613a9d066bf2413bf7c44efb80b61ec15889). Ada merged this into `release/v2.20.0` at [`ea7712512`](https://github.com/okeylanders/prose-minion-vscode/commit/ea7712512f01a4d77a3069fb46ef2b96dc70ddf6).
-- [#489](https://github.com/okeylanders/prose-minion-vscode/pull/489) · Added a fresh-call test in [`e6b53ae26`](https://github.com/okeylanders/prose-minion-vscode/commit/e6b53ae262adc9b2d0e0a0c308dd83868cd2d8a9) for the [omission hint](../../tech-debt/2026-12-15-measure-search-omission-hint-fragment.md). The focused checks preserved the original counts and file rows when requesting context.
+- [#489](https://github.com/okeylanders/prose-minion-vscode/pull/489) · Slice 04 merged into `epic/workshop-reads-search` at [`22571b16b`](https://github.com/okeylanders/prose-minion-vscode/commit/22571b16bfd8c495ce333369ac71ef6be05a4fd7).
+- [#493](https://github.com/okeylanders/prose-minion-vscode/pull/493) · [Sent for review](https://github.com/okeylanders/prose-minion-vscode/pull/493#issuecomment-7726400261) at [`bfa5e602e`](https://github.com/okeylanders/prose-minion-vscode/commit/bfa5e602ecf7489631919e53f33e8853deb97bbf). The release integration passed 17,597 tests and kept only the hint, its ADR, regression tests and review report.
 
 ## Finish
 

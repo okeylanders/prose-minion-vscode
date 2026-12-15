@@ -28,7 +28,7 @@ Category defaults to summary and context, offers files, refuses clusters. Preser
 
 This is the only change after [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480). Check the [review follow-up](../../tech-debt/2026-12-15-measure-search-omission-hint-fragment.md). Exercise a fresh explicit list that retains summary and files while requesting context. Confirm a continuation still decodes on its own.
 
-For a fresh Word Search, name any omitted sections and tell the persona to list every section wanted because an explicit list replaces the defaults. The cursor continuation must remain the only call offered for the next page. Check the constrained input allowance and terminal page. Keep #480’s head stable during release review.
+For a fresh Word Search, name any omitted sections and tell the persona to list every section wanted because an explicit list replaces the defaults. The cursor continuation must remain the only call offered for the next page. Check the constrained input allowance and terminal page.
 
 ## Review before release
 
