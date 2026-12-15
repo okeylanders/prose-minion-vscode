@@ -27,6 +27,8 @@ export interface DictionaryLookupRequest {
 }
 
 export interface DictionaryHistoryEntry {
+  /** Absent on tab lookups, including entries written before 2.20. */
+  origin?: 'workshop';
   id: string;
   /** ISO-8601. */
   createdAt: string;
@@ -45,6 +47,7 @@ export interface DictionaryHistoryEntry {
 
 /** One row of the history list: an entry without its result body. */
 export interface DictionaryHistorySummary {
+  origin?: 'workshop';
   id: string;
   createdAt: string;
   word: string;

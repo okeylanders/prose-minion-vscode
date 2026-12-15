@@ -1,5 +1,6 @@
 import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
 import { readWorkshopAnalysisPath, type WorkshopAnalysisFiles } from './WorkshopAnalysisPath';
+import type { DictionaryHistoryStore, DictionaryHistoryRecordInput } from '@/infrastructure/storage/DictionaryHistoryStore';
 import type { SavedReports, ReportCapture } from '@/application/services/savedReports/SavedReports';
 import { sameParticipantPrincipal } from '@/application/services/workshop/WorkshopRoomAudience';
 import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
@@ -225,7 +226,8 @@ export class WorkshopPersonaCapabilityFactory {
     private readonly analysisFiles?: WorkshopAnalysisFiles,
     /** Try again's helper for a rejected call's checked correction (ADR 2026-12-04 D9); absent, today's words alone. */
     private readonly repair?: WorkshopCapabilityRepairPorts,
-    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>
+    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>,
+    private readonly dictionaryHistory?: Pick<DictionaryHistoryStore, 'record' | 'snapshot' | 'get' | 'searchDefinitions'>
   ) {}
 
   create(turn: WorkshopPersonaCapabilityTurn): WorkshopPersonaCapability {
@@ -246,7 +248,7 @@ export class WorkshopPersonaCapabilityFactory {
       this.measures,
       this.analysisFiles,
       this.repair,
-      this.reports
+      this.reports, this.dictionaryHistory
     );
   }
 
@@ -301,7 +303,8 @@ export class WorkshopPersonaCapability implements AgentCapability<
     measures?: WorkshopMeasurePort,
     private readonly analysisFiles?: WorkshopAnalysisFiles,
     repair?: WorkshopCapabilityRepairPorts,
-    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>
+    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>,
+    private readonly dictionaryHistory?: Pick<DictionaryHistoryStore, 'record' | 'snapshot' | 'get' | 'searchDefinitions'>
   ) {
     this.correction = new WorkshopCapabilityCorrection(repair, this.codec, turn.signal, (line) => outputChannel.appendLine(line));
     this.roomRevision = session.readRoomRevision();
@@ -465,10 +468,12 @@ export class WorkshopPersonaCapability implements AgentCapability<
         const commitDelivery = recordDelivery;
         recordDelivery = undefined;
         if (notice === undefined) {
-          // A report belongs to an adopted turn. Keep other reads' existing settlement order.
-          if (request.capability !== 'analysis.run') { commitDelivery?.(); }
+          // Persistent copies belong only to results the room actually adopted.
+          const storesResult = request.capability === 'analysis.run' || request.capability === 'dictionary.lookup'
+            || request.capability === 'dictionary.full-entry';
+          if (!storesResult) { commitDelivery?.(); }
           const fulfilled = this.recordFulfillment(request, result, model, evidence, startedAt);
-          if (request.capability === 'analysis.run' && fulfilled.artifacts.length) { commitDelivery?.(); }
+          if (storesResult && fulfilled.artifacts.length) { commitDelivery?.(); }
           return fulfilled;
         }
         const replacement = withUnrunNativeCalls(notice, unrunNativeCalls);
@@ -918,7 +923,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     if (this.turn.signal.aborted) throw this.abortError();
     switch (request.capability) {
       case 'dictionary.lookup':
-        return this.lookupDictionary(request, onRunModel);
+        return this.lookupDictionary(request, onRunModel, stageReadDelivery);
       case 'dictionary.full-entry':
         if (this.fullEntryCalls >= PROMPT_BUDGETS.workshopCapability.fullEntriesPerTurn) {
           return this.rejected(request, workshopPerTurnLimitMessage(
@@ -926,7 +931,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
           ));
         }
         this.fullEntryCalls += 1;
-        return this.generateFullEntry(request, onRunModel);
+        return this.generateFullEntry(request, onRunModel, stageReadDelivery);
       case 'analysis.run':
         return this.dispatchAnalysis(request, onRunModel, stageReadDelivery);
       case 'resource.catalog':
@@ -976,20 +981,39 @@ export class WorkshopPersonaCapability implements AgentCapability<
     }
   }
 
+  private stageLookup(stage: StageWorkshopReadDelivery, input: DictionaryHistoryRecordInput): void {
+    const history = this.dictionaryHistory;
+    if (!history || !input.result.trim()) { return; }
+    stage(() => {
+      if (this.turn.signal.aborted) { return; }
+      void history.record(input).catch(() => this.outputChannel.appendLine('[WorkshopPersonaCapability] dictionary history unavailable'));
+    });
+  }
+
   private async lookupDictionary(
     request: Extract<WorkshopCapabilityRequest, { capability: 'dictionary.lookup' }>,
-    onModel: (model: WorkshopTurnModel | undefined) => void
+    onModel: (model: WorkshopTurnModel | undefined) => void,
+    stage: StageWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
+    const context = this.dictionaryContext(request.context, request.purpose);
     const lookup = await this.dictionaryService.lookupWordStreaming(
       request.word,
-      this.dictionaryContext(request.context, request.purpose),
+      context,
       () => {},
       this.turn.signal,
       { includeEncyclopedia: false, includePalettes: false }
     );
     if (this.turn.signal.aborted) throw this.abortError(lookup.inferenceCalls);
-    const failed = isApiKeyNotConfiguredWarning(lookup.content) || lookup.content.startsWith('Error:');
+    const failed = lookup.outcome === undefined
+      ? isApiKeyNotConfiguredWarning(lookup.content) || lookup.content.startsWith('Error:') : lookup.outcome !== 'entry';
     if (!failed && lookup.outcome === 'entry') {
+      if (lookup.replySource !== 'host-fallback' && (!lookup.finishReason || lookup.finishReason === 'stop')) {
+        this.stageLookup(stage, {
+          origin: 'workshop', request: { word: request.word, context, includeEncyclopedia: false, includePalettes: false, mode: 'standard' },
+          modelIds: lookup.modelId ? [lookup.modelId] : lookup.model?.servedModelIds ?? [],
+          toolName: lookup.toolName, result: lookup.content
+        });
+      }
       onModel(workshopTurnModelOf(lookup));
     }
     return {
@@ -1006,11 +1030,13 @@ export class WorkshopPersonaCapability implements AgentCapability<
 
   private async generateFullEntry(
     request: Extract<WorkshopCapabilityRequest, { capability: 'dictionary.full-entry' }>,
-    onModel: (model: WorkshopTurnModel | undefined) => void
+    onModel: (model: WorkshopTurnModel | undefined) => void,
+    stage: StageWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
+    const context = this.dictionaryContext(request.context, request.purpose);
     const entry = await this.dictionaryService.generateParallelDictionary(
       request.word,
-      this.dictionaryContext(request.context, request.purpose),
+      context,
       {
         includeEncyclopedia: false,
         includePalettes: false,
@@ -1025,6 +1051,12 @@ export class WorkshopPersonaCapability implements AgentCapability<
     const failed = isApiKeyNotConfiguredWarning(entry.result) || entry.metadata.successCount === 0;
     const partial = !failed && entry.metadata.partialFailures.length > 0;
     if (!failed) {
+      if (!partial && entry.metadata.successCount === entry.metadata.totalBlocks && entry.replySource !== 'host-fallback') {
+        this.stageLookup(stage, {
+          origin: 'workshop', request: { word: request.word, context, includeEncyclopedia: false, includePalettes: false, mode: 'fast' },
+          modelIds: entry.modelIds, toolName: 'dictionary_fast_generate', result: entry.result
+        });
+      }
       onModel(workshopTurnModelOf(entry));
     }
     return {

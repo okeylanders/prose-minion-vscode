@@ -45,6 +45,9 @@ const renderEntryBadges = (entry: DictionaryHistorySummary): React.ReactElement 
       <span key="mode" className="pm-dictionary-history-badge">Standard</span>
     )
   ];
+  if (entry.origin === 'workshop') {
+    badges.push(<span key="origin" className="pm-dictionary-history-badge">Workshop</span>);
+  }
   if (entry.includeEncyclopedia) {
     badges.push(<span key="encyclopedia" className="pm-dictionary-history-badge">Encyclopedia</span>);
   }
