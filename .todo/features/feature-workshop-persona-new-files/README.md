@@ -1,6 +1,10 @@
 # A persona can create a new file in a project location
 
-**Status:** New idea, **in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"). Filed with leans C1–C12 and questions Q1–Q3.
+**Status:** **Decided, in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"; then "yes to your leans on #85"). C1–C12 stand, and Q1–Q3 are settled as leaned:
+- **Q1:** the path must match the group's patterns. A folder no group covers is refused, and the persona suggests the location first.
+- **Q2:** **Remove** moves the file to the trash while it is unchanged.
+- **Q3:** all eight groups, chapters and manuscript included.
+
 **Priority:** Medium
 **Size:** Medium. It needs an addendum to [ADR 2026-11-05](../../../docs/adr/2026-11-05-workshop-persona-file-edits.md) (Persona File Edits). Creating a file becomes one more operation of the existing file-edit trailer, so the card, the claim, the checkpoint, the honest states and the setting are all reused. What's new is the path rules, folder creation, a never-overwrite write, and a Remove action.
 **Index row:** 85
@@ -78,7 +82,7 @@ Always at tea, because it is always six o'clock.</create>
 - A help section explains Create and Remove.
 - Logs carry ids, counts and closed reasons, never a path, a folder name or content. Tests use *Alice*.
 
-## Questions for Okey
+## Questions for Okey (all settled 2026-12-15, as leaned)
 
 - **Q1. Must the path match a group's patterns?** Lean: yes, so the new file is in the catalog and the persona can read and edit it afterwards. A folder no group covers is refused, with a line saying to add a location first (the locations card). Or should a create anywhere inside a group's folders be allowed, even if no pattern matches?
 - **Q2. Remove on the card** (to the trash, while the file is unchanged)? Lean: yes.
