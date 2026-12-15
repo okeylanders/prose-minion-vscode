@@ -47,7 +47,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'not-in-group': 'the path is outside the configured group. Suggest a project location first',
   'unsafe-path': 'a new file needs a safe path relative to one project folder',
   'wrong-type': 'use a Markdown or plain-text file ending in .md or .txt',
-  'too-long': `a new file must fit ${EDIT.createCharacters.toLocaleString('en-US')} characters and its project path must fit ${PROMPT_BUDGETS.workshopResource.pathCharacters}`,
+  'too-long': `the new file exceeded the ${EDIT.createCharacters.toLocaleString('en-US')}-character limit or its path exceeded the ${PROMPT_BUDGETS.workshopResource.pathCharacters}-character limit`,
   'folder-is-file': 'a file occupies a required folder name',
   link: 'the proposed path crosses a link',
   'rewrite-too-long': `the whole-note rewrite exceeded the ${EDIT.rewriteCharacters.toLocaleString('en-US')}-character limit`,

@@ -48,8 +48,8 @@ export const WorkshopCreateFileCard: React.FC<Props> = ({ turnId, index, proposa
   const recovering = removal === 'removed' || removal === 'unknown';
   const recovered = recovering && checked?.recovered;
   const open = created && !removal && !proofUnavailable;
-  const prior = checked && proposal.reason === 'dirty' ? undefined : proposal.reason;
-  const reason = checked?.reason ?? prior;
+  // A successful check clears any earlier refusal, including one saved in a reopened room.
+  const reason = checked ? checked.reason : proposal.reason;
   const remove = open && checked && !reason;
   const label = removal === 'unknown' ? 'interrupted' : recovered ? 'recovered' : removal ?? state;
   const pending = state === 'pending' || state === 'creating';

@@ -168,6 +168,21 @@ describe('New files through Workshop', () => {
     await act('create');
     expect(host.publish).toHaveBeenCalledTimes(1);
   });
+  it('rechecks after a late disk change and allows a new confirmed Remove after restoring the bytes', async () => {
+    const { host, act, card, preview, checkpoint } = await setup();
+    await act('create');
+    expect(await preview()).toMatchObject({ preview: { kind: 'creation', reason: undefined } });
+    host.trash.mockResolvedValueOnce({ kind: 'refused', reason: 'changed' });
+    await act('remove');
+    expect(checkpoint.mock.calls[3][3]).toMatchObject({ state: 'created', reason: 'changed' });
+    host.checkRemoval!.mockReturnValueOnce('changed');
+    expect(await preview()).toMatchObject({ preview: { kind: 'creation', reason: 'changed' } });
+    expect(await preview()).toMatchObject({ preview: { kind: 'creation', reason: undefined } });
+    expect(host.trash).toHaveBeenCalledTimes(1);
+    await act('remove');
+    expect(host.trash).toHaveBeenCalledTimes(2);
+    expect(card()?.creation?.removal).toBe('removed');
+  });
   it('a lost trash answer cannot be replayed and a refused checkpoint cannot dispatch', async () => {
     const { host, act, checkpoint, card, answers } = await setup();
     await act('create');

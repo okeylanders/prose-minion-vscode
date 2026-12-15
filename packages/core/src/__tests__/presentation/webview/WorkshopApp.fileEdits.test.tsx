@@ -169,14 +169,19 @@ describe('WorkshopApp file-edit cards', () => {
     expect(actions()[0].payload).toEqual({ turnId: 'turn-2', index: 0, roomRevision: 5, action: 'create', requestId: expect.any(String) });
   });
 
-  it('checks the restored creation, withholds Remove on dirty text and requires confirmation on a fresh check', () => {
+  it.each([
+    { reason: 'dirty' as const, warning: /unsaved edits/ },
+    { reason: 'changed' as const, warning: /file or its location changed/ }
+  ])('requires a fresh check and confirmation after reopening a $reason refusal', ({ reason, warning }) => {
     render(<WorkshopApp />);
-    deliver(session([reply({ ...newFile, state: 'created', reason:'dirty', creation: { ...newFile.creation, retained: 'unproved' } })]));
-    preview({ reason: 'dirty' });
+    deliver(session([reply({ ...newFile, state: 'created', reason, creation: { ...newFile.creation, retained: 'unproved' } })]));
+    expect(screen.getByText(warning)).toBeTruthy();
+    preview({ reason });
     expect(screen.queryByRole('button', { name: 'Remove, ' + PATH })).toBeNull();
-    expect(screen.getByText(/unsaved edits/)).toBeTruthy();
+    expect(screen.getByText(warning)).toBeTruthy();
     fireEvent.focus(window);
     preview({});
+    expect(screen.queryByText(warning)).toBeNull();
     const open = jest.fn(function(this: HTMLDialogElement) { this.setAttribute('open', ''); });
     const close = jest.fn(function(this: HTMLDialogElement) { this.removeAttribute('open'); });
     const dialog = document.querySelector('dialog')!;

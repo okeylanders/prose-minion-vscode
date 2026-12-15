@@ -27,7 +27,10 @@ describe('the writer\'s reason phrases', () => {
 
   it('name no one by pronoun and use digits only for fixed character limits', () => {
     const limits = PROMPT_BUDGETS.workshopFileEdits;
-    const allowed = [limits.rewriteCharacters, limits.findCharacters, limits.replaceWithCharacters, limits.insertCharacters]
+    const allowed = [
+      limits.rewriteCharacters, limits.findCharacters, limits.replaceWithCharacters, limits.insertCharacters,
+      limits.createCharacters, PROMPT_BUDGETS.workshopResource.pathCharacters
+    ]
       .map(value => `${value.toLocaleString('en-US')}-character limit`);
     for (const phrase of PHRASES) {
       expect(phrase).not.toMatch(/\b(she|he|her|his|him|they|them|their)\b/i);
@@ -50,6 +53,11 @@ describe('the warning\'s sentences', () => {
   it('names the limit when a whole-note rewrite exceeded it', () => {
     const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 2, reasons: [{ reason: 'rewrite-too-long', count: 1 }] }]), 'Jill');
     expect(text.why).toBe('the whole-note rewrite exceeded the 32,000-character limit.');
+  });
+
+  it('names both fixed limits for an oversized new file request', () => {
+    const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 0, reasons: [{ reason: 'too-long', count: 1 }] }]), 'Jill');
+    expect(text.why).toBe('the new file exceeded the 16,000-character limit or its path exceeded the 500-character limit.');
   });
 
   it('one dropped request: the design\'s first sentence', () => {
