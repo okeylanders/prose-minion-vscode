@@ -207,6 +207,7 @@ packages/core/src/
                 ├── highlights.ts
                 ├── passageSearch.ts
                 ├── categorySearch.ts
+                ├── draftEditRun.ts
                 ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
                 ├── sessionFileSync.ts   # A tab following its session file on disk: reloading, reloaded, the changed and removed banners, a banner's choice and its answer (ADR 2026-12-09 D8)
@@ -2088,6 +2089,14 @@ card records:
     path. This is deliberately stricter than `resolveConfiguredResource`,
     which prefers an exact match: a case-distinct configured pair is read
     in two calls.
+- **Numbered reads** (ADR 2026-11-14, #77). Only `resource.read` takes
+  `<lineNumbers>on</lineNumbers>` or `true` (case insensitive). Only this
+  field accepts a native boolean. Include padded real file numbers and
+  tabs in window need, shares, minimum, whole-line packing, fit, solo
+  retries and admitted turn bytes. Recompute width per file at the last
+  delivered line. Keep the flag on every hint. Keep fingerprints, manifest
+  rows, Read in and exact quotes free of prefixes. Pin the instruction
+  and continuations in `resourceReadPromptSync.test.ts`.
 - **One call, one card, a row per file.** A read is one call against the
   turn's ceiling and one capability card whose metadata lists each file.
   - Manifest rows come from `WorkshopResourceCapability.deliveredSources`,
@@ -2165,9 +2174,16 @@ card records:
   - Stated limits (S52): the instruction's per-group counts and a
     group-scoped `resource.search` still read the browse listing, so a file
     in two groups counts once there.
-- **Logs.** A read naming several files logs counts and groups, never a
-  path. A one-path read keeps the line it has always had, which names its
-  configured path (`workshopResourceRequestLogSummary`). A catalog logs its
+- **Live project search** (ADR 2026-11-14, #84). Each `resource.search`
+  page scans the current browse catalog in order, one name hit before
+  each file's matching lines. Keep only the requested page's snippets.
+  Report lower bounds with reasons for skipped or cut input. Only
+  `workshopCapabilityPageOf`'s next page gets a complete escaped call.
+  Log page, counts and outcomes, use counts-only provider diagnostics,
+  and direct occurrence counts to `measure.search`. Keep the XML and
+  native fields and `resourceReadPromptSync.test.ts` together.
+- **Logs.** Create one fresh counts-only provider per read or availability
+  check. Keep paths out of logs, including single-file requests. A catalog logs its
   group, page and pattern and file counts, never a pattern.
 
 ### Workshop Composer `@` Mentions
@@ -2591,12 +2607,19 @@ supplies the pinned excerpt and the Selected Text actually attached to the trigg
 writer message. Code adding a source or field must extend both the XML/native tests
 and the grammar sync test. [Family ADR, D1–D3](docs/adr/2026-11-30-workshop-persona-measures.md)
 
+For `measure.search`, validate repeated `section` fields and native `sections` against
+`WORKSHOP_RESULT_SECTIONS`. Omission selects summary and files. Canonicalize the
+order and reject duplicates. Project rows by section before paging and use
+`wordSearchSummaryRows` for the sidebar and Workshop table. Freeze the sections,
+rows and omission guidance in the participant's turn. Fit the guidance and cursor
+alongside the evidence. Only an admitted page grants its next cursor.
+
 Keep the per-turn code under `application/services/workshop/measure/`. List new
 modules in `WORKSHOP_MEASURE_MODULES` in `boundaries.test.ts`. `extension.ts`
 builds the window's `ProjectWorkshopMeasures` once and passes the same read-only
 port to each room's persona factory. Use the existing participant commit to publish
 admitted results, and tally the delivered frame under Requested content. Logs carry
-operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
+operation, section names, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
 
 ### Assistant Excerpt Source
 
@@ -3178,6 +3201,9 @@ native call may become:
     under its own name or, for a field that repeats, its listed plural.
   - **Values.** Text or a number; a list for a field that repeats; an object
     of text and attributes for a field that carries attributes.
+  - **Boolean exception.** Translate JSON booleans only for
+    `resource.read`'s `lineNumbers`. The resource codec rejects
+    `false` as `invalid-line-numbers`. Keep shared scalars strict.
   - **A list written as text.** For a field that repeats, text that is a
     whole JSON array is read as that list (`listWrittenAsText`): a live
     model sent several paths that way (2026-11-17). Any other text, and
@@ -3604,6 +3630,13 @@ D19a (Passage Search Slice 4) when touching a persona's passage-search
 request, its card, or how its results reach the persona. The
 [Category Search addendum](docs/adr/2026-11-20-passage-search.md#addendum-2026-11-29--persona-category-search-requests)
 extends this same card to a persona's Category Search request.
+
+- Category Search accepts summary, files and context from `WORKSHOP_RESULT_SECTIONS`.
+  The trailer and saved request keep an optional canonical list. Omission means
+  summary and context. Bind the effective choice to the estimate and the Rewind
+  card identity. Show it on the card and fit the same prefix of whole terms across
+  all chosen sections. Always include coverage. Keep the writer’s report complete
+  and receipts and exports limited to counts.
 
 - `WorkshopPaidSearchPlan` adapts each search kind to Estimate and Run.
   Category Search owns its category, scope options, candidate batches and

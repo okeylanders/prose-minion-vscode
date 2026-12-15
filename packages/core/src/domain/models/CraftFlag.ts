@@ -232,6 +232,8 @@ export type CraftFlagsOutcome =
       readonly kind: 'completed';
       /** Flags shown. */
       readonly flagged: number;
+      /** The card's counts for this pass, excluding earlier flags the selection kept. */
+      readonly byCategory?: Partial<Record<CraftFlagCategory, number>>;
       /** What the calls read: the whole document, or (over the word ceiling) the selection alone. */
       readonly reads: 'document' | 'selection';
       readonly dropped: CraftFlagsDropCounts;

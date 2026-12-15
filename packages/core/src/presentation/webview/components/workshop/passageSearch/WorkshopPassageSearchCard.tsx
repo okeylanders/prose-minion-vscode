@@ -1,3 +1,4 @@
+import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/workshop/WorkshopPaidRunActions';
 /**
  * A persona's paid-search request (ADR 2026-11-20 D19–D21), rendered by
  * `WorkshopTurnBubble` under the reply beside its other cards. Category
@@ -19,6 +20,7 @@
  * outcome sit beside the card in one status line, announced once.
  */
 
+import { WORKSHOP_CATEGORY_DEFAULT_SECTIONS } from '@shared/constants/workshopResultSections';
 import * as React from 'react';
 import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
 import { passageSearchCallsShare } from '@utils/passageSearchPanel';
@@ -87,13 +89,7 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
   const view = card?.view ?? { status: 'pending' as const };
   const pending = card !== undefined && view.status === 'pending';
   const { onEstimate } = controls;
-  // The price is asked when the card is first drawn pending; the hook asks once per card.
-  const requestEstimateWhenPending = React.useCallback(() => {
-    if (pending && !view.authorLeft) {
-      onEstimate(turn.id);
-    }
-  }, [onEstimate, pending, turn.id, view.authorLeft]);
-  React.useEffect(requestEstimateWhenPending, [requestEstimateWhenPending]);
+  useWorkshopPaidEstimate(turn.id, pending && !view.authorLeft, onEstimate);
   if (!card) {
     return null;
   }
@@ -135,7 +131,7 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
                 : workshopPassageSearchProgressWords(progress)}
               share={stopPressed ? undefined : passageSearchCallsShare(progress)}
             />
-            <div className="pm-cps-actions">{button('Stop', () => controls.onStop(turn.id), false)}</div>
+            <div className="pm-cps-actions"><WorkshopPaidRunActions onStop={() => controls.onStop(turn.id)} /></div>
           </>
         );
       case 'ready':
@@ -207,9 +203,12 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
               </div>
             )}
             <div className="pm-cps-actions">
-              {!view.authorLeft && estimate?.estimate && button(waiting === 'run' ? 'Starting…' : 'Run', () => controls.onRun(turn.id))}
-              {!view.authorLeft && estimate?.refusal !== undefined && button('Check the price again', () => controls.onEstimate(turn.id, true))}
-              {button('Cancel', () => controls.onCancel(turn.id))}
+              <WorkshopPaidRunActions
+                disabled={disabled} starting={waiting === 'run'}
+                onRun={!view.authorLeft && estimate?.estimate ? () => controls.onRun(turn.id) : undefined}
+                onEstimate={!view.authorLeft && estimate?.refusal !== undefined ? () => controls.onEstimate(turn.id, true) : undefined}
+                onCancel={() => controls.onCancel(turn.id)}
+              />
             </div>
           </>
         );
@@ -222,6 +221,9 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
       <div className="pm-cps-applied">Where: {workshopPassageSearchScopeWords(card.scopes)}</div>
       {category && <div className="pm-cps-applied">
         <span>Options: {category.relevance} · {category.ngramMode} · {category.wordLimit.toLocaleString()} terms at most</span>
+      </div>}
+      {category && <div className="pm-cps-applied">
+        Sections for {persona} · {(category.sections ?? WORKSHOP_CATEGORY_DEFAULT_SECTIONS).join(', ')}
       </div>}
       {body}
       {note && <div className={displayedNote ? 'pm-cps-status' : 'pm-ws-visually-hidden'} role="status">{displayedNote || note}</div>}

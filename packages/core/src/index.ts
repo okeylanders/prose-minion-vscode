@@ -254,8 +254,12 @@ export {
 } from '@/infrastructure/account';
 
 // --- Draft Edit (ADR 2026-10-21): the Proofread and Craft Flags passes, their runs, and the adapter's helpers ---
+export type {
+  DraftEditRunApproval, DraftEditRunEstimate, DraftEditRunRefusal, DraftEditRunRequest, DraftEditRunResult, DraftEditRunStarter
+} from '@/application/services/DraftEditRunStarter';
 export { ProofreadService } from '@services/proofread/ProofreadService';
-export { CraftFlagsService, liveCatalogPrices } from '@services/craftFlags/CraftFlagsService';
+export { liveCatalogPrices, draftEditPriceCurrent, type DraftEditModelEstimate } from '@services/draftEdit/DraftEditPricing';
+export { CraftFlagsService } from '@services/craftFlags/CraftFlagsService';
 export { HelperAgentService } from '@services/helper/HelperAgentService';
 // Passage Search (ADR 2026-11-20 D1): the engine callers hold, built once at the composition root.
 export { PassageSearchService } from '@services/search/passage/PassageSearchService';
@@ -280,7 +284,7 @@ export {
   type CraftFlagsRunPlan
 } from '@/application/services/draftEdit/CraftFlagsUseCase';
 export { describeCraftFlagsOutcome, describeCraftFlagsPlan } from '@/application/services/draftEdit/craftFlagsSummary';
-export { CRAFT_FLAG_CATEGORIES, craftFlagCategoriesOf, type CraftFlagsOutcome, type CraftFlagsPass } from '@/domain/models/CraftFlag';
+export { CRAFT_FLAG_CATEGORIES, craftFlagCategoriesOf, type CraftFlagCategory, type CraftFlagsOutcome, type CraftFlagsPass } from '@/domain/models/CraftFlag';
 export {
   DraftEditUseCase,
   type DraftEditBegin,

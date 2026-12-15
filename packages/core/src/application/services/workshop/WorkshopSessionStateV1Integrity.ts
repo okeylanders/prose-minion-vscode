@@ -2,6 +2,7 @@
  * Semantic and referential invariants for structurally valid V1 Workshop state.
  */
 
+import { assertWorkshopDraftEditLinks } from './draftEdit/WorkshopDraftEditRecords';
 import { assertWorkshopCategorySearchLinks } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertWorkshopPastedTextRecord } from './WorkshopPastedText';
 import { sameWorkshopImageMeta } from './WorkshopImageAttachment';
@@ -460,6 +461,7 @@ export function validateWorkshopSessionStateV1(
     throw new Error('Persisted Workshop task counter trails an existing id');
   }
   assertWorkshopCategorySearchLinks(state.turns);
+  assertWorkshopDraftEditLinks(state.turns);
   assertWorkshopBookmarkIntegrity(state.bookmarks, state.turns, {
     allowDanglingTurns: options.allowDanglingBookmarks
   });

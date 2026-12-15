@@ -21,9 +21,10 @@ function searchParticipant() {
   const adapter = new ProjectWorkshopMeasures(resolver, { analyze: jest.fn() }, { analyze: jest.fn() }, { analyze: jest.fn() },
     search, { enrichWithStandards: jest.fn() });
   run.mockImplementation((request, context) => adapter.run(request, context));
-  async function ask(targets: string[]) {
+  async function ask(targets: string[], section?: string) {
     const xml = '<prose-minion-tool-call name="measure.search"><excerpt/>' +
-      targets.map(target => `<target>${target}</target>`).join('') + '</prose-minion-tool-call>';
+      targets.map(target => `<target>${target}</target>`).join('') +
+      (section ? `<section>${section}</section>` : '') + '</prose-minion-tool-call>';
     const inspection = capability.inspectRequest(xml);
     if (inspection.kind !== 'request') {
       throw new Error('Expected an admitted capability envelope.');
@@ -50,6 +51,16 @@ describe('Word Search target coverage in the Workshop', () => {
     for (const term of targets) {
       expect(recorded).not.toContain(term);
     }
+  });
+
+  it.each(['files', 'context', 'clusters'])('reports empty %s and measured coverage without issuing a cursor', async section => {
+    const { ask, log } = searchParticipant();
+    const { evidence } = await ask(['Rabbit'], section);
+    expect(evidence).toContain('No result rows.');
+    expect(evidence).toContain('Sources measured: 1. Unreadable sources omitted: 0.');
+    expect(evidence).toContain('No matching ' + (section === 'clusters' ? 'clusters' : 'occurrences'));
+    expect(evidence).not.toContain('&lt;cursor&gt;');
+    expect(JSON.stringify(log.appendLine.mock.calls)).not.toContain('Rabbit');
   });
 
   it('runs a searchable unmatched phrase and returns an explicit zero in successful evidence', async () => {

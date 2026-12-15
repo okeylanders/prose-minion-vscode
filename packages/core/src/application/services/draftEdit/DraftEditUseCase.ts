@@ -64,7 +64,8 @@ import { proofreadCategoryDisposition, type ProofreadIssue } from '@/domain/mode
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { chunkParagraphs } from '@/utils/draftEdit/chunkParagraphs';
 import { findProtectedRegions, maskProtectedRegions } from '@/utils/draftEdit/protectedRegions';
-import type { ProofreadRunRequest, ProofreadRunResult } from '@services/proofread/ProofreadService';
+import type { DraftEditRoute } from '@services/draftEdit/DraftEditPricing';
+import type { ProofreadEstimate, ProofreadRunRequest, ProofreadRunResult } from '@services/proofread/ProofreadService';
 import type { DraftEditApplier } from '@/application/services/draftEdit/DraftEditApplier';
 import { applyRunFixes, fixReport, type DraftEditLeftovers } from '@/application/services/draftEdit/draftEditRunFixes';
 import { placeFindings, type Prepared } from '@/application/services/draftEdit/draftEditPlacement';
@@ -76,12 +77,15 @@ import {
   moveIssues,
   noDrops,
   outsideProtected,
+  shownByCategory,
   toAnnotation,
   toEdit
 } from '@/application/services/draftEdit/draftEditIssues';
 
 /** The Proofread pass as this use case needs it: chunks in, chunk-relative findings out. */
 export interface ProofreadPassPort {
+  /** Commands can run with an unpriced pass. A card requires an estimate. */
+  estimate?(request: ProofreadRunRequest): Promise<ProofreadEstimate>;
   proofread(request: ProofreadRunRequest): Promise<ProofreadRunResult>;
 }
 
@@ -106,6 +110,7 @@ export type DraftEditBegin =
 
 /** What a host hears while a run works. */
 export interface DraftEditRunHooks {
+  readonly approval?: DraftEditRoute;
   /** A Fix run is handing `fixes` fixes to the writer's review. */
   onReview?(fixes: number): void;
 }
@@ -131,6 +136,7 @@ interface Held {
   readonly watch: DocumentWatch;
   /** A selection run's earlier flags outside its selection, chosen at the gesture. */
   readonly keep: ReadonlySet<string>;
+  host?: ReturnType<typeof readWholeDocument>;
   ran: boolean;
 }
 
@@ -178,6 +184,16 @@ export class DraftEditUseCase {
     };
   }
 
+  /** Price exactly the chunks that run will send, preserving this gesture's host reading. */
+  async plan(gesture: DraftEditGesture): Promise<ProofreadEstimate | { kind: 'changed' }> {
+    const held = this.open(gesture);
+    if (!this.proofreadPass.estimate) {
+      return { kind: 'unconfigured' };
+    }
+    const estimate = await this.proofreadPass.estimate(this.inputs(held).request);
+    return held.watch.ended() ? { kind: 'changed' } : estimate;
+  }
+
   /** End a gesture unsent: declined, failed or cancelled before it ran. Nothing happens to one already ended. */
   release(gesture: DraftEditGesture): void {
     const held = this.held.get(gesture);
@@ -195,7 +211,7 @@ export class DraftEditUseCase {
         this.log.appendLine(`[DraftEdit] Proofread ${runLabel(held.target)}: the document closed or changed language before anything was sent; nothing sent`);
         return { kind: 'changed' };
       }
-      return await this.proofread(held.target, held.pass, held.prepared, held.watch, held.keep, signal, hooks);
+      return await this.proofread(held, signal, hooks);
     } finally {
       this.finish(gesture, held);
     }
@@ -355,24 +371,28 @@ export class DraftEditUseCase {
     return { region, masked, chunks, words: chunks.reduce((sum, chunk) => sum + chunk.words, 0) };
   }
 
-  private async proofread(
-    target: DraftEditTarget,
-    pass: ProofreadPass,
-    prepared: Prepared,
-    watch: DocumentWatch,
-    keep: ReadonlySet<string>,
-    signal: AbortSignal | undefined,
-    hooks: DraftEditRunHooks
-  ): Promise<DraftEditOutcome> {
+  private inputs(held: Held): { host: ReturnType<typeof readWholeDocument>; request: ProofreadRunRequest } {
+    const { pass, target, prepared } = held;
     const label = runLabel(target);
-    const host = readWholeDocument(target, pass, this.log, label);
-    const result = await this.proofreadPass.proofread({
+    const host = held.host ??= readWholeDocument(target, pass, this.log, label);
+    const request = {
       chunks: prepared.chunks.map((chunk) => chunk.text),
       label,
       ...(pass.spelling ? { spelling: pass.spelling } : {}),
       ...(pass.wordList ? { wordList: pass.wordList } : {}),
       ...(pass.reasoning ? { reasoning: pass.reasoning } : {}),
-      ...(host.narration ? { narration: host.narration } : {}),
+      ...(host.narration ? { narration: host.narration } : {})
+    };
+    return { host, request };
+  }
+
+  private async proofread(held: Held, signal: AbortSignal | undefined, hooks: DraftEditRunHooks): Promise<DraftEditOutcome> {
+    const { target, pass, prepared, watch, keep } = held;
+    const { request, host } = this.inputs(held);
+    const { label } = request;
+    const result = await this.proofreadPass.proofread({
+      ...request,
+      ...(hooks.approval ? { approval: hooks.approval } : {}),
       stillCurrent: () => !watch.ended(),
       ...(signal ? { signal } : {})
     });
@@ -434,6 +454,7 @@ export class DraftEditUseCase {
     return {
       kind: 'completed',
       flagged: shown.length,
+      ...(hooks.approval ? { byCategory: shownByCategory(shown) } : {}),
       judgmentCalls: shown.filter((issue) => proofreadCategoryDisposition(issue.category) === 'flag').length,
       dropped,
       rejectedChunks,

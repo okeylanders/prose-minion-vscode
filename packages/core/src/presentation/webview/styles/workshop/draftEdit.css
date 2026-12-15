@@ -1,0 +1,85 @@
+/* Workshop Draft Edit. Keep the scope and the price together as the room narrows. */
+[data-pm-surface="workshop"] .pm-ws-draft-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 16px;
+  font: 13px/1.5 var(--pm-sans);
+  color: var(--pm-text);
+  background: color-mix(in srgb, var(--pm-bg) 58%, var(--pm-surface));
+  border: 1px solid color-mix(in srgb, var(--pm-accent) 65%, var(--pm-border));
+  border-radius: var(--pm-r-tile);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-end { margin-inline-start: auto; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-title { font-size: 15px; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-muted { font-size: 12px; color: var(--pm-muted); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-warning { color: var(--pm-warn); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-success { color: var(--pm-ok); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-price { font: 700 16px/1.5 var(--pm-mono); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit svg { color: var(--pm-accent-hi); }
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-status {
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  font: 600 11px/1.5 var(--pm-mono);
+  padding: 3px 9px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--pm-surface-2);
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-input);
+  padding: 11px 12px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-scope code {
+  font: 12px/1.5 var(--pm-mono);
+  color: var(--pm-text);
+  white-space: pre-wrap;
+  background: none;
+  padding: 0;
+  unicode-bidi: isolate;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit label { display: inline-flex; gap: 5px; align-items: center; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit input { accent-color: var(--pm-accent); margin: 3px; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit progress { accent-color: var(--pm-accent); width: 100%; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit .pm-de-foot { border-top: 1px solid var(--pm-border); padding-top: 12px; }
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit button.settings-button {
+  color: var(--pm-text);
+  background: var(--pm-surface-2);
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-button);
+  font: 600 12px/1.5 var(--pm-sans);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit button[data-action="run"] {
+  background: var(--pm-primary);
+  color: var(--pm-primary-text);
+  border-color: var(--pm-primary);
+  padding-inline: 16px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-draft-edit button[data-action="run"]::before { content: '▷' / ''; padding-inline-end: 6px; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit button[data-action="stop"] { background: var(--pm-amber-fill); color: var(--pm-ink); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit button:enabled:hover { border-color: var(--pm-accent-hi); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit button[data-action="run"]:enabled:hover { background: var(--pm-primary-hover); }
+[data-pm-surface="workshop"] .pm-ws-draft-edit button:disabled { opacity: .65; cursor: default; }
+[data-pm-surface="workshop"] .pm-ws-draft-edit :focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-hi)); outline-offset: 3px; }

@@ -12,7 +12,7 @@
  */
 
 import type {
-  ContextResourceContent,
+  ContextResourceProvider,
   ContextResourceSummary
 } from '@/domain/models/ContextGeneration';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -55,7 +55,8 @@ export interface WorkshopResourceReadyFile {
   readonly selectedEndLine: number;
   /** Each selected line's UTF-8 bytes, from `startLine`. */
   readonly lineBytes: readonly number[];
-  /** The selected window's UTF-8 bytes, its lines joined by LF: what this file needs of a read. */
+  readonly lineNumbers?: true;
+  /** The selected window's UTF-8 bytes including LF separators and any numbering. */
   readonly windowBytes: number;
   /** SHA-256 of the whole file as loaded. Host-private. */
   readonly fingerprint: string;
@@ -76,27 +77,39 @@ export interface WorkshopResourceFaultedFile {
 export type WorkshopResourcePreparedFile = WorkshopResourceReadyFile | WorkshopResourceFaultedFile;
 
 export interface WorkshopResourceFileSource {
-  resources(): Promise<ContextResourceSummary[]>;
+  provider(): Promise<ContextResourceProvider>;
   /** The authoritative listing a pair's file is named from (ADR 2026-11-20 S50). */
   readonly groupFiles: ConfiguredResourceGroupFiles;
-  load(resourcePath: string): Promise<ContextResourceContent[]>;
   throwIfAborted(): void;
 }
 
-/** Resolve each named file, in the order named. Lines are honored only by a one-file read. */
+interface ReadWindow {
+  readonly startLine?: number;
+  readonly endLine?: number;
+  readonly lineNumbers?: true;
+}
+
+/** Decimal digits, padding and the tab each occupy one UTF-8 byte. */
+export function resourcePrefixBytes(startLine: number, endLine: number): number {
+  return (endLine - startLine + 1) * (String(endLine).length + 1);
+}
+
+/** Resolve each named file against one fresh provider for this read. */
 export async function prepareWorkshopResourceFiles(
   source: WorkshopResourceFileSource,
   files: readonly WorkshopResourceReadFile[],
-  lines: { readonly startLine?: number; readonly endLine?: number }
+  lines: ReadWindow
 ): Promise<WorkshopResourcePreparedFile[]> {
-  const resources = await source.resources();
+  const provider = await source.provider();
+  source.throwIfAborted();
+  const resources = provider.listResources();
   // One authoritative listing per group for this read.
   const groupFiles = configuredGroupFilesOnce(source.groupFiles);
   // Host identities of the files already named in this read.
   const named = new Set<string>();
   const prepared: WorkshopResourcePreparedFile[] = [];
   for (const file of files) {
-    prepared.push(await prepareFile(source, resources, groupFiles, named, file, lines));
+    prepared.push(await prepareFile(source, provider, resources, groupFiles, named, file, lines));
     source.throwIfAborted();
   }
   return prepared;
@@ -104,11 +117,12 @@ export async function prepareWorkshopResourceFiles(
 
 async function prepareFile(
   source: WorkshopResourceFileSource,
+  provider: ContextResourceProvider,
   resources: readonly ContextResourceSummary[],
   groupFiles: ConfiguredResourceGroupFiles,
   named: Set<string>,
   file: WorkshopResourceReadFile,
-  lines: { readonly startLine?: number; readonly endLine?: number }
+  lines: ReadWindow
 ): Promise<WorkshopResourcePreparedFile> {
   const budgets = PROMPT_BUDGETS.workshopResource;
   const lookup = await resolveConfiguredResource(resources, file.group, file.path, groupFiles);
@@ -138,7 +152,7 @@ async function prepareFile(
       { sourceBytes: resource.sizeBytes, sourceByteCeiling: budgets.readSourceBytes });
   }
 
-  const loaded = (await source.load(resource.path)).find(item =>
+  const loaded = (await provider.loadResources([resource.path])).find(item =>
     item.group === resource.group && item.path.toLowerCase() === resource.path.toLowerCase()
   );
   source.throwIfAborted();
@@ -174,7 +188,8 @@ async function prepareFile(
     startLine,
     selectedEndLine,
     lineBytes,
-    windowBytes: joinedBytes(lineBytes),
+    ...(lines.lineNumbers && { lineNumbers: true }),
+    windowBytes: joinedBytes(lineBytes) + (lines.lineNumbers ? resourcePrefixBytes(startLine, selectedEndLine) : 0),
     fingerprint: configuredResourceFingerprint(loaded.content)
   };
 }

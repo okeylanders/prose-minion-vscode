@@ -1,3 +1,4 @@
+import { draftEditEvent } from '@/application/services/workshop/draftEdit/WorkshopDraftEditReport';
 /**
  * The Workshop transcript: what a reader sees in the thread, as data.
  *
@@ -210,7 +211,10 @@ export function projectWorkshopTranscript(
     }
     const marked = meta.bookmarkedTurnIds?.has(turn.id) ? { ...entry, bookmarked: true as const } : entry;
     return [...pending.splice(0), withFileEdits(withModel(marked, turn), turn), ...todoReceipt(entry, turn), ...locationsCard(entry, turn),
-      ...paidSearchCard(entry, turn), ...highlightSet(entry, turn)];
+      ...paidSearchCard(entry, turn), ...highlightSet(entry, turn),
+      ...(entry.kind === 'reply' && turn.draftEditRun
+        ? [{ kind: 'event' as const, turnId: turn.id, timestamp: turn.timestamp, text: draftEditEvent(turn.draftEditRun) }]
+        : [])];
   });
   // A slice whose turns all print nothing still closes the transcript.
   entries.push(...pending);

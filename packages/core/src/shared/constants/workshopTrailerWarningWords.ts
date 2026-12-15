@@ -67,6 +67,9 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'nothing-kept': 'none of its patterns was safe and found a file',
   'workspace-unavailable': "the project's folders couldn't be checked just then",
   'too-large': "a group's current context paths are too long to show on a card",
+  'extra-run': 'one reply can ask for only one Draft Edit run',
+  'pasted-excerpt': 'the excerpt was pasted and has no file',
+  'excerpt-unreadable': 'the file behind this excerpt could no longer be verified',
   extra: 'one reply can ask for only one search',
   'unknown-group': "it named a group that isn't one of your context groups",
   'unknown-file': "it named a file that isn't in the group it named",
@@ -111,6 +114,7 @@ interface KindWords {
 const KIND_WORDS: Readonly<Record<WorkshopTrailerWarningKind, KindWords>> = Object.freeze({
   'passage-search': { one: 'passage search', many: 'passage searches', failed: "couldn't run" },
   'category-search': { one: 'category search', many: 'category searches', failed: "couldn't run" },
+  'draft-edit-run': { one: 'Draft Edit request', many: 'Draft Edit requests', failed: "couldn't be shown" },
   'file-edit': { one: 'suggested edit', many: 'suggested edits', failed: "couldn't be shown" },
   memory: { one: 'memory note', many: 'memory notes', failed: "couldn't be shown" },
   locations: { one: 'context-path suggestion', many: 'context-path suggestions', failed: "couldn't be shown" },

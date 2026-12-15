@@ -1,3 +1,5 @@
+import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
+import { workshopReadEvidenceTokens } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
 import { translateWorkshopNativeToolCall } from '@/application/services/workshop/WorkshopNativeToolCallTranslator';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration';
@@ -180,4 +182,63 @@ describe('ProjectWorkshopMeasures', () => {
     expect(logText).not.toContain('private exception');
     expect(logText).not.toContain(context.excerpt);
   });
+});
+
+it('uses sidebar target and file order even when the scope arrives in reverse order', async () => {
+  const { measures, secretRoot, listGroupFiles, readFile } = host();
+  listGroupFiles.mockResolvedValue(['Watch.md', 'Alice.md'].map(relativePath => ({
+    group: 'chapters', relativePath, workspaceFolderPath: secretRoot, absolutePath: secretRoot + '/' + relativePath, sizeBytes: 12
+  })));
+  readFile.mockResolvedValue(Buffer.from('Tea. Cake.'));
+  const result = await measures.run({
+    capability: 'measure.search', scopes: [
+      { kind: 'file', file: { group: 'chapters', path: 'Watch.md' } },
+      { kind: 'file', file: { group: 'chapters', path: 'Alice.md' } }
+    ], targets: ['Tea', 'Cake'], sections: ['files']
+  }, context);
+  if (result.kind !== 'rows') { throw new Error(result.reason); }
+  expect(result.rows.filter(row => /^\| F\d+ · /.test(row)).map(row => row.split(' | ').slice(0, 2))).toEqual([
+    ['| F2 · "Alice.md"', '`Tea`'], ['| F1 · "Watch.md"', '`Tea`'], ['| F2 · "Alice.md"', '`Cake`'], ['| F1 · "Watch.md"', '`Cake`']
+  ]);
+  expect(result.rows.join('\n')).not.toContain(secretRoot);
+});
+
+it('puts summary and one matching file on the first real page even across 100 sources', async () => {
+  const { measures, secretRoot, listGroupFiles, readFile } = host();
+  listGroupFiles.mockResolvedValue(Array.from({ length: 100 }, (_, index) => {
+    const relativePath = `manuscript/Book One/Draft chapters/Chapter ${index}.md`;
+    return { group: 'chapters', relativePath, workspaceFolderPath: secretRoot, absolutePath: secretRoot + '/' + relativePath, sizeBytes: 12 };
+  }));
+  readFile.mockImplementation(async path => Buffer.from(path.endsWith('Chapter 99.md') ? 'Tea.' : 'Alice.'));
+  const reader = new WorkshopMeasureCapability(measures, context);
+  const request: WorkshopMeasureFirstRequest = { capability: 'measure.search', scopes: [{ kind: 'group', group: 'chapters' }], targets: ['Tea'] };
+  const summary = await reader.fulfill({ ...request, sections: ['summary'] });
+  const defaults = await reader.fulfill(request);
+  for (const page of [summary, defaults]) {
+    expect(workshopReadEvidenceTokens(page)).toBeLessThanOrEqual(limits.unknownWindowTokens);
+    expect(page.content).toContain('Sources measured: 100.');
+    expect(page.content).toContain('Targets: Tea');
+    expect(page.content).toContain('Tea: 1 occurrences in 1 sources');
+    expect(page.content).not.toMatch(/Chapter 0|<cursor>/);
+  }
+  expect(summary.content).not.toContain('Chapter 99');
+  expect(defaults.content).toContain('Chapter 99');
+});
+
+it('distinguishes matching sources after their long labels clip to the same text', async () => {
+  const { measures, secretRoot, listGroupFiles, readFile } = host();
+  listGroupFiles.mockResolvedValue(['A', 'B'].map(letter => {
+    const relativePath = 'Drafts/'.repeat(30) + letter + '.md';
+    return { group: 'chapters' as const, relativePath, workspaceFolderPath: secretRoot, absolutePath: secretRoot + '/' + relativePath, sizeBytes: 12 };
+  }));
+  readFile.mockResolvedValue(Buffer.from('Tea.'));
+  const result = await new WorkshopMeasureCapability(measures, context).fulfill({
+    capability: 'measure.search', scopes: [{ kind: 'group', group: 'chapters' }], targets: ['Tea'], sections: ['files', 'context']
+  });
+  for (const id of ['F1', 'F2']) {
+    expect(result.content).toContain(`| ${id} · "Drafts/`);
+    expect(result.content).toContain(`Tea · ${id} · "Drafts/`);
+  }
+  expect(result.content).toContain('…');
+  expect(workshopReadEvidenceTokens(result)).toBeLessThanOrEqual(limits.unknownWindowTokens);
 });

@@ -66,6 +66,7 @@ import { useWorkshopLocationsProposalControls } from '@components/workshop/locat
 import { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHighlightPrompt';
 import { WorkshopHighlightPromptModal } from './components/workshop/WorkshopHighlightPromptModal';
 import { useWorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
+import { useWorkshopDraftEdit } from '@hooks/domain/workshop/useWorkshopDraftEdit';
 import { useWorkshopPassageSearchControls } from '@components/workshop/passageSearch/useWorkshopPassageSearchControls';
 import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorkshopNamedSessionRecovery';
 import { WorkshopNamedSessionRecoveryMount } from '@components/workshop/WorkshopNamedSessionRecoveryMount';
@@ -804,6 +805,9 @@ export const WorkshopApp: React.FC = () => {
   const todoReceiptControls = useWorkshopTodoReceiptControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   const locationsProposalControls = useWorkshopLocationsProposalControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   const onHighlightAction = useWorkshopHighlightAction(workshop.sessionReady ? workshop.roomRevision : undefined);
+  const draftEditControls = useWorkshopDraftEdit({
+    roomKey, roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined, locked: roomMutationLocked
+  });
   const passageSearchControls = useWorkshopPassageSearchControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   // A new object each render would re-render every memoized bubble on each streamed token (PR #449 P2-2).
   const turnImageControls = React.useMemo<WorkshopTurnImageControls>(() => ({
@@ -1819,6 +1823,7 @@ export const WorkshopApp: React.FC = () => {
             onOpenSentAttachment={contextSheet.openSentAttachmentSheet}
             turnImages={turnImageControls}
             onHighlightAction={onHighlightAction}
+            draftEdit={draftEditControls}
             passageSearch={passageSearchControls}
             reactions={reactionControls}
             editOffers={editOfferControls}

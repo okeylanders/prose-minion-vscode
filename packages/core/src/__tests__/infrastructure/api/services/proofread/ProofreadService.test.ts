@@ -21,6 +21,8 @@ jest.mock('p-limit', () => ({
 import * as fs from 'fs';
 import * as path from 'path';
 import { PROOFREAD_SPELLING_CONVENTIONS } from '@/domain/models/DraftEdit';
+import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -55,6 +57,7 @@ function createService(replies: Reply[], options: { engine?: boolean; catalog?: 
   const engine = { runInitial, getModel: jest.fn(() => options.model ?? PROOFREAD_MODEL) };
   const manager = {
     ensureInitialized: jest.fn(async () => undefined),
+    captureRunPreferences: jest.fn(async () => ({ serviceTier: 'economy', requestedServiceTier: 'fast' } as const)),
     getEngine: jest.fn(() => (options.engine === false ? undefined : engine))
   };
   const catalog = options.catalog ?? { alwaysReasons: jest.fn(async () => undefined) };
@@ -62,8 +65,9 @@ function createService(replies: Reply[], options: { engine?: boolean; catalog?: 
   const recovery = { capture: jest.fn(async () => ({ filePath: '/project/prose-minion/recovery/x.txt', toolName: 'proofread', storageScope: 'project' })) };
   const presenter = { present: jest.fn(async () => undefined) };
   const log = { appendLine: jest.fn() };
-  const service = new ProofreadService(manager as never, promptLoader as never, catalog, recovery as never, presenter, log as never);
-  return { service, runInitial, engine, manager, catalog, promptLoader, recovery, presenter, log };
+  const prices = { pricing: jest.fn(async () => ({ promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000004 })) };
+  const service = new ProofreadService(manager as never, promptLoader as never, catalog, recovery as never, presenter, log as never, prices);
+  return { service, runInitial, engine, manager, catalog, promptLoader, recovery, presenter, log, prices };
 }
 
 const chunks = [ALICE_OPENING_SEEDED, ALICE_RABBIT_SEEDED];
@@ -366,5 +370,51 @@ describe('ProofreadService at reasoning off on a model that always reasons (PR #
     expect(result.kind).toBe('completed');
     expect(catalog.alwaysReasons.mock.calls).toEqual([[PROOFREAD_MODEL]]);
     expect(sentOptions(runInitial).map((options) => options.model)).toEqual([PROOFREAD_MODEL, PROOFREAD_MODEL]);
+  });
+});
+
+
+describe('Proofread pricing', () => {
+  it('prices the actual messages and uses the approved model, tier and reasoning for every chunk', async () => {
+    const { service, engine, manager, runInitial, prices } = createService(chunks.map(() => ({ content: replyOf() })));
+    const request = { chunks, label: 'Workshop', spelling: 'british', wordList: ['Alice'], reasoning: 'deep' } as const;
+    const plan = await service.estimate(request);
+    if (plan.kind !== 'ready') {
+      throw new Error(plan.kind);
+    }
+    expect(runInitial).not.toHaveBeenCalled();
+    expect(manager.captureRunPreferences).toHaveBeenCalledWith('proofread', PROOFREAD_MODEL, true);
+    expect(prices.pricing).toHaveBeenCalledWith(PROOFREAD_MODEL, 'economy');
+    engine.getModel.mockReturnValue('another/model');
+    await service.proofread({ ...request, approval: plan.estimate });
+    expect(runInitial).toHaveBeenCalledTimes(chunks.length);
+    let input = 0;
+    for (const call of runInitial.mock.calls) {
+      const [{ systemMessage, userMessage, options }] = call as unknown as [
+        { systemMessage: string; userMessage: string; options: AgentRunOptions }
+      ];
+      expect(options).toMatchObject({
+        model: PROOFREAD_MODEL, serviceTier: 'economy', requestedServiceTier: 'fast',
+        reasoning: { maxTokens: PROMPT_BUDGETS.reasoning.deep }
+      });
+      expect(options.admitProviderRequest?.('economy')).toBe(true);
+      expect(options.admitProviderRequest?.('standard')).toBe(false);
+      input += estimateRequestTokens([
+        { role: 'system', content: systemMessage },
+        { role: 'user', content: userMessage }
+      ]);
+    }
+    const output = chunks.length * (PROMPT_BUDGETS.proofread.typicalOutputTokens + PROMPT_BUDGETS.reasoning.deep / 2);
+    expect(plan.estimate).toMatchObject({
+      inputTokens: input, outputTokens: output, calls: chunks.length, usd: input * 0.000001 + output * 0.000004
+    });
+  });
+
+  it('refuses mandatory reasoning at Off before a price or a request', async () => {
+    const { service, prices, runInitial } = createService([], { catalog: { alwaysReasons: async () => true } });
+    await expect(service.estimate({ chunks, label: 'Workshop', reasoning: 'off' }))
+      .resolves.toEqual({ kind: 'reasoning-required', model: PROOFREAD_MODEL });
+    expect(prices.pricing).not.toHaveBeenCalled();
+    expect(runInitial).not.toHaveBeenCalled();
   });
 });
