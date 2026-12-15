@@ -1,6 +1,6 @@
 # D · Persona reads and search
 
-**2.20 · Medium · Release review** · `epic/workshop-reads-search` → `release/v2.20.0`
+**2.20 · Medium · Merged into release · Omission hint follow-up** · `epic/workshop-reads-search` → `release/v2.20.0`
 
 A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
 
@@ -41,8 +41,8 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 - [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 merged into `epic/workshop-reads-search` at [`4673477ae`](https://github.com/okeylanders/prose-minion-vscode/commit/4673477aedba1aeb4c363892d1e33430ca80dab3).
 - [#474](https://github.com/okeylanders/prose-minion-vscode/pull/474) · Slice 02 merged into `epic/workshop-reads-search` at [`978a7f0ac`](https://github.com/okeylanders/prose-minion-vscode/commit/978a7f0ac25405ebc6ea51a693c1601dcc9b7aae).
 - [#476](https://github.com/okeylanders/prose-minion-vscode/pull/476) · Slice 03 merged into `epic/workshop-reads-search` at [`c0fb4a1f1`](https://github.com/okeylanders/prose-minion-vscode/commit/c0fb4a1f1d08e99bf0cafcc2ddf7d0fb81659e76).
-- [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480) · Release review at [`d813613a9`](https://github.com/okeylanders/prose-minion-vscode/commit/d813613a9d066bf2413bf7c44efb80b61ec15889).
-- [#489](https://github.com/okeylanders/prose-minion-vscode/pull/489) · Slice 04 is in review. Keep #480 on the exact head routed by Ada until its verdict.
+- [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480) · [Approved](https://github.com/okeylanders/prose-minion-vscode/pull/480#issuecomment-7725831547) at [`d813613a9`](https://github.com/okeylanders/prose-minion-vscode/commit/d813613a9d066bf2413bf7c44efb80b61ec15889). Ada merged this into `release/v2.20.0` at [`ea7712512`](https://github.com/okeylanders/prose-minion-vscode/commit/ea7712512f01a4d77a3069fb46ef2b96dc70ddf6).
+- [#489](https://github.com/okeylanders/prose-minion-vscode/pull/489) · Slice 04 passed [CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49475576661) at [`e25d1a6eb`](https://github.com/okeylanders/prose-minion-vscode/commit/e25d1a6eb436a2504620e7969d9ae2ba31f1dace). The [omission hint](../../tech-debt/2026-12-15-measure-search-omission-hint-fragment.md) will go through its own release review after #480.
 
 ## Finish
 

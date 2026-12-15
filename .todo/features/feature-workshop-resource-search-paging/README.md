@@ -1,6 +1,6 @@
 # A persona's project search pages past its first 20 matches
 
-**2.20** · In [release review #480](https://github.com/okeylanders/prose-minion-vscode/pull/480). [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
+**2.20** · Merged into `release/v2.20.0` in [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480) at [`ea7712512`](https://github.com/okeylanders/prose-minion-vscode/commit/ea7712512f01a4d77a3069fb46ef2b96dc70ddf6). [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
 
 **Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). Q1 is settled: the persona's `resource.search` only, so the sidebar's Search tab is out of scope. R1–R6 stand. **In 2.20** (Okey, 2026-12-11: "put 82, 83 and 84 in 2.20").
 **Priority:** Medium
