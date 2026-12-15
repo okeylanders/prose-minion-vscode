@@ -21,6 +21,7 @@ import { WorkshopLocationsProposalHandler } from '@handlers/domain/workshop/Work
 import { WorkshopHighlightProposal } from './WorkshopHighlightProposal';
 import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
+import { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { resolveWorkshopReplyDraftEdit } from '@/application/services/workshop/draftEdit/WorkshopReplyDraftEdit';
@@ -100,6 +101,7 @@ export class WorkshopSliceComposition {
   private readonly lexicalGravityHandler: WorkshopLexicalGravityHandler;
   private readonly todoHandler: WorkshopTodoHandler;
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
+  private readonly paidRuns: WorkshopPaidRunSlot;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
   private readonly findInChatHandler: WorkshopFindInChatHandler;
@@ -339,13 +341,17 @@ export class WorkshopSliceComposition {
       markDirty
     }, sessionPersistence);
     // A persona's passage-search card: its price, Run, Stop, Cancel, Send, Discard and Open report (ADR 2026-11-20 D20).
+    this.paidRuns = new WorkshopPaidRunSlot({
+      readRoomRevision: () => session.readRoomRevision(), openRoomInstance: () => sessionPersistence.openRoomInstance()
+    });
     this.passageSearchHandler = new WorkshopPassageSearchHandler(
       session,
       passageSearch,
       { activeRunLabel: host.activeRunLabel, sessionOperationPending: () => sessionPersistence.isSessionOperationPending(), runDirected: host.runDirected, openRoomInstance: sessionPersistence.openRoomInstance, onRoomReplaced: sessionPersistence.onRoomReplaced },
       { postSessionState: host.postSessionState, markDirty, searchSettled: () => this.afterRoomRunSettled() },
       postMessage,
-      outputChannel
+      outputChannel,
+      this.paidRuns
     );
     this.bookmarkHandler = new WorkshopBookmarkHandler(
       session,
@@ -381,8 +387,8 @@ export class WorkshopSliceComposition {
       session,
       // A reply, the Context wizard or a running paid search defers the check (ADR 2026-12-09 D6). A paid search,
       // running or holding a result not yet sent, holds a clean reload: the tab says it waits for Send or Discard.
-      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.searchState() === 'running',
-      reloadHeld: () => this.passageSearchHandler.searchState() !== undefined,
+      runActive: () => host.activeRunLabel() !== undefined || this.paidRuns.live() !== undefined,
+      reloadHeld: () => this.paidRuns.live() !== undefined || this.passageSearchHandler.searchState() !== undefined,
       postSessionState: host.postSessionState,
       postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
       ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})
