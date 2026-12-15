@@ -769,8 +769,8 @@ filesystem still enforces exclusive publication. Revalidation of a public
 path has a check-to-call interval, so it cannot exclude a simultaneous
 change by another program.
 
-Keep #484 open until Okey completes the [D20 Mac checks](../../scripts/workshop-create-files-mac/README.md)
-on APFS and reports the result. Windows lacks the needed Node no-follow
+Okey accepted the [APFS evidence in D20](#d20-evidence-required-before-release-c12)
+for #484. Windows lacks the needed Node no-follow
 flag and has no verified NTFS pass. Refuse these operations on Windows,
 including requests from an already staged or reopened card. Give a
 provider explanation on the dropped suggestion and on the reopened card.
@@ -1053,12 +1053,22 @@ shutdown never publish, retry, clean up or trash anything.
 
 ### D20. Evidence required before release (C12)
 
-**Mac release gate.** Okey runs the [disposable Mac kit](../../scripts/workshop-create-files-mac/README.md)
-on this revision before #484 merges. Record the commit, desktop and OS
-versions, volume format and case behavior, automated outcomes and the
-manual Trash, restore and reveal observations. A skipped or inconclusive
-check leaves the gate open. Linux results cannot establish APFS behavior.
-Windows remains disabled pending separate NTFS evidence.
+**Mac provider check, 2026-12-15.** Okey [accepted the partial result](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7746437769)
+for #484. He ran the [disposable Mac kit](../../scripts/workshop-create-files-mac/README.md)
+at `da8c8b16a` on macOS 26.7.2 arm64, case-insensitive APFS, VS Code
+1.149.0, Node 24.22.3 and Electron 43.8.13. The [Mac run](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7744952168)
+passed 488 tests in 22 suites and every provider check reached. Restricted
+Mode refused before any write. All 125 races produced one intact winner
+and one `EEXIST`. The provider refused aliases, links and writes without
+a checkpoint. Remove blocked changed bytes and a dirty hidden buffer,
+then trashed an unchanged file, retained the parents and refused replay.
+
+The test runner suppressed the first Finder dialog. Before publishing
+2.20, use the Extension Development Host to check dragging a trashed file
+back, Finder’s Put Back, revealing the verified item from the card and
+preserving a new file at the original name. If Put Back or reveal behaves
+differently, correct the card and help text before release. Windows
+remains disabled pending separate NTFS evidence.
 
 **Primitive checks on Linux.** In VS Code 1.148.0's Electron 43.8.10
 runtime in Node mode (24.22.1), two workers raced 125 publications of
