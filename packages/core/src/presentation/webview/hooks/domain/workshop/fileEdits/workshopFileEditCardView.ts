@@ -4,8 +4,7 @@
  * state; it only says what the host's state is, in the host's words
  * (`workshopFileEditCardWords`), and which actions a state offers.
  *
- * - **Actions only while `pending`** (D8: no blind retry). Every other state
- *   offers nothing.
+ * - Only a pending card can change a file (D8: no blind retry).
  * - **The display path only.** A card names its file by `relativePath` (or
  *   what the frame named); the view never reads `documentUri`.
  */
@@ -40,7 +39,7 @@ export const WORKSHOP_FILE_EDIT_OUTCOME_LABELS: Readonly<Record<WorkshopFileEdit
 });
 
 export type WorkshopFileEditOperationView =
-  | { readonly kind: 'replace'; readonly segments: readonly WorkshopFileEditDiffSegment[]; readonly outcome?: WorkshopFileEditOperationOutcome }
+  | { readonly kind: 'replace'; readonly segments: readonly WorkshopFileEditDiffSegment[]; readonly outcome?: WorkshopFileEditOperationOutcome; readonly copyText?: string }
   | { readonly kind: 'append' | 'prepend'; readonly text: string; readonly outcome?: WorkshopFileEditOperationOutcome }
   | { readonly kind: 'rewrite'; readonly text: string; readonly outcome?: WorkshopFileEditOperationOutcome; readonly landed?: { readonly before: string; readonly after: string } };
 
@@ -85,8 +84,16 @@ function operationView(
 ): WorkshopFileEditOperationView {
   const settled = outcome ? { outcome } : {};
   switch (operation.op) {
-    case 'replace':
-      return { kind: 'replace', segments: workshopFileEditWordDiff(operation.find, operation.with), ...settled };
+    case 'replace': {
+      const blocked = (proposal.state === 'refused' && proposal.reason === 'protected')
+        || (proposal.state === 'stale' && proposal.reason === 'not-found');
+      return {
+        kind: 'replace',
+        segments: workshopFileEditWordDiff(operation.find, operation.with),
+        ...(blocked && operation.with && { copyText: operation.with }),
+        ...settled
+      };
+    }
     case 'append':
     case 'prepend':
       return { kind: operation.op, text: operation.text, ...settled };

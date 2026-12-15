@@ -16,7 +16,11 @@ import { workshopEditOfferCardsLabel } from '../editOffers/WorkshopEditOfferLine
 import { WorkshopFileEditCard, type WorkshopFileEditControls } from './WorkshopFileEditCard';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopTurnFileEdits: React.FC<{ turn: WorkshopTurn; controls: WorkshopFileEditControls }> = ({ turn, controls }) => {
+export const WorkshopTurnFileEdits: React.FC<{
+  turn: WorkshopTurn;
+  controls: WorkshopFileEditControls;
+  onCopy: (content: string, turn: WorkshopTurn) => void;
+}> = ({ turn, controls, onCopy }) => {
   const proposals = turn.fileEditProposals ?? [];
   if (proposals.length === 0) {
     return null;
@@ -29,6 +33,7 @@ export const WorkshopTurnFileEdits: React.FC<{ turn: WorkshopTurn; controls: Wor
       index={index}
       proposal={proposal}
       controls={controls}
+      onCopy={text => onCopy(text, turn)}
       mark={answerKind ? proposal.intent ?? answerKind : undefined}
     />
   ));

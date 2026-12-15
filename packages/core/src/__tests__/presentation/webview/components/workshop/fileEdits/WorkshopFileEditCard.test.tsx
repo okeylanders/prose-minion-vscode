@@ -254,6 +254,20 @@ describe('WorkshopFileEditCard', () => {
     expect(container.innerHTML).not.toMatch(/file:|documentUri|Users\/alice/u);
   });
 
+  it('copies the exact replacement from a protected example without offering another Apply', () => {
+    const onCopy = jest.fn();
+    const replacement = '"Alice walked."  (Chapter one)\n';
+    const proposal = card({
+      state: 'refused', reason: 'protected', class: 'notes',
+      operations: [{ op: 'replace', find: '"Alice ran."', with: replacement }]
+    });
+    render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={controls()} onCopy={onCopy} />);
+    expect(screen.getByRole('status').textContent).toContain('Fenced examples');
+    expect(screen.queryByRole('button', { name: /Apply/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy replacement' }));
+    expect(onCopy).toHaveBeenCalledWith(replacement);
+  });
+
   it('a bubble draws its turn\'s cards under a count, each acting on its own index', () => {
     const given = controls();
     const turn: WorkshopTurn = {

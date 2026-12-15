@@ -16,6 +16,9 @@
 
 import type { WorkshopHighlightFrameReason, WorkshopTrailerDropReason, WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTodoStatusChange, WorkshopTodoStatusWriteRefusal } from '@shared/types/messages/workshop/todoStatus';
+import { PROMPT_BUDGETS } from './promptBudgets';
+
+const EDIT = PROMPT_BUDGETS.workshopFileEdits;
 
 /** The frame's tag: reserved, so quoted text cannot forge one (`workshopPromptFrames`). */
 export const WORKSHOP_TRAILER_OUTCOMES_FRAME_TAG = 'workshop-trailer-outcomes';
@@ -35,6 +38,10 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'over-cap': 'past the number one reply may carry',
   off: 'not open in this conversation just then',
   oversized: 'too long',
+  'rewrite-too-long': `the whole-note rewrite exceeded ${EDIT.rewritePromptCharacters.toLocaleString('en-US')} characters. Condense it substantially and leave room below the limit`,
+  'find-too-long': `the find quote exceeded ${EDIT.findCharacters.toLocaleString('en-US')} characters. Use a shorter unique quote`,
+  'replace-with-too-long': `the replacement exceeded ${EDIT.replaceWithCharacters.toLocaleString('en-US')} characters. Shorten the replacement`,
+  'insert-too-long': `the append or prepend exceeded ${EDIT.insertCharacters.toLocaleString('en-US')} characters. Shorten the added passage`,
   'not-staged': 'the host could not prepare it',
   'notes-unreadable': 'the notes could not be read just then',
   'target-not-found': 'no readable note has the id it named',

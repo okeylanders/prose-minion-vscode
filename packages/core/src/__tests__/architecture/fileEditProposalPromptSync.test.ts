@@ -39,7 +39,7 @@ describe('file-edit proposal prompt ↔ PROMPT_BUDGETS', () => {
     [/quoted, at most ([\d,]+) characters, and what takes its place, at most ([\d,]+) characters/, [budgets.findCharacters, budgets.replaceWithCharacters]],
     [/At most ([\d,]+) find-and-replace pairs in one trailer/, [budgets.editReplaces]],
     [/each at most once and at most ([\d,]+) characters/, [budgets.insertCharacters]],
-    [/after any front matter, at most ([\d,]+) characters/, [budgets.rewriteCharacters]],
+    [/after any front matter, at most ([\d,]+) characters/, [budgets.rewritePromptCharacters]],
     [/An append or a prepend adds at most ([\d,]+) words/, [budgets.insertWords]]
   ];
 
