@@ -97,7 +97,9 @@ export class SavedReports {
     }
     if (!source?.uri || source.lineLayoutVerified === false) { return undefined; }
     const { uri, startLine, endLine, wholeFile } = source;
-    return this.capture(toolId, 'assistant', { uri, startLine, endLine }, text, wholeFile ? 'file' : 'auto', wholeFile);
+    // An editor selection can cover the complete buffer. Later appends still fall outside that span.
+    const mode = wholeFile ? 'file' : startLine !== undefined && endLine !== undefined ? 'selection' : 'auto';
+    return this.capture(toolId, 'assistant', { uri, startLine, endLine }, text, mode, wholeFile);
   }
 
   async workshop(toolId: WorkshopToolId, text: string, mode: WorkshopAnalysisInputMode, excerpt?: WorkshopExcerpt, configured?: { absolutePath?: string }) {

@@ -127,6 +127,22 @@ describe('file report provenance and adoption', () => {
     expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
   });
 
+  it('retains a select-all range while whole-file picks and configured paths track the complete file', async () => {
+    const { reports, write, analyze } = setup();
+    await analyze('fresh');
+    await reports.completed(await reports.assistant('prose', { ...source, wholeFile: true }, text), reply);
+    await reports.completed(await reports.workshop('dialogue', text, 'inherit', excerpt, { absolutePath: path }), reply);
+    write(text + '\r\nAlice closed the book.');
+    const rows = (await reports.list(path))!.entries;
+    expect(rows.find(row => row.toolId === 'fresh')).toMatchObject({
+      standing: 'current', selection: { startLine: 1, endLine: 2, startCharacter: 0, length: text.length }
+    });
+    for (const row of rows.filter(item => item.toolId !== 'fresh')) {
+      expect(row).not.toHaveProperty('selection');
+      expect(row.standing).toBe('earlier');
+    }
+  });
+
   it('verifies live unsaved text but compares it to the saved source on read', async () => {
     const { reports, live } = setup();
     live.mockReturnValue('Alice read quickly.');
