@@ -20,9 +20,9 @@ Reuse the existing trailer, five-frame cap, required why, setting off/ask, claim
 
 Show the group, path, missing folders, reason and expandable contents. Create writes once, then opens beside the room without stealing focus. Give Open and guarded Remove after success. Model pending, creating, created, exists, refused and unknown. A lost outcome must never replay a write. Wire C10's closed reasons, the shared words, prompt sync, optional exact sessions and content-free export.
 
-## Platform gate for #484
+## Platform checks
 
-Okey will run the D20 probes on his Mac against the proposed code. Supply a reproducible disposable-workspace check and record the results before merging. Until Windows is proven, refuse Create there at staging and action time and explain the provider limits in help. Exercise the shared exclusive publication operation for both creation and rollback without loosening the host’s checks.
+Okey [accepted the partial Mac result](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7746437769) for [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484). The [Mac D20 result](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7744952168) covers all 488 automated tests, Restricted Mode and the APFS provider checks. Keep Finder recovery and reveal in the [live pass](live-pass.md#finder-before-publication) before publication. Leave the harness unchanged. Until Windows is proven, refuse Create at staging and action time and explain the limit in help. Exercise the shared exclusive publication operation for both creation and rollback without loosening the host’s checks.
 
 ## Review before release
 
