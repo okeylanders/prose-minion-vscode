@@ -1,6 +1,6 @@
 # C · Create a file in a project location
 
-**2.20 · Medium · ADR in review** · `epic/workshop-create-files` → `release/v2.20.0`
+**2.20 · Medium · Creation service in progress** · `epic/workshop-create-files` → `release/v2.20.0`
 
 A persona can propose a new note or chapter, including missing parent folders. Only the writer can create it or move an unchanged creation to the trash.
 
@@ -34,7 +34,7 @@ In a two-process test, a replacement directory arrived between creation and the 
 
 ## Progress
 
-- [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 is in review.
+- [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 merged into `epic/workshop-create-files` at [`3cd106658`](https://github.com/okeylanders/prose-minion-vscode/commit/3cd1066589721dbed74d414e95e7ba4007d27e0a).
 
 ## Finish
 
