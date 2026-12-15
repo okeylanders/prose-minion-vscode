@@ -53,7 +53,7 @@ open by identity, deletion and shutdown. A read port exposes only list and
 get to persona adapters. Only the writer’s route can ask for deletion.
 Use the platform ports and the core barrel. Keep VS Code out of core.
 
-With one workspace folder, use that root and a canonical, case-preserving,
+With one eligible workspace folder, use that root and a canonical, case-preserving,
 slash-separated relative path from the host. Reject absolute paths, dot or
 empty segments, traversal, links and escapes at the source and store.
 Hash the UTF-8 relative path with SHA-256. Store each run under
@@ -83,6 +83,49 @@ host. Reopening a tab keeps these entries until the window ends. Bind a run
 to its workspace and storage mode at dispatch. A root change invalidates
 pending access. Never copy an old session into a newly opened project.
 
+#### D1a. Decide storage before use (A01c, 2026-12-15)
+
+One window store owns one decision per workspace generation. Its addresses
+carry that decision through capture, count, list, read, delete and batch
+planning. Replacing the workspace retires its source references, pending
+authority and session keys. Never migrate records or merge histories
+across modes. The next window starts fresh.
+
+Use the VS Code adapter to check the provider and the nearest existing
+directory of the report tree. Require a trusted writable local file
+provider and safe ancestors. A known local filesystem with hard links
+can be identified from native volume metadata. Where metadata cannot
+prove support, a private probe can check publication and collision using
+the shared exclusive link primitive in the OS temporary directory on the
+same volume, outside the project. Use random names and no manuscript data.
+No passive read may write in the project. Never probe on an automatic
+saving opt-out. Where proof requires a probe, an opt-out reader can
+inspect prior project history without granting publication. Settle the
+one decision on opt-in or explicit batch planning before accepting any
+save and refresh a displayed count if the storage changed.
+Keep actual publication checks even after a successful capability check.
+
+Remote windows including WSL, linked workspace ancestors, unsupported
+providers and unproved volumes use **Session only**. Give a short reason
+in the browser and announce session storage once per generation. Allow
+verified sources below such a workspace while still rejecting links
+inside it. Preserve URI scheme and authority for remote sources and
+require host evidence. Never reopen a virtual URI as a local file. Without
+a safe source identity, decline capture. Never send paths or provider
+exceptions as reasons.
+
+Use the exact directory-entry spelling of each local source component,
+including case and normalization. Resolve aliases only against the actual
+host entry. Distinct entries stay distinct. Existing Format 1 records at
+that spelling need no migration. Leave any previously split history
+untouched. Include workspace and provider identity in session keys.
+
+Test the same decision across simultaneous operations, restart, changed
+roots, opt-out, unsupported volumes and Remote. Exercise list and delete
+with no active text editor, and verify real failures after admission
+still reach the writer. Check short-lived private files and concurrent
+destinations on an actual local filesystem.
+
 ### D2. The on-disk record is exact
 
 Only persistent reports use the Format 1 disk codec and require a path
@@ -100,6 +143,7 @@ before staging.
 | `model` | `requestedModelId` and `servedModelIds` from the run. Nonblank id and list of nonblank ids, empty list when the provider omitted that information. Capture the requested model from the actual engine. |
 | `relativePath`, `sha256` | Verified path matching the enclosing folder and 64 lowercase hex digits for the exact analysis input. |
 | `selection` (optional) | `startLine`, `endLine`, `startCharacter`, `length`. Positive one-based inclusive lines in order, zero-based UTF-16 column and positive UTF-16 length. Use safe integers. Omission means whole file. |
+| `unsaved` (optional) | Literal `true` when the verified editor input differed from the corresponding saved bytes at capture. Older records omit it. |
 | `usage` (optional) | Reported `promptTokens`, `completionTokens`, `totalTokens` with optional `cachedTokens`, `cacheWriteTokens`, `requestCount`. Nonnegative safe integers, positive request count when present. |
 | `costUsd` (optional) | Finite, nonnegative provider charge. Keep a reported zero and omit unknown or estimated charges. |
 | `markdown` | Nonblank final Markdown as returned, including the host’s completed Scansion sections. |
@@ -139,7 +183,9 @@ A later editor selection, model setting or file read cannot replace them.
 On list or read, reread the saved text once per source for that operation.
 For a selection extract exactly the recorded span and verify its line
 bounds. Show **current** only on a matching digest. A mismatch means
-**from an earlier version** with its date. If comparison is impossible,
+**from unsaved text** for an input marked unsaved and **from an earlier
+version** otherwise. Preserve the date. A subsequent matching save takes
+precedence over the unsaved flag. If comparison is impossible,
 say the saved source could not be checked and never claim current.
 Editing elsewhere can leave a selection current. A change during inference
 leaves a valid earlier report. Returning to identical text restores current.
@@ -187,7 +233,11 @@ uses a hard link to publish one complete file exclusively. A provider can
 precheck `overwrite: false` and then rename over a competing version.
 Check the workspace root and its ancestors for links. Hold the descriptor
 through commit and cleanup, verifying the name, file identity and exact
-bytes before each change. Unsupported providers or volumes fail the save.
+bytes before each change. D1a handles unsupported storage before dispatch.
+After admission, a failed save stays a visible error. Never mask permissions,
+disk exhaustion, corrupt data or a new link by switching stores. Preserve
+abandoned stages and recovery claims. Document project ignore patterns
+for these directories. Never sweep another writer’s files.
 A same-user process changing paths between native system calls can still
 race these checks. The private directory and identity checks protect
 against ordinary concurrent writers. They cannot isolate a hostile process

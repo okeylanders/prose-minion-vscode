@@ -8,7 +8,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
 import { AnalysisHandler } from '@/application/handlers/domain/AnalysisHandler';
-import { SavedReports } from '@/application/services/savedReports/SavedReports';
+import { SavedReports, type ReportStandings } from '@/application/services/savedReports/SavedReports';
 import { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
 import { reportDigest } from '@/infrastructure/storage/SavedReportCodec';
 import { SavedReportFileSystem } from '@/__tests__/mocks/SavedReportFileSystem';
@@ -56,6 +56,27 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
 }
 
 describe('file report provenance and adoption', () => {
+  it('counts without opening a manuscript and checks all versions against one saved snapshot per read', async () => {
+    const { analyze, reports, fileSystem, write } = setup();
+    await analyze('fresh');
+    await analyze('fresh');
+    const rows = (await reports.list(path, true))!.entries;
+    const read = jest.spyOn(fileSystem, 'readFile');
+    expect(await reports.count(path)).toBe(2);
+    const manuscriptReads = () => read.mock.calls.filter(([file]) => file === path).length;
+    expect(manuscriptReads()).toBe(0);
+    const standings: ReportStandings = new Map();
+    expect((await reports.open(path, rows[0].id, standings))?.standing).toBe('current');
+    write('The text changed.');
+    expect((await reports.open(path, rows[1].id, standings))?.standing).toBe('current');
+    expect(manuscriptReads()).toBe(1);
+    expect((await reports.open(path, rows[1].id))?.standing).toBe('earlier');
+    expect(manuscriptReads()).toBe(2);
+    const version = reports.workspaceVersion;
+    reports.workspaceChanged();
+    expect(reports.workspaceVersion).toBeGreaterThan(version);
+  });
+
   it('saves each catalog id once across all three Assistant paths and retains both UI messages', async () => {
     const { analyze, reports, send } = setup();
     await Promise.all(WORKSHOP_TOOL_CATALOG.map(tool => analyze(tool.id)));
@@ -165,11 +186,95 @@ describe('file report provenance and adoption', () => {
   });
 
   it('verifies live unsaved text but compares it to the saved source on read', async () => {
-    const { reports, live } = setup();
+    const { reports, live, write } = setup();
     live.mockReturnValue({ text: 'Alice read quickly.' });
     const captured = await reports.assistant('prose', { ...source, endLine: 1 }, 'quickly');
     await reports.completed(captured, reply);
-    expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
+    const row = (await reports.list(path))!.entries[0];
+    expect(row.standing).toBe('unsaved');
+    expect((await reports.open(path, row.id))?.standing).toBe('unsaved');
+    write('Alice read quickly.');
+    expect((await reports.open(path, row.id))?.standing).toBe('current');
+  });
+
+  it.each(['remote', 'linked', 'provider', 'volume'])('chooses %s once for every reader and keeps history in this window', async reason => {
+    const { reports, fileSystem, shell, analyze } = setup();
+    const capability = jest.fn(() => reason);
+    Object.assign(fileSystem, { reportStorage: capability });
+    if (reason === 'linked') { fileSystem.link = '/novel'; }
+    expect(await reports.browserSource(uri)).toMatchObject({ total: 0, address: { kind: 'session', reason } });
+    await Promise.all([analyze('fresh'), analyze('fresh')]);
+    expect(await reports.count(path)).toBe(2);
+    const listing = (await reports.list(path, true))!;
+    expect(listing).toMatchObject({ durability: 'session', total: 2 });
+    const row = listing.entries[0];
+    expect((await reports.open(path, row.id))?.standing).toBe('current');
+    expect(await reports.delete(path, row.id, row.revision)).toBe(true);
+    expect(await reports.count(path)).toBe(1);
+    expect(reports.durability).toBe('session');
+    expect(capability).toHaveBeenCalledTimes(1);
+    expect(shell.showInformationMessage).toHaveBeenCalledTimes(1);
+    expect(shell.showWarningMessage).not.toHaveBeenCalled();
+    expect(fileSystem.files.size).toBe(1);
+    expect(fileSystem.dirs.size).toBe(1);
+    const stale = await reports.assistant('fresh', source, text);
+    reports.workspaceChanged();
+    expect(await reports.completed(stale, reply)).toMatchObject({ kind: 'withdrawn' });
+    expect(await reports.count(path)).toBe(0);
+    expect(capability).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads prior history with automatic saving disabled and leaves publication checks to a future writer', async () => {
+    const { fileSystem, analyze, reports: firstWindow } = setup();
+    await analyze('fresh');
+    await firstWindow.shutDown();
+    const settings = createFakeSettings();
+    settings.getUserValue = jest.fn().mockReturnValue(false);
+    const workspace = createFakeWorkspace({ workspaceFolders: () => [{ name: 'book', path: '/novel' }] });
+    const capability = jest.fn((_root: string, allowed: boolean) => allowed ? 'project' : 'deferred');
+    Object.assign(fileSystem, { reportStorage: capability });
+    const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
+    const reports = new SavedReports(store, {
+      workspace, fileSystem, settings, editor: createFakeEditorContext(), shell: createFakeShellService()
+    }, () => undefined);
+    expect(await reports.assistant('prose', source, text)).toBeUndefined();
+    expect(capability).not.toHaveBeenCalled();
+    expect(await reports.count(path)).toBe(1);
+    const row = (await reports.list(path))!.entries[0];
+    expect((await reports.open(path, row.id))?.standing).toBe('current');
+    expect(capability.mock.calls).toEqual([['/novel', false]]);
+    settings.getUserValue = jest.fn().mockReturnValue(true);
+    expect(await reports.assistant('prose', source, text)).toBeDefined();
+    expect(capability.mock.calls).toEqual([['/novel', false], ['/novel', true]]);
+  });
+
+  it('verifies a provider source with the original authority and never reads its namesake local file', async () => {
+    const root = 'vscode-remote://wsl+novel/novel';
+    const remote = root + '/Alice.md';
+    const data = Buffer.from(text);
+    const workspace = createFakeWorkspace({
+      workspaceFolders: () => [{ name: 'book', path: '/novel', nonLocal: true, providerRoot: root }],
+      reportSource: name => name === remote ? {
+        uri: remote, root, relativePath: 'Alice.md', size: async () => data.byteLength, read: async () => data
+      } : undefined
+    });
+    const fileSystem = new SavedReportFileSystem();
+    const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
+    const reports = new SavedReports(store, {
+      workspace, fileSystem, settings: createFakeSettings(), editor: createFakeEditorContext(), shell: createFakeShellService()
+    }, () => undefined);
+    const capture = await reports.assistant('fresh', { ...source, uri: remote }, text);
+    expect(await reports.completed(capture, reply)).toMatchObject({ kind: 'session' });
+    expect(await reports.browserSource(remote)).toMatchObject({
+      total: 1, address: { kind: 'session', reason: 'remote' }, displayPath: 'Alice.md'
+    });
+    expect(await reports.browserSource(uri)).toBeUndefined();
+    expect(await reports.browserSource(remote.replace('wsl+novel', 'wsl+other'))).toBeUndefined();
+    const row = (await reports.list(remote))!.entries[0];
+    expect((await reports.open(remote, row.id))?.standing).toBe('current');
+    expect(await reports.delete(remote, row.id, row.revision, () => true)).toBe(true);
+    expect(fileSystem.readFileCalls).toHaveLength(0);
+    expect(fileSystem.files.size).toBe(0);
   });
 
   it('refuses edited excerpts, aliases and ambiguity in the live editor while preserving a whole-file pick', async () => {

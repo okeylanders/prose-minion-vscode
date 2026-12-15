@@ -3,6 +3,7 @@ import { reportDigest, type SavedReportSelection } from '@/infrastructure/storag
 
 export interface ReportProvenance {
   sha256: string;
+  unsaved?: true;
   selection?: SavedReportSelection;
 }
 
@@ -54,13 +55,14 @@ export function verifyReportText(
 }
 
 /** A source snapshot is compared once per listing, even when it has many versions. */
-export function reportStanding(text: string | undefined): (report: ReportProvenance) => 'current' | 'earlier' | 'unavailable' {
+export function reportStanding(text: string | undefined): (report: ReportProvenance) => 'current' | 'earlier' | 'unsaved' | 'unavailable' {
   if (text === undefined) { return () => 'unavailable'; }
   const digest = reportDigest(text);
   let lines: number[] | undefined;
-  return ({ sha256, selection }) => {
-    if (!selection) { return digest === sha256 ? 'current' : 'earlier'; }
+  return ({ sha256, selection, unsaved }) => {
+    const mismatch = unsaved ? 'unsaved' : 'earlier';
+    if (!selection) { return digest === sha256 ? 'current' : mismatch; }
     const span = extract(text, lines ??= starts(text), selection);
-    return span !== undefined && reportDigest(span) === sha256 ? 'current' : 'earlier';
+    return span !== undefined && reportDigest(span) === sha256 ? 'current' : mismatch;
   };
 }

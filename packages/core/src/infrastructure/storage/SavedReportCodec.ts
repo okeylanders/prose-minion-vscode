@@ -28,6 +28,7 @@ export interface SavedReport {
   model: { requestedModelId: string; servedModelIds: string[] };
   sha256: string;
   selection?: SavedReportSelection;
+  unsaved?: true;
   usage?: ReportUsage;
   costUsd?: number;
   markdown: string;
@@ -63,7 +64,8 @@ function validUsage(value: unknown): value is ReportUsage {
 }
 
 export function isSavedReport(value: unknown): value is SavedReport {
-  return exact(value, ['id', 'toolId', 'origin', 'createdAt', 'model', 'sha256', 'markdown'], ['selection', 'usage', 'costUsd'])
+  return exact(value, ['id', 'toolId', 'origin', 'createdAt', 'model', 'sha256', 'markdown'], ['selection', 'usage', 'costUsd', 'unsaved'])
+    && (!('unsaved' in value) || value.unsaved === true)
     && isReportId(value.id) && isWorkshopToolId(value.toolId)
     && (value.origin === 'assistant' || value.origin === 'workshop' || value.origin === 'batch')
     && nonblank(value.createdAt) && Number.isFinite(Date.parse(value.createdAt)) && new Date(value.createdAt).toISOString() === value.createdAt

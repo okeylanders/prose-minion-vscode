@@ -60,7 +60,14 @@ export interface PrivateFileOperation {
   release(): Promise<void>;
 }
 
+/** Closed outcomes for storage of immutable reports. Deferred inspection can read existing history while auto-save is off. */
+export type ReportStorage = 'project' | 'remote' | 'linked' | 'provider' | 'volume' | 'deferred';
+
 export interface FileSystem {
+  /** No project writes. A host can prove same-volume publication outside the workspace if allowed. */
+  reportStorage?(root: string, allowProbe: boolean): ReportStorage;
+  /** Use the actual directory spelling. Undefined means the source is unsafe or ambiguous. */
+  reportSourceSpelling?(root: string, absolutePath: string): string | undefined;
   /**
    * Optional operations bound to the exact local rolling file and acquired writer token.
    * Keep remote/provider operations on the regular port. Release after publication settles.
