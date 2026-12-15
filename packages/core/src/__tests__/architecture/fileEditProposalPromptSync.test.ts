@@ -39,6 +39,7 @@ describe('file-edit proposal prompt ↔ PROMPT_BUDGETS', () => {
     [/quoted, at most ([\d,]+) characters, and what takes its place, at most ([\d,]+) characters/, [budgets.findCharacters, budgets.replaceWithCharacters]],
     [/At most ([\d,]+) find-and-replace pairs in one trailer/, [budgets.editReplaces]],
     [/each at most once and at most ([\d,]+) characters/, [budgets.insertCharacters]],
+    [/whole new file, at most ([\d,]+) characters/, [budgets.createCharacters]],
     [/after any front matter, at most ([\d,]+) characters/, [budgets.rewritePromptCharacters]],
     [/An append or a prepend adds at most ([\d,]+) words/, [budgets.insertWords]]
   ];
@@ -89,8 +90,17 @@ describe('file-edit proposal prompt ↔ PROMPT_BUDGETS', () => {
 describe('the worked example, through the production extractor and codec', () => {
   const examples = [...PROMPT.matchAll(/```xml\n([\s\S]*?)```/g)].map((match) => match[1].trim());
 
-  it('shows one example of two trailers', () => {
-    expect(examples).toHaveLength(1);
+  it('shows an edit pair and a separate new file', () => {
+    expect(examples).toHaveLength(2);
+    const reply = extractWorkshopReplyControls(examples[1], { memoryOpen: false, fileEditsOpen: true });
+    expect(reply.fileEdits).toEqual({
+      kind: 'frames', rejections: [], proposals: [{
+        create: true,
+        target: { kind: 'resource', group: 'characters', path: 'characters/supporting/the-hatter.md' },
+        why: 'The Hatter needs his own note.',
+        operations: [{ op: 'create', text: "# The Hatter\n\nIt is always six o'clock." }]
+      }]
+    });
   });
 
   it('decodes to the two edits it shows, in order', () => {

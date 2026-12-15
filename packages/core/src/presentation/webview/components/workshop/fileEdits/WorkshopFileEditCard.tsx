@@ -26,6 +26,7 @@ import { WorkshopFileEditOperation } from './WorkshopFileEditOperation';
 
 /** What the thread can ask of a file-edit card; WorkshopApp wires the hook in. */
 export interface WorkshopFileEditControls {
+  readonly roomRevision?: number;
   /** True while the room's mutation lock is held. */
   disabled: boolean;
   /** Why the buttons wait, in the host's words, when they do. */
@@ -33,6 +34,7 @@ export interface WorkshopFileEditControls {
   busyCards: ReadonlySet<string>;
   cardFeedback: ReadonlyMap<string, WorkshopFileEditCardFeedback>;
   previews: ReadonlyMap<string, WorkshopFileEditPreviewView>;
+  onProjectFile?: (turnId: string, index: number, action: 'create' | 'open' | 'remove' | 'reveal') => void;
   onApply: (turnId: string, index: number) => void;
   onReview: (turnId: string, index: number) => void;
   onDecline: (turnId: string, index: number) => void;

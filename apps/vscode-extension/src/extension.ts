@@ -99,6 +99,7 @@ import {
   DraftEditApplier,
   FileEditStagingService,
   ProjectFileEditGateway,
+  ProjectFileCreateService,
   workshopExcerptFileEditDocument,
   workshopHistoryExcerptFile,
   WorkshopHistoryDiffCache,
@@ -153,6 +154,7 @@ import {
 import { VsCodeEditorContext } from './platform/vscode/VsCodeEditorContext';
 import { VsCodeDocumentEditor } from './platform/vscode/VsCodeDocumentEditor';
 import { VsCodeFileEditAuthorityEpoch } from './platform/vscode/VsCodeFileEditAuthorityEpoch';
+import { VsCodeProjectFileHost } from './platform/vscode/fileCreation/VsCodeProjectFileHost';
 import { VsCodeWorkshopHighlightDocuments } from './platform/vscode/VsCodeWorkshopHighlightDocuments';
 import { VsCodeWorkshopProblemsReader } from './platform/vscode/VsCodeWorkshopProblemsReader';
 import { CRAFT_FLAGS, WORKSHOP_HIGHLIGHTS, VsCodeIssueAnnotator } from './platform/vscode/VsCodeIssueAnnotator';
@@ -563,6 +565,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // the resolver's every-candidate read and the room's excerpt.
   const fileEditAuthorityEpoch = new VsCodeFileEditAuthorityEpoch();
   context.subscriptions.push(fileEditAuthorityEpoch);
+  const projectFileCreateService = new ProjectFileCreateService({
+    resolver: contextResourceResolver,
+    settings: platform.settings,
+    epoch: fileEditAuthorityEpoch,
+    host: new VsCodeProjectFileHost(platform.fileSystem),
+    memory: context.workspaceState
+  });
   // Craft Flags (Slice 3c): one call per category on the manager-owned `craft` scope, priced from the live
   // catalog before a run; its run takes no applier, so it only ever flags.
   const craftFlags = new CraftFlagsUseCase(
@@ -943,6 +952,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopSessionService,
       workshopHighlights: workshopHighlights.forRoom(),
       projectFileEditGateway,
+      projectFileCreateService,
       fileEditStaging,
       workshopRoomDeliveryService,
       workshopPersonaCapabilityFactory,

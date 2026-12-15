@@ -313,6 +313,8 @@ export interface PromptBudgets {
     frameCharacters: number;
     /** Absolute read bound, leaving space for a whole-note rewrite plus its envelope. */
     rewriteFrameCharacters: number;
+    /** Entire text of a proposed new project file, inside the ordinary frame (File Edits D14). */
+    createCharacters: number;
     /** The one-line `<why>`. */
     whyCharacters: number;
     /** `<find>` / `<replace-with>` pairs one frame may carry. */
@@ -1210,6 +1212,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     proposalsPerReply: 5,
     frameCharacters: 24_000,
     rewriteFrameCharacters: 34_000,
+    createCharacters: 16_000,
     whyCharacters: 200,
     editReplaces: 8,
     findCharacters: 2_000,

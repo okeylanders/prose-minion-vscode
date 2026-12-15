@@ -550,7 +550,8 @@ export class WorkshopSliceComposition {
           host.reportRouteError('workshop', message, details, 'WorkshopFileEditHandler')
       },
       postMessage,
-      outputChannel
+      outputChannel,
+      dependencies.creation
     );
     // A press on a reply's edit offer (ADR 2026-11-10 D4): a host-directed run on the room's own message path.
     this.editOfferHandler = new WorkshopEditOfferHandler(

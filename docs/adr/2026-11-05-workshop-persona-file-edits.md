@@ -588,3 +588,588 @@ until he says otherwise.
   Deferred: v1 refuses it (N-02).
 - **Autonomous editing first.** Deferred by Okey's choice. D12 keeps it
   additive.
+
+## Addendum 2026-12-15 · Create a file in a project location
+
+**Decided for 2.20** · [#85, C1–C12](../../.todo/features/feature-workshop-persona-new-files/README.md)
+· [Slice order and live pass](../../.todo/epics/epic-workshop-create-files-2026-12-15/README.md)
+
+The writer can review a whole new file and its missing folders, press
+**Create**, then move that creation to the trash with **Remove** while it
+is unchanged. The persona can only propose. Existing files keep D3–D9,
+including the single undoable edit through Draft Edit and the writer's Save.
+
+**Local desktop first.** Use Node's exclusive file operations for a trusted
+local workspace and VS Code's desktop trash for Remove. D16 describes a
+descriptor-based Linux implementation and the portable checks. Verify
+the provider on each supported filesystem. Unsupported operations fail
+closed. Okey approved the [HTML](../../.todo/features/feature-workshop-persona-new-files/design.html)
+on 2026-12-15, including folder retention and recovery.
+
+**C4 and C6, approved by Okey on 2026-12-15.** “Yes, preserve folders
+when cleanup is unsafe”. Create may make missing folders in order.
+Remove may trash the verified, unchanged file. If an operation cannot
+prove ownership or guarantee safe folder cleanup, leave the folders in
+place and tell the writer why. This applies after both a failed Create
+and a successful Remove.
+
+### D14. A fifth operation in the same trailer (C1, C2, C7)
+
+```xml
+<prose-minion-file-edit>
+  <group>characters</group>
+  <path>characters/supporting/the-hatter.md</path>
+  <why>The Hatter needs his own note.</why>
+  <create># The Hatter
+
+It is always six o'clock.</create>
+</prose-minion-file-edit>
+```
+
+- Extend the file-edit reader with a single `create` operation. Require
+  `group`, `path` and D2's one-line `why` of at most 200 characters.
+  Reject `excerpt`, mixed operations, repeated elements and empty or
+  whitespace-only text. The limits of five proposals per reply and one
+  per file cover edits and creates together, including aliases across groups.
+  Keep the first by reply order, even if another check finishes first.
+- Take the whole body, including front matter, indentation and line endings.
+  Check its actual UTF-16 length before encoding. Show and save the same
+  text that will be written as UTF-8. Reject text that cannot round-trip.
+  Add `PROMPT_BUDGETS.workshopFileEdits.createCharacters` at **16,000**.
+  The ordinary **24,000** limit covers the inside of the entire frame.
+  Drop an overlong frame whole. Never truncate.
+- Preserve [#465](https://github.com/okeylanders/prose-minion-vscode/pull/465).
+  The reader first checks the absolute 34,000 limit. Only a standalone
+  rewrite gets that envelope, with 24,000 taught and 32,000 accepted.
+  Keep the specific size faults, literal-first CRLF quote matching and
+  Copy replacement rules. Preserve D6's paired escape checks including
+  competition from raw text and nested escapes. A create never passes
+  through quote decoding or the text edit planner.
+- D11 governs host and guest. `off` omits the teaching, drops stray frames
+  and blocks writes. `ask` waits for a writer's press. No automatic mode,
+  native call or edit-offer authority is added. Refuse a create in a
+  directed fixes or rewrites answer before assigning the offer's intent.
+
+### D15. One service and one resolver (C3, C11)
+
+Build `ProjectFileCreateService` in `extension.ts` once per window, before
+`createRoomServices`. Supply its narrow interface through `CoreServices`.
+The room owns consent, the card and the claim. The service owns staging,
+publication, Open and guarded trash. It takes the resolver, authority
+epoch and a host port for the filesystem and editor checks in D16–D18.
+Only the adapter knows VS Code or native filesystem operations.
+`boundaries.test.ts` pins the construction, core barrel, callers and sole
+owner of the mutating port. Workshop gets no filesystem write, rename,
+directory creation, delete, document editor or applier access.
+
+Stage without writing when the reply commits. Repeat authorization on
+Create, Open and Remove, using the recorded target and current workspace.
+Create requires an absent destination. Open and Remove require the
+confirmed creation there.
+Keep Restricted Mode unsupported under [Persona Tools D16](2026-11-19-workshop-persona-tools.md).
+Require `workspace.isTrusted`, a desktop extension host, no
+`env.remoteName` and a writable `file` root with no authority. Check
+the actual folder URI before any `fsPath` conversion. Decline virtual,
+remote and unsupported filesystems.
+
+1. Inspect the original path element before trimming, normalizing or joining
+   it. `readWorkshopTrailerElements` retains it. The existing target decoder
+   trims first. Require a literal workspace-relative path of at most
+   `workshopResource.pathCharacters` (500), with slash separators. Reject
+   absolute paths, drives, URI schemes, tildes, backslashes, control
+   characters, line and paragraph separators, empty segments, `.` and
+   `..`. Reject ambiguous host spellings such as Windows device names
+   and alternate streams.
+   Use `isContextPathGroup` and `isContextResourceFile` for the group and
+   the `.md` or `.txt` extension.
+2. Add a prospective query to [ContextResourceResolver](../../packages/core/src/infrastructure/context/ContextResourceResolver.ts).
+   It walks every root for the **named** group, using the same comma split,
+   `normalizeContextPattern`, relative include and exclusion patterns as
+   `forEachMatch`. Exclude `node_modules`, `.git`, `.svn`, `.hg`, `dist` and
+   `out` at any depth. Allow `characters`, `locations`, `themes`, `things`,
+   `chapters`, `manuscript`, `projectBrief` and `general`. A new file has
+   no prose to overwrite.
+3. `matchPatterns` and `listCandidates` enumerate existing files.
+   `Workspace.findFiles` cannot test an absent file. Give the resolver a
+   matcher for one prospective relative name. Start with literal names,
+   `*` and `?` within a segment and `**` as zero or more whole segments.
+   This covers all shipped defaults, including `characters/**/*` and
+   `**/story-bible.md`. Use the provider's case and exclusion rules.
+   Test against `listGroupFiles` on real files. If no supported pattern
+   proves membership, distinguish an incomplete check from a known miss.
+   Never create a probe in the project.
+4. Require exactly one open project folder. The same configuration
+   applies to every root. A missing folder in a second root still
+   leaves that root eligible, so a matching relative name cannot identify
+   a unique root. Return `one-folder` on that refusal and explain the
+   requirement on the card and in help. Reject case collisions separately.
+   The browse catalog keeps the first hit and cannot prove uniqueness.
+   If no pattern matches, tell the persona to propose a location first.
+   `WorkshopSessionStore.availability` also requires one open root for
+   durable checkpoints.
+5. Bind the root, existing directory identities, relative name, destination
+   URI and missing parent suffix. Check containment and inspect every
+   component without following links, including the root and a dangling
+   final link. An existing parent must be a directory. Only an explicit
+   missing-name result proves absence. During staging and Create, reject
+   unreadable metadata, conflicting open buffers and any existing target.
+   Never retarget a staged card when the root, membership or parent
+   identities change.
+
+### D16. What the local adapter can guarantee (C4–C6, C11)
+
+[VsCodeFileSystem](../../apps/vscode-extension/src/platform/vscode/VsCodeFileSystem.ts)
+uses recursive `createDirectory`, replacing `writeFile` and a `stat` with
+no stable object id. `inspectWorkspaceResource` folds all stat failures
+into `unreadable`. Keep these contracts for existing callers.
+
+**Publication.** In VS Code 1.148.0 the disk provider's `doRename` awaits
+`validateMoveCopy` before ordinary rename. A file arriving between them
+can be replaced. Use a same-volume hard link from the complete private
+stage to the destination, then unlink the private name. This implements
+C5's no-overwrite move in two steps. The link is the single publication
+point. It fails with `EEXIST` if another writer wins. Even a crash between
+the steps leaves a complete destination. Never substitute ordinary rename,
+copy, or a write through an empty public placeholder. Use the synchronous
+[FileSystem.publishExclusive](2026-12-15-exclusive-file-publication.md)
+port for this link and for restoration after a failed Remove. The
+composition root supplies the same filesystem to both operations.
+Without this capability, refuse before making folders or detaching a file.
+Staging, authority, ownership and rollback stay with the create service.
+
+**Directory identity.** Walk from the filesystem root one literal segment
+at a time. On Linux open directories with `O_DIRECTORY | O_NOFOLLOW`.
+Resolve each child through the held parent's `/proc/self/fd/<fd>` entry.
+Verify that facility and the expected directory identities before use.
+Compare bigint device and inode numbers plus reliable birth time, keeping
+descriptors open for the operation. Use decimal strings in receipts.
+Reject links, unexpected mounts, ambiguous aliases and unreliable identity
+data. Rewalk the public chain and compare to the handles immediately
+before and after each mutation. Hold no descriptors across a room reload.
+
+**Directory ownership.** A successful public `mkdirSync` and the first
+no-follow open are separate calls. Another process can replace even an
+empty folder between them. The handle identifies what was opened. Only
+a provider that identifies the created object before public exposure
+may grant cleanup authority. One implementation would build the missing
+suffix inside a fresh private directory on the same volume, hold each
+directory open, then publish the top entry with an atomic no-replace
+move such as Linux `renameat2(RENAME_NOREPLACE)`. Verify the whole chain
+against the held identities after publication. Refuse an unverified
+move. Node's ordinary directory rename can replace an empty directory.
+`fs-native-extensions` 1.5.5 offers exchange and advisory locks. Neither
+provides that move. Keep external utilities out of the adapter.
+
+**Desktop limits, decided by Okey on 2026-12-15.** Enable this adapter
+only on Linux and macOS. On macOS keep directory descriptors open and
+compare each entry's no-follow metadata, native real path and open handle
+at the operation. Require `O_DIRECTORY` and `O_NOFOLLOW`. Refuse missing
+identity data, a redirected ancestor or a detected substitution. The
+filesystem still enforces exclusive publication. Revalidation of a public
+path has a check-to-call interval, so it cannot exclude a simultaneous
+change by another program.
+
+Okey accepted the [APFS evidence in D20](#d20-evidence-required-before-release-c12)
+for #484. Windows lacks the needed Node no-follow
+flag and has no verified NTFS pass. Refuse these operations on Windows,
+including requests from an already staged or reopened card. Give a
+provider explanation on the dropped suggestion and on the reopened card.
+Keep Decline available. A card view never grants permission. The service
+and adapter repeat the checks independently of the view. Keep edits to
+existing files available under their own rules. Before enabling Windows,
+verify redirects including junctions, case, Unicode, permissions, held
+identities, exclusive publication and trash on its actual provider.
+
+For directory publication, candidate native operations include
+`renameatx_np` with `RENAME_EXCL` on macOS and `FileRenameInfo` with
+`ReplaceIfExists` false on Windows. Verify collisions with empty folders
+on the actual volume before relying on either. Neither operation supplies
+empty-only trash.
+
+**Scope of the checks.** The filesystem enforces no replacement at
+publication, including against another process. On Linux the held parent
+keeps child lookups anchored across a substituted link. A directory can still move
+between a check and a syscall. A mismatch after dispatch means stop,
+retain evidence and report uncertainty. Never repeat the operation at
+the new path. The adapter relies on a trusted local account for its
+private, randomly named directories. It cannot fence hostile interference
+by another process using that account. Do not present these checks as a
+transaction over the workspace.
+
+**Trash.** The [public API](https://code.visualstudio.com/api/references/vscode-api#FileSystem)
+describes `useTrash` as “whenever possible”. In desktop releases
+1.82.0, 1.100.0, 1.118.0 and 1.148.0,
+[`doValidateDelete`](https://github.com/microsoft/vscode/blob/1.82.0/src/vs/platform/files/common/fileService.ts)
+rejects unsupported trash. The
+[local provider](https://github.com/microsoft/vscode/blob/1.148.0/src/vs/platform/files/electron-main/diskFileSystemProviderServer.ts)
+calls Electron's `trashItem` and propagates failure. Enable Remove only on
+a verified trash-or-error path. Use `workspace.fs.delete` with
+`useTrash: true` and `recursive: false` on D18's isolated item. Never
+retry as permanent deletion. Missing trash support leaves Create usable.
+The empty-directory check precedes `trashItem`. Even after detachment,
+a process holding an open directory handle can add a child in that
+interval. This API cannot provide empty-only folder trash.
+
+### D17. From a press to publication (C2–C5, C8)
+
+The card shows group, path, each missing folder, why and the complete
+expandable text, initially collapsed. D8's mutation route takes only
+`requestId`, `roomRevision`, `turnId`, `index` and an allowed action.
+Check the action against the stored operation and state. Apply, Review
+and rewrite preview cannot act on a creation. Only `pending` offers Create.
+
+1. Claim `(roomRevision, turnId, index)` before awaiting anything. Identical
+   actions join. A conflicting action while held gets a busy answer.
+   Duplicates after settlement receive the recorded result. Never queue a
+   second effect. Bind the action to this room, claim and card. The
+   window service serializes mutations across rooms so two creations
+   cannot race each other's parent cleanup.
+2. Set `creating` with a host attempt id. Extend
+   [checkpointFileEdit](../../packages/core/src/application/services/workshop/WorkshopSessionPersistenceCoordinator.ts)
+   through `checkpointHolding`. Today's predicate checks only `applying`.
+   For both Create and Remove, read back the exact card, action and attempt
+   in every recoverable checkpoint, including the room's rolling slot and,
+   when named, the named file first under `WorkshopNamedSessionLock`.
+   A busy run, unavailable store, stale revision, failed write, mirror
+   failure or mismatched read-back permits zero project mutations.
+3. Revalidate D15. Capture the authority epoch before the check. At
+   every mutation require the claim, room, attempt, `ask`, trust and epoch
+   still current. `VsCodeFileEditAuthorityEpoch` covers roots and context
+   settings. The provider checks on-disk identities separately. Repeat
+   after awaits and check synchronously at dispatch.
+4. Make missing parents in order. Where D16's private tree publication
+   is available, record only the verified identities it published as
+   owned. On `EEXIST`, preserve the competing entry and inspect afresh.
+   Never replace a competitor. Stop on a link, non-directory, changed
+   ancestor or ambiguous result.
+
+   **Bundled Node adapter.** For each missing folder,
+   use single-component `mkdirSync` with `recursive: false`. Inspect and
+   open each directory without following links, including after
+   `EEXIST`. Bind each safe observed identity for traversal. Treat every
+   public mkdir result as **unowned** for cleanup, even on success.
+   Record which folders may remain so D18 can explain them. Preserve
+   exclusive file publication and guarded file trash independently.
+5. In the target folder reserve a hidden directory with mode `0700` and
+   a random host attempt id. Refuse a collision. Open a fresh private
+   stage outside the catalog's extensions with
+   `O_RDWR | O_EXCL | O_CREAT | O_NOFOLLOW` and mode `0600`. Write, flush
+   and verify the complete bytes. Keep the handle and compare the stage
+   name to it. Check the public parent chain, authority and conflicting
+   buffers again, then call `publishExclusive` without yielding. A competing
+   destination remains untouched and settles `exists`. An unsupported
+   link fails closed. Never switch to Apply.
+6. Verify the public identity against the stage and the exact byte digest.
+   Unlink only the same private stage and remove its empty private folder.
+   An unconfirmed publication is `unknown`. A proved publication stays
+   `created` even if private cleanup or reveal fails. Report any leftover
+   stage and withhold Remove while an extra link remains. On proved failure
+   before publication, clean only that stage and the owned empty parents
+   under D18. Never sweep by prefix.
+7. Record the creation receipt and persist the result through the room
+   coordinator. Open the verified URI with `ViewColumn.Beside` and
+   `preserveFocus: true`. The card offers **Open** again after checking
+   identity. Never undo publication to compensate for a display or
+   session fault.
+
+### D18. Remove, cleanup and interrupted actions (C4, C6, C8, C9)
+
+**Remove needs a new press.** Require a confirmed creation and the
+receipt in D19. Use D17's claim and durable checkpoint with
+`removal: removing`. The attempt id also identifies this attempt's
+private location for recovery. No action may consume another attempt's
+private item.
+
+1. Recheck group, root and parent identities. Open the exact regular file
+   without following links or blocking on a device. Require one link.
+   Compare SHA-256 and length over **all disk bytes**, including front
+   matter, whitespace and line endings. Bound the read by the expected
+   byte count plus one. D6's trimmed baseline omits some of these bytes.
+   Equal bytes in a replacement file confer no authority.
+2. Inspect `workspace.textDocuments` for this host target, including
+   hidden editors and alternate spellings. `DocumentSnapshot` has no
+   dirty flag. Check `isDirty`, document lifetime, version and text in
+   the editor's line endings. Disk bytes still have to match exactly.
+   A dirty buffer matching the bytes still blocks Remove. Repeat after
+   awaits, at the move and immediately before trash dispatch. Refuse
+   divergence, a new lifetime during the check or unverifiable identity.
+   Never save, close or discard a buffer.
+3. Reserve a fresh private directory for this attempt as in D17, under
+   the verified root, outside the removable suffix and on the same
+   volume. Give it one private child named `out`, covered by the existing
+   catalog exclusion. This child exists only inside the new, exclusively
+   owned directory. Never create, use or clean the project's build
+   folders. Refuse any collision. Keep the item's original basename.
+   Create a zero-byte regular file there with exclusive creation, keep
+   its descriptor and verify its identity, type and empty bytes before
+   the move. Only this attempt's private placeholder may be replaced.
+   A populated directory can be renamed to an absent name. It cannot
+   displace a regular file. Require that filesystem guarantee and never
+   retry a failed rename against an empty name. Delete a leftover
+   placeholder only after proving it is still the same empty file.
+   Verify the detached entry against the handle, bytes and authority
+   again. Never trash a replacement caught by the move. Only the verified
+   private URI goes to VS Code. A new arrival at the public name survives
+   even during an asynchronous trash call.
+4. On a known refusal or failed trash with the item still held, restore a
+   regular file with `publishExclusive` to its original verified parent. Drop
+   the private link only after checking both names. If the name is taken,
+   the parent changed or safe restoration is unavailable, preserve the
+   held item and offer the recovery guidance below. Never
+   replace another arrival. A lost answer with an uncertain result is
+   `unknown`. A confirmed trash move settles removal once.
+5. Walk only the known owned parent suffix, deepest first. Stop on a
+   missing, unowned, changed or populated folder. Before detaching a
+   folder require safe no-replace restoration and a provider that
+   enforces emptiness at the actual operation. On failed Create this
+   means nonrecursive `rmdir` on a proved private entry. After Remove it
+   means trash that atomically refuses a populated folder. Rechecking
+   the listing and passing `recursive: false` cannot provide this on
+   VS Code desktop. Never permanently delete a project folder on Remove.
+
+   **When safe cleanup is unavailable.** Leave an unowned folder in
+   place and say “We couldn't verify which folders Workshop made, so
+   we left them in the project.” If ownership is proved but the provider
+   lacks safe folder trash, say “Another file could go to Trash with
+   these folders. We left them in the project.” Where safe restoration
+   is unavailable after a failed Create, explain that another folder
+   could take the name. Explain a changed or populated folder separately.
+   Give the reason on the affected card and describe each case in help.
+   No folder move or trash request is authorized in these cases.
+   The bundled adapter always keeps public folders. Explain before
+   Create that even a partial attempt leaves its folders in place.
+
+   On a capable provider, verify the private child is still empty and
+   the same directory before reuse. Recheck the isolated folder's
+   identity and emptiness as in step 3. A new child, identity mismatch
+   or provider failure stops cleanup. Restore a detached folder only by
+   no-replace move. If blocked, preserve it intact for recovery. Never
+   recurse. Folder failure leaves the file's confirmed result intact.
+   At the end remove only this attempt's verified, still-empty private
+   directories, inside out.
+
+The editor check covers documents visible to this extension host at
+dispatch. VS Code provides no cross-window dirty-buffer lock. A process
+already holding an open handle can still write during the native trash
+operation. Keep the private source inaccessible through the public name,
+check it at dispatch and surface any observed uncertainty.
+
+**Recovery the writer can use.** The desktop recorded the private parent
+as the restore location. Explain this beside Remove, in the settled
+card's guidance and in Workshop help. Keep the displayed project path
+and original basename. Use words like “Restore may put this file in a
+hidden folder. Drag it from Trash to the project folder shown here.”
+If that folder was also removed, recreate it in the file manager first.
+Keep both files when a new one occupies the name.
+
+If Restore already put an item in the private location, or an interrupted
+move left it there, let the writer reveal it in the system file manager.
+Reuse the card's existing Open position only for this recovery case, with
+a clear reveal label. The host rechecks the bound root, attempt, expected
+basename and entire no-link path before `revealFileInOS`. If another
+file replaces the source at the rename and a second arrival blocks
+rollback, the held item can belong to another writer. Require the
+host's recovery proof and the matching interrupted reservation to show
+the **holding folder**. Explain that the item inside needs checking.
+Never open or follow a substituted entry. Reveal is read-only.
+It never moves, overwrites or automatically trashes anything.
+Never put a private path or token in the webview, notification or log.
+Use the approved guidance and recovery case in the card.
+
+An interrupted action or a failed private cleanup can leave draft text
+or other work in a hidden folder. The card asks the writer to check
+before committing or sharing the project. Help names the generic
+`.pm-create-` and `.pm-remove-` prefixes and explains where to look.
+Never sweep these folders on open or edit a project’s ignore rules.
+Even a failed Remove that restores the original must report a leftover
+private area if its cleanup also failed.
+
+| What the host knows | Card and recovery |
+|---|---|
+| No mutation dispatched, transient checkpoint failure | Restore the prior state in this room. A fresh press must pass every check. |
+| Known Create refusal or competing arrival | Terminal `refused` or `exists` with a closed reason. Preserve anything of uncertain ownership. |
+| Known Remove refusal before detachment or safe restoration confirmed | Keep `created`, show the reason and withhold Remove while unsafe. |
+| File reached trash | Keep the history with `removal: removed`. No more Remove or ordinary Open. Reveal only an actual recovered item. |
+| Lost acknowledgement, failed restoration or reopen with `creating` or `removing` | Show `unknown` for the interrupted action. Point the writer to the project, any held item and trash. Never replay or infer success from absence or matching text. |
+| Room replaced after dispatch | Drop the late result from the new room. Its predecessor's durable marker follows the same reopen rule. |
+
+Hydration applies the reopen rule. The codec must preserve the marker
+for checkpoint read-back. A lost webview answer after a recorded
+settlement replays the answer only. Rewind, Branch, import, reload and
+shutdown never publish, retry, clean up or trash anything.
+
+### D19. What a session and a persona learn (C9–C12)
+
+- Add an exact alternative in `WorkshopFileEditProposalRecords` for a
+  resource request, one `{ op: 'create', text }`, why and one of
+  `pending`, `creating`, `created`, `exists`, `refused`, `unknown` or `declined`.
+  Decline settles a pending suggestion without a filesystem action.
+  A later Create cannot revive a declined suggestion. Keep
+  a bounded host target and missing suffix. An in-flight action or
+  recovery record carries the host attempt id. Only a confirmed creation
+  carries its receipt and optional removal status (`removing`, `removed`,
+  `unknown`). Persist a closed retention reason on the affected action
+  for unproved ownership, a changed or populated folder, unavailable
+  empty-only trash or unavailable safe restoration. Validate combinations
+  and closed reasons. Reject edit
+  class, baseline, intent, per-edit outcomes and landed records on this
+  alternative.
+- The receipt binds a random creation id, root, group, target, file
+  identity, byte count, digest, parent chain and ordered owned subset.
+  Keep the digest of this canonical receipt under its id in the host's
+  private `context.workspaceState`. Verify and reserve it before trash,
+  retire it on confirmation and restore it only on a known refusal.
+  An unresolved reservation blocks a repeat. Retain a separate host-only association of
+  the attempt with the expected root and item for read-only recovery.
+  Editable session JSON alone cannot establish ownership. A missing or
+  mismatched proof keeps the history and blocks Remove. Derive all
+  paths from the freshly authorized target. Never take cleanup paths
+  from an imported list.
+- Keep optional, exact forward-only additions under
+  [session codec v2](2026-07-30-workshop-session-codec-evolution.md).
+  Preserve old records without defaults and never rewrite unreadable
+  sessions. Older readers can refuse a newer save. Strip host identifiers,
+  ownership evidence and attempt ids in `workshopFileEditProposalForWebview`.
+  `WorkshopTranscript.withFileEdits` exports only display path, why and
+  effective state to every export format. Never export the body.
+- At reply commit, send invalid create requests through the existing
+  file-edit drops so the persona hears the reason. Map `exists`,
+  `not-in-group`, `unsafe-path`, `wrong-type`, `too-long`,
+  `folder-is-file`, `one-folder` and `link` in `WorkshopTrailerDropReasons`. An existing
+  file calls for an edit. A path outside the group calls for a location
+  proposal. A conflict discovered **after** the card was shown settles
+  that card. Never amend earlier trailer outcomes with a writer's action.
+- Keep the [one count per frame](2026-11-17-everyday-conveniences-round-two.md)
+  in both completion paths. Existing refused cards remain counted apart
+  from drops. Keep [Try again's mixed-reply rule](2026-12-04-workshop-trailer-repair.md)
+  from #465. With no cards, retain the bounded file-edit frames. When a
+  sibling card landed, retain only bounded frames the production reader
+  rejects on their own. A retry can propose a new card and has no write
+  authority.
+- Put action words in `workshopFileEditWords.ts`, persona and warning
+  phrases in their respective shared tables. Log ids, counts and closed
+  kinds only. Omit paths, folders, URIs, text, hashes, tokens and raw
+  provider errors.
+
+### D20. Evidence required before release (C12)
+
+**Mac provider check, 2026-12-15.** Okey [accepted the partial result](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7746437769)
+for #484. He ran the [disposable Mac kit](../../scripts/workshop-create-files-mac/README.md)
+at `da8c8b16a` on macOS 26.7.2 arm64, case-insensitive APFS, VS Code
+1.149.0, Node 24.22.3 and Electron 43.8.13. The [Mac run](https://github.com/okeylanders/prose-minion-vscode/pull/484#issuecomment-7744952168)
+passed 488 tests in 22 suites and every provider check reached. Restricted
+Mode refused before any write. All 125 races produced one intact winner
+and one `EEXIST`. The provider refused aliases, links and writes without
+a checkpoint. Remove blocked changed bytes and a dirty hidden buffer,
+then trashed an unchanged file, retained the parents and refused replay.
+
+The test runner suppressed the first Finder dialog. Before publishing
+2.20, use the Extension Development Host to check dragging a trashed file
+back, Finder’s Put Back, revealing the verified item from the card and
+preserving a new file at the original name. If Put Back or reveal behaves
+differently, correct the card and help text before release. Windows
+remains disabled pending separate NTFS evidence.
+
+**Primitive checks on Linux.** In VS Code 1.148.0's Electron 43.8.10
+runtime in Node mode (24.22.1), two workers raced 125 publications of
+16,000 bytes. Every race produced exactly one intact winner, one
+`EEXIST` and both private stages intact. Separate checks exercised
+competing mkdir, a substituted link, same-name folder replacement,
+a late child, occupied file rollback and safe restoration.
+
+In a two-process check, replacing a newly created empty folder before
+first open caused that open to identify the replacement. A separate
+Linux syscall probe held both levels of a private tree before
+`renameat2(RENAME_NOREPLACE)`. An occupied empty destination caused
+`EEXIST`. With a free name both directory identities survived publication.
+This establishes the kernel capability. The bundled adapter lacks it.
+
+**Desktop provider check on Linux.** A fixture-only extension ran on
+VS Code 1.148.0 in a private dummy X11 display with a fresh profile,
+workspace and XDG trash. A first run in Restricted Mode stopped before
+fixture writes. Separate provider runs used `--disable-workspace-trust`
+only for their disposable profiles. They exercised the actual filesystem
+API. They do not establish production trust enforcement.
+
+- `workspace.fs.delete` with trash and no recursion moved a held file
+  and empty directory into the isolated trash. Device, inode and birth
+  time matched. All 43 bytes, including CRLF and front matter, survived.
+  The public name's new occupant was unchanged. The original basename
+  survived. The trash metadata named the private parent.
+- VS Code refused a populated folder and preserved its child. A synthetic
+  provider without trash support received zero delete calls. A hidden
+  dirty document appeared in `workspace.textDocuments` with disk bytes
+  unchanged. This checks visibility of the buffer.
+- In a separate host run, a second process retained a directory handle
+  from before detachment. It waited for the listing to close, then wrote
+  a child and verified it at the private source. VS Code's trash call
+  with `recursive: false` succeeded. The same folder and the new child's
+  complete bytes reached the isolated trash. D18 therefore withholds
+  folder trash on this provider.
+- `workspace.findFiles` included hidden Markdown files under
+  `characters/**/*`. The explicit exclusions kept out a retained child
+  in the private `out` directory. A dot prefix alone gives no privacy.
+
+**C01 host service on Linux.** Separate isolated Extension Development
+Hosts ran the production service, resolver, authority epoch and local
+adapter. Restricted Mode refused staging. In a disposable profile with
+workspace trust disabled for the provider check, an unacknowledged
+checkpoint caused no project write. A fresh press created the nested
+note with exact bytes, opened it and moved it to the isolated trash
+under its original basename. Parent directories remained in place.
+A hidden dirty editor blocked a second removal. The fixture supplied
+the room checkpoint and settings. The actual room, card, recovery flow,
+and native APFS and NTFS checks remain part of the live pass.
+
+**C02 host check on Linux.** In a fresh VS Code 1.148.0 profile
+with workspace trust disabled, the production file handler, coordinator,
+store, resolver and adapter used an offline fixture. The new file joined
+the catalog and opened beside the room. Changing just CRLF to LF after
+preview blocked removal and saved the refusal in the named and rolling
+copies. After reopening the room and restoring the original bytes on
+the same inode, a fresh preview succeeded. One confirmed Remove sent
+those bytes to the isolated XDG Trash. Replay caused no second write.
+The integrated live pass and native platform checks remain separate.
+
+Use invented Alice projects and regressions that fail before the fix.
+
+- **Resolver and adapter.** Compare prospective and real listings in all
+  eight groups for direct and nested globs, bare names, exclusions, case,
+  changed settings, duplicate roots and unreadable results. Test raw path
+  attacks, wrong extensions, linked roots, dangling links and substitutions.
+  Race two publishers at the final operation on each supported provider.
+  Preserve the winner byte for byte. Test partial writes, swapped private
+  stages, a competing mkdir, moved parents and unavailable capabilities.
+  Exchange the empty directory between public mkdir and first open.
+  Assert the replacement cannot enter the owned set or receive a cleanup
+  call. In a nested project, verify a failed Create and a successful
+  Remove both retain unproved folders and explain why. On a capable
+  provider, race an empty competitor against private
+  tree publication and verify both identities survive.
+- **Remove and recovery.** Exercise changed bytes, identical replacement
+  bytes, dirty hidden buffers, late edits, missing trash, changed ownership,
+  partial folder cleanup and duplicate presses. At the native rename,
+  substitute a populated directory and verify it stays in place. Race a
+  first file into the source then a second into the rollback name. Verify
+  both survive and only an authenticated attempt can show the folder.
+  Test replacement after detachment, forged receipts and
+  a live buffer made dirty during the check. Add a child through a
+  retained directory handle after validation and before the trash move.
+  Require the provider to reject the move or the adapter to withhold it.
+  Check the child survives outside trash and the right folder retention
+  reason reaches the writer. Exercise OS Restore and
+  reveal, a missing restore directory, a substituted link, and an
+  unrelated project build directory. Inject failures at every
+  checkpoint, dispatch, acknowledgement, settlement and reveal boundary.
+  Reopen named and rolling rooms after each cut. Assert zero unapproved
+  writes, repeated writes and unrelated trash calls.
+- **Contracts.** Read authentic pre-field named and rolling fixtures.
+  Round-trip both variants, reject malformed combinations and verify the
+  redacted view and every export. Extend `fileEditProposalPromptSync.test.ts`
+  for every taught form and boundary. Retain #465's rewrite, quote,
+  replacement and mixed-retry witnesses. Check frame conservation, log
+  sentinels, composition and boundaries. Explain Create, Remove and any
+  provider limits in Workshop help. Update the help index and agent guide.
+  Check the approved card in light and dark themes at 760 and 1240 px.
+  Run the [live pass](../../.todo/epics/epic-workshop-create-files-2026-12-15/live-pass.md)
+  against the integrated build.

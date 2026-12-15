@@ -109,7 +109,7 @@ export function workshopEditOfferAnswerCards(
   staged: readonly WorkshopFileEditProposal[],
   offer: Pick<WorkshopEditOffer, 'kind' | 'target'>
 ): WorkshopFileEditProposal[] {
-  return staged.map((card): WorkshopFileEditProposal => {
+  return staged.filter(card => !card.creation).map((card): WorkshopFileEditProposal => {
     // The intent is the pressed offer's kind, from the host's own request turn: fixes narrow, rewrites lift the ceiling.
     const intent = { intent: offer.kind };
     if (!card.target) {

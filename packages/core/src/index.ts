@@ -297,6 +297,11 @@ export {
   type DraftEditRunPlan
 } from '@/application/services/draftEdit/DraftEditUseCase';
 export { DraftEditApplier } from '@/application/services/draftEdit/DraftEditApplier';
+export { ProjectFileCreateService } from '@/application/services/fileCreation/ProjectFileCreateService';
+export type {
+  ProjectDirectoryChain, ProjectFileAuthority, ProjectFileFault, ProjectFileHost, ProjectFileInspection,
+  ProjectFilePublication, ProjectFileReceipt, ProjectFileRefusal, ProjectFileRemoval, StagedProjectFile
+} from '@/application/services/fileCreation/ProjectFileCreate';
 export { ProjectFileEditGateway } from '@/application/services/fileEdits/ProjectFileEditGateway';
 export type { FileEditApplyOutcome, FileEditApplyState, FileEditOperationOutcome } from '@/application/services/fileEdits/ProjectFileEditGateway';
 export { FileEditStagingService } from '@/application/services/fileEdits/FileEditStagingService';

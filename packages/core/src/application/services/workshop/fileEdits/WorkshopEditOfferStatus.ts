@@ -58,7 +58,7 @@ export function workshopEditOfferStatus(
     return { state: 'nothing-to-change', answerTurnId: answer.id, askAgain: true };
   }
   const cards = answer.fileEditProposals ?? [];
-  const askAgain = cards.every((card) => SPENT.has(card.state));
+  const askAgain = cards.every((card) => !card.creation && SPENT.has(card.state));
   return {
     state: askAgain ? 'ask-again' : 'answered',
     answerTurnId: answer.id,

@@ -332,6 +332,24 @@ If protected Markdown blocks an edit or a quote no longer matches the file, choo
 
 When a persona proposes a memory note, file edit, context-path change or paid search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For Passage Search and Category Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
 
+### Create a new file
+
+Ask for a new character note, a theme document or a chapter. **Suggested file edits** controls these suggestions too. A new Markdown or plain-text file can go in any configured project group. If the path falls outside that group, ask for a project location first. Open exactly one trusted local folder in VS Code desktop. Workshop cannot create a file with multiple workspace folders open. It refuses links and ambiguous paths.
+
+**Create and Remove are unavailable on Windows**, including on cards from a saved conversation. Workshop needs VS Code desktop on macOS or Linux and a local drive that can safely publish a complete file without replacing another. You can still decline a suggestion, copy its contents into a file you save yourself or request edits to an existing file.
+
+Review the group, path and any new folders. Expand **Proposed contents** to read the whole file, up to 16,000 characters including any front matter. **Decline** leaves the project alone. **Create** makes missing folders and saves the file to disk. Workshop opens it beside the conversation. Use **Open** to return to it. If another file takes that name, Workshop leaves it untouched. Ask for an edit instead.
+
+**Remove** asks you to confirm **Move to Trash**. Workshop checks the file again, including unsaved edits in this window. Changed files stay in place. If Trash is unavailable or Workshop cannot verify its original file, inspect the project folder yourself. Check other windows for unsaved work too.
+
+Folders stay in place after Remove. If Create stops partway through, any folders already made stay in place too. Workshop cannot verify which folders it made. Removing a folder could also move a new arrival to Trash or leave a changed or populated folder without a safe way back.
+
+**Restore may put the file in a hidden folder.** To recover it, drag the file from Trash to the project folder shown on the card. Recreate missing folders in your file manager first. If the name is taken, keep both files. If you already used Restore, return to Workshop. **Show in file manager** appears when Workshop can verify a recovered item or a holding folder.
+
+If an action says **Unknown**, check your project and Trash before doing anything else. An interrupted removal can leave another writer’s file in the holding folder. Inspect the item before moving it. Reopening the conversation never repeats an interrupted action.
+
+**Before committing or sharing this project**, check for hidden folders if an action was interrupted or private cleanup failed. A folder starting with `.pm-create-` beside the proposed file may contain draft text. A folder starting with `.pm-remove-` in the project root may hold a file under `out`. Inspect each item before moving or deleting it. Keep any work you need and leave these folders out of your commit. Workshop leaves these folders alone when it starts.
+
 ## Conversation widgets
 
 Choose a widget in the Workshop to explore an idea before committing it to the conversation. **Gesture Playground** explores a gesture's associations and alternatives. **Creative Variations Explorer** compares different versions of a passage while preserving the constraints you specify. **Show vs. Tell Playground** moves a beat between stating and inhabiting it. Select the choices that fit and commit the result to the thread. These actions leave the manuscript for you to edit. The widget model setting controls model-powered widget generation.

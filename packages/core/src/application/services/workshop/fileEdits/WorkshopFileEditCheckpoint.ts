@@ -10,7 +10,8 @@
  * this answer.
  */
 
-import type { WorkshopTurn } from '@messages';
+import { isDeepStrictEqual } from 'util';
+import type { WorkshopCreateFileProposal, WorkshopTurn } from '@messages';
 
 export const WORKSHOP_FILE_EDIT_CHECKPOINT_REFUSALS = [
   /** The room generation moved: another room now owns the session. */
@@ -34,6 +35,7 @@ export type WorkshopFileEditCheckpointResult =
 
 /** The port the file-edit handler checkpoints through; satisfied by the persistence coordinator. */
 export interface WorkshopFileEditCheckpointPort {
+  checkpointProjectFile?(generation: number, turnId: string, index: number, card: WorkshopCreateFileProposal): Promise<WorkshopFileEditCheckpointResult>;
   checkpointFileEdit(generation: number, turnId: string, index: number): Promise<WorkshopFileEditCheckpointResult>;
 }
 
@@ -44,4 +46,12 @@ export function workshopCheckpointHoldsApplying(
   index: number
 ): boolean {
   return turns?.find((turn) => turn.id === turnId)?.fileEditProposals?.[index]?.state === 'applying';
+}
+
+/** Match the exact card, including its target, text, receipt and any active attempt. */
+export function workshopCheckpointHoldsProjectFile(
+  turns: readonly Pick<WorkshopTurn, 'id' | 'fileEditProposals'>[] | undefined,
+  turnId: string, index: number, expected: WorkshopCreateFileProposal
+): boolean {
+  return isDeepStrictEqual(turns?.find(turn => turn.id === turnId)?.fileEditProposals?.[index], expected);
 }

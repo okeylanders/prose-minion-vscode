@@ -160,6 +160,7 @@ export interface WorkshopRouteTestHarnessOptions {
   readModelPreferences?: (id: string) => import('@messages').ModelRunPreferences;
   prepareModel?: (id: string) => Promise<void> | undefined;
   /** Persona file edits' staging port (ADR 2026-11-05 D4); absent by default, as before Slice 4 binds it. */
+  creation?: import('@/application/services/fileCreation/ProjectFileCreateService').ProjectFileCreation;
   fileEditStaging?: FileEditStaging;
   fileEditApply?: FileEditApplyPort;
   /** Selected Text's snapshots (ADR 2026-11-14 D11); by default nothing is ever selected. */
@@ -378,6 +379,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     deleteNamed: jest.fn().mockResolvedValue(undefined),
     checkpointDraftEditRun: jest.fn().mockResolvedValue({ ok: true }),
     checkpointFileEdit: jest.fn().mockResolvedValue({ ok: true }),
+    checkpointProjectFile: jest.fn().mockResolvedValue({ ok: true }),
     ...options.persistence
   } as unknown as jest.Mocked<WorkshopSessionPersistenceCoordinator>;
   const roomDelivery = new WorkshopRoomDeliveryService(session);
@@ -463,7 +465,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       stagedFiles: options.imageStagedFiles
     },
     options.draftEditRunStarter,
-    options.reportBatch
+    options.reportBatch,
+    options.creation
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);
