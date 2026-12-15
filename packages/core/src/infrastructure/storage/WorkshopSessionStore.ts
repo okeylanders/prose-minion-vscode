@@ -67,6 +67,8 @@ export type {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+// A replacement character in a title or excerpt can still be valid JSON. Only exact UTF-8 grants write authority.
+const checkpointDecoder = new TextDecoder('utf-8', { fatal: true });
 /** A search index is metadata, never a second full snapshot. */
 const MAXIMUM_SEARCH_INDEX_BYTES = 64 * 1024;
 
@@ -1689,7 +1691,7 @@ export class WorkshopSessionStore {
 }
 
 function decodeSessionFile(bytes: Uint8Array, displayName: string): WorkshopPersistedSessionCheckpointDecodeResult {
-  const text = decoder.decode(bytes);
+  const text = checkpointDecoder.decode(bytes);
   assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
   return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
 }
