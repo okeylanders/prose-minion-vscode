@@ -27,6 +27,8 @@ import {
   WORKSHOP_MEMORY_TRAILER_DROP_REASONS,
   WORKSHOP_NEXT_PROMPT_DROP_REASONS,
   WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
+  WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS,
+  type WorkshopDraftEditRunTrailerDropReason,
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
   type WorkshopTrailerDrop,
   type WorkshopTrailerDropReason,
@@ -72,6 +74,7 @@ export interface WorkshopTrailerOutcomesInput {
   /** The reply's next-prompt frames (addendum 2026-12-09, N5): absent when it held none. */
   readonly nextPrompt?: { readonly kept: number; readonly drops: readonly WorkshopNextPromptTrailerDropCode[] };
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
+  readonly draftEditRun?: { readonly cards: number; readonly drops: readonly WorkshopDraftEditRunTrailerDropReason[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }
 
@@ -109,6 +112,11 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     dropped: tally((input.categorySearch?.drops ?? []).map(code => code === 'malformed' ? code : workshopTrailerDropReason(code)), WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS)
   };
   const hasCategorySearch = categorySearch.cards > 0 || categorySearch.dropped.length > 0;
+  const draftEditRun = input.draftEditRun && {
+    cards: input.draftEditRun.cards,
+    dropped: tally(input.draftEditRun.drops, WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS)
+  };
+  const hasDraftEditRun = draftEditRun && (draftEditRun.cards > 0 || draftEditRun.dropped.length > 0);
   const goTo = input.goTo && {
     kept: input.goTo.kept,
     dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS),
@@ -118,7 +126,7 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     kept: input.nextPrompt.kept,
     dropped: tally(input.nextPrompt.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_NEXT_PROMPT_DROP_REASONS)
   };
-  if (!goTo && !nextPrompt && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
+  if (!goTo && !nextPrompt && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch && !hasDraftEditRun) {
     return undefined;
   }
   return {
@@ -129,6 +137,7 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     ...(hasTodos ? { todos } : {}),
     ...(hasLocations ? { locations } : {}),
     ...(hasPassageSearch ? { passageSearch } : {}),
+    ...(hasDraftEditRun ? { draftEditRun } : {}),
     ...(hasCategorySearch ? { categorySearch } : {})
   };
 }

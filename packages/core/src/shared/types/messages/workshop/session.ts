@@ -20,6 +20,7 @@ import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
 import type { WorkshopDroppedTrailerFrame, WorkshopTrailerRetryAnswer, WorkshopTrailerRetryRequest, WorkshopTrailerWarningView } from './trailerWarning';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
+import type { WorkshopDraftEditCard } from './draftEditRun';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
 import type { WorkshopSessionChanges, WorkshopSessionDescription, WorkshopSessionDescriptionView } from './sessionDescription';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
@@ -610,6 +611,8 @@ export interface WorkshopTurn {
    * commit. A card reads as delivered only from this.
    */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
+  /** The persona asks for flags on one file. Only the writer spends this card (ADR 2026-11-19 D29–D31). */
+  draftEditRun?: WorkshopDraftEditCard;
   categorySearchRequest?: WorkshopCategorySearchRequest;
   categorySearchResults?: { cardTurnId: string };
   categorySearchDelivery?: WorkshopCategorySearchDelivery;

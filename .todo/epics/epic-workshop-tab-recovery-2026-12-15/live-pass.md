@@ -5,8 +5,8 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] With a draft in the source, Branch from a writer turn and a widget. In the failed-opening harness reopen the destination from Unsaved Sessions. Check one editable seed, any newer typing and an untouched source.
 - [ ] Close and reopen after consumption. Check no duplicate draft or extra room. Repeat in a folderless window within the same host.
 - [ ] Reopen a pending Branch in the harness. Delete or replace its checkpoint from a second window. Close and confirm the original draft is still recoverable. Delay receiver registration and close a busy sheet to check each seed arrives once.
-- [ ] Use a disposable stalled primary slot fixture. Reload, cancel Recover… and check the work and lock remain. Confirm once, inspect the recovery copy and make a new edit. Reload and confirm autosave persisted it.
-- [ ] Repeat with a busy or changed claim and a secondary slot. Check there is no automatic takeover or stale overwrite.
-- [ ] Check the packaged extension on macOS and Windows as well as Linux. Suspend one owner, attempt a confirmed recovery and verify a busy answer. Then stop that owner, confirm recovery, inspect the protected copy and reload after a new edit. A build without a verified adapter must keep ordinary autosave and copy-only recovery.
-- [ ] Use the interrupted-first-save fixture. Check a verified copy and resumed saves after confirmation. Repeat with unreadable bytes or incomplete widget data and verify the original bytes remain intact.
-- [ ] While the confirmation is open, begin a paid run. Confirming must leave the claim and the paid run untouched.
+- [ ] Open two rooms and check that a Branch does not change the other room’s draft, pending paid work or original file.
+- [ ] Reopen with an existing primary recovery fixture. Verify the existing copy-only behavior and that no new confirmed takeover action appears. Do not clear the fixture during the check.
+- [ ] Inspect the packaged VSIX. Confirm the native locking dependency, prebuilt guard binaries and build hook are absent. Verify ordinary autosave and reload on a new, disposable room.
+
+The primary stale-lock fix, D9 and D9a, is [deferred](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md). D8 remains in scope.
