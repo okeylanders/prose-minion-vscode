@@ -161,6 +161,26 @@ describe('frozen measure result pages', () => {
   });
 });
 
+it('explains how to request omitted sections while keeping only a complete cursor call on a tight page', async () => {
+  const { capability, run, session } = measurePersona({ excerpt: 'Alice poured tea.' });
+  const rows = Array.from({ length: 100 }, (_, i) => `Tea · File ${i + 1} · 2 hits`);
+  run.mockResolvedValue({ kind: 'rows', rows, sources: 100, omitted: 0 });
+  const window = windowOf(800);
+  const { evidence } = await capability.fulfill({
+    capability: 'measure.search', scopes: [{ kind: 'group', group: 'chapters' }], targets: ['Tea']
+  }, window);
+  expect(estimateTextTokens(evidence)).toBeLessThanOrEqual(window.freeInputTokens / 2);
+  const { content } = session.readRoomLedger().at(-1)!;
+  expect(content).toContain(rows[0]);
+  expect(content.split('\n').at(-1)).toBe('For omitted sections (context, clusters), start a new measure.search. ' +
+    'List every section you want. An explicit list replaces the defaults.');
+  const calls = content.split('\n').filter(line => line.includes('<'));
+  expect(calls).toHaveLength(1);
+  expect(codec.inspect(calls[0])).toMatchObject({
+    kind: 'request', request: { capability: 'measure.search', cursor: expect.any(String) }
+  });
+});
+
 it('freezes search sections and omission guidance across admission, replay and edits', async () => {
   const source = Array.from({ length: 201 }, (_, i) => `Tea · F1 hit ${i + 1}`);
   const run = jest.fn(async () => ({ kind: 'rows' as const, rows: [...source], sources: 1, omitted: 1 }));
@@ -186,7 +206,8 @@ it('freezes search sections and omission guidance across admission, replay and e
   expect(last.content).not.toMatch(/edited|<cursor>|<section>context/);
   expect(last.content).toContain('Unreadable sources omitted: 1');
   const guidance = last.content!.split('\n').at(-1)!;
-  expect(guidance).toContain('<section>summary</section> <section>files</section> <section>clusters</section>');
+  expect(guidance).toContain('For omitted sections (summary, files, clusters), start a new measure.search.');
+  expect(guidance).not.toContain('<');
   expect(page.content!.endsWith(guidance)).toBe(true);
   expect(await reader.fulfill(next, window)).toEqual(last);
   expect(run).toHaveBeenCalledTimes(1);

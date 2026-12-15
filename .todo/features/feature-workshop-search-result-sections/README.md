@@ -1,6 +1,6 @@
 # A persona's word search gives the stats, and chooses which sections come back (Category Search too)
 
-**2.20** · Search sections in review in #476. [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
+**2.20** · In [release review #480](https://github.com/okeylanders/prose-minion-vscode/pull/480). [Epic progress](../../epics/epic-workshop-reads-search-2026-12-15/README.md)
 
 **Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). W1–W9 stand, and Q1–Q2 are settled as leaned:
 - **Q1:** `measure.search` defaults to `summary` and `files`, with `context` and `clusters` on request.
