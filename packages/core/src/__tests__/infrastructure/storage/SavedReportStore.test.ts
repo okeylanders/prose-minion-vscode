@@ -41,7 +41,7 @@ describe('Format 1', () => {
     { selection: { startLine: 1, endLine: 1, startCharacter: -1, length: 1 } },
     { model: { ...record.model, extra: 1 } }, { model: { ...record.model, servedModelIds: [2] } },
     { usage: { ...record.usage, requestCount: 0 } }, { costUsd: -1 }, { toolId: 'measure' },
-    { markdown: ' ' }, { extra: true }, { sha256: 'wrong' }, { createdAt: 'yesterday' }
+    { unsaved: false }, { unsaved: 'true' }, { markdown: ' ' }, { extra: true }, { sha256: 'wrong' }, { createdAt: 'yesterday' }
   ])('rejects malformed or additional fields, case %#', change => {
     expect(decodeSavedReport(encoder.encode(JSON.stringify({ ...JSON.parse(json), ...change })), source, firstId)).toBeUndefined();
   });
@@ -54,6 +54,36 @@ describe('Format 1', () => {
 });
 
 describe('SavedReportStore', () => {
+  it('never accepts a session address or a result from another window with the same folders', async () => {
+    const first = setup([]);
+    const second = setup([]);
+    expect(await first.store.save(first.target, draft())).toMatchObject({ kind: 'session' });
+    expect(await second.store.list(first.target)).toBeUndefined();
+    expect(await second.store.save(first.target, draft())).toMatchObject({ kind: 'withdrawn' });
+    expect((await second.store.list(second.target))?.entries).toEqual([]);
+  });
+
+  it('uses the verified listing spelling for the hash and keeps distinct names distinct', async () => {
+    const disk = new ReportsDisk();
+    Object.assign(disk, { reportSourceSpelling: (_root: string, name: string) =>
+      name.endsWith('alice.md') ? '/novel/Chapters/Alice.md' : name });
+    const { store, target } = setup(['/novel'], disk);
+    expect(target).toMatchObject({ relativePath: 'Chapters/Alice.md' });
+    expect(await store.save(target, draft())).toMatchObject({ kind: 'saved' });
+    expect((await store.list(store.address('/novel/Chapters/Alice.md')!))?.entries).toHaveLength(1);
+    expect((await store.list(store.address('/novel/Chapters/ALICE.md')!))?.entries).toHaveLength(0);
+  });
+
+  it('admits a provider without exclusive publication to session only', async () => {
+    const disk = new ReportsDisk();
+    Object.assign(disk, { preparePrivateFile: undefined });
+    const { store, target } = setup(['/novel'], disk);
+    expect(target).toMatchObject({ kind: 'session', reason: 'provider' });
+    expect(store.durability).toBe('session');
+    expect(await store.save(target, draft())).toMatchObject({ kind: 'session' });
+    expect(disk.files.size).toBe(0);
+  });
+
   it('keeps each simultaneous version, isolates same basenames and reopens after restart', async () => {
     const { store, disk, target } = setup();
     const second = setup(['/novel'], disk);

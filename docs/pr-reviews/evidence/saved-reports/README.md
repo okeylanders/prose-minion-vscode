@@ -11,6 +11,7 @@ Select **Saved reports (3)** beside the excerpt source. With no excerpt source, 
 | All versions | [View](all-dark-300.png) | [View](all-light-300.png) | [View](all-dark-440.png) | [View](all-light-440.png) |
 | Open | [View](open-dark-300.png) | [View](open-light-300.png) | [View](open-dark-440.png) | [View](open-light-440.png) |
 | Delete confirmation | [View](delete-dark-300.png) | [View](delete-light-300.png) | [View](delete-dark-440.png) | [View](delete-light-440.png) |
+| Session only and unsaved input | [View](session-dark-300.png) | [View](session-light-300.png) | [View](session-dark-440.png) | [View](session-light-440.png) |
 
 ## Reproduce
 

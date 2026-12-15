@@ -129,7 +129,8 @@ export class SavedReportsHandler {
         const sourceKey = randomUUID();
         this.binding = { ...source, sourceKey, rows: new Map() };
         this.send({ kind: 'source', requestId, sourceKey, displayPath: source.displayPath,
-          total: source.total, durability: source.address.kind });
+          total: source.total, durability: source.address.kind,
+          ...(source.address.kind === 'session' && { sessionReason: source.address.reason }) });
         return;
       }
     } finally {
@@ -158,6 +159,7 @@ export class SavedReportsHandler {
       for (const entry of entries) { binding.rows.set(entry.id, entry); }
       const { unreadable, recoveryNeeded, durability, total } = listing;
       return { kind: 'list', sourceKey, displayPath, all: payload.all, page, pages, matching, total, durability,
+        ...(binding.address.kind === 'session' && { sessionReason: binding.address.reason }),
         unreadable, recoveryNeeded, entries };
     }
     const entry = binding.rows.get(payload.id);

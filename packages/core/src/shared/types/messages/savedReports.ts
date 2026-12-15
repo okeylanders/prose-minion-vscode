@@ -22,7 +22,7 @@ export interface SavedReportRow {
   model: string;
   selection?: { startLine: number; endLine: number };
   costUsd?: number;
-  standing: 'current' | 'earlier' | 'unavailable';
+  standing: 'current' | 'earlier' | 'unsaved' | 'unavailable';
 }
 
 export interface SavedReportsSource {
@@ -30,6 +30,7 @@ export interface SavedReportsSource {
   displayPath: string;
   total: number;
   durability: 'project' | 'session';
+  sessionReason?: 'remote' | 'volume' | 'linked' | 'provider' | 'folders';
 }
 
 export interface SavedReportsPage extends SavedReportsSource {

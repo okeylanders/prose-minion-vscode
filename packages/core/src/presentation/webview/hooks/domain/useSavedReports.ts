@@ -84,7 +84,8 @@ export function useSavedReports(excerptRef?: string | null) {
       case 'list':
         setPage(payload);
         setSource({
-          sourceKey: payload.sourceKey, displayPath: payload.displayPath, durability: payload.durability, total: payload.total
+          sourceKey: payload.sourceKey, displayPath: payload.displayPath, durability: payload.durability,
+          sessionReason: payload.sessionReason, total: payload.total
         });
         if (refreshLater.current) { list(payload.all, payload.page); }
         break;

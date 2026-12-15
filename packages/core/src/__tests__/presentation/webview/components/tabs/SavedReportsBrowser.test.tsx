@@ -55,6 +55,19 @@ describe('Saved reports entry and browser', () => {
     (useVSCodeApi as jest.Mock).mockReturnValue(bridge);
   });
 
+  it.each<[string, RegExp]>([
+    ['remote', /Remote workspaces/], ['volume', /safe storage on this drive/],
+    ['linked', /path contains a link/], ['provider', /doesn’t support safe report storage/]
+  ])('keeps the %s session explanation on list and distinguishes unsaved text', (sessionReason, message) => {
+    render(<Assistant />);
+    const mode = { durability: 'session', sessionReason };
+    reply({ ...source, ...mode });
+    fireEvent.click(button('Saved reports (3)'));
+    reply({ ...page, ...mode, entries: [{ ...row, standing: 'unsaved' }] });
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.getByText('From unsaved text')).toBeTruthy();
+  });
+
   it('refreshes a newly accepted count even when the save notification precedes the next render', () => {
     bridge.getState.mockReturnValue({ selectedText: 'Tea.', excerptSource: excerpt });
     render(<Assistant />);

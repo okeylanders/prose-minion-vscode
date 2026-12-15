@@ -10,7 +10,14 @@ import type { SavedReportsController } from '@hooks/domain/useSavedReports';
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const origins = { assistant: 'Assistant', workshop: 'Workshop', batch: 'Batch' };
-const standing = { current: 'Current', earlier: 'From an earlier version', unavailable: 'Saved source unavailable' };
+const sessionHint = {
+  folders: 'Open a single project folder to keep new reports on disk.',
+  remote: 'Remote workspaces keep reports in this window.',
+  linked: 'The project path contains a link. Open its real folder to keep new reports on disk.',
+  volume: 'Prose Minion couldn’t verify safe storage on this drive.',
+  provider: 'This workspace doesn’t support safe report storage.'
+};
+const standing = { current: 'Current', unsaved: 'From unsaved text', earlier: 'From an earlier version', unavailable: 'Saved source unavailable' };
 const titleId = 'assistant-reports-title';
 type Props = { reports: SavedReportsController };
 
@@ -154,7 +161,7 @@ export const SavedReportsBrowser: React.FC<Props> = ({ reports }) => {
           group: items => [{ key: 'date', label: 'Reports', items: [...items] }] }]}
         section={{ id: 'assistant-reports-list', title: 'Reports', note: count }}
         status={<>
-          {session && <p className="report-warning">Session only. Open a single project folder to keep new reports on disk.</p>}
+          {session && <p className="report-warning">Session only. {sessionHint[source.sessionReason ?? 'folders']}</p>}
           {saveWarning && <p className="report-warning">Couldn’t save the latest report. The analysis is still available.</p>}
           {!!page?.unreadable && <p className="report-warning">Unreadable reports left in place · {page.unreadable}</p>}
           {!!page?.recoveryNeeded && <p className="report-warning">Reports needing recovery · {page.recoveryNeeded}</p>}
