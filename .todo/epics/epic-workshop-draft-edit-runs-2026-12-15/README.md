@@ -1,6 +1,6 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Correcting stale price approval** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Correcting price approval and detached cancellation** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 
@@ -32,6 +32,10 @@ Let a persona suggest a priced Proofread or Craft Flags run on one file. The wri
 ## Price approval after a revised estimate
 
 Use `sprint/workshop-draft-edit-runs-03-consent` for the follow-up to slice 02. Invoke the original Run action again after a price change. It must send no request. Only the writer pressing Run on the new estimate can accept it. Verify the same rule across room replacement and preserve Stop for the active request.
+
+## Stop after closing Workshop
+
+Use `sprint/workshop-draft-edit-runs-04-stop` for the [design check](../../releases/v2.20.0-design-check.md) follow-up. Preserve the document lifetime after dispatch and keep a cancellable VS Code progress notification available. Check a second room and confirm an old Stop cannot affect its successor.
 
 ## Progress
 

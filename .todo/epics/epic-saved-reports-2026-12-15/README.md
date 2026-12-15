@@ -15,6 +15,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | 0 | `sprint/saved-reports-00-adr` | New saved-reports ADR covering all three slices, storage failures, consent, reads, deletion and compatibility. |
 | 1a | `sprint/saved-reports-01-store` | All sixteen tools, exact file provenance, automatic saving, storage and recovery. |
 | 1b | `sprint/saved-reports-01-list` | Saved reports list with approved design, count, Open and Delete for the selected file. |
+| 1c | `sprint/saved-reports-01c-availability` | Session-only fallback on unsupported storage. Keep count, reads, automatic saves, Delete and later batch consistent. |
 | 2 | `sprint/saved-reports-02-reads` | Private `reports.catalog`, `reports.read`, `dictionary.history`, `dictionary.entry` and Workshop attribution on paid lookups. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
 
