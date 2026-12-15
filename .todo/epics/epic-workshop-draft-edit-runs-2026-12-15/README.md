@@ -1,6 +1,6 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Correcting stale price approval** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Release review** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 
@@ -33,13 +33,18 @@ Let a persona suggest a priced Proofread or Craft Flags run on one file. The wri
 
 Use `sprint/workshop-draft-edit-runs-03-consent` for the follow-up to slice 02. Invoke the original Run action again after a price change. It must send no request. Only the writer pressing Run on the new estimate can accept it. Verify the same rule across room replacement and preserve Stop for the active request.
 
+## Stop after closing Workshop
+
+Use `sprint/workshop-draft-edit-runs-04-stop` for the [design check](../../releases/v2.20.0-design-check.md) follow-up. Preserve the document lifetime after dispatch and keep a cancellable VS Code progress notification available. Check a second room and confirm an old Stop cannot affect its successor.
+
 ## Progress
 
 - [#466](https://github.com/okeylanders/prose-minion-vscode/pull/466) · Slice 00 merged into `epic/workshop-draft-edit-runs` at [`9373e77d7`](https://github.com/okeylanders/prose-minion-vscode/commit/9373e77d7721991e18d55101add072c273b53dff).
 - [#471](https://github.com/okeylanders/prose-minion-vscode/pull/471) · Slice 01 merged into `epic/workshop-draft-edit-runs` at [`972047bc0`](https://github.com/okeylanders/prose-minion-vscode/commit/972047bc0feb233479872d36a7c5129d79add655).
 - [#477](https://github.com/okeylanders/prose-minion-vscode/pull/477) · Slice 02 merged into `epic/workshop-draft-edit-runs` at [`503875554`](https://github.com/okeylanders/prose-minion-vscode/commit/503875554d9765ca74bad52cc05f324147a7773e).
-- [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481) · Held for a correction at [`253b22483`](https://github.com/okeylanders/prose-minion-vscode/commit/253b22483dafdca9fc978eabe65bd42b79cc4199).
-- [#485](https://github.com/okeylanders/prose-minion-vscode/pull/485) · Slice 03 is in review.
+- [#485](https://github.com/okeylanders/prose-minion-vscode/pull/485) · Slice 03 merged into `epic/workshop-draft-edit-runs` at [`426bbd4e3`](https://github.com/okeylanders/prose-minion-vscode/commit/426bbd4e3794119752545e656fa62deca83e7e85).
+- [#486](https://github.com/okeylanders/prose-minion-vscode/pull/486) · Slice 04 merged into `epic/workshop-draft-edit-runs` at [`de67815d1`](https://github.com/okeylanders/prose-minion-vscode/commit/de67815d1cfdebff035a554401b70e3b71e4893b).
+- [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481) · Release review at [`748200087`](https://github.com/okeylanders/prose-minion-vscode/commit/7482000870306dee2b59686447fd253dc13016ce).
 
 ## Finish
 
