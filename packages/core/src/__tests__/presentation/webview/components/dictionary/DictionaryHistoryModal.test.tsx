@@ -285,6 +285,11 @@ describe('DictionaryHistoryModal', () => {
       'Not saved: history is kept for single-folder workspaces'
     ],
     [
+      'a virtual workspace folder',
+      { kind: 'session', reason: 'provider' },
+      'History for this virtual folder stays in this window.'
+    ],
+    [
       'a failed write',
       { kind: 'session', reason: 'write-failed' },
       "Couldn't save history; it will last until VS Code restarts"

@@ -61,7 +61,7 @@ export interface DictionaryHistorySummary {
 }
 
 /** Why the history lasts only for this session (ADR D7). */
-export type DictionaryHistorySessionReason = 'no-workspace' | 'multi-root' | 'write-failed';
+export type DictionaryHistorySessionReason = 'no-workspace' | 'multi-root' | 'provider' | 'write-failed';
 
 /** Where the history is kept, so the popup can say whether it survives a restart. */
 export type DictionaryHistoryDurability =

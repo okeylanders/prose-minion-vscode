@@ -94,7 +94,7 @@ export interface DictionaryHistoryStoreOptions {
  */
 type DictionaryHistoryLocation =
   | { kind: 'project'; directory: string; filePath: string }
-  | { kind: 'session'; reason: 'no-workspace' | 'multi-root' };
+  | { kind: 'session'; reason: 'no-workspace' | 'multi-root' | 'provider' };
 
 export class DictionaryHistoryStore {
   private readonly limit: number;
@@ -170,11 +170,8 @@ export class DictionaryHistoryStore {
     input: DictionaryHistoryRecordInput,
     options: DictionaryHistoryRecordOptions = {}
   ): Promise<DictionaryHistoryEntry | undefined> {
-    // Keep an adopted room lookup in its original project, even if a different
-    // folder opens while it waits in the queue or while the write is staged.
-    const scope = input.origin === 'workshop' ? this.workspaceScope() : undefined;
-    const current = () => scope === undefined
-      || (scope === this.workspaceScope() && (this.scope === undefined || scope === this.scope));
+    // The folder can change while a write waits in the queue or stages its bytes.
+    const current = this.observeWorkspace();
     return this.enqueue(async () => {
       const entry = copyDictionaryHistoryEntry({
         id: this.createId(),
@@ -226,18 +223,27 @@ export class DictionaryHistoryStore {
     });
   }
 
-  private workspaceScope(): string {
-    return JSON.stringify(this.workspace.workspaceFolders().map(folder => [folder.path, !!folder.nonLocal]));
+  private workspaceScope(): string | undefined {
+    const folders = this.workspace.workspaceFolders();
+    if (folders.some(folder => folder.nonLocal && !folder.providerRoot)) { return undefined; }
+    return JSON.stringify(folders.map(folder => [folder.path, !!folder.nonLocal, folder.providerRoot]));
+  }
+
+  /** Equal filesystem paths can belong to different remote authorities. */
+  private observeWorkspace(): () => boolean {
+    const scope = this.workspaceScope();
+    return () => scope !== undefined && scope === this.workspaceScope()
+      && (this.scope === undefined || scope === this.scope);
   }
 
   private enqueue<T>(
-    operation: () => Promise<T>, mode: HistoryReadMode = 'regular', current: () => boolean = () => true
+    operation: () => Promise<T>, mode: HistoryReadMode = 'regular', current: () => boolean = this.observeWorkspace()
   ): Promise<T> {
     const run = this.queue.then(async () => {
       if (!current()) { throw new Error('Dictionary history unavailable.'); }
-      await this.ensureLoaded(mode);
+      await this.ensureLoaded(mode, current);
       if (!current()) { throw new Error('Dictionary history unavailable.'); }
-      if (mode === 'inspect' && (this.scope !== this.workspaceScope() || (this.persistenceBlocked && !this.entries.length))) {
+      if (mode === 'inspect' && this.persistenceBlocked && !this.entries.length) {
         throw new Error('Dictionary history unavailable.');
       }
       return operation();
@@ -268,11 +274,14 @@ export class DictionaryHistoryStore {
     if (folders.length !== 1) {
       return { kind: 'session', reason: 'multi-root' };
     }
+    // The dictionary file adapter takes paths. A virtual URI's path alone
+    // could target a namesake on the extension host's own filesystem.
+    if (folders[0].nonLocal || folders[0].providerRoot) { return { kind: 'session', reason: 'provider' }; }
     const directory = path.join(folders[0].path, 'prose-minion', 'history');
     return { kind: 'project', directory, filePath: path.join(directory, 'dictionary.json') };
   }
 
-  private async ensureLoaded(mode: HistoryReadMode): Promise<void> {
+  private async ensureLoaded(mode: HistoryReadMode, current: () => boolean): Promise<void> {
     if (this.location) {
       return;
     }
@@ -280,7 +289,7 @@ export class DictionaryHistoryStore {
     this.scope = this.workspaceScope();
     if (location.kind === 'session') {
       this.location = location;
-      this.log.appendLine(`${LOG_PREFIX} No single project folder (${location.reason}); history lasts for this session only.`);
+      this.log.appendLine(`${LOG_PREFIX} Session history only (${location.reason}).`);
       return;
     }
 
@@ -303,6 +312,7 @@ export class DictionaryHistoryStore {
       return;
     }
 
+    if (!current()) { throw new Error('Dictionary history unavailable.'); }
     const decoded = decodeDictionaryHistoryFile(text);
     if (mode === 'inspect' && decoded.kind === 'invalid') { throw new Error('Dictionary history unavailable.'); }
     this.location = location;

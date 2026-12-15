@@ -88,6 +88,8 @@ const sessionDurabilityMessage = (reason: DictionaryHistorySessionReason): strin
       return 'Not saved: open a folder to keep history across sessions';
     case 'multi-root':
       return 'Not saved: history is kept for single-folder workspaces';
+    case 'provider':
+      return 'History for this virtual folder stays in this window.';
     case 'write-failed':
       return "Couldn't save history; it will last until VS Code restarts";
     default: {

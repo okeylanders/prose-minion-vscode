@@ -7,6 +7,8 @@ The first and third rows came from Workshop. The middle row came from the Dictio
 | 300 px | [Narrow history](dictionary-dark-300.png) | [Narrow history](dictionary-light-300.png) |
 | 440 px | [History](dictionary-dark-440.png) | [History](dictionary-light-440.png) |
 
+A virtual folder keeps the ledger in the current window. These [300 px dark](dictionary-virtual-dark-300.png) and [440 px light](dictionary-virtual-light-440.png) captures show the session notice.
+
 Build the extension from the repository root. With Playwright available to Node and Chromium installed, run the command below. Set `CHROMIUM_BIN` to use a system browser. An optional final argument selects another output folder.
 
 ```sh

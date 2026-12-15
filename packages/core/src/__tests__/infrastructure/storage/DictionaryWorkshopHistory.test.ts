@@ -1,3 +1,4 @@
+import type { WorkspaceFolderInfo } from '@/platform';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { createFakeWorkspace } from '@/__tests__/mocks/platform';
 import { DictionaryHistoryStore } from '@/infrastructure/storage/DictionaryHistoryStore';
@@ -14,7 +15,7 @@ const input = { ...legacy, origin: 'workshop' as const, result: 'A silent rabbit
 function fixture() {
   const fs = new MemoryFileSystem();
   const appendLine = jest.fn();
-  const folders = [{ name: 'novel', path: '/novel' }];
+  const folders: WorkspaceFolderInfo[] = [{ name: 'novel', path: '/novel' }];
   const workspace = createFakeWorkspace({ workspaceFolders: () => folders });
   const open = () => new DictionaryHistoryStore(fs, workspace, { appendLine, show: jest.fn(), clear: jest.fn() });
   return { fs, appendLine, open, folders };
@@ -85,6 +86,65 @@ describe('Workshop dictionary reads and paid history', () => {
     await expect(ledger.record(input)).rejects.toThrow('unavailable');
     expect(fs.files).toEqual(before);
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it.each(['memfs://one/novel', 'memfs:/novel', 'vscode-remote://wsl+book/novel'])(
+    'keeps a virtual ledger in the window without touching the local namesake for %s', async providerRoot => {
+      const { fs, open, folders, appendLine } = fixture();
+      fs.setJson(file, { formatVersion: 1, entries: [legacy] });
+      const before = new Map(fs.files);
+      folders[0] = { ...folders[0], nonLocal: true, providerRoot };
+      const ledger = open();
+      expect(await ledger.get(legacy.id, 'inspect')).toBeUndefined();
+      const saved = await ledger.record(input);
+      expect((await ledger.snapshot('inspect')).durability).toEqual({ kind: 'session', reason: 'provider' });
+      expect(await ledger.get(saved.id, 'inspect')).toEqual(saved);
+      expect((await ledger.searchDefinitions('rabbit', 'inspect')).matches.map(hit => hit.id)).toEqual([saved.id]);
+      expect(await open().get(saved.id, 'inspect')).toBeUndefined();
+      expect(fs.readFileCalls).toEqual([]);
+      expect(fs.renameCalls).toEqual([]);
+      expect(fs.files).toEqual(before);
+      expect(JSON.stringify(appendLine.mock.calls)).not.toContain(providerRoot);
+    });
+
+  it.each(['virtual', 'multi-root', 'local to virtual'])(
+    'blocks lookups and writes on a stale %s store after a provider change without a path change', async mode => {
+      const { fs, open, folders } = fixture();
+      const first = { ...folders[0], nonLocal: true as const, providerRoot: 'memfs://one/novel' };
+      if (mode !== 'local to virtual') { folders[0] = first; }
+      if (mode === 'multi-root') { folders.push({ name: 'notes', path: '/notes' }); }
+      const ledger = open();
+      const saved = await ledger.record(input);
+      const before = new Map(fs.files);
+      const changed = jest.fn();
+      ledger.onDidChange(changed);
+      folders[0] = { ...first, providerRoot: 'memfs://two/novel' };
+      await expect(ledger.get(saved.id, 'inspect')).rejects.toThrow('unavailable');
+      await expect(ledger.searchDefinitions('rabbit', 'inspect')).rejects.toThrow('unavailable');
+      await expect(ledger.snapshot('inspect')).rejects.toThrow('unavailable');
+      await expect(ledger.get(saved.id)).rejects.toThrow('unavailable');
+      await expect(ledger.record(input)).rejects.toThrow('unavailable');
+      await expect(ledger.record(legacy)).rejects.toThrow('unavailable');
+      expect(changed).not.toHaveBeenCalled();
+      expect(fs.files).toEqual(before);
+      expect((await open().snapshot('inspect')).entries).toEqual([]);
+    });
+
+  it('declines a virtual root whose provider identity is missing', async () => {
+    const { fs, open, folders } = fixture();
+    folders[0] = { ...folders[0], nonLocal: true };
+    const ledger = open();
+    await expect(ledger.snapshot('inspect')).rejects.toThrow('unavailable');
+    await expect(ledger.record(input)).rejects.toThrow('unavailable');
+    expect(fs.readFileCalls).toEqual([]);
+    expect(fs.files.size).toBe(0);
+  });
+
+  it('keeps a file-scheme extension host on its verified workspace filesystem', async () => {
+    const { fs, open } = fixture();
+    const entry = await open().record(input);
+    expect(fs.files.has(file)).toBe(true);
+    expect(await open().get(entry.id, 'inspect')).toEqual(entry);
   });
 
   it('does not leak read or write errors and cannot show a stale workspace’s entries', async () => {

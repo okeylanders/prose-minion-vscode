@@ -333,6 +333,13 @@ history leave the original untouched and report unavailable. Reserve the
 existing set-aside and write path for a later authorized mutation.
 Neither read adds, clears, renames or refreshes an entry.
 
+Keep dictionary history in memory for a virtual folder. A bare path
+could point to a local namesake. Bind the ledger to the original provider
+URI as well as the path, including in a multi-root workspace. Decline
+access if the identity cannot be verified or the workspace has changed.
+A Remote or WSL extension host with a file-scheme workspace keeps using
+its verified filesystem.
+
 Call `record` once when the Workshop adopts a successful paid
 `dictionary.lookup` or `dictionary.full-entry` result.
 Use the typed entry outcome or complete block result, actual request
