@@ -126,7 +126,7 @@ Each new conversation copies these files once, in order, subject to its context 
 
 Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place.
 
-Use **×** at the end of any Context row to remove that attachment. To remove several, click in the same spot or press Enter or Space on each **×**. Focus moves to the next **×**, back to the previous one at the end of the list, or to **Add from project…** when the list is empty.
+Use **×** at the end of any Context row to remove that attachment. While the list stays in place, click the same spot to remove several files. You can also press Enter or Space repeatedly. Focus moves to the next **×**, back to the previous one at the end of the list, or to **Add from project…** when the list is empty.
 
 ## What a participant's context holds
 
