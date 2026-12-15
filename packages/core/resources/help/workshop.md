@@ -10,6 +10,14 @@ Ask your host or a guest to check saved reports before running another analysis.
 
 Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
 
+## Run a batch of reports
+
+Ask your host or a guest to run one or more Assistant tools on a group of files, a configured chapter or a complete pinned file. For example, ask for Fresh on each chapter. A selection or shortened pin needs a whole file first.
+
+Check the files, tools, skipped items, storage and price on the card. Each eligible file and tool uses one call. The estimate can differ from the final charge. **Run** authorizes the calls and saves the results, even with automatic saving off. If anything changes, review the new estimate and press **Run** again.
+
+**Cancel** dismisses a request before it starts. **Stop** keeps completed saves. A call already in progress can still cost money. The receipt shows results by tool, gaps and reported charges. Open [Saved reports](overview.md#saved-reports) for the full text, or ask the requesting persona about the results in your next message.
+
 ## Pin a model to a session
 
 Choose **Pin** beside the model name in the Workshop header to keep the displayed model, speed tier and reasoning level for this session. The chip shows Economy or Fast when selected. Focus the chip for its full choice. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.

@@ -30,6 +30,7 @@ import {
   WORKSHOP_MEMORY_TRAILER_DROP_REASONS,
   WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
   WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS,
+  WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS,
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
   type WorkshopTrailerOutcomes
 } from '@shared/types/workshopTrailerOutcomes';
@@ -53,11 +54,11 @@ export function assertWorkshopTrailerOutcomesShape(
   if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')) {
     shapeError(path, 'a record on a persona reply');
   }
-  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'draftEditRun', 'highlights', 'goTo', 'nextPrompt']);
+  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'draftEditRun', 'reportBatch', 'highlights', 'goTo', 'nextPrompt']);
   if (outcomes.memory === undefined && outcomes.fileEdits === undefined && outcomes.todos === undefined
-    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.draftEditRun === undefined && outcomes.highlights === undefined && outcomes.goTo === undefined
+    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.draftEditRun === undefined && outcomes.reportBatch === undefined && outcomes.highlights === undefined && outcomes.goTo === undefined
     && outcomes.nextPrompt === undefined) {
-    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch, draftEditRun, highlights, goTo and nextPrompt');
+    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch, draftEditRun, reportBatch, highlights, goTo and nextPrompt');
   }
   if (outcomes.nextPrompt !== undefined) {
     const at = `${path}.nextPrompt`;
@@ -117,11 +118,12 @@ export function assertWorkshopTrailerOutcomesShape(
   if (outcomes.locations !== undefined) {
     assertLocationsSide(outcomes.locations, `${path}.locations`);
   }
-  for (const field of ['passageSearch', 'categorySearch', 'draftEditRun'] as const) {
+  for (const field of ['passageSearch', 'categorySearch', 'draftEditRun', 'reportBatch'] as const) {
     if (outcomes[field] === undefined) {
       continue;
     }
-    const reasons = field === 'draftEditRun' ? WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS : WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS;
+    const reasons = field === 'reportBatch' ? WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS
+      : field === 'draftEditRun' ? WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS : WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS;
     const side = exactObject(outcomes[field], `${path}.${field}`, ['cards', 'dropped']);
     const cards = countAt(side.cards, `${path}.${field}.cards`, 0);
     if (cards > 1) {
@@ -213,6 +215,9 @@ export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes):
     ...(outcomes.categorySearch ? { categorySearch: { cards: outcomes.categorySearch.cards, dropped: outcomes.categorySearch.dropped.map(drop => ({ ...drop })) } } : {}),
     ...(outcomes.draftEditRun
       ? { draftEditRun: { cards: outcomes.draftEditRun.cards, dropped: outcomes.draftEditRun.dropped.map((drop) => ({ ...drop })) } }
+      : {}),
+    ...(outcomes.reportBatch
+      ? { reportBatch: { cards: outcomes.reportBatch.cards, dropped: outcomes.reportBatch.dropped.map((drop) => ({ ...drop })) } }
       : {}),
     ...(outcomes.passageSearch
       ? { passageSearch: { cards: outcomes.passageSearch.cards, dropped: outcomes.passageSearch.dropped.map((drop) => ({ ...drop })) } }

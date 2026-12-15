@@ -935,6 +935,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const coreServices: CoreServices = {
       ...windowServices,
       draftEditRunStarter,
+      reportBatch: { files: projectScopeFiles, reports: windowServices.savedReports, assistant: assistantToolService },
       assistantToolService,
       workshopSessionService,
       workshopHighlights: workshopHighlights.forRoom(),

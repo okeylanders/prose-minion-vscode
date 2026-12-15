@@ -179,6 +179,7 @@ packages/core/src/
                 ├── bookmarks.ts
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
+                ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
                 ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
@@ -2662,6 +2663,22 @@ Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
 - Bound the entire evidence frame with `PROMPT_BUDGETS.workshopSaved`.
   Keep items whole and measure the next call and notices. Preserve filters
   on paging. Charge unknown-window allowance only after settlement.
+
+### Workshop report batches
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D9–D13.
+
+- Resolve one host or guest request with Passage Search scopes and a
+  verified whole-file pin. Settlement checks names only.
+- WorkshopReportBatchHandler owns consent, progress, Stop and the receipt.
+  Share WorkshopPaidRunSlot with Draft Edit and paid searches. Replan
+  before dispatch. A changed approval requires a new press.
+- Freeze each actual Assistant request once per plan. Include the route
+  limits and tier in the pricing comparison. Dispatch one call at a time
+  with no retry or follow-up. Explicit Run authorizes each eligible save.
+- Persist only the request, receipt and delivery state on the original
+  turn. Check exact counts, preserve accepted saves and keep the discovery
+  hint with its requesting persona. Never replay a consumed hint.
 
 ### Scansion writing tool
 

@@ -67,6 +67,7 @@ import { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHi
 import { WorkshopHighlightPromptModal } from './components/workshop/WorkshopHighlightPromptModal';
 import { useWorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import { useWorkshopDraftEdit } from '@hooks/domain/workshop/useWorkshopDraftEdit';
+import { useWorkshopReportBatch } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { useWorkshopPassageSearchControls } from '@components/workshop/passageSearch/useWorkshopPassageSearchControls';
 import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorkshopNamedSessionRecovery';
 import { WorkshopNamedSessionRecoveryMount } from '@components/workshop/WorkshopNamedSessionRecoveryMount';
@@ -801,6 +802,9 @@ export const WorkshopApp: React.FC = () => {
   const locationsProposalControls = useWorkshopLocationsProposalControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   const onHighlightAction = useWorkshopHighlightAction(workshop.sessionReady ? workshop.roomRevision : undefined);
   const draftEditControls = useWorkshopDraftEdit({
+    roomKey, roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined, locked: roomMutationLocked
+  });
+  const reportBatchControls = useWorkshopReportBatch({
     roomKey, roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined, locked: roomMutationLocked
   });
   const passageSearchControls = useWorkshopPassageSearchControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
@@ -1819,6 +1823,7 @@ export const WorkshopApp: React.FC = () => {
             turnImages={turnImageControls}
             onHighlightAction={onHighlightAction}
             draftEdit={draftEditControls}
+            reportBatch={reportBatchControls}
             passageSearch={passageSearchControls}
             reactions={reactionControls}
             editOffers={editOfferControls}

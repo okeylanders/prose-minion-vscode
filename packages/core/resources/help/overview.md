@@ -70,6 +70,8 @@ In the Assistant sidebar, select **Saved reports** beside the file name. The cou
 
 **Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** displays the saved Markdown without running the analysis again. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
 
+Choosing **Run** on a [Workshop batch](workshop.md#run-a-batch-of-reports) saves each successful result here, even with automatic saving off.
+
 By default, the Assistant and Workshop keep a copy of each completed analysis of a file or a verified selection. A persona can use any Assistant tool on one configured file. A pasted passage without a verified source and text a persona supplies or prepends do not create a file report. Copy and the Assistant’s dated Markdown Save still work as before. Turn off `proseMinion.reports.saveAutomatically` to stop new automatic copies. A User setting of off wins even if the workspace turns it on. You can still open existing reports.
 
 In a supported local workspace with one folder, each report has its own file under `prose-minion/reports/files/`. A report can quote your manuscript. Check these files before sharing the project or committing it to Git. To keep temporary work and recovery copies out of Git, add `prose-minion/reports/files/*/.stage-*/` and `prose-minion/reports/files/*/.claim-*/` to your project’s `.gitignore`. Leave these folders in place while checking for missing reports.

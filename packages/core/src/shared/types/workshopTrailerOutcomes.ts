@@ -122,6 +122,11 @@ export const WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS = [
 export type WorkshopPassageSearchTrailerDropReason = typeof WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS[number];
 
 /** A frame yields one card or one drop. The writer's later decision belongs to the card. */
+export const WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS = [
+  ...WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS, 'extra-batch', 'wrong-run', 'unknown-tool', 'repeated-tool', 'whole-file-required'
+] as const;
+export type WorkshopReportBatchTrailerDropReason = typeof WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS[number];
+
 export const WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS = [
   'malformed', 'misplaced', 'extra-run', 'unknown-group', 'unknown-file', 'ambiguous-file',
   'no-excerpt', 'pasted-excerpt', 'excerpt-unreadable', 'catalog-unreadable', 'wrong-run'
@@ -156,6 +161,7 @@ export type WorkshopTrailerDropReason =
   | WorkshopTodoTrailerDropReason
   | WorkshopLocationsTrailerDropReason
   | WorkshopDraftEditRunTrailerDropReason
+  | WorkshopReportBatchTrailerDropReason
   | WorkshopPassageSearchTrailerDropReason;
 
 /** How many frames were dropped for one reason; `count` is at least 1. */
@@ -247,4 +253,5 @@ export interface WorkshopTrailerOutcomes {
   passageSearch?: WorkshopPassageSearchTrailerOutcomes;
   categorySearch?: WorkshopPassageSearchTrailerOutcomes;
   draftEditRun?: { cards: number; dropped: WorkshopTrailerDrop<WorkshopDraftEditRunTrailerDropReason>[] };
+  reportBatch?: { cards: number; dropped: WorkshopTrailerDrop<WorkshopReportBatchTrailerDropReason>[] };
 }

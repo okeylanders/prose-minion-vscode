@@ -166,6 +166,7 @@ export interface WorkshopRouteTestHarnessOptions {
   selectedText?: WorkshopSelectedTextSnapshotsPort;
   /** A persona's passage search (ADR 2026-11-20 D20); absent by default, so a card's routes answer `unavailable`. */
   draftEditRunStarter?: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
+  reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
   passageSearch?: import('@handlers/domain/workshop/WorkshopPassageSearchHandler').WorkshopPassageSearchPorts;
   /** A persona's and the To-dos screen's saved-session writes (ADR 2026-11-19 D6); absent by default. */
   savedSessionTodos?: import('@/application/services/workshop/todos/WorkshopSavedSessionTodos').WorkshopSavedSessionTodos;
@@ -461,7 +462,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       assets: options.imageAssets as import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImageAssets,
       stagedFiles: options.imageStagedFiles
     },
-    options.draftEditRunStarter
+    options.draftEditRunStarter,
+    options.reportBatch
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);

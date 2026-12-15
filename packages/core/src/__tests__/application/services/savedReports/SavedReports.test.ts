@@ -416,3 +416,39 @@ describe('file report provenance and adoption', () => {
     expect(fileSystem.files.size).toBe(1);
   });
 });
+
+describe('explicit whole-file batch capture', () => {
+  it.each(['', '\uFEFF'])('checks the original bytes, prices normalized text and saves despite automatic opt-out (%p)', async bom => {
+    const { reports, settings, write } = setup();
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+    const raw = bom + text;
+    write(raw);
+    const pinned = { ...excerpt, text: raw, sourceFingerprint: reportDigest(raw) };
+    expect(reports.batchPin(pinned)).toMatchObject({ file: path, label: 'Alice.md' });
+    const source = await reports.batchSource(path, pinned);
+    if (source === 'too-large') { throw new Error('expected a small source'); }
+    expect(source.text).toBe(text);
+    expect(source.provenance).toMatchObject({ sha256: reportDigest(text) });
+    await reports.completed({ origin: 'batch', toolId: 'fresh', address: source.address, provenance: source.provenance }, reply);
+    expect((await reports.list(path))?.entries).toMatchObject([{ origin: 'batch', standing: 'current' }]);
+    write(text + ' Changed.');
+    await expect(reports.batchSource(path, pinned)).rejects.toThrow('pin-changed');
+    expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
+  });
+
+  it('derives the visible pin label from its host URI, never a stale session label', () => {
+    const pinned = { ...excerpt, source: { ...excerpt.source, relativePath: 'Public.md' }, sourceFingerprint: reportDigest(text) };
+    expect(setup().reports.batchPin(pinned)?.label).toBe('Alice.md');
+    expect(setup(['/novel', '/other']).reports.batchPin(pinned)?.label).toBe('novel/Alice.md');
+    expect(setup([]).reports.batchPin(pinned)?.label).toBe('Alice.md');
+    expect(setup(['/other']).reports.batchPin(pinned)).toBeUndefined();
+  });
+
+  it('reports a file over the byte bound without reading a prefix', async () => {
+    const { reports, fileSystem, write } = setup();
+    write('x'.repeat(PROMPT_BUDGETS.fileExcerpt.bytes + 1));
+    const read = jest.spyOn(fileSystem, 'readFile');
+    expect(await reports.batchSource(path)).toBe('too-large');
+    expect(read).not.toHaveBeenCalled();
+  });
+});

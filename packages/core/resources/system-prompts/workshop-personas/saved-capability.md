@@ -31,3 +31,17 @@ Copy 1 to 8 distinct entry ids from this history.
 ```
 
 Both listings accept a positive `<page>` beginning at 1. Follow a returned next call only when useful. Reports and dictionary entries arrive whole. If an item is unavailable or too large, tell the writer what you could verify. Never repeat an impossible request or start a paid replacement on your own.
+
+## Ask the writer to run a batch
+
+When the writer wants new reports across files or tools, end your reply with one request like this.
+
+```xml
+<prose-minion-report-batch>
+<toolId>stock-and-signature</toolId>
+<toolId>fresh</toolId>
+<group match="alice/book-two/*.md">chapters</group>
+</prose-minion-report-batch>
+```
+
+Name each Assistant tool id once. Use Passage Search scopes such as `<group>chapters</group>` or `<path group="chapters">alice/06.md</path>`. Use `<excerpt/>` only for a complete pinned file. For a selection, pasted text or shortened pin, ask the writer for the whole file. The writer sees an estimate and chooses Run. Wait for confirmation that reports were saved before checking them through reports.catalog and reports.read.
