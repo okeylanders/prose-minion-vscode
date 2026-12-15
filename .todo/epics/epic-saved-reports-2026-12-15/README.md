@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Shared publication in review · Batch unlocked by #481** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Batch in progress** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -20,7 +20,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | 2b | `sprint/saved-reports-02b-publication` | Shared exclusive publication with C, competing destination and error tests. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
 
-**Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Slice 3 waits for B’s card in `release/v2.20.0` and an approved batch design.
+**Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Okey approved the batch design. Slice 3 started at [`2767a2ab6`](https://github.com/okeylanders/prose-minion-vscode/commit/2767a2ab61a0bbfe88aae7c210a5c169b6a3e75b), which includes B’s merged card from [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481).
 
 **Slice 1 review order.** Review storage and automatic producers first. Review the approved list in a separate increment. Private reads can use the verified store in the meantime. Slice 1 remains open until the writer can open and delete reports from that list.
 
@@ -54,7 +54,7 @@ Keep exact counts in 2.20. Another window can save or delete a report without no
 
 ## Integration checks
 
-The earlier five-lane rehearsal passed all three type checks before the deferral of item 1. Retain shared publication, private report preparation, storage admission, canonical spelling, source notifications and workspace identity. Keep reports and dictionary services in order. Check the native fields alongside paging, numbered reads and result sections. Recount the routes after the recovery removal.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) passed with one publication operation. Retain private report preparation, storage admission, canonical spelling, source notifications and workspace identity. Keep reports and dictionary services in order. Check the native fields alongside paging, numbered reads and result sections. Recount the routes with batch included.
 
 ## Progress
 
@@ -63,7 +63,7 @@ The earlier five-lane rehearsal passed all three type checks before the deferral
 - [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b merged into `epic/saved-reports` at [`fec4172df`](https://github.com/okeylanders/prose-minion-vscode/commit/fec4172dfc62d045c6a172aac729425fefef9192).
 - [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c merged into `epic/saved-reports` at [`ee93e8795`](https://github.com/okeylanders/prose-minion-vscode/commit/ee93e87958b5e26cc760b6555a091f55551cc170).
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
-- [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b is in review.
+- [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
 
 ## Finish
 

@@ -42,7 +42,7 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 
 ## Integration with Draft Edit
 
-Compare the resulting product with the D8 build plus the release baseline containing #465. Preserve the Draft Edit actions and cancellation paths after syncing #481. Do not carry the old primary recovery route, service or registration counts into the new head. Recount on the integrated build. Confirm that the package has no native guard dependency or shipped binary.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) found 137 registered message types before batch. The Draft Edit actions and cancellation survived the recovery removal. Recount on the actual release. Confirm that the package contains no native guard dependency or shipped binary.
 
 ## Finish
 

@@ -46,15 +46,15 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 
 - [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 merged into `epic/workshop-create-files` at [`3cd106658`](https://github.com/okeylanders/prose-minion-vscode/commit/3cd1066589721dbed74d414e95e7ba4007d27e0a).
 - [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479) · Slice 01 merged into `epic/workshop-create-files` at [`6cc77f12f`](https://github.com/okeylanders/prose-minion-vscode/commit/6cc77f12f407e75ca4ba5656103d4797130852a0).
-- [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 is held for Okey’s [Mac D20 check](https://github.com/okeylanders/prose-minion-vscode/blob/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b/scripts/workshop-create-files-mac/README.md) on [`da8c8b16a`](https://github.com/okeylanders/prose-minion-vscode/commit/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b). Independent review covered the provider refusal, restored cards, publication and rollback. The 488 focused Linux checks in 22 suites passed. A simulated Windows refusal leaves Decline available.
+- [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 passed [CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49477349805) and all 17,632 local tests. Hold for Okey’s [Mac D20 check](https://github.com/okeylanders/prose-minion-vscode/blob/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b/scripts/workshop-create-files-mac/README.md) on [`da8c8b16a`](https://github.com/okeylanders/prose-minion-vscode/commit/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b). Independent review covered the provider refusal, restored cards, publication and rollback. The 488 focused Linux checks in 22 suites passed. A simulated Windows refusal leaves Decline available.
 
 ## Release integration
 
-A disposable checkout combined reads and search (d813613a9), Draft Edit with the consent fix (544e21bd7), tabs (849564f65) and the creation cards (9bc29228a). Type checks and 907 tests in 43 suites passed. Repeat against the actual release branch.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) at the #484 Mac candidate passed three type checks and 2,916 tests in 158 suites. The merged tree matched with reports before or after creation. Repeat against the actual release branch, especially after batch.
 
 - Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) when integrating Draft Edit with Branch retry.
 - Resolve the four collisions with Draft Edit by keeping its starter and then the creation service in `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`. Keep both independent ownership checks in `boundaries.test.ts`. Preserve both sets of outcome words.
-- The old rehearsal included the deferred recovery route. Use the actual integrated counts after its removal and the reports work.
+- Before batch the integrated build had 137 registered message types and 142 ownership entries. Compare the live inventory again after the other lanes land.
 
 ## Finish
 
