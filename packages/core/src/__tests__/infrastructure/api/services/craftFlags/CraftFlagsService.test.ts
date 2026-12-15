@@ -266,6 +266,7 @@ describe('CraftFlagsService.estimate', () => {
       inputTokens,
       outputTokens,
       reasoningBudgeted: true,
+      rates: { promptUsdPerToken: 0.000003, completionUsdPerToken: 0.000015 },
       usd: inputTokens * 0.000003 + outputTokens * 0.000015
     });
   });
@@ -353,4 +354,14 @@ describe('Craft Flags model reasoning support', () => {
     expect(call.options).toMatchObject({ reasoning: { maxTokens: PROMPT_BUDGETS.reasoning.light } });
     expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining('cannot say whether placeholder/approved-model supports reasoning'));
   });
+});
+
+it('admits only the Workshop price tier while the watched document lives', async () => {
+  const { service, runInitial } = createService([{ content: replyOf(CHILL) }]);
+  let current = true;
+  await service.flag({ ...request, approvedCard: true, serviceTier: 'economy', stillCurrent: () => current });
+  const [{ options }] = runInitial.mock.calls[0] as unknown as [{ options: import('@orchestration/AgentRunContracts').AgentRunOptions }];
+  expect(options.admitProviderRequest?.('standard')).toBe(false);
+  current = false;
+  expect(options.admitProviderRequest?.('economy')).toBe(false);
 });

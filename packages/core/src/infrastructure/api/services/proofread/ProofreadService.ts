@@ -40,7 +40,9 @@ import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
-import { reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import { approvedDraftEditCall, liveCatalogPrices, type DraftEditPriceSource, type DraftEditModelEstimate, type DraftEditRoute } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
 import type { LogSink } from '@/platform';
 import {
@@ -63,7 +65,14 @@ import { sumTokenUsage } from '@/utils/tokenUsage';
 
 export const PROOFREAD_PROMPTS = ['proofread/00-proofread.md', 'proofread/01-proofread-example.md'] as const;
 
+export type ProofreadEstimate =
+  | { readonly kind: 'unconfigured' }
+  | { readonly kind: 'reasoning-required'; readonly model: string }
+  | { readonly kind: 'ready'; readonly estimate: DraftEditModelEstimate };
+
 export interface ProofreadRunRequest {
+  /** Workshop fixes the priced model and tier on every chunk. */
+  readonly approval?: DraftEditRoute;
   /** Each chunk's text, protected regions already masked. */
   readonly chunks: readonly string[];
   /** Names the run in logs and recovery files: a path or "selection", never the text. */
@@ -117,8 +126,41 @@ export class ProofreadService {
     private readonly reasoningCatalog: ReasoningCatalog,
     private readonly recovery: RejectedModelResponseRecovery,
     private readonly recoveryPresenter: RejectedModelResponseRecoveryPresenter,
-    private readonly log: LogSink
+    private readonly log: LogSink,
+    private readonly prices: DraftEditPriceSource = liveCatalogPrices(log)
   ) {}
+
+  async estimate(request: ProofreadRunRequest): Promise<ProofreadEstimate> {
+    await this.aiResourceManager.ensureInitialized();
+    const scope = DRAFT_EDIT_PASS_POLICIES.proofread.modelScope;
+    const model = this.aiResourceManager.getEngine(scope)?.getModel();
+    if (!model) {
+      return { kind: 'unconfigured' };
+    }
+    const level = request.reasoning ?? DRAFT_EDIT_PASS_POLICIES.proofread.reasoning;
+    if (await refusesReasoningOff(level, model, this.reasoningCatalog, this.log, '[Proofread] Estimate')) {
+      return { kind: 'reasoning-required', model };
+    }
+    const { serviceTier, requestedServiceTier } = await this.aiResourceManager.captureRunPreferences(scope, model, true);
+    const systemMessage = await this.promptLoader.loadPrompts([...PROOFREAD_PROMPTS]);
+    let inputTokens = 0;
+    for (const chunk of request.chunks) {
+      inputTokens += estimateRequestTokens([
+        { role: 'system', content: systemMessage },
+        { role: 'user', content: buildUserMessage(chunk, contextOf(request, chunk)) }
+      ]);
+    }
+    const calls = request.chunks.length;
+    const outputTokens = calls * (PROMPT_BUDGETS.proofread.typicalOutputTokens + Math.round(reasoningBudget(level) / 2));
+    const rates = await this.prices.pricing(model, serviceTier).catch(() => undefined);
+    return {
+      kind: 'ready',
+      estimate: {
+        model, serviceTier, requestedServiceTier, reasoningBudgeted: level !== 'off', calls, inputTokens, outputTokens,
+        ...(rates ? { rates, usd: inputTokens * rates.promptUsdPerToken + outputTokens * rates.completionUsdPerToken } : {})
+      }
+    };
+  }
 
   async proofread(request: ProofreadRunRequest): Promise<ProofreadRunResult> {
     await this.aiResourceManager.ensureInitialized();
@@ -127,7 +169,7 @@ export class ProofreadService {
       return { kind: 'unconfigured' };
     }
     // Read once, before anything is awaited: the check below and every chunk name this model.
-    const model = engine.getModel();
+    const model = request.approval?.model ?? engine.getModel();
     const level = request.reasoning ?? DRAFT_EDIT_PASS_POLICIES.proofread.reasoning;
     if (model && await refusesReasoningOff(level, model, this.reasoningCatalog, this.log, `[Proofread] ${request.label}`)) {
       return { kind: 'reasoning-required', model };
@@ -155,7 +197,7 @@ export class ProofreadService {
       }
       let result: ExecutionResult;
       try {
-        result = await this.call(engine, model, ask, systemMessage, buildUserMessage(chunk, contextOf(request, chunk)), request.signal);
+        result = await this.call(engine, model, ask, systemMessage, buildUserMessage(chunk, contextOf(request, chunk)), request);
       } catch (error) {
         interrupted ??= draftEditInterruptionOf(error, 'chunks');
         this.log.appendLine(`[Proofread] ${request.label}: chunk ${index + 1} not sent: ${interrupted.message}`);
@@ -185,7 +227,8 @@ export class ProofreadService {
     };
   }
 
-  private call(engine: AgentRunEngine, model: string, ask: ReasoningRequest, systemMessage: string, userMessage: string, signal?: AbortSignal): Promise<ExecutionResult> {
+  private call(engine: AgentRunEngine, model: string, ask: ReasoningRequest, systemMessage: string, userMessage: string, request: ProofreadRunRequest): Promise<ExecutionResult> {
+    const { approval, signal } = request;
     return engine.runInitial({
       toolName: 'proofread',
       systemMessage,
@@ -193,6 +236,11 @@ export class ProofreadService {
       policy: AGENT_RUN_POLICIES.proofread,
       options: {
         ...(model ? { model } : {}),
+        ...(approval ? {
+          serviceTier: approval.serviceTier,
+          requestedServiceTier: approval.requestedServiceTier,
+          admitProviderRequest: approvedDraftEditCall(approval.serviceTier, request)
+        } : {}),
         temperature: 0,
         maxTokens: ask.maxTokens,
         reasoning: ask.reasoning,

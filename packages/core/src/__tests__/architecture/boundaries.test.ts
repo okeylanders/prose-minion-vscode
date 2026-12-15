@@ -2098,7 +2098,7 @@ describe('architectural boundaries', () => {
   });
 
   it('keeps every Workshop module off the document ports: persona edits go through the gateway (ADR 2026-11-05 D4)', () => {
-    const documentPorts = /\b(?:DocumentEditor|DraftEditApplier|ProjectFileEditGateway)\b|\.documents\.(?:open|reveal|watch|applyEdits)\(/;
+    const documentPorts = /\b(?:DocumentEditor|DraftEditApplier|DraftEditUseCase|CraftFlagsUseCase|ProjectFileEditGateway)\b|\.documents\.(?:open|reveal|watch|applyEdits)\(/;
     const workshop = collectSourceFiles(SRC_ROOT)
       .map((file) => path.relative(SRC_ROOT, file).split(path.sep).join('/'))
       .filter((file) => !file.startsWith('__tests__/'))
@@ -2106,6 +2106,13 @@ describe('architectural boundaries', () => {
 
     expect(workshop.length).toBeGreaterThan(100);
     expect(workshop.filter((file) => documentPorts.test(fs.readFileSync(path.join(SRC_ROOT, file), 'utf8')))).toEqual([]);
+  });
+
+  it('offers Workshop a flag-only starter through CoreServices (ADR 2026-10-21, 2026-12-15)', () => {
+    const contracts = fs.readFileSync(path.join(HANDLERS_ROOT, 'MessageHandlerContracts.ts'), 'utf8');
+    expect(contracts).toContain("draftEditRunStarter: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter");
+    const starter = fs.readFileSync(path.join(SRC_ROOT, 'application/services/DraftEditRunStarter.ts'), 'utf8');
+    expect(starter).not.toMatch(/\b(?:DocumentEditor|IssueAnnotator|DraftEditApplier|DraftEditUseCase|CraftFlagsUseCase|fix|applyEdits)\b/);
   });
 
   it('never saves a document: file edits read files and write only through the applier (ADR 2026-11-05 D7)', () => {

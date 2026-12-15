@@ -42,8 +42,7 @@ import type { AgentRunOptions, ExecutionResult } from '@orchestration/AgentRunCo
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
-import { OpenRouterModels } from '@providers/OpenRouterModels';
-import { getModelRunPricing } from '@providers/ModelRunCapabilities';
+import { approvedDraftEditCall, type DraftEditRates, type DraftEditPriceSource, type DraftEditModelEstimate } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
 import type { LogSink } from '@/platform';
 import {
@@ -77,31 +76,13 @@ export const CRAFT_FLAG_PROMPTS: Readonly<Record<CraftFlagCategory, readonly str
 /** Low enough that a chapter flags alike from run to run; above 0, because each flag carries a note in prose. */
 export const CRAFT_FLAGS_TEMPERATURE = 0.2;
 
-/** What a model costs per token, in US dollars. */
-export interface CraftFlagsPricing {
-  readonly promptUsdPerToken: number;
-  readonly completionUsdPerToken: number;
-}
-
-/** Where prices come from: the live catalog in the extension, a fake in tests. */
-export interface CraftFlagsPriceSource {
-  /** Live rates for the captured routing choice, if known. */
-  pricing(model: string, tier: ModelServiceTier | undefined): Promise<CraftFlagsPricing | undefined>;
-}
-
-/** The live catalog, fetched once if nothing has fetched it yet (a free request, never billable). */
-export function liveCatalogPrices(log: LogSink): CraftFlagsPriceSource {
-  return {
-    async pricing(model: string, tier: ModelServiceTier | undefined): Promise<CraftFlagsPricing | undefined> {
-      await OpenRouterModels.fetchModels(log);
-      return getModelRunPricing(model, tier);
-    }
-  };
-}
+export type CraftFlagsPriceSource = DraftEditPriceSource;
 
 type CraftFlagsSpeed = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier'>;
 
 export interface CraftFlagsRunRequest extends CraftFlagsSpeed {
+  /** A card approves only the priced route. */
+  readonly approvedCard?: true;
   /** The text the calls read, protected regions already masked. */
   readonly passage: string;
   /** Never empty; each category once. */
@@ -138,14 +119,7 @@ interface CraftFlagsEstimateCounts {
   readonly outputTokens: number;
 }
 
-export interface CraftFlagsModelEstimate extends CraftFlagsEstimateCounts, CraftFlagsSpeed {
-  /** The model the calls are priced for and go to once approved. */
-  readonly model: string;
-  /** Whether the estimate included reasoning. */
-  readonly reasoningBudgeted: boolean;
-  /** Absent when the catalog has no live rates for the captured choice. */
-  readonly usd?: number;
-}
+export type CraftFlagsModelEstimate = DraftEditModelEstimate;
 
 export type CraftFlagsEstimate = CraftFlagsModelEstimate | (CraftFlagsEstimateCounts & {
   readonly model?: never;
@@ -221,7 +195,7 @@ export class CraftFlagsService {
       outputTokens,
       reasoningBudgeted,
       ...speed,
-      ...(pricing ? { usd: inputTokens * pricing.promptUsdPerToken + outputTokens * pricing.completionUsdPerToken } : {})
+      ...(pricing ? { rates: pricing, usd: inputTokens * pricing.promptUsdPerToken + outputTokens * pricing.completionUsdPerToken } : {})
     };
   }
 
@@ -253,7 +227,7 @@ export class CraftFlagsService {
       }
       let result: ExecutionResult;
       try {
-        result = await this.call(engine, request.model, speed, ask, systemMessages[index], buildCraftFlagsMessage(category, request.passage, request.breaks), request.signal);
+        result = await this.call(engine, request, speed, ask, systemMessages[index], buildCraftFlagsMessage(category, request.passage, request.breaks));
       } catch (error) {
         interrupted ??= draftEditInterruptionOf(error, 'categories');
         this.log.appendLine(`[CraftFlags] ${request.label}: ${category} not sent: ${interrupted.message}`);
@@ -300,7 +274,7 @@ export class CraftFlagsService {
     return { serviceTier, requestedServiceTier };
   }
 
-  private async pricingOf(model: string, tier: ModelServiceTier | undefined): Promise<CraftFlagsPricing | undefined> {
+  private async pricingOf(model: string, tier: ModelServiceTier | undefined): Promise<DraftEditRates | undefined> {
     try {
       return await this.prices.pricing(model, tier);
     } catch (error) {
@@ -309,7 +283,8 @@ export class CraftFlagsService {
     }
   }
 
-  private call(engine: AgentRunEngine, model: string, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly reasoning?: never }, systemMessage: string, userMessage: string, signal?: AbortSignal): Promise<ExecutionResult> {
+  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly reasoning?: never }, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
+    const { model, signal } = request;
     return engine.runInitial({
       toolName: 'craft-flags',
       systemMessage,
@@ -321,6 +296,7 @@ export class CraftFlagsService {
         maxTokens: ask.maxTokens,
         serviceTier: speed.serviceTier,
         requestedServiceTier: speed.requestedServiceTier,
+        ...(request.approvedCard ? { admitProviderRequest: approvedDraftEditCall(speed.serviceTier, request) } : {}),
         reasoning: ask.reasoning,
         ...(signal ? { signal } : {})
       }
