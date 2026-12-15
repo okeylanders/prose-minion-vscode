@@ -23,6 +23,8 @@ import {
   normalizeContextPattern
 } from '@/infrastructure/context/ContextResourcePaths';
 
+import { CONTEXT_EXCLUDE_PATTERN, prospectiveContextResource, type ProspectiveMembership } from './ProspectiveContextResource';
+
 type MatchMode = 'browse' | 'browse-counts' | 'authoritative' | 'check';
 
 /** Patterns to check, per group, in the order they are written (ADR 2026-11-19 D22). */
@@ -313,7 +315,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
             continue;
           }
 
-          const excludePattern = '{**/node_modules/**,**/.git/**,**/.svn/**,**/.hg/**,**/dist/**,**/out/**}';
+          const excludePattern = CONTEXT_EXCLUDE_PATTERN;
 
           let matches: string[] = [];
           try {
@@ -440,6 +442,15 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
       absolutePath: resource.absolutePath,
       workspaceFolder: resource.workspaceFolder
     };
+  }
+
+  /** Lexical membership only. The create adapter separately verifies every directory, link and file identity. */
+  prospective(group: ContextPathGroup, relative: string): ProspectiveMembership {
+    try {
+      return prospectiveContextResource(this.workspace.workspaceFolders(), this.getPatternsForGroup(group), relative);
+    } catch {
+      return { kind: 'incomplete' };
+    }
   }
 
   private getPatternsForGroup(group: ContextPathGroup): string[] {

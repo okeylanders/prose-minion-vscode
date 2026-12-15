@@ -601,16 +601,17 @@ including the single undoable edit through Draft Edit and the writer's Save.
 
 **Local desktop first.** Use Node's exclusive file operations for a trusted
 local workspace and VS Code's desktop trash for Remove. D16 describes a
-Linux implementation using the bundled runtime. Require the same evidence
-on each supported filesystem. Unsupported operations fail closed. Okey
-reviews the HTML before work on the card.
+descriptor-based Linux implementation and the portable checks. Verify
+the provider on each supported filesystem. Unsupported operations fail
+closed. Okey approved the [HTML](../../.todo/features/feature-workshop-persona-new-files/design.html)
+on 2026-12-15, including folder retention and recovery.
 
 **C4 and C6, approved by Okey on 2026-12-15.** “Yes, preserve folders
 when cleanup is unsafe”. Create may make missing folders in order.
 Remove may trash the verified, unchanged file. If an operation cannot
 prove ownership or guarantee safe folder cleanup, leave the folders in
 place and tell the writer why. This applies after both a failed Create
-and a successful Remove. The card still needs separate design approval.
+and a successful Remove.
 
 ### D14. A fifth operation in the same trailer (C1, C2, C7)
 
@@ -753,15 +754,21 @@ move. Node's ordinary directory rename can replace an empty directory.
 `fs-native-extensions` 1.5.5 offers exchange and advisory locks. Neither
 provides that move. Keep external utilities out of the adapter.
 
-**Other local desktops.** Keep the hard-link operation and VS Code trash
-call portable. The Linux descriptor path is specific to that adapter.
-For macOS APFS and Windows NTFS, test the same contracts with the local
-filesystem's file ids, private permissions, case and Unicode handling,
-no-follow traversal and trash behavior. Check Windows reparse points,
-junctions, reserved names and streams as well as symbolic links. No
-silent fallback to following links when a flag is absent. Report which
-operation is unavailable on an unverified host. Linux evidence alone
-cannot establish macOS or Windows support.
+**Other local desktops.** On macOS and Windows, keep directory
+descriptors open and compare each entry's no-follow metadata, native
+real path and open handle at the operation. macOS uses `O_NOFOLLOW`.
+Windows' Node API lacks that flag. Check the directory entry as well
+as `lstat` for reparse points including junctions, reject alternate
+streams, reserved names and UNC roots, and rely on the trusted local
+project's inherited access rules for attempt directories. On all hosts
+refuse missing identity data or a detected substitution. The final file
+publication still uses an exclusive link and never replaces an occupant.
+
+Portable path revalidation has a check-to-call interval. It cannot
+exclude a simultaneous change by another program. Require separate
+APFS and NTFS live passes for redirects, case, Unicode handling,
+permissions, held identities, publication and trash. Linux evidence
+alone cannot establish behavior on either platform.
 
 For directory publication, candidate native operations include
 `renameatx_np` with `RENAME_EXCL` on macOS and `FileRenameInfo` with
@@ -770,8 +777,8 @@ on the actual volume before relying on either. Neither operation supplies
 empty-only trash.
 
 **Scope of the checks.** The filesystem enforces no replacement at
-publication, including against another process. Holding the parent
-prevents redirection by a substituted link. A directory can still move
+publication, including against another process. On Linux the held parent
+keeps child lookups anchored across a substituted link. A directory can still move
 between a check and a syscall. A mismatch after dispatch means stop,
 retain evidence and report uncertainty. Never repeat the operation at
 the new path. The adapter relies on a trusted local account for its
@@ -780,9 +787,12 @@ by another process using that account. Do not present these checks as a
 transaction over the workspace.
 
 **Trash.** The [public API](https://code.visualstudio.com/api/references/vscode-api#FileSystem)
-describes `useTrash` as “whenever possible”. In the inspected desktop
-build, `doValidateDelete` rejects unsupported trash and the local provider
-calls Electron's `trashItem`, propagating failure. Enable Remove only on
+describes `useTrash` as “whenever possible”. In desktop releases
+1.82.0, 1.100.0, 1.118.0 and 1.148.0,
+[`doValidateDelete`](https://github.com/microsoft/vscode/blob/1.82.0/src/vs/platform/files/common/fileService.ts)
+rejects unsupported trash. The
+[local provider](https://github.com/microsoft/vscode/blob/1.148.0/src/vs/platform/files/electron-main/diskFileSystemProviderServer.ts)
+calls Electron's `trashItem` and propagates failure. Enable Remove only on
 a verified trash-or-error path. Use `workspace.fs.delete` with
 `useTrash: true` and `recursive: false` on D18's isolated item. Never
 retry as permanent deletion. Missing trash support leaves Create usable.
@@ -880,8 +890,13 @@ private item.
    catalog exclusion. This child exists only inside the new, exclusively
    owned directory. Never create, use or clean the project's build
    folders. Refuse any collision. Keep the item's original basename.
-   After the final synchronous checks, move one item into the empty
-   private child. Ordinary rename is confined to this private destination.
+   Create a zero-byte regular file there with exclusive creation, keep
+   its descriptor and verify its identity, type and empty bytes before
+   the move. Only this attempt's private placeholder may be replaced.
+   A populated directory can be renamed to an absent name. It cannot
+   displace a regular file. Require that filesystem guarantee and never
+   retry a failed rename against an empty name. Delete a leftover
+   placeholder only after proving it is still the same empty file.
    Verify the detached entry against the handle, bytes and authority
    again. Never trash a replacement caught by the move. Only the verified
    private URI goes to VS Code. A new arrival at the public name survives
@@ -939,11 +954,15 @@ If Restore already put an item in the private location, or an interrupted
 move left it there, let the writer reveal it in the system file manager.
 Reuse the card's existing Open position only for this recovery case, with
 a clear reveal label. The host rechecks the bound root, attempt, expected
-basename and entire no-link path before `revealFileInOS`. This is
-read-only. It never moves, overwrites or automatically trashes anything.
+basename and entire no-link path before `revealFileInOS`. If another
+file replaces the source at the rename and a second arrival blocks
+rollback, the held item can belong to another writer. Require the
+host's recovery proof and the matching interrupted reservation to show
+the **holding folder**. Explain that the item inside needs checking.
+Never open or follow a substituted entry. Reveal is read-only.
+It never moves, overwrites or automatically trashes anything.
 Never put a private path or token in the webview, notification or log.
-Include the guidance and recovery case in the HTML for Okey's approval.
-Defer implementation of the visible flow until then.
+Use the approved guidance and recovery case in the card.
 
 | What the host knows | Card and recovery |
 |---|---|
@@ -976,8 +995,9 @@ shutdown never publish, retry, clean up or trash anything.
 - The receipt binds a random creation id, root, group, target, file
   identity, byte count, digest, parent chain and ordered owned subset.
   Keep the digest of this canonical receipt under its id in the host's
-  private `context.workspaceState`. Verify it on Remove and retire it
-  after confirmed trash. Retain a separate host-only association of
+  private `context.workspaceState`. Verify and reserve it before trash,
+  retire it on confirmation and restore it only on a known refusal.
+  An unresolved reservation blocks a repeat. Retain a separate host-only association of
   the attempt with the expected root and item for read-only recovery.
   Editable session JSON alone cannot establish ownership. A missing or
   mismatched proof keeps the history and blocks Remove. Derive all
@@ -1051,8 +1071,16 @@ API. They do not establish production trust enforcement.
   `characters/**/*`. The explicit exclusions kept out a retained child
   in the private `out` directory. A dot prefix alone gives no privacy.
 
-These checks exercised host primitives. The production adapter, card
-and integrated trust and recovery flows still need their own tests.
+**C01 host service on Linux.** Separate isolated Extension Development
+Hosts ran the production service, resolver, authority epoch and local
+adapter. Restricted Mode refused staging. In a disposable profile with
+workspace trust disabled for the provider check, an unacknowledged
+checkpoint caused no project write. A fresh press created the nested
+note with exact bytes, opened it and moved it to the isolated trash
+under its original basename. Parent directories remained in place.
+A hidden dirty editor blocked a second removal. The fixture supplied
+the room checkpoint and settings. The actual room, card, recovery flow,
+and native APFS and NTFS checks remain part of the live pass.
 
 Use invented Alice projects and regressions that fail before the fix.
 
@@ -1071,8 +1099,11 @@ Use invented Alice projects and regressions that fail before the fix.
   tree publication and verify both identities survive.
 - **Remove and recovery.** Exercise changed bytes, identical replacement
   bytes, dirty hidden buffers, late edits, missing trash, changed ownership,
-  partial folder cleanup and duplicate presses. Test replacement before
-  and after detachment, an occupied rollback path, forged receipts and
+  partial folder cleanup and duplicate presses. At the native rename,
+  substitute a populated directory and verify it stays in place. Race a
+  first file into the source then a second into the rollback name. Verify
+  both survive and only an authenticated attempt can show the folder.
+  Test replacement after detachment, forged receipts and
   a live buffer made dirty during the check. Add a child through a
   retained directory handle after validation and before the trash move.
   Require the provider to reject the move or the adapter to withhold it.
