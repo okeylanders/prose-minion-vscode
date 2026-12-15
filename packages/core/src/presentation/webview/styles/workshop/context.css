@@ -553,6 +553,7 @@
 
 /* ---------- Context pills: clickable labels (§7) ---------- */
 [data-pm-surface="workshop"] .pm-ws-ctx-pill-open {
+  flex: 1;
   background: none;
   border: 0;
   padding: 0;

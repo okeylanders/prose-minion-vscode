@@ -2907,6 +2907,9 @@ settings tab, or how a room start attaches it:
   - Every list answer carries the store's `observation`. The hook never
     replaces a list with an older one, but still shows that answer's own
     outcome (PR #210 F03).
+- In `ContextPanel`, keep the remove buttons aligned. Follow an activated ×
+  when its row leaves the list, unless the writer moved focus. The pending
+  wizard’s Cancel button shares the column but stays out of the removal sequence.
 - **A pill's Pin outcome belongs to its room and attachment**
   (`roomRevision`, `workshopPillOwnerKey`). Focus returns only when the
   removed Pin held it (PR #213).

@@ -124,7 +124,9 @@ To pin a file, open **Conversation settings → Pinned context** in the Workshop
 
 Each new conversation copies these files once, in order, subject to its context limits. The project list holds up to 50 files in prose-minion/pinned-context.json. To bring newly pinned files into the current room, choose **Attach missing to this conversation** after the current reply finishes. Removing a room attachment leaves the pin in place. Unpinning leaves existing conversations as they were. **New session: full reset, empty context** skips the template.
 
-Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place. After the first message, use the remove button on each context file you want to drop.
+Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place.
+
+Use **×** at the end of any Context row to remove that attachment. While the list stays in place, click the same spot to remove several files. You can also press Enter or Space repeatedly. Focus moves to the next **×**, back to the previous one at the end of the list, or to **Add from project…** when the list is empty.
 
 ## What a participant's context holds
 
