@@ -17,7 +17,7 @@ Keep the editable draft in the destination when opening a Branch fails. Only ite
 | 2 | `sprint/workshop-tab-recovery-02-recover` | Superseded. Item 1 reached the epic only. Its implementation must be removed before release review. |
 | 3 | `sprint/workshop-tab-recovery-03-defer` | Keep #472 and #465, defer D9 and D9a, remove the guard, dependency, commands, help and packaging specific to #478. Verify the VSIX and D8 regressions. |
 
-**Owners and dependencies.** E owns Branch seed handoff and acknowledgement. Sync #481 from release before requesting a new review of #482. The existing copy-only behavior remains unchanged.
+**Owners and dependencies.** E owns Branch seed handoff and acknowledgement. Sync the merged #481 from release before requesting a new review of #482. The existing copy-only behavior remains unchanged.
 
 ## Defaults taken
 

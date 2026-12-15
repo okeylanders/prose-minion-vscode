@@ -25,7 +25,7 @@ Use group/path resolution and reauthorize IDs against current scope. Page catalo
 
 ## 02b · Shared exclusive publication
 
-Use the same synchronous `FileSystem.publishExclusive` operation as Create and primary recovery. Exercise an occupied target, restoration and an unsupported provider. The report handler still owns preparation, validation, cleanup and session-only storage. Teach dictionary history to copy the file name exactly as recorded, whether or not a folder prefix is present.
+Use the same synchronous `FileSystem.publishExclusive` operation as Create. Primary recovery is deferred. Exercise an occupied target, restoration and an unsupported provider. The report handler still owns preparation, validation, cleanup and session-only storage. Teach dictionary history to copy the file name exactly as recorded, whether or not a folder prefix is present.
 
 ## 03 · Batch after B lands
 
