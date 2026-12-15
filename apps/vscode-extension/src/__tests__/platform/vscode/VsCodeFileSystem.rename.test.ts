@@ -1,8 +1,9 @@
 /**
  * The named-session lock's fence relies on `rename` failing when its source
  * is gone or its destination's folder is missing (ADR 2026-11-19 D6d): the
- * adapter passes the call straight to `workspace.fs.rename`, never over
- * anything by default, never creating a parent, and lets its failure through.
+ * adapter passes the call straight to `workspace.fs.rename`, requests
+ * overwrite false by default, creates no parent and lets failures through.
+ * The provider can still race with a competing create.
  */
 
 const rename = jest.fn();
@@ -35,7 +36,7 @@ describe('VsCodeFileSystem.rename (D6d)', () => {
     expect(createDirectory).not.toHaveBeenCalled();
   });
 
-  it('never renames over anything unless asked', async () => {
+  it('requests overwrite false by default', async () => {
     rename.mockResolvedValue(undefined);
     await new VsCodeFileSystem().rename('/novel/a.json', '/novel/b.json');
     expect(rename).toHaveBeenCalledWith({ fsPath: '/novel/a.json', scheme: 'file' }, { fsPath: '/novel/b.json', scheme: 'file' }, { overwrite: false });
