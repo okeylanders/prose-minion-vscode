@@ -5,6 +5,8 @@
 **Size:** Small; presentation only (CSS plus one focus rule), no ADR.
 **Index row:** 87
 
+**Release review** · [#497](https://github.com/okeylanders/prose-minion-vscode/pull/497) from `fix/workshop-context-rows` to `release/v2.20.0`. See the [manual pass](../../releases/v2.20.0-bundle-handoff.md#workshop-context-rows) and [13 screenshots and browser checks](https://github.com/okeylanders/prose-minion-vscode/blob/4afcff6581b340bdd83e56c6618f7af65d810b1b/docs/pr-reviews/evidence/workshop-context-rows/README.md).
+
 ## The idea
 
 Okey, 2026-12-15, with a screenshot of the Context panel holding two files, `AGENTS.md` (4,974 words) and `readme.md` (1,722 words):
