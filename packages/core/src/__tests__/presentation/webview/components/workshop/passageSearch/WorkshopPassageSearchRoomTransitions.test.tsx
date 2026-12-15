@@ -211,6 +211,9 @@ describe('the category request uses the same paid-search card and routes', () =>
     const requested = { ...categoryCard(), kind: 'message', artifact: 'persona_message', timestamp: 10, excerptVersion: 0 } as const;
     const { rerender } = render(<Bubble turn={requested} />);
     expect(category().getByText('Category search: emotion verbs')).toBeTruthy();
+    expect(category().getByText('Sections for Jill · summary, context')).toBeTruthy();
+    rerender(<Bubble turn={{ ...requested, categorySearchRequest: { ...requested.categorySearchRequest!, sections: ['files'] } }} />);
+    expect(category().getByText('Sections for Jill · files')).toBeTruthy();
     expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE)).toHaveLength(1);
 
     rerender(<Bubble turn={{ ...requested, id: 'delivery-1', role: 'user', participant: 'writer', categorySearchRequest: undefined,

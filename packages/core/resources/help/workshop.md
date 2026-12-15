@@ -246,9 +246,9 @@ Each Workshop room can hold up to four results that have not been sent. With fou
 
 Ask your host or guest to look for a category such as emotion verbs, or for two- or three-word phrases that convey hesitation. A Category Search model picks possible matches, and Workshop counts the matches in your text. The persona can search this room’s excerpt, configured groups or files in those groups. A request can set relevance, words or phrases, and a maximum number of terms.
 
-The card shows the category, places, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
+The card shows the category, places, sections for the persona, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
 
-When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
+When it completes in an idle room, the persona normally receives a summary with each term’s count and up to three examples per term. Ask for counts by file or for just the summary to save space. The search sends whole terms that fit in the conversation. If it skipped files, reached the word limit, lost a batch or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
 ## When a persona's request doesn't go through
 
@@ -348,6 +348,10 @@ A whole-word entry in `proseMinion.cadence.pronunciations` takes precedence, fol
 The part-of-speech tagger can soften function words or choose a noun or verb reading of *record*. Unfamiliar words get a fallback count with unknown stress and at least one beat each. **1984** contributes one **?**, and **3.5** contributes two, one for each group of digits. Reading a number aloud can take more syllables. Dictionary entries describe words spoken in isolation. Dialect and emphasis can change a reading. See **Project pronunciations** for the Workspace Settings example.
 
 The persona can continue through a long table in the same turn. A page holds up to 200 complete rows and may be shorter to fit the available conversation window. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.
+
+## Word search in Workshop
+
+**Word search** answers questions like “How often do I use this phrase?” and “Which chapters use it most?” By default the persona gets a summary and a table of counts by word and file. Ask for context to see individual hits or clusters to see nearby groups. A follow-up page keeps the same sections and measured text. Start a new measurement to change sections.
 
 ## Project pronunciations
 

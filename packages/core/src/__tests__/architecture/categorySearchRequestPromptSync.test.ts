@@ -3,7 +3,7 @@ import * as path from 'path';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { CATEGORY_RELEVANCE_OPTIONS, CATEGORY_WORD_LIMIT_OPTIONS, NGRAM_MODE_OPTIONS } from '@messages/search';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
-import { WORKSHOP_CATEGORY_SEARCH_ELEMENTS, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
+import { decodeWorkshopCategorySearch, WORKSHOP_CATEGORY_SEARCH_ELEMENTS, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
 import {
   getWorkshopPersona,
   WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
@@ -51,6 +51,10 @@ describe('category-search request prompt and codec', () => {
       expect(control.categorySearch?.request).toBeDefined();
       expect(control.rest).toBe("I'll ask for a search.");
     }
+    expect(controls[0].categorySearch?.request?.sections).toEqual(['files']);
+    expect(controls[1].categorySearch?.request).not.toHaveProperty('sections');
+    expect(prose).toContain('With no selection you get summary and context.');
+    expect(prose).toContain('Category Search does not offer clusters.');
     const defaults = controls[1].categorySearch!.request!;
     expect(prose).toContain(`The default is \`${defaults.relevance}\`.`);
     expect(prose).toContain(`The default is \`${defaults.ngramMode}\`.`);
@@ -67,5 +71,17 @@ describe('category-search request prompt and codec', () => {
     }
     expect(WORKSHOP_TOOL_USE_PROMPT_PATHS.has(WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH)).toBe(true);
     expect(workshopSystemPromptSectionName(WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, persona)).toBe('Category search requests');
+  });
+});
+
+describe('Category Search delivery sections', () => {
+  const base = '<category>tea things</category><excerpt/>';
+  it('canonicalizes allowed sections, with old requests still omitting the field', () => {
+    expect(decodeWorkshopCategorySearch(base)).not.toHaveProperty('sections');
+    expect(decodeWorkshopCategorySearch(base + '<section>context</section><section>files</section>'))
+      .toMatchObject({ sections: ['files', 'context'] });
+  });
+  it.each(['', 'clusters', 'FILES', 'files</section><section>files'])('rejects %s', value => {
+    expect(decodeWorkshopCategorySearch(base + '<section>' + value + '</section>')).toBeUndefined();
   });
 });

@@ -127,7 +127,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   'measure.stats': { ...MEASURE_FIELDS, view: TEXT },
   'measure.flags': MEASURE_FIELDS,
   'measure.frequency': MEASURE_FIELDS,
-  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' } },
+  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' }, section: { repeatable: true, plural: 'sections' } },
   'measure.cadence': { ...MEASURE_FIELDS, view: TEXT, sentence: { repeatable: true, plural: 'sentences' } },
   'problems.read': { group: TEXT, path: TEXT, start: TEXT },
   'locations.current': {},

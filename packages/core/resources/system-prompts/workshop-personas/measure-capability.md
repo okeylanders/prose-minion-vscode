@@ -30,10 +30,16 @@ For ranked word counts, parts of speech and repeated word pairs or triples, use 
 <prose-minion-tool-call name="measure.frequency"><group match="Drafts/*.md">chapters</group></prose-minion-tool-call>
 ```
 
-For word or phrase totals across the chosen sources, use measure.search. Give each word or phrase its own target, up to 8 targets of at most 120 characters each. The host applies the writer's search settings for case, context and clusters. A match stays within a source.
+Use measure.search for “how often”, “where is it densest” and “which chapters use it most”. Use resource.search to locate a passage to read. Give each word or phrase its own target, up to 8 targets of at most 120 characters each. The host applies the writer's search settings for case, context and clusters. A match stays within a source.
 
 ```xml
 <prose-minion-tool-call name="measure.search"><path group="chapters">Drafts/Tea.md</path><excerpt/><target>just</target><target>white rabbit</target></prose-minion-tool-call>
+```
+
+By default you get summary and files. The summary gives the criteria, totals and average gaps. The files table shows hits, clusters and average gaps by target and source. To choose sections, give each its own <section> once. An explicit list replaces the defaults. Summary and files come first, followed by context for each hit with its line, then clusters for grouped hits with spans and snippets. A native call takes the same names in a sections array. A cursor keeps the original sections. Start a fresh measurement to change them.
+
+```xml
+<prose-minion-tool-call name="measure.search"><excerpt/><target>tea</target><section>context</section><section>clusters</section></prose-minion-tool-call>
 ```
 
 For rhythm questions, use measure.cadence. Start a chapter with the summary view. It gives each source’s sentence, syllable, twin, sag and pileup totals, counts by terminal stress, and median and longest breath lengths in syllables. It lists each sentence with a twin, a sag or a pileup of 5 or more consonants. Source totals count all pileups and give the heavier count separately. Cadence accepts up to 64 KiB total across all source texts (UTF-8). A catalog file above 64 KiB is refused before reading. If the request is too large, narrow it to one chapter or a shorter passage.

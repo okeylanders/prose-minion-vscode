@@ -1,3 +1,4 @@
+import { type WorkshopResultSection } from '@shared/constants/workshopResultSections';
 import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { InferenceCallEvidence } from './messages/inferenceContext';
@@ -287,7 +288,7 @@ export type WorkshopMeasureFirstRequest = { scopes: WorkshopMeasureScope[] } & (
   | { capability: 'measure.stats'; view?: 'summary' | 'sentences' }
   | { capability: 'measure.flags' | 'measure.frequency' }
   | { capability: 'measure.cadence'; view?: WorkshopCadenceView; sentences?: string[] }
-  | { capability: 'measure.search'; targets: string[] }
+  | { capability: 'measure.search'; targets: string[]; sections?: WorkshopResultSection[] }
 );
 
 export type WorkshopMeasureRequest =

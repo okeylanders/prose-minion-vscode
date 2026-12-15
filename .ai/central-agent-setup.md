@@ -2599,12 +2599,19 @@ supplies the pinned excerpt and the Selected Text actually attached to the trigg
 writer message. Code adding a source or field must extend both the XML/native tests
 and the grammar sync test. [Family ADR, D1–D3](docs/adr/2026-11-30-workshop-persona-measures.md)
 
+For `measure.search`, validate repeated `section` fields and native `sections` against
+`WORKSHOP_RESULT_SECTIONS`. Omission selects summary and files. Canonicalize the
+order and reject duplicates. Project rows by section before paging and use
+`wordSearchSummaryRows` for the sidebar and Workshop table. Freeze the sections,
+rows and omission guidance in the participant's turn. Fit the guidance and cursor
+alongside the evidence. Only an admitted page grants its next cursor.
+
 Keep the per-turn code under `application/services/workshop/measure/`. List new
 modules in `WORKSHOP_MEASURE_MODULES` in `boundaries.test.ts`. `extension.ts`
 builds the window's `ProjectWorkshopMeasures` once and passes the same read-only
 port to each room's persona factory. Use the existing participant commit to publish
 admitted results, and tally the delivered frame under Requested content. Logs carry
-operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
+operation, section names, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
 
 ### Assistant Excerpt Source
 
@@ -3615,6 +3622,13 @@ D19a (Passage Search Slice 4) when touching a persona's passage-search
 request, its card, or how its results reach the persona. The
 [Category Search addendum](docs/adr/2026-11-20-passage-search.md#addendum-2026-11-29--persona-category-search-requests)
 extends this same card to a persona's Category Search request.
+
+- Category Search accepts summary, files and context from `WORKSHOP_RESULT_SECTIONS`.
+  The trailer and saved request keep an optional canonical list. Omission means
+  summary and context. Bind the effective choice to the estimate and the Rewind
+  card identity. Show it on the card and fit the same prefix of whole terms across
+  all chosen sections. Always include coverage. Keep the writer’s report complete
+  and receipts and exports limited to counts.
 
 - `WorkshopPaidSearchPlan` adapts each search kind to Estimate and Run.
   Category Search owns its category, scope options, candidate batches and

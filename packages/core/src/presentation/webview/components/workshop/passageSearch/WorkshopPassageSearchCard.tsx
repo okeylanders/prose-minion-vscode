@@ -19,6 +19,7 @@
  * outcome sit beside the card in one status line, announced once.
  */
 
+import { WORKSHOP_CATEGORY_DEFAULT_SECTIONS } from '@shared/constants/workshopResultSections';
 import * as React from 'react';
 import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
 import { passageSearchCallsShare } from '@utils/passageSearchPanel';
@@ -222,6 +223,9 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
       <div className="pm-cps-applied">Where: {workshopPassageSearchScopeWords(card.scopes)}</div>
       {category && <div className="pm-cps-applied">
         <span>Options: {category.relevance} · {category.ngramMode} · {category.wordLimit.toLocaleString()} terms at most</span>
+      </div>}
+      {category && <div className="pm-cps-applied">
+        Sections for {persona} · {(category.sections ?? WORKSHOP_CATEGORY_DEFAULT_SECTIONS).join(', ')}
       </div>}
       {body}
       {note && <div className={displayedNote ? 'pm-cps-status' : 'pm-ws-visually-hidden'} role="status">{displayedNote || note}</div>}

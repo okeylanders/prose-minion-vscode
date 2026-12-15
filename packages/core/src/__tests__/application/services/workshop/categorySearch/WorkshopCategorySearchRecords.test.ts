@@ -1,3 +1,4 @@
+import { stampWorkshopCategorySearchOnReply, cancelWorkshopCategorySearchOnTurn } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchRecords';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { CATEGORY_SEARCH_DEFAULTS, type WorkshopCategorySearchDelivery, type WorkshopCategorySearchRequest } from '@messages';
@@ -71,10 +72,11 @@ describe('Category Search trailer and authoritative request', () => {
       matchPatterns: jest.fn()
     };
     const room = { hasExcerpt: false, listing, signal: new AbortController().signal };
-    const text = 'Let me check.\n\n' + frame(body + path);
+    const text = 'Let me check.\n\n' + frame(body + path + '<section>files</section>');
     const context = await resolveWorkshopReplyCategorySearch(text, room);
     const settled = settleWorkshopReplyCategorySearch(extractWorkshopReplyControls(text, { memoryOpen: false }).categorySearch, context);
-    expect(settled.card).toEqual(request);
+    expect(settled.card).toEqual({ ...request, sections: ['files'] });
+    expect(settled.logs.join(' ')).toContain('sections=files');
     expect(listing.listGroupFiles).toHaveBeenCalledTimes(1);
     expect(listing.listGroupFiles).toHaveBeenCalledWith(['chapters']);
     expect(settled.logs.join(' ')).not.toMatch(/glasshouse|novel|chapters/i);
@@ -143,7 +145,10 @@ describe('durable Category Search records', () => {
 
   it('projects counts-only transcript events and drops downstream receipts at a branch or rewind cut', async () => {
     const { raw, card, finishedLine } = deliveredRoom();
+    const original = projectWorkshopTranscript(raw.workshop.turns, { title: raw.title, exportedAt: 0, timezone: 'UTC' } as never);
+    card.categorySearchRequest!.sections = ['files'];
     const transcript = projectWorkshopTranscript(raw.workshop.turns, { title: raw.title, exportedAt: 0, timezone: 'UTC' } as never);
+    expect(transcript).toEqual(original);
     expect(transcript.entries.filter(entry => entry.kind === 'event')).toEqual(expect.arrayContaining([
       expect.objectContaining({ text: 'Asked for a category search of 1 scope.' }), expect.objectContaining({ text: finishedLine })
     ]));
@@ -154,12 +159,51 @@ describe('durable Category Search records', () => {
     await coordinator.openNamed(raw.sessionId);
     const branch = await coordinator.branchFrom({ kind: 'afterTurn', turnId: card.id });
     const cut = branch.branch.workshop;
-    expect(cut.turns.at(-1)?.categorySearchRequest).toEqual(request);
+    expect(cut.turns.at(-1)?.categorySearchRequest).toEqual({ ...request, sections: ['files'] });
     expect(cut.turns.some(turn => turn.categorySearchDelivery || turn.categorySearchResults)).toBe(false);
     expect((await store.readNamed(raw.sessionId))!.workshop).toEqual(raw.workshop);
     await coordinator.openNamed(raw.sessionId);
     await coordinator.rewindTo({ kind: 'afterTurn', turnId: card.id }, { origin: 'writer' });
-    expect(session.readRoomLedger().at(-1)?.categorySearchRequest).toEqual(request);
+    expect(session.readRoomLedger().at(-1)?.categorySearchRequest).toEqual({ ...request, sections: ['files'] });
     expect(session.readRoomLedger().some(turn => turn.categorySearchDelivery || turn.categorySearchResults)).toBe(false);
+  });
+});
+
+describe('Category Search result section persistence', () => {
+  it('opens named and rolling Category cards saved by the ade4569a1 writer and saves them without a new field', async () => {
+    const bytes = (suffix = '') => readFileSync(join(__dirname, '../../../../fixtures/workshop-session-v2-before-search-sections' + suffix + '.json'));
+    const prior = parseWorkshopPersistedSession(JSON.parse(bytes().toString()));
+    const { store, coordinator, fs, session } = setupCoordinator();
+    const named = await store.saveNamed(prior);
+    const folder = HARNESS_ROOT + '/prose-minion/sessions/';
+    await fs.writeFile(folder + named.fileName, bytes());
+    await fs.writeFile(folder + 'current.json', bytes('-rolling'));
+    expect((await coordinator.initialize()).restored).toBe(true);
+    const oldCard = prior.workshop.turns.at(-1)!.categorySearchRequest!;
+    expect(oldCard.category).toBe('Tea things');
+    expect(oldCard).not.toHaveProperty('sections');
+    expect(session.readRoomLedger().at(-1)?.categorySearchRequest).toEqual(oldCard);
+    await coordinator.openNamed(prior.sessionId);
+    await coordinator.saveNamed(prior.title, prior.sessionId);
+    for (const opened of [await store.readNamed(prior.sessionId), await store.readCurrent()]) {
+      expect(opened?.schemaVersion).toBe(2);
+      expect(opened?.workshop.turns.at(-1)?.categorySearchRequest).toEqual(oldCard);
+    }
+  });
+
+  it('copies a canonical selection through cancellation and rejects malformed saves', () => {
+    const { raw, card } = deliveredRoom();
+    const selection: WorkshopCategorySearchRequest = { ...request, sections: ['files', 'context'] };
+    stampWorkshopCategorySearchOnReply(card, true, { request: selection });
+    selection.sections!.pop();
+    expect(card.categorySearchRequest?.sections).toEqual(['files', 'context']);
+    expect(parseWorkshopPersistedSession(raw)).toEqual(raw);
+    const cancelled = { ...card };
+    cancelWorkshopCategorySearchOnTurn(cancelled);
+    expect(cancelled.categorySearchRequest).toMatchObject({ answer: 'cancelled', sections: ['files', 'context'] });
+    for (const sections of [null, [], {}, 'files', ['context', 'files'], ['summary', 'summary'], ['clusters'], [''], [1]]) {
+      Object.assign(card.categorySearchRequest!, { sections });
+      expect(() => decodeWorkshopPersistedSessionCheckpoint(raw)).toThrow();
+    }
   });
 });

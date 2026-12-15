@@ -1,3 +1,4 @@
+import { readWorkshopCategorySections } from '@shared/constants/workshopResultSections';
 import {
   CATEGORY_RELEVANCE_OPTIONS, CATEGORY_WORD_LIMIT_OPTIONS, NGRAM_MODE_OPTIONS,
   WORKSHOP_CATEGORY_SEARCH_ENDINGS, type WorkshopTurn, type WorkshopCategorySearchRequest, type WorkshopCategorySearchDelivery
@@ -26,7 +27,7 @@ export function assertWorkshopCategorySearchShapes(turn: Record<string, unknown>
     if (!persona || turn.passageSearchRequest !== undefined) {
       shapeError(at, 'one paid search request on a persona reply');
     }
-    const request = exactObject(turn.categorySearchRequest, at, ['category', 'scopes', 'relevance', 'ngramMode', 'wordLimit'], ['answer']);
+    const request = exactObject(turn.categorySearchRequest, at, ['category', 'scopes', 'relevance', 'ngramMode', 'wordLimit'], ['answer', 'sections']);
     boundedStringAt(request.category, at + '.category', PROMPT_BUDGETS.workshopPassageSearch.questionCharacters, false);
     if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(request.category as string)) {
       shapeError(at + '.category', 'one line');
@@ -38,6 +39,14 @@ export function assertWorkshopCategorySearchShapes(turn: Record<string, unknown>
     }
     boundedArrayAt(request.scopes, at + '.scopes', 1, PROMPT_BUDGETS.workshopPassageSearch.scopes, 'places');
     request.scopes.forEach((scope, i) => assertWorkshopSearchScope(scope, at + '.scopes[' + i + ']'));
+    if (request.sections !== undefined) {
+      const values = request.sections;
+      boundedArrayAt(values, at + '.sections', 1, 3, 'sections');
+      const ordered = readWorkshopCategorySections(values);
+      if (!ordered || ordered.some((section, i) => values[i] !== section)) {
+        shapeError(at + '.sections', 'distinct Category Search sections in delivery order');
+      }
+    }
     if (request.answer !== undefined) {
       enumAt(request.answer, at + '.answer', ['cancelled']);
     }
@@ -85,8 +94,9 @@ export function stampWorkshopCategorySearchOnReply(turn: WorkshopTurn, persona: 
     return;
   }
   if (commit.request) {
-    const { category, relevance, ngramMode, wordLimit, scopes } = commit.request;
-    turn.categorySearchRequest = { category, relevance, ngramMode, wordLimit, scopes: scopes.map(cloneWorkshopPassageSearchScope) };
+    const { category, relevance, ngramMode, wordLimit, scopes, sections } = commit.request;
+    turn.categorySearchRequest = { category, relevance, ngramMode, wordLimit, scopes: scopes.map(cloneWorkshopPassageSearchScope),
+      ...(sections && { sections: [...sections] }) };
   }
   if (commit.delivery) {
     turn.categorySearchDelivery = { ...commit.delivery, calls: { ...commit.delivery.calls } };

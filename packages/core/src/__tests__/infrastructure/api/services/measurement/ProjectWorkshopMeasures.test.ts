@@ -181,3 +181,19 @@ describe('ProjectWorkshopMeasures', () => {
     expect(logText).not.toContain(context.excerpt);
   });
 });
+
+it('uses sidebar target and file order even when the scope arrives in reverse order', async () => {
+  const { measures, secretRoot, listGroupFiles, readFile } = host();
+  listGroupFiles.mockResolvedValue(['Watch.md', 'Alice.md'].map(relativePath => ({
+    group: 'chapters', relativePath, workspaceFolderPath: secretRoot, absolutePath: secretRoot + '/' + relativePath, sizeBytes: 12
+  })));
+  readFile.mockResolvedValue(Buffer.from('Tea. Cake.'));
+  const result = await measures.run({
+    capability: 'measure.search', scopes: [{ kind: 'group', group: 'chapters' }], targets: ['Tea', 'Cake'], sections: ['files']
+  }, context);
+  if (result.kind !== 'rows') { throw new Error(result.reason); }
+  expect(result.rows.filter(row => row.startsWith('| "')).map(row => row.split(' | ').slice(0, 2))).toEqual([
+    ['| "Alice.md"', '`Tea`'], ['| "Watch.md"', '`Tea`'], ['| "Alice.md"', '`Cake`'], ['| "Watch.md"', '`Cake`']
+  ]);
+  expect(result.rows.join('\n')).not.toContain(secretRoot);
+});

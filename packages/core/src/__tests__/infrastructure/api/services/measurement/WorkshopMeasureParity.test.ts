@@ -143,7 +143,7 @@ describe('Workshop measure parity', () => {
     await searchTab.handleMeasureWordSearch({ ...tab, type: MessageType.RUN_WORD_SEARCH,
       payload: { ...tab.payload, options: { ...options.getWordSearchOptions(), wordsOrPhrases: ['just'] } } });
     const search: WordSearchResult = post.mock.calls[2][0].payload.result;
-    const found = await measure({ capability: 'measure.search', scopes, targets: ['just'] });
+    const found = await measure({ capability: 'measure.search', scopes, targets: ['just'], sections: ['summary', 'files', 'context', 'clusters'] });
     const target = search.targets[0];
     const file = target.perFile[0];
     expect(file.clusters.length).toBeGreaterThan(0);

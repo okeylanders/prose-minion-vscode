@@ -166,7 +166,7 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       if (!Array.isArray(measured)) {
         return measured;
       }
-      const legend = resolved.files.map((file, index) =>
+      const legend = request.capability === 'measure.search' && !measured.length ? [] : resolved.files.map((file, index) =>
         `F${index + 1} · ${measureField(projectScopeDisplayLabel(file.displayPath, file.absolutePath))}`);
       return { kind: 'rows', rows: [...legend, ...measured], sources: resolved.files.length, omitted: resolved.leftOut.length };
     } catch {
@@ -202,7 +202,10 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     if (request.capability === 'measure.search') {
       const sources = files.map((file, index) => ({ relative: `F${index + 1}`, text: file.text }));
       const search = this.search.searchFrozenWords(sources, { wordsOrPhrases: [...request.targets] });
-      return workshopSearchRows(search.metrics as WordSearchResult);
+      const labels = new Map(files.map((file, index) => [
+        sources[index].relative, projectScopeDisplayLabel(file.displayPath, file.absolutePath)
+      ]));
+      return workshopSearchRows(search.metrics as WordSearchResult, request.sections, labels);
     }
     if (request.capability === 'measure.stats' && request.view === 'sentences') {
       return files.flatMap((file, index) => measureSentenceRows(file.text, index + 1));
