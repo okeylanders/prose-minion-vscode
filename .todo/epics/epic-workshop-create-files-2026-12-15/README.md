@@ -1,6 +1,6 @@
 # C · Create a file in a project location
 
-**2.20 · Medium · Create and Remove cards in review** · `epic/workshop-create-files` → `release/v2.20.0`
+**2.20 · Medium · Cards in review pending platform checks** · `epic/workshop-create-files` → `release/v2.20.0`
 
 A persona can propose a new note or chapter, including missing parent folders. Only the writer can create it or move an unchanged creation to the trash.
 
@@ -34,6 +34,7 @@ In a two-process test, a replacement directory arrived between creation and the 
 | Verify absent paths against the catalog matcher without creating a probe file. Treat ambiguous Unicode wildcard matches as incomplete. | The Linux VS Code matcher and ordinary character matching differ for some non-ASCII single-character names. |
 | Reserve a private regular file before moving an unchanged creation to Trash. Keep a verified holding folder discoverable if another file arrives and rollback no longer has a free name. | A competing directory must stay put. A later writer’s file must survive even if a second writer takes the original name. |
 | Keep each file action bound to the room revision that displayed it. Close a Remove dialog on room replacement. | A proposal in another room can have the same turn id and position. |
+| Require a single trusted local project folder. Retain public folders when removing a file or when creation stops partway through. | The checkpoint requires one root. The adapter cannot prove that removing a directory would protect a concurrent addition. |
 
 ## Progress
 

@@ -18,3 +18,5 @@ At [ab701bcd1](https://github.com/okeylanders/prose-minion-vscode/commit/ab701bc
 Closing the last tab left VS Code's document alive for at least ten seconds. A language-mode change triggered a real document close. The delayed result left no flags on the reopened document at the same address. Closing the Workshop handler after dispatch allowed flags on the live document without late room messages.
 
 The check used local replies for pricing, pass results, excerpt authorization and the checkpoint. It incurred no provider charges. Keep the integrated checks above open for the actual Workshop controls, persisted rooms and provider responses.
+
+A [second Linux run](https://github.com/okeylanders/prose-minion-vscode/blob/9ecc199fe846e6b5e987b3c5400591f61287be60/docs/pr-reviews/evidence/workshop-draft-edit-runs/linux-detached-cancel.png) closed the paid slot and disposed the Workshop handler after dispatch. Cancel in the native progress notification stopped the synthetic Proofread call once, without new flags, late room messages or file changes. Run the integrated close-tab check above as well.
