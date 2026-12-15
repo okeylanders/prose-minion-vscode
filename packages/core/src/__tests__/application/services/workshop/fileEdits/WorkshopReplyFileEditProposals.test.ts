@@ -34,6 +34,35 @@ const expectNoText = (logs: readonly string[]) => {
   }
 };
 
+describe('new files at reply settlement', () => {
+  const reply = '<prose-minion-file-edit><group>characters</group><path>' + SECRET_PATH + '</path><why>' + WHY_SENTINEL +
+    '</why><create>' + PASSAGE_SENTINEL + '</create></prose-minion-file-edit>';
+  it.each(['exists', 'not-in-group', 'unsafe-path', 'wrong-type', 'too-long', 'folder-is-file', 'link'] as const)(
+    'counts a declined creation once as %s with no card or text in logs', async reason => {
+      const resolved = await resolveWorkshopReplyFileEdits({
+        reply, open: true, staging: fakeFileEditStaging(),
+        creation: { stage: () => ({ kind: 'refused', reason }) }
+      });
+      expect(resolved?.proposals).toEqual([]);
+      expect(resolved?.drops).toEqual([{ at: 'staging', reason }]);
+      expectNoText(resolved!.logs);
+    });
+  it('drops a host identity a session could not save', async () => {
+    const resolved = await resolveWorkshopReplyFileEdits({
+      reply, open: true, staging: fakeFileEditStaging(),
+      creation: { stage: file => ({ kind: 'staged', file: { ...file, root: '/bad\nroot', parents: ['1:1:1'], missing: ['characters']} }) }
+    });
+    expect(resolved?.proposals).toEqual([]);
+    expect(resolved?.drops).toEqual([{ at: 'staging', reason: 'not-staged' }]);
+    expectNoText(resolved!.logs);
+  });
+  it('gives a directed edit-offer answer no creation authority', async () => {
+    const resolved = await resolveWorkshopReplyFileEdits({ reply, open: true, staging: fakeFileEditStaging() });
+    expect(resolved?.proposals).toEqual([]);
+    expect(resolved?.drops).toEqual([{ at: 'staging', reason: 'not-staged' }]);
+  });
+});
+
 describe('resolveWorkshopReplyFileEdits', () => {
   it('stages each frame and settles it: staged → pending with identity, class and baseline; refused → refused with its kind', async () => {
     const staging = fakeFileEditStaging({ refuse: (target) => target.kind === 'excerpt' ? 'excerpt-not-a-file' : undefined });

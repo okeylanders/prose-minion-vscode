@@ -1,13 +1,13 @@
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import type {
-  ProjectFileAuthority, ProjectFileHost, ProjectFileInspection, ProjectFilePublication, ProjectFileReceipt,
+  ProjectFileAuthority, ProjectFileFault, ProjectFileHost, ProjectFileInspection, ProjectFilePublication, ProjectFileReceipt,
   ProjectFileRemoval, StagedProjectFile
 } from '@prose-minion/core';
 import { checkRegular, requireNoEditor } from './ProjectFileBytes';
 import { inspectEntry, ProjectFilePath, refusal } from './ProjectFilePath';
 import { publishProjectFile } from './publishProjectFile';
-import { removeProjectFile, revealRecoveredFile } from './removeProjectFile';
+import { checkRemoval, removeProjectFile, revealRecoveredFile } from './removeProjectFile';
 
 export class VsCodeProjectFileHost implements ProjectFileHost {
   available(): boolean {
@@ -63,8 +63,14 @@ export class VsCodeProjectFileHost implements ProjectFileHost {
     } catch { return false; } finally { chain.close(); }
   }
 
-  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, interrupted = false): Promise<boolean> {
+  checkRemoval(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): ProjectFileFault | undefined {
+    if (!this.local(file.root)) { return 'unavailable'; }
+    if (typeof vscode.workspace.fs.delete !== 'function') { return 'no-trash'; }
+    return checkRemoval(file, receipt, () => this.local(file.root) && current());
+  }
+
+  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, interrupted = false, checkOnly = false): Promise<boolean> {
     if (!this.local(file.root)) { return false; }
-    return revealRecoveredFile(file, receipt, attempt, () => this.local(file.root) && current(), interrupted);
+    return revealRecoveredFile(file, receipt, attempt, () => this.local(file.root) && current(), interrupted, checkOnly);
   }
 }

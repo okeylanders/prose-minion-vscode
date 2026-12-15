@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { ProjectFileAuthority, ProjectFileReceipt, ProjectFileRemoval, StagedProjectFile } from '@prose-minion/core';
+import type { ProjectFileAuthority, ProjectFileFault, ProjectFileReceipt, ProjectFileRemoval, StagedProjectFile } from '@prose-minion/core';
 import { linkExclusive } from '../linkExclusive';
 import { checkBytes, checkRegular, digest, editorGuard } from './ProjectFileBytes';
 import { close, type Directory, identity, inspectEntry, PathFailure, ProjectFilePath, refusal, verify } from './ProjectFilePath';
@@ -24,6 +24,35 @@ function restore(chain: ProjectFilePath, held: string, current: ProjectFileAutho
   } catch { return false; }
 }
 
+/** The preview and the first step of Remove share the same bounded file and live editor checks. */
+function inspectRemoval(chain: ProjectFilePath, file: StagedProjectFile, receipt: ProjectFileReceipt) {
+  chain.root(file.root, file.path);
+  chain.walk(file.path, receipt.parents);
+  checkRegular(chain.target, receipt);
+  const editor = editorGuard(chain.absolute, file.text, receipt.identity);
+  editor();
+  const bytes = Buffer.from(file.text, 'utf8');
+  if (receipt.byteLength !== bytes.length || receipt.digest !== digest(bytes)) { throw new PathFailure('changed'); }
+  const readFlags = process.platform === 'win32' ? fs.constants.O_RDONLY :
+    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+  const fd = fs.openSync(chain.target, readFlags);
+  try {
+    checkRegular(chain.target, receipt);
+    checkBytes(fd, bytes, receipt.identity);
+    return { fd, bytes, editor };
+  } catch (error) { close(fd); throw error; }
+}
+
+export function checkRemoval(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): ProjectFileFault | undefined {
+  const chain = new ProjectFilePath();
+  try {
+    const { fd } = inspectRemoval(chain, file, receipt);
+    close(fd);
+    chain.check(current);
+    return undefined;
+  } catch (error) { return refusal(error).reason; } finally { chain.close(); }
+}
+
 /** Only the private, verified item may reach VS Code. Never submit a public name or a project folder. */
 export async function removeProjectFile(
   file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority
@@ -38,18 +67,9 @@ export async function removeProjectFile(
   let dispatched = false;
   let result: ProjectFileRemoval;
   try {
-    chain.root(file.root, file.path);
-    chain.walk(file.path, receipt.parents);
-    checkRegular(chain.target, receipt);
-    const editor = editorGuard(chain.absolute, file.text, receipt.identity);
-    editor();
-    const bytes = Buffer.from(file.text, 'utf8');
-    if (receipt.byteLength !== bytes.length || receipt.digest !== digest(bytes)) { throw new PathFailure('changed'); }
-    const readFlags = process.platform === 'win32' ? fs.constants.O_RDONLY :
-      fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
-    fd = fs.openSync(chain.target, readFlags);
-    checkRegular(chain.target, receipt);
-    checkBytes(fd, bytes, receipt.identity);
+    const opened = inspectRemoval(chain, file, receipt);
+    fd = opened.fd;
+    const { editor, bytes } = opened;
     privateDir = chain.privateDirectory(chain.workspace, attemptName(attempt), current);
     out = chain.privateDirectory(privateDir, 'out', current);
     held = path.join(out.anchor, chain.basename);
@@ -117,7 +137,7 @@ export async function removeProjectFile(
 /** Reveal only a restored or held item from the authenticated attempt. No project mutation. */
 export async function revealRecoveredFile(
   file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority,
-  interrupted = false
+  interrupted = false, checkOnly = false
 ): Promise<boolean> {
   const chain = new ProjectFilePath();
   try {
@@ -131,7 +151,7 @@ export async function revealRecoveredFile(
     if (observed.isFile() && observed.nlink === 1n && identity(observed) === receipt.identity) {
       verify(uri.fsPath, receipt.identity);
       chain.check(current);
-      await vscode.commands.executeCommand('revealFileInOS', uri);
+      if (!checkOnly) { await vscode.commands.executeCommand('revealFileInOS', uri); }
     } else {
       // A last-instant replacement may have been caught by the move. A blocked rollback leaves it here.
       // Only an interrupted, host-authenticated attempt can reveal the containing folder, never the replacement.
@@ -139,7 +159,7 @@ export async function revealRecoveredFile(
       const directory = vscode.Uri.file(path.dirname(uri.fsPath));
       verify(directory.fsPath, out.id);
       chain.check(current);
-      await vscode.commands.executeCommand('revealFileInOS', directory);
+      if (!checkOnly) { await vscode.commands.executeCommand('revealFileInOS', directory); }
     }
     return true;
   } catch { return false; } finally { chain.close(); }

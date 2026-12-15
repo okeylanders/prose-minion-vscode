@@ -13,6 +13,7 @@ import type { WorkshopTurn } from '@messages';
 import { Icon } from '@components/shared/Icon';
 import { workshopFileEditStackLabel } from '@hooks/domain/workshop/fileEdits/workshopFileEditCardView';
 import { workshopEditOfferCardsLabel } from '../editOffers/WorkshopEditOfferLines';
+import { WorkshopCreateFileCard } from './WorkshopCreateFileCard';
 import { WorkshopFileEditCard, type WorkshopFileEditControls } from './WorkshopFileEditCard';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
@@ -26,7 +27,11 @@ export const WorkshopTurnFileEdits: React.FC<{
     return null;
   }
   const answerKind = turn.editOfferAnswer?.kind;
-  const cards = proposals.map((proposal, index) => (
+  // An open removal confirmation belongs to one generation. Keep the existing rewrite disclosure behavior.
+  const cardKey = (index: number) => JSON.stringify([controls.roomRevision, turn.id, index]);
+  const cards = proposals.map((proposal, index) => proposal.creation ? (
+    <WorkshopCreateFileCard key={cardKey(index)} turnId={turn.id} index={index} proposal={proposal} controls={controls} />
+  ) : (
     <WorkshopFileEditCard
       key={index}
       turnId={turn.id}

@@ -25,6 +25,7 @@ import * as React from 'react';
 import {
   MessageType,
   type WorkshopFileEditAction,
+  type WorkshopCreationFault,
   type WorkshopFileEditAnswer,
   type WorkshopFileEditPreviewResultMessage,
   type WorkshopFileEditResultMessage
@@ -42,10 +43,13 @@ export interface WorkshopFileEditCardFeedback {
 /** A rewrite card's before and after, as the host answered it. */
 export type WorkshopFileEditPreviewView =
   | { readonly status: 'loading' }
+  | { readonly status: 'creation'; readonly reason?: WorkshopCreationFault; readonly recovered?: boolean }
   | { readonly status: 'ready'; readonly before: string; readonly after: string }
   | { readonly status: 'stale' | 'refused'; readonly message: string };
 
 export interface WorkshopFileEditsState {
+  /** Generation that owns these controls and any outstanding confirmation. */
+  readonly roomRevision?: number;
   /** Cards whose action waits for the host, by `workshopFileEditCardKey`. */
   busyCards: ReadonlySet<string>;
   /** An answer's words, by card, until its next action or a new room. */
@@ -55,6 +59,7 @@ export interface WorkshopFileEditsState {
 }
 
 export interface WorkshopFileEditsActions {
+  projectFile: (turnId: string, index: number, action: 'create' | 'open' | 'remove' | 'reveal') => void;
   apply: (turnId: string, index: number) => void;
   review: (turnId: string, index: number) => void;
   decline: (turnId: string, index: number) => void;
@@ -137,7 +142,10 @@ export function useWorkshopFileEdits({ roomKey, roomRevision }: UseWorkshopFileE
     }), []);
 
   const act = React.useCallback((turnId: string, index: number, action: WorkshopFileEditAction) => {
-    const { key, revision } = room.current;
+    // Delayed DOM callbacks belong to the generation in which they were rendered.
+    const key = roomKey;
+    const revision = roomRevision;
+    if (room.current.key !== key || room.current.revision !== revision) { return; }
     const card = workshopFileEditCardKey(turnId, index);
     if (revision === undefined || busyRef.current.has(card)) {
       return;
@@ -147,12 +155,13 @@ export function useWorkshopFileEdits({ roomKey, roomRevision }: UseWorkshopFileE
     setBusy(card, true);
     setFeedback(card, undefined);
     post(MessageType.WORKSHOP_FILE_EDIT_ACTION, { requestId, roomRevision: revision, turnId, index, action });
-  }, [mint, post, setBusy, setFeedback]);
+  }, [mint, post, setBusy, setFeedback, roomKey, roomRevision]);
 
   const requestPreview = React.useCallback((turnId: string, index: number) => {
-    const { key, revision } = room.current;
+    const key = roomKey;
+    const revision = roomRevision;
     const card = workshopFileEditCardKey(turnId, index);
-    if (revision === undefined || askedPreviews.current.has(card)) {
+    if (key !== room.current.key || revision === undefined || askedPreviews.current.has(card)) {
       return;
     }
     askedPreviews.current.add(card);
@@ -160,7 +169,7 @@ export function useWorkshopFileEdits({ roomKey, roomRevision }: UseWorkshopFileE
     pending.current.set(requestId, { kind: 'preview', card, roomKey: key, roomRevision: revision });
     setPreviews((current) => new Map(current).set(card, { status: 'loading' }));
     post(MessageType.WORKSHOP_FILE_EDIT_PREVIEW, { requestId, roomRevision: revision, turnId, index });
-  }, [mint, post]);
+  }, [mint, post, roomKey, roomRevision]);
 
   // A new room drops what the old one's cards were waiting on or said: its
   // answers are ignored when they come, and nothing is shown for it.
@@ -177,7 +186,8 @@ export function useWorkshopFileEdits({ roomKey, roomRevision }: UseWorkshopFileE
     setCardFeedback((current) => (current.size === 0 ? current : new Map()));
     setPreviews((current) => (current.size === 0 ? current : new Map()));
   }, []);
-  React.useEffect(() => {
+  // A restored creation checks its availability in a child effect. Publish the room first.
+  React.useLayoutEffect(() => {
     clearCardsWhenRoomChanges(roomKey, roomRevision);
   }, [clearCardsWhenRoomChanges, roomKey, roomRevision]);
 
@@ -202,7 +212,8 @@ export function useWorkshopFileEdits({ roomKey, roomRevision }: UseWorkshopFileE
     const { answer, state, message: words } = message.payload;
     setBusy(owner.card, false);
     // A settled card speaks through its state; an answer that left it pending says why.
-    const leftPending = state === undefined || state === 'pending';
+    const leftPending = state === undefined || state === 'pending' ||
+      ['open-failed', 'reveal-failed', 'creation-save-failed', 'creation-busy', 'creation-unavailable', 'checkpoint-failed'].includes(message.payload.reason ?? '');
     setFeedback(owner.card, FEEDBACK_ANSWERS.has(answer) && leftPending && words ? { answer, message: words } : undefined);
   }, [setBusy, setFeedback, takeOwner]);
 
@@ -214,18 +225,21 @@ export function useWorkshopFileEdits({ roomKey, roomRevision }: UseWorkshopFileE
     const { preview } = message.payload;
     const view: WorkshopFileEditPreviewView = preview.kind === 'rewrite'
       ? { status: 'ready', before: preview.before, after: preview.after }
-      : { status: preview.kind, message: preview.message };
+      : preview.kind === 'creation' ? { status: 'creation', reason: preview.reason, recovered: preview.recovered }
+        : { status: preview.kind, message: preview.message };
     // A refused read may be asked again when the card is next opened; a stale one says so for good.
-    if (preview.kind === 'refused') {
+    if (preview.kind === 'refused' || preview.kind === 'creation') {
       askedPreviews.current.delete(owner.card);
     }
     setPreviews((current) => new Map(current).set(owner.card, view));
   }, [takeOwner]);
 
   return {
+    roomRevision,
     busyCards,
     cardFeedback,
     previews,
+    projectFile: act,
     apply: React.useCallback((turnId: string, index: number) => act(turnId, index, 'apply'), [act]),
     review: React.useCallback((turnId: string, index: number) => act(turnId, index, 'review'), [act]),
     decline: React.useCallback((turnId: string, index: number) => act(turnId, index, 'decline'), [act]),

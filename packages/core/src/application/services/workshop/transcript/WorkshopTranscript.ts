@@ -77,6 +77,7 @@ import {
   citationDisplayLabel,
   type ModelScope,
   type WorkshopFileEditState,
+  type WorkshopCreationState,
   workshopFileEditDisplayPath,
   type WorkshopTurn,
   type WorkshopTurnModel
@@ -133,7 +134,7 @@ export interface WorkshopTranscriptReplyEntry {
 export interface WorkshopTranscriptFileEdit {
   path: string;
   why: string;
-  state: WorkshopFileEditState;
+  state: WorkshopFileEditState | WorkshopCreationState | 'removing' | 'removed';
 }
 
 /** A card's file in words: its display path. */
@@ -276,7 +277,7 @@ function withFileEdits(entry: WorkshopTranscriptEntry, turn: WorkshopTurn): Work
     fileEdits: turn.fileEditProposals.map((proposal) => ({
       path: workshopFileEditDisplayPath(proposal),
       why: proposal.why,
-      state: proposal.state
+      state: proposal.creation?.removal ?? proposal.state
     }))
   };
 }

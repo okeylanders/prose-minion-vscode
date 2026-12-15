@@ -396,7 +396,8 @@ export class WorkshopRoomHandler {
     /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
     closeWorkshopRoom?: WorkshopSliceCompositionDependencies['closeWorkshopRoom'],
     /** The window's image files and which a removed pill may take (ADR 2026-12-09 D5, P10), built in `extension.ts`. */
-    private readonly images?: WorkshopImagePorts
+    private readonly images?: WorkshopImagePorts,
+    private readonly creation?: WorkshopSliceCompositionDependencies['creation']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -432,6 +433,7 @@ export class WorkshopRoomHandler {
         pinnedContext,
         bookmarkBrowser,
         fileEditApply,
+        creation,
         memoryDrafts,
         selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         ...(sessionFiles ? { sessionFiles } : {}),
@@ -1666,7 +1668,7 @@ export class WorkshopRoomHandler {
       const pendingMemory = this.replyMemory(result.content, controller.signal);
       const replyMemory = pendingMemory && await pendingMemory;
       const [fileEdits, todoStatus, locations] = await Promise.all([
-        this.replyFileEdits(result.content, controller.signal, directedRun?.boundExcerpt),
+        this.replyFileEdits(result.content, controller.signal, directedRun?.boundExcerpt, !directedRun?.editOfferRequest),
         this.sliceComposition.replyTodoStatus(result.content),
         this.replyLocations(result.content, controller.signal)
       ]);
@@ -1933,11 +1935,12 @@ export class WorkshopRoomHandler {
    * D11), and its edit offers, resolved (ADR 2026-11-10 D2): the setting is
    * read now, when the reply is read. A reply holding neither tag costs no await.
    */
-  private replyFileEdits(reply: string, signal: AbortSignal, boundExcerpt?: WorkshopDirectedRun['boundExcerpt']): Promise<WorkshopReplyEditsContext | undefined> {
+  private replyFileEdits(reply: string, signal: AbortSignal, boundExcerpt?: WorkshopDirectedRun['boundExcerpt'], allowCreation = true): Promise<WorkshopReplyEditsContext | undefined> {
     return resolveWorkshopReplyEdits({
       reply,
       open: this.conversationSettingsService.fileEditsOpen(),
       staging: this.fileEditStaging,
+      creation: allowCreation ? this.creation : undefined,
       ...(boundExcerpt ? { boundExcerpt } : {}),
       signal
     });

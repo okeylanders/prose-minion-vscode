@@ -34,13 +34,16 @@
 import {
   WORKSHOP_FILE_EDIT_UNPERSISTABLE_IDENTITY_REASON,
   workshopFileEditIdentityHoldable,
+  type WorkshopExistingFileEditProposal,
   type WorkshopFileEditProposal
 } from '@messages';
 
 /** The host's reason for a rewrite staged to prose (D5: prose is never rewritten whole). */
 export const WORKSHOP_FILE_EDIT_REWRITE_ON_PROSE = 'rewrite-on-prose';
 import type { FileEditIdentity, FileEditStaging, FileEditStagingResult } from '@/domain/models/FileEditStaging';
-import type { WorkshopFileEditDraft } from '@/utils/workshopFileEditProtocol';
+import { assertWorkshopCreation } from '@/application/services/workshop/session/WorkshopCreationRecords';
+import type { ProjectFileCreation } from '@/application/services/fileCreation/ProjectFileCreateService';
+import type { WorkshopExistingFileEditDraft, WorkshopFileEditDraft } from '@/utils/workshopFileEditProtocol';
 import { extractWorkshopReplyControls, hasWorkshopFileEditText } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 
@@ -52,11 +55,12 @@ export const WORKSHOP_FILE_EDIT_NOT_STAGED = 'not-staged';
 /**
  * One file-edit frame that ended with no card at all, and the step that
  * dropped it (ADR 2026-11-17 D13): the extractor as the reply was read,
- * staging, or completion. A frame staging refused is a card, never a drop.
+ * staging, or completion. Existing edits refused at staging are cards. Invalid requests for a new file are drops.
  */
+type CreateDrop = 'exists' | 'not-in-group' | 'unsafe-path' | 'wrong-type' | 'too-long' | 'folder-is-file' | 'link' | 'not-staged';
 export type WorkshopFileEditProposalDrop =
   | { readonly at: 'read'; readonly reason: WorkshopReplyFileEditRejection }
-  | { readonly at: 'staging'; readonly reason: typeof WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY }
+  | { readonly at: 'staging'; readonly reason: typeof WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY | CreateDrop }
   | { readonly at: 'completion'; readonly reason: typeof WORKSHOP_FILE_EDIT_NOT_STAGED };
 
 /** The log line for one dropped frame: a reason, never text. */
@@ -82,6 +86,8 @@ export interface WorkshopReplyFileEditInput {
   readonly open: boolean;
   /** The staging port (D4). */
   readonly staging: FileEditStaging;
+  /** Absent for a directed answer to an edit offer. */
+  readonly creation?: Pick<ProjectFileCreation, 'stage'>;
   /** The document `<excerpt/>` names in this reply, when its run was bound to one (ADR 2026-11-10 D2; PR #252 F-03). */
   readonly boundExcerpt?: FileEditIdentity;
   readonly signal?: AbortSignal;
@@ -110,17 +116,48 @@ export async function resolveWorkshopReplyFileEdits(
     return { reply: input.reply, proposals: [], logs: [...logs, ...notStaged.map(workshopFileEditProposalDropLog)], drops: [...drops, ...notStaged] };
   }
   const staging = input.staging;
-  const results = await Promise.all(control.proposals.map((draft) => stageOne(staging, draft, input.boundExcerpt)));
+  const results = await Promise.all(control.proposals.map((draft) => draft.create ? undefined : stageOne(staging, draft, input.boundExcerpt)));
   const proposals: WorkshopFileEditProposal[] = [];
   const identities = new Set<string>();
+  const named = new Set<string>();
+  const creating = new Set<string>();
+  const drop = (reason: CreateDrop | typeof WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY) => {
+    const entry = { at: 'staging' as const, reason };
+    drops.push(entry);
+    logs.push(workshopFileEditProposalDropLog(entry));
+  };
   control.proposals.forEach((draft, index) => {
+    if (draft.target.kind === 'resource') {
+      const name = draft.target.path.normalize('NFC').toLowerCase();
+      if (creating.has(name) || (draft.create && named.has(name))) { return drop(WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY); }
+      named.add(name);
+      if (draft.create) { creating.add(name); }
+    }
+    if (draft.create) {
+      const { target, why, operations } = draft;
+      try {
+        const result = input.creation?.stage({ group: target.group, path: target.path, text: operations[0].text });
+        if (result?.kind !== 'staged') {
+          switch (result?.reason) {
+            case 'exists': case 'not-in-group': case 'unsafe-path': case 'wrong-type':
+            case 'too-long': case 'folder-is-file': case 'link': return drop(result.reason);
+            default: return drop('not-staged');
+          }
+        }
+        const { root, parents, missing } = result.file;
+        const card = { requested: target, why, operations, state: 'pending' as const, creation: { root, parents, missing } };
+        // A host value the session cannot read back must never prevent saving the other cards.
+        assertWorkshopCreation(card, 'creation', target);
+        proposals.push(card);
+        logs.push('File edit proposal pending (operation=create)');
+      } catch { drop('not-staged'); }
+      return;
+    }
     const result = results[index];
+    if (!result) { return drop('not-staged'); }
     if (result.kind === 'staged') {
       if (identities.has(result.target.documentUri)) {
-        const drop: WorkshopFileEditProposalDrop = { at: 'staging', reason: WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY };
-        drops.push(drop);
-        logs.push(workshopFileEditProposalDropLog(drop));
-        return;
+        return drop(WORKSHOP_FILE_EDIT_DUPLICATE_IDENTITY);
       }
       identities.add(result.target.documentUri);
     }
@@ -133,7 +170,7 @@ export async function resolveWorkshopReplyFileEdits(
   return { reply: input.reply, proposals, logs, drops };
 }
 
-async function stageOne(staging: FileEditStaging, draft: WorkshopFileEditDraft, boundExcerpt?: FileEditIdentity): Promise<StagedOrRefused> {
+async function stageOne(staging: FileEditStaging, draft: WorkshopExistingFileEditDraft, boundExcerpt?: FileEditIdentity): Promise<StagedOrRefused> {
   let result: FileEditStagingResult;
   try {
     result = await staging.stage(draft.target, { boundExcerpt, operations: draft.operations });
@@ -151,7 +188,7 @@ async function stageOne(staging: FileEditStaging, draft: WorkshopFileEditDraft, 
 /** Staging's answer, or a refusal the host made of it. */
 type StagedOrRefused = FileEditStagingResult | { readonly kind: 'refused'; readonly reason: typeof WORKSHOP_FILE_EDIT_UNPERSISTABLE_IDENTITY_REASON };
 
-function settle(draft: WorkshopFileEditDraft, result: StagedOrRefused): WorkshopFileEditProposal {
+function settle(draft: WorkshopExistingFileEditDraft, result: StagedOrRefused): WorkshopExistingFileEditProposal {
   const operations = result.kind === 'staged' && result.operations ? result.operations : draft.operations;
   const common = {
     requested: { ...draft.target },

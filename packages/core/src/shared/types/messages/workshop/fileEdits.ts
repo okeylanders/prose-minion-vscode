@@ -118,7 +118,10 @@ export const WORKSHOP_FILE_EDIT_INTENTS = ['fixes', 'rewrites'] as const;
 export type WorkshopFileEditIntent = (typeof WORKSHOP_FILE_EDIT_INTENTS)[number];
 
 /** A persona's proposed edit to one file, its trailer stripped (D2, D10). */
-export interface WorkshopFileEditProposal {
+export type WorkshopFileEditProposal = WorkshopExistingFileEditProposal | WorkshopCreateFileProposal;
+
+export interface WorkshopExistingFileEditProposal {
+  readonly creation?: never;
   readonly requested: WorkshopFileEditRequestedTarget;
   /** Absent only on a card refused at staging. */
   readonly target?: WorkshopFileEditTarget;
@@ -139,6 +142,53 @@ export interface WorkshopFileEditProposal {
   readonly landed?: readonly WorkshopFileEditLanded[];
   /** Host-written at staging (ADR 2026-11-10 D6); absent, the class policy alone. */
   readonly intent?: WorkshopFileEditIntent;
+}
+
+export type WorkshopCreateOperation = { readonly op: 'create'; readonly text: string };
+export const WORKSHOP_CREATION_STATES = ['pending', 'creating', 'created', 'exists', 'refused', 'unknown', 'declined'] as const;
+export type WorkshopCreationState = typeof WORKSHOP_CREATION_STATES[number];
+
+export const WORKSHOP_CREATION_FAULTS = [
+  'exists', 'not-in-group', 'unsafe-path', 'wrong-type', 'too-long', 'folder-is-file', 'link',
+  'empty', 'ambiguous', 'unavailable', 'changed', 'dirty', 'busy', 'off', 'checkpoint', 'no-trash', 'ownership'
+] as const;
+export type WorkshopCreationFault = typeof WORKSHOP_CREATION_FAULTS[number];
+
+export interface WorkshopCreationReceipt {
+  readonly id: string;
+  readonly parents: readonly string[];
+  readonly identity: string;
+  readonly digest: string;
+  readonly byteLength: number;
+  readonly retained?: 'unproved';
+}
+
+/** Host evidence is omitted in the webview projection. No edit planner or Apply authority. */
+export interface WorkshopFileCreation {
+  readonly missing: readonly string[];
+  readonly root?: string;
+  readonly parents?: readonly string[];
+  readonly receipt?: WorkshopCreationReceipt;
+  readonly attempt?: string;
+  readonly removal?: 'removing' | 'removed' | 'unknown';
+  readonly retained?: 'unproved';
+  readonly privateCleanupFailed?: true;
+  readonly proofUnavailable?: true;
+}
+
+export interface WorkshopCreateFileProposal {
+  readonly requested: Extract<WorkshopFileEditRequestedTarget, { kind: 'resource' }>;
+  readonly operations: readonly [WorkshopCreateOperation];
+  readonly why: string;
+  readonly state: WorkshopCreationState;
+  readonly creation: WorkshopFileCreation;
+  readonly reason?: WorkshopCreationFault;
+  readonly target?: never;
+  readonly class?: never;
+  readonly baseline?: never;
+  readonly outcomes?: never;
+  readonly landed?: never;
+  readonly intent?: never;
 }
 
 /** Bounds the host's own fields hold (the model's are `PROMPT_BUDGETS.workshopFileEdits`). */
@@ -183,6 +233,15 @@ export const WORKSHOP_FILE_EDIT_REOPENED_APPLYING_REASON = 'applying-on-reopen';
 
 /** A card as the webview sees it: the identity's display path, never its `documentUri` (D4.3). */
 export function workshopFileEditProposalForWebview(proposal: WorkshopFileEditProposal): WorkshopFileEditProposal {
+  if (proposal.creation) {
+    const { missing, removal, retained, privateCleanupFailed, proofUnavailable } = proposal.creation;
+    return {
+      ...proposal, creation: {
+        missing, ...(removal && { removal }), ...(retained && { retained }),
+        ...(privateCleanupFailed && { privateCleanupFailed }), ...(proofUnavailable && { proofUnavailable })
+      }
+    };
+  }
   if (!proposal.target) {
     return proposal;
   }
@@ -212,7 +271,7 @@ export function workshopFileEditDisplayPath(proposal: Pick<WorkshopFileEditPropo
  * `decline` declines it. Offered only while the card is `pending`; the host
  * answers every other state by replaying it, writing nothing.
  */
-export type WorkshopFileEditAction = 'apply' | 'review' | 'decline';
+export type WorkshopFileEditAction = 'apply' | 'review' | 'decline' | 'create' | 'open' | 'remove' | 'reveal';
 
 export interface WorkshopFileEditActionPayload {
   requestId: string;
@@ -253,7 +312,7 @@ export interface WorkshopFileEditResultPayload {
   index: number;
   answer: WorkshopFileEditAnswer;
   /** The card's state after; absent for `room-changed` and `no-card`. */
-  state?: WorkshopFileEditState;
+  state?: WorkshopFileEditState | WorkshopCreationState;
   /** A reason kind (`WORKSHOP_FILE_EDIT_REASON_WORDS`), when there is one. */
   reason?: string;
   /** The writer's words for it. */
@@ -282,6 +341,7 @@ export interface WorkshopFileEditPreviewRequestMessage extends MessageEnvelope<W
  * stale too); `refused` with a reason kind otherwise. Never a URI.
  */
 export type WorkshopFileEditPreview =
+  | { readonly kind: 'creation'; readonly reason?: WorkshopCreationFault; readonly recovered?: boolean }
   | { readonly kind: 'rewrite'; readonly before: string; readonly after: string }
   | { readonly kind: 'stale'; readonly reason: string; readonly message: string }
   | { readonly kind: 'refused'; readonly reason: string; readonly message: string };

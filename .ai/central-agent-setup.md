@@ -2854,6 +2854,16 @@ staged, or how Apply writes it:
   - Every reason's words live in one table
     (`shared/constants/workshopFileEditWords.ts`), shared by the host and
     the cards.
+- **New files** (D14–D19). One standalone `<create>` holds up to 16,000
+  characters including front matter. It shares the file-edit limits and
+  setting. Use the prospective group resolver and the window's
+  `ProjectFileCreateService` for all filesystem effects. The writer
+  presses Create or confirms Remove. Checkpoint the exact attempt in each
+  recoverable session first. Keep publication exclusive. Verify the
+  receipt, file and live editors before moving unchanged work to Trash.
+  Preserve folders whenever ownership or empty-only cleanup is uncertain
+  and explain why. Keep recovery paths private. Read back in-flight
+  attempts as unknown on reopen. Never replay one.
 - **Session state** (D10). `fileEditProposals` on a turn carries `landed`
   records (bounded before/after with context) for D12's future Revert. An
   `applying` card found on reopen reads `unknown`. Transcript export shows

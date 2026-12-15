@@ -982,7 +982,9 @@ shutdown never publish, retry, clean up or trash anything.
 
 - Add an exact alternative in `WorkshopFileEditProposalRecords` for a
   resource request, one `{ op: 'create', text }`, why and one of
-  `pending`, `creating`, `created`, `exists`, `refused`, `unknown`. Keep
+  `pending`, `creating`, `created`, `exists`, `refused`, `unknown` or `declined`.
+  Decline settles a pending suggestion without a filesystem action.
+  A later Create cannot revive a declined suggestion. Keep
   a bounded host target and missing suffix. An in-flight action or
   recovery record carries the host attempt id. Only a confirmed creation
   carries its receipt and optional removal status (`removing`, `removed`,

@@ -104,7 +104,7 @@ describe('Host proof and attempts', () => {
     expect(await service.reveal(stage, receipt, receipt.id, press.current)).toBe(false);
     expect(await service.reveal(stage, receipt, removed.attempt, press.current)).toBe(true);
     expect(host.reveal).toHaveBeenCalledTimes(1);
-    expect(host.reveal).toHaveBeenCalledWith(stage, receipt, removed.attempt, expect.any(Function), false);
+    expect(host.reveal).toHaveBeenCalledWith(stage, receipt, removed.attempt, expect.any(Function), false, false);
   });
 
   it('keeps a proved creation when host proof cannot be persisted and denies Remove', async () => {
@@ -152,7 +152,7 @@ describe('Removal reservation', () => {
     expect(await reopened.reveal({ ...stage, path: 'Cast/Queen.md' }, created.receipt, outcome.attempt, press.current)).toBe(false);
     expect(host.reveal).not.toHaveBeenCalled();
     expect(await reopened.reveal(stage, created.receipt, outcome.attempt, press.current)).toBe(true);
-    expect(host.reveal).toHaveBeenCalledWith(stage, created.receipt, outcome.attempt, expect.any(Function), true);
+    expect(host.reveal).toHaveBeenCalledWith(stage, created.receipt, outcome.attempt, expect.any(Function), true, false);
     expect(await reopened.remove(stage, created.receipt, press)).toMatchObject({ reason: 'ownership' });
     expect(host.trash).toHaveBeenCalledTimes(1);
   });

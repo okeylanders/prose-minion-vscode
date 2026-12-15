@@ -14,7 +14,8 @@ import {
   DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR,
   DEFAULT_WORKSHOP_WRITER_PROFILE,
   MessageType,
-  type WorkshopFileEditProposal,
+  type WorkshopCreateFileProposal,
+  type WorkshopExistingFileEditProposal,
   type WorkshopSessionSnapshot,
   type WorkshopSessionStateMessage,
   type WorkshopTurn
@@ -42,7 +43,7 @@ import { WorkshopApp } from '@/presentation/webview/WorkshopApp';
 
 const PATH = 'chapters/one.md';
 
-const proposal = (change: Partial<WorkshopFileEditProposal> = {}): WorkshopFileEditProposal => ({
+const proposal = (change: Partial<WorkshopExistingFileEditProposal> = {}): WorkshopExistingFileEditProposal => ({
   requested: { kind: 'resource', group: 'chapters', path: PATH },
   target: { kind: 'file', relativePath: PATH },
   class: 'prose',
@@ -53,7 +54,7 @@ const proposal = (change: Partial<WorkshopFileEditProposal> = {}): WorkshopFileE
   ...change
 });
 
-const reply = (card: WorkshopFileEditProposal): WorkshopTurn => ({
+const reply = (card: WorkshopExistingFileEditProposal | WorkshopCreateFileProposal): WorkshopTurn => ({
   id: 'turn-2',
   role: 'assistant',
   kind: 'message',
@@ -134,6 +135,89 @@ describe('WorkshopApp file-edit cards', () => {
     jest.runOnlyPendingTimers();
     jest.useRealTimers();
     jest.clearAllMocks();
+  });
+
+  const newFile: WorkshopCreateFileProposal = {
+    requested: { kind: 'resource', group: 'chapters', path: PATH },
+    why: 'Show Alice opening the door.',
+    operations: [{ op: 'create', text: '# Alice\\n\\nShe took the key.' }],
+    state: 'pending',
+    creation: { missing: ['chapters'] }
+  };
+  const preview = (details: Record<string, unknown>) => {
+    const request = vscode.postMessage.mock.calls.map(([value]) => value)
+      .filter(({ type }) => type === MessageType.WORKSHOP_FILE_EDIT_PREVIEW).pop();
+    expect(request?.payload).toMatchObject({ turnId: 'turn-2', index: 0, roomRevision: 5 });
+    deliver({
+      type: MessageType.WORKSHOP_FILE_EDIT_PREVIEW_RESULT, source: 'extension.workshop',
+      payload: { ...request.payload, preview: { kind: 'creation', ...details } }, timestamp: 0
+    });
+  };
+
+  it('reviews a new chapter without exposing a write route in the body', () => {
+    const { container } = render(<WorkshopApp />);
+    deliver(session([reply(newFile)]));
+    const card = screen.getByRole('group', { name: 'New file ' + PATH });
+    expect(card.textContent).toContain('New folders · chapters/');
+    expect(card.querySelector('details')?.open).toBe(false);
+    expect(card.querySelector('pre')?.textContent).toBe(newFile.operations[0].text);
+    expect(container.querySelector('.pm-ws-file-edit-ops')).toBeNull();
+    const create = screen.getByRole('button', { name: 'Create, ' + PATH });
+    fireEvent.click(create);
+    fireEvent.click(create);
+    expect(actions()).toHaveLength(1);
+    expect(actions()[0].payload).toEqual({ turnId: 'turn-2', index: 0, roomRevision: 5, action: 'create', requestId: expect.any(String) });
+  });
+
+  it('checks the restored creation, withholds Remove on dirty text and requires confirmation on a fresh check', () => {
+    render(<WorkshopApp />);
+    deliver(session([reply({ ...newFile, state: 'created', reason:'dirty', creation: { ...newFile.creation, retained: 'unproved' } })]));
+    preview({ reason: 'dirty' });
+    expect(screen.queryByRole('button', { name: 'Remove, ' + PATH })).toBeNull();
+    expect(screen.getByText(/unsaved edits/)).toBeTruthy();
+    fireEvent.focus(window);
+    preview({});
+    const open = jest.fn(function(this: HTMLDialogElement) { this.setAttribute('open', ''); });
+    const close = jest.fn(function(this: HTMLDialogElement) { this.removeAttribute('open'); });
+    const dialog = document.querySelector('dialog')!;
+    dialog.showModal = open;
+    dialog.close = close;
+    fireEvent.click(screen.getByRole('button', { name: 'Remove, ' + PATH }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(dialog.textContent).toContain('hidden folder');
+    expect(dialog.textContent).toContain('verify which folders');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(actions()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove, ' + PATH }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
+    expect(actions()[0].payload).toMatchObject({ action: 'remove', turnId: 'turn-2', index: 0 });
+  });
+
+  it('closes confirmation on a room replacement that reuses the same turn and card', () => {
+    render(<WorkshopApp />);
+    const created = { ...newFile, state: 'created' as const };
+    deliver(session([reply(created)]));
+    preview({});
+    const dialog = document.querySelector('dialog')!;
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove, ' + PATH }));
+    expect(dialog.open).toBe(true);
+    const next = { ...created, requested: { ...created.requested, path: 'chapters/next.md' } };
+    deliver(session([reply(next)], { roomRevision: 6 }));
+    expect(dialog.isConnected).toBe(false);
+    expect(document.querySelector('dialog')?.open).toBe(false);
+    expect(actions()).toHaveLength(0);
+  });
+
+  it('offers only a verified read-only reveal after interrupted removal', () => {
+    render(<WorkshopApp />);
+    deliver(session([reply({ ...newFile, state: 'created', creation: { ...newFile.creation, removal: 'unknown', retained: 'unproved' } })]));
+    preview({ recovered: true });
+    expect(screen.getByText(/another writer/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open, ' + PATH })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove, ' + PATH })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show in file manager, ' + PATH }));
+    expect(actions()[0].payload).toMatchObject({ action: 'reveal' });
   });
 
   it('Apply posts under the room on screen, and the host\'s refusal reaches the card', () => {

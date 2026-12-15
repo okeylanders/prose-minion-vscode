@@ -107,14 +107,24 @@ export class ProjectFileCreateService {
     } catch { return false; }
   }
 
-  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<boolean> {
+  /** Read-only advice for the card. Removal repeats every check at dispatch. */
+  checkRemoval(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): ProjectFileFault | undefined {
+    try {
+      const allowed = this.authority(file, current);
+      if (!allowed() || !this.deps.host.checkRemoval) { return 'unavailable'; }
+      if (!validId(receipt.id) || this.deps.memory.get(proof(receipt.id)) !== evidence(file, receipt)) { return 'ownership'; }
+      return this.deps.host.checkRemoval(file, receipt, allowed);
+    } catch { return 'unavailable'; }
+  }
+
+  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, checkOnly = false): Promise<boolean> {
     try {
       const allowed = this.authority(file, current);
       if (!validId(attempt) || !validId(receipt.id) || !allowed() || this.busy) { return false; }
       const expected = evidence(file, receipt, attempt);
       if (this.deps.memory.get(recovery(attempt)) !== expected) { return false; }
       const interrupted = this.deps.memory.get(proof(receipt.id)) === 'removing.' + expected;
-      return await this.deps.host.reveal(file, receipt, attempt, allowed, interrupted);
+      return await this.deps.host.reveal(file, receipt, attempt, allowed, interrupted, checkOnly);
     } catch { return false; }
   }
 
@@ -168,4 +178,4 @@ export class ProjectFileCreateService {
   }
 }
 
-export type ProjectFileCreation = Pick<ProjectFileCreateService, 'stage' | 'create' | 'remove' | 'open' | 'reveal'>;
+export type ProjectFileCreation = Pick<ProjectFileCreateService, 'stage' | 'create' | 'remove' | 'open' | 'reveal' | 'checkRemoval'>;

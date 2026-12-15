@@ -100,6 +100,7 @@ describe('VS Code host on the local filesystem', () => {
   it('refuses a dirty hidden editor with equal text', async () => {
     const receipt = create();
     editor.textDocuments = [{ uri: vscode.Uri.file(target), isDirty: true, isClosed: false, version: 2, getText: () => content }];
+    expect(host.checkRemoval(file, receipt, current)).toBe('dirty');
     expect(await host.trash(file, receipt, randomUUID(), current)).toMatchObject({ kind: 'refused', reason: 'dirty' });
     expect(trash).not.toHaveBeenCalled();
     expect(fs.readFileSync(target, 'utf8')).toBe(content);
@@ -224,6 +225,8 @@ describe('VS Code host on the local filesystem', () => {
     const held: vscode.Uri = trash.mock.calls[0][0];
     expect(fs.readFileSync(target, 'utf8')).toBe('Another Alice.');
     expect(fs.readFileSync(held.fsPath, 'utf8')).toBe(content);
+    expect(await host.reveal(file, receipt, attempt, current, false, true)).toBe(true);
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
     expect(await host.reveal(file, receipt, attempt, current)).toBe(true);
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('revealFileInOS', held);
     fs.renameSync(held.fsPath, held.fsPath + '.backup');
