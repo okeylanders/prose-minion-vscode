@@ -1,6 +1,24 @@
 # A screen for everything Prose Minion has kept: saved reports first, then a curated, narrated library of the project folder
 
-**Status:** Designed (2026-12-15), both phases in both placements: see **Design** below. Okey decides the placement and D-Q1–D-Q7. Filed with leans L1–L8. Not bundled.
+**Status:** **Designed and decided** (Okey, 2026-12-15: "1: lean, 2: lean, 3: lean, 4: text and names, 5: yes, 6: lean, 7: later, 8: 2.21"). Phase 1 is planned for **2.21**; phase 2 comes after it, ADR first.
+- **Placement (D-Q1):** phase 1 is a fourth tab, **Reports**, in the saved-items screen. Phase 2 is the **Library** as a full tab, like the Lightbox. This is Fable's recommendation, which replaces L2.
+- **The modal's four tabs stay (D-Q2)** as the Workshop's quick view.
+- **Names (D-Q3):** "Library", and a file's page is "Everything on this file".
+- **Search (D-Q4), different from the lean:** phase 1 searches **report text and names**. The text search runs on the host, like the dictionary history's definitions search (`DictionaryHistoryStore.searchDefinitions`):
+  - folded case and accents, plain substring, never a pattern built from the query;
+  - answered by request id with ids and bounded snippets, never a report body;
+  - only the pending answer taken;
+  - logs carry counts only, never the query.
+  D9 changes accordingly.
+- **Narration may read the chapter's text (D-Q5), as an option, different from the lean.**
+  - Off by default: Narrate reads only what the page lists.
+  - With it on, Narrate also reads the file's saved text, within a word bound. The price shown first covers it, and quotes from the chapter are checked against the text it read.
+  - Private instrument conversations stay out either way.
+- **Who narrates (D-Q6):** the helper model by default, with a persona of the writer's choice as an option.
+- **Narrate the project (D-Q7):** later, not in phase 2. A file's narration comes first.
+- **When (Q2):** phase 1 in 2.21.
+
+Filed with leans L1–L8; the decisions above settle them where they differ.
 **Priority:** Medium
 **Size:**
 - **Phase 1 (saved reports on a screen):** small to medium. #81 (2.20) already has the store, its per-file list and the private reads, so this is a tab over them.
@@ -176,7 +194,7 @@ All of it is gathered deterministically by host code, with no model call.
 - **Follow mode has two primaries.** `.pm-ws-session-primary` is the coral accent; `--pm-primary` follows the theme's button colour (blue on the stock themes). The mock keeps the screen's coral for Run and Narrate…, so a page has one primary. The Workshop's paid cards use the other.
 - **`WorkshopSavedScreenTab`** gains `reports`; the controller's record and the sessions menu gain one entry each.
 
-### Questions for Okey (from the design)
+### Questions for Okey (from the design; all settled 2026-12-15, see Status)
 
 - **D-Q1. Placement.** A for phase 1 and B for phase 2 (recommended)? Or A for both (L2), or B for both?
 - **D-Q2. If B wins phase 2, do the four tabs stay?** Lean: yes. The modal stays the Workshop's quick view, and the Library is the whole-project one.
@@ -186,7 +204,7 @@ All of it is gathered deterministically by host code, with no model call.
 - **D-Q6. Who narrates** (Q3 above). The mock offers both in one select, with the helper as the default.
 - **D-Q7. Narrate the project** (on Overview). In phase 2, or later? Lean: later. A file's narration first.
 
-## Questions for Okey (after the design)
+## Questions for Okey (after the design; all settled 2026-12-15, see Status)
 
 - **Q1.** Placement: a tab in the existing screen (lean), or a dedicated screen or full tab?
 - **Q2.** Phase 1 in 2.20 (a small follow-up to #81), or in 2.21?
