@@ -3,8 +3,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { ReportStorage } from '@prose-minion/core';
-import { linkExclusive } from './linkExclusive';
+import type { FileSystem, ReportStorage } from '@prose-minion/core';
+
+type Publish = NonNullable<FileSystem['publishExclusive']>;
 
 const existing = (name: string) => fs.lstatSync(name, { bigint: true, throwIfNoEntry: false });
 const same = (one: fs.BigIntStats, other?: fs.BigIntStats) =>
@@ -16,7 +17,7 @@ function inside(root: string, candidate: string): boolean {
 }
 
 /** No project probes. Test both the link and refusal of an occupied final name. */
-export function canLinkOutsideProject(root: string, directory: string): boolean {
+export function canLinkOutsideProject(root: string, directory: string, publish: Publish): boolean {
   const temp = fs.realpathSync.native(os.tmpdir());
   if (inside(fs.realpathSync.native(root), temp)
     || fs.statSync(directory, { bigint: true }).dev !== fs.statSync(temp, { bigint: true }).dev) { return false; }
@@ -31,10 +32,10 @@ export function canLinkOutsideProject(root: string, directory: string): boolean 
     handles.set(source, first);
     const second = fs.openSync(rival, 'wx', 0o600);
     handles.set(rival, second);
-    linkExclusive(source, target);
+    publish(source, target);
     handles.set(target, first);
     try {
-      linkExclusive(rival, target);
+      publish(rival, target);
       return false;
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === 'EEXIST'
@@ -57,7 +58,7 @@ export function canLinkOutsideProject(root: string, directory: string): boolean 
 // Linux superblock magic numbers for ext2/3/4, XFS, btrfs and tmpfs. Unknown mounts need independent evidence.
 const localVolumes = new Set([0xef53, 0x58465342, 0x9123683e, 0x01021994]);
 
-export function reportStorage(root: string, allowProbe: boolean): ReportStorage {
+export function reportStorage(root: string, allowProbe: boolean, publish: Publish): ReportStorage {
   if (vscode.env.remoteName) { return 'remote'; }
   const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root))?.uri;
   if (!vscode.workspace.isTrusted || folder?.scheme !== 'file' || folder.authority
@@ -80,7 +81,7 @@ export function reportStorage(root: string, allowProbe: boolean): ReportStorage 
     if (process.platform === 'linux' && localVolumes.has(fs.statfsSync(directory).type >>> 0)) { return 'project'; }
     // With auto-save disabled, read old reports without testing a write. A future save must settle admission first.
     if (!allowProbe) { return 'deferred'; }
-    return canLinkOutsideProject(root, directory) ? 'project' : 'volume';
+    return canLinkOutsideProject(root, directory, publish) ? 'project' : 'volume';
   } catch { return 'volume'; }
 }
 

@@ -2,8 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { PrivateFileOperation } from '@prose-minion/core';
-import { linkExclusive } from './linkExclusive';
+import type { FileSystem, PrivateFileOperation } from '@prose-minion/core';
 
 const inspect = (name: string) => fs.lstatSync(name, { bigint: true });
 const same = (one: fs.BigIntStats, two: fs.BigIntStats) => one.dev === two.dev && one.ino === two.ino;
@@ -29,7 +28,8 @@ function verify(fd: number, name: string, expected: Buffer): void {
 }
 
 export async function prepareLocalFile(
-  filePath: string, bytes: Uint8Array, action: 'publish' | 'delete', checkParent: () => void
+  filePath: string, bytes: Uint8Array, action: 'publish' | 'delete', checkParent: () => void,
+  publish: NonNullable<FileSystem['publishExclusive']>
 ): Promise<PrivateFileOperation> {
   checkParent();
   const expected = Buffer.from(bytes);
@@ -54,7 +54,7 @@ export async function prepareLocalFile(
         verify(handle.fd, entry, expected);
         if (!publishing) {
           // This includes a rename that moved the file and then threw. Preserve an occupied rollback.
-          linkExclusive(entry, filePath);
+          publish(entry, filePath);
           verify(handle.fd, filePath, expected);
           verify(handle.fd, entry, expected);
         }
@@ -78,7 +78,7 @@ export async function prepareLocalFile(
         checkDirectory();
         if (publishing) {
           verify(handle.fd, entry, expected);
-          linkExclusive(entry, filePath);
+          publish(entry, filePath);
           verify(handle.fd, filePath, expected);
         } else {
           if (fs.lstatSync(entry, { throwIfNoEntry: false })) { throw new Error('Occupied claim.'); }

@@ -28,12 +28,15 @@ describe('private storage operations on real files', () => {
   });
 
   it('refuses an occupied final path and releases only the stage', async () => {
+    const publish = jest.spyOn(host, 'publishExclusive');
     const first = await host.preparePrivateFile(file, bytes, 'publish');
     const other = await host.preparePrivateFile(file, Buffer.from('Bob'), 'publish');
     first.commit();
     await first.release();
     expect(() => other.commit()).toThrow(/EEXIST/);
     await other.release();
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish).toHaveBeenCalledWith(expect.stringMatching(/entry$/), file);
     expect(fs.readFileSync(file)).toEqual(bytes);
     expect(fs.readdirSync(root)).toEqual(['final']);
   });
@@ -70,6 +73,7 @@ describe('private storage operations on real files', () => {
 
   it.each(['lost reply', 'occupied rollback', 'swapped claim', 'trailing bytes'])('recovers conservatively after %s', async fault => {
     fs.writeFileSync(file, bytes);
+    const publish = jest.spyOn(host, 'publishExclusive');
     const claim = await host.preparePrivateFile(file, bytes, 'delete');
     const entry = privateEntry();
     const move = fs.renameSync;
@@ -87,10 +91,13 @@ describe('private storage operations on real files', () => {
     expect(() => claim.commit()).toThrow();
     if (fault === 'lost reply') {
       await claim.release();
+      expect(publish).toHaveBeenCalledWith(entry, file);
       expect(fs.readFileSync(file)).toEqual(bytes);
       expect(fs.readdirSync(root)).toEqual(['final']);
     } else {
       await expect(claim.release()).rejects.toThrow();
+      if (fault === 'occupied rollback') { expect(publish).toHaveBeenCalledWith(entry, file); }
+      else { expect(publish).not.toHaveBeenCalled(); }
       if (fault === 'trailing bytes') {
         expect(fs.readFileSync(entry, 'utf8')).toBe('Alice!');
         return;

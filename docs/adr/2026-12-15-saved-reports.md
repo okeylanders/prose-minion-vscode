@@ -229,7 +229,11 @@ Follow [Lightbox D12](2026-10-19-lightbox-inspiration-board.md) for new files.
    cannot revoke an already accepted save.
 
 On a trusted local workspace the [VS Code adapter](../../apps/vscode-extension/src/platform/vscode/prepareLocalFile.ts)
-uses a hard link to publish one complete file exclusively. A provider can
+uses [the shared publication operation](2026-12-15-exclusive-file-publication.md)
+for both volume-probe links, each new report and restoration of a verified
+deletion claim. Keep all directory, descriptor and byte checks with the
+report adapter. Pass the bound `FileSystem.publishExclusive` to these
+operations and call it synchronously. A provider can
 precheck `overwrite: false` and then rename over a competing version.
 Check the workspace root and its ancestors for links. Hold the descriptor
 through commit and cleanup, verifying the name, file identity and exact
@@ -321,7 +325,9 @@ the Assistant browser.
 `dictionary.history` pages newest first. Query and file are independently
 optional. Union the existing folded word matches with `searchDefinitions`
 hits by id, preserve history order and intersect with the recorded relative
-file name when supplied. A file filter never opens a file. An entry with
+file name when supplied. Use exactly the label stored by the lookup.
+Even with multiple folders, both `alice/06.md` and `Novel/alice/06.md` can
+occur. Never infer a folder or drop one. A file filter never opens a file. An entry with
 no recorded file cannot match it. `dictionary.entry` reads whole entries by
 distinct repeated id through `get`. Keep source URIs off the wire.
 Check for deletion or eviction. Teach history before a new paid lookup.

@@ -88,9 +88,17 @@ export interface FileSystem {
   /** Write bytes, creating parent directories as needed (workspace.fs semantics). */
   writeFile(path: string, data: Uint8Array): Promise<void>;
   /**
+   * Publish an immutable staged local file under a new name in one synchronous
+   * operation. Callers validate paths and authority, then retain responsibility
+   * for cleaning up the stage. An occupied file throws EEXIST. Other errors
+   * propagate unchanged. Missing support never authorizes a rename fallback.
+   */
+  publishExclusive?(stagedPath: string, targetPath: string): void;
+  /**
    * Move a path to a new location. `overwrite` defaults to false, matching
    * VS Code's workspace.fs.rename behavior; callers that use a temp file to
-   * replace a checkpoint must opt in explicitly.
+   * replace a checkpoint must opt in explicitly. A provider may check first
+   * and then rename, so overwrite false cannot guarantee an exclusive create.
    */
   rename(fromPath: string, toPath: string, options?: { overwrite?: boolean }): Promise<void>;
   /**

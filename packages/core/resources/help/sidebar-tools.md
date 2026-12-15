@@ -18,7 +18,7 @@ The AI passes use your OpenRouter key. Choose the Assistant and Context models s
 
 Select a word or phrase and choose **Word Lookup**, or enter it on the Dictionary tab. Add the surrounding passage for a reading sensitive to the character's voice and the sense used there. Entries can cover pronunciation, connotations, register, related words and examples. Topic & Related Lexicon adds a topic explanation and vocabulary. Chromatic Palettes adds named colors and swatches. New lookups use the Dictionary model.
 
-A successful lookup or full entry requested by a Workshop persona also appears here, marked **Workshop**. You can ask a persona to find an earlier entry by word or definition. For a file filter, copy the exact name shown in history, including the workspace folder prefix when several folders are open. Reopening an entry leaves the history unchanged. In a virtual folder, history lasts until you close the window.
+A successful lookup or full entry requested by a Workshop persona also appears here, marked **Workshop**. You can ask a persona to find an earlier entry by word or definition. For a file filter, copy the name exactly as history shows it. Include the workspace folder only if it appears in that name. Reopening an entry leaves the history unchanged. In a virtual folder, history lasts until you close the window.
 
 Open **Lookup history** to reopen a saved entry without another model call. Search its word, context or source filename. Tick **Also search definitions** to search the entries themselves. Up to 500 lookups are kept. When a phrase already has an entry, choose **Open latest entry** to reuse it or **Look up again** for a fresh reading.
 

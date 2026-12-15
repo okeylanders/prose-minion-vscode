@@ -219,6 +219,22 @@ describe('Private dictionary evidence', () => {
     expect((await run({ ...history, query: '\u0301' })).status).toBe('failed');
   });
 
+  it('keeps an unprefixed label exact even with multiple workspace folders', async () => {
+    const { run, add, groups } = fixture();
+    groups.openWorkspaceFolders = () => [{ name: 'Novel', path: '/novel' }, { name: 'Other', path: '/other' }];
+    await add('rabbit', 'definition', 'alice/06.md');
+    expect((await run({ ...history, file: 'Novel/alice/06.md' })).metadata?.count).toBe(0);
+    await add('watch', 'definition', 'Novel/alice/06.md');
+    const plain = await run({ ...history, file: 'alice/06.md' });
+    expect(plain.metadata?.count).toBe(1);
+    expect(plain.content).toContain('rabbit');
+    expect(plain.content).not.toContain('Novel/alice/06.md');
+    const qualified = await run({ ...history, file: 'Novel/alice/06.md' });
+    expect(qualified.metadata?.count).toBe(1);
+    expect(qualified.content).toContain('watch');
+    expect(qualified.content).not.toContain('rabbit');
+  });
+
   it('keeps both escaped filters intact and omits the next call at the end', async () => {
     const { run, add } = fixture();
     const request = { ...history, query: 'tea & <cake>', file: path };

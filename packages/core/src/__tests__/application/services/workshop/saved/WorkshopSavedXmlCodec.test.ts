@@ -61,6 +61,8 @@ it('bounds both file filters by the configured resource path limit', () => {
 
 it('decodes every example taught to hosts and guests and keeps both read limits synchronized', () => {
   const prompt = readFileSync(resolve(__dirname, '../../../../../../resources/system-prompts/workshop-personas/saved-capability.md'), 'utf8');
+  expect(prompt).toContain('Keep a folder prefix only when history shows it.');
+  expect(prompt).toContain('`alice/06.md` and `Novel/alice/06.md`');
   const examples = prompt.match(/<prose-minion-tool-call[^>]*>.*?<\/prose-minion-tool-call>/g) ?? [];
   expect(examples.map(example => {
     const result = codec.inspect(example);
