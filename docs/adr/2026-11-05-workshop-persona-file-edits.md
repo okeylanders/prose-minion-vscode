@@ -730,8 +730,11 @@ stage to the destination, then unlink the private name. This implements
 C5's no-overwrite move in two steps. The link is the single publication
 point. It fails with `EEXIST` if another writer wins. Even a crash between
 the steps leaves a complete destination. Never substitute ordinary rename,
-copy, or a write through an empty public placeholder. The shared
-adapter helper `linkExclusive` performs only this synchronous link.
+copy, or a write through an empty public placeholder. Use the synchronous
+[FileSystem.publishExclusive](2026-12-15-exclusive-file-publication.md)
+port for this link and for restoration after a failed Remove. The
+composition root supplies the same filesystem to both operations.
+Without this capability, refuse before making folders or detaching a file.
 Staging, authority, ownership and rollback stay with the create service.
 
 **Directory identity.** Walk from the filesystem root one literal segment
@@ -757,21 +760,25 @@ move. Node's ordinary directory rename can replace an empty directory.
 `fs-native-extensions` 1.5.5 offers exchange and advisory locks. Neither
 provides that move. Keep external utilities out of the adapter.
 
-**Other local desktops.** On macOS and Windows, keep directory
-descriptors open and compare each entry's no-follow metadata, native
-real path and open handle at the operation. macOS uses `O_NOFOLLOW`.
-Windows' Node API lacks that flag. Check the directory entry as well
-as `lstat` for reparse points including junctions, reject alternate
-streams, reserved names and UNC roots, and rely on the trusted local
-project's inherited access rules for attempt directories. On all hosts
-refuse missing identity data or a detected substitution. The final file
-publication still uses an exclusive link and never replaces an occupant.
+**Desktop limits, decided by Okey on 2026-12-15.** Enable this adapter
+only on Linux and macOS. On macOS keep directory descriptors open and
+compare each entry's no-follow metadata, native real path and open handle
+at the operation. Require `O_DIRECTORY` and `O_NOFOLLOW`. Refuse missing
+identity data, a redirected ancestor or a detected substitution. The
+filesystem still enforces exclusive publication. Revalidation of a public
+path has a check-to-call interval, so it cannot exclude a simultaneous
+change by another program.
 
-Portable path revalidation has a check-to-call interval. It cannot
-exclude a simultaneous change by another program. Require separate
-APFS and NTFS live passes for redirects, case, Unicode handling,
-permissions, held identities, publication and trash. Linux evidence
-alone cannot establish behavior on either platform.
+Keep #484 open until Okey completes the [D20 Mac checks](../../scripts/workshop-create-files-mac/README.md)
+on APFS and reports the result. Windows lacks the needed Node no-follow
+flag and has no verified NTFS pass. Refuse these operations on Windows,
+including requests from an already staged or reopened card. Give a
+provider explanation on the dropped suggestion and on the reopened card.
+Keep Decline available. A card view never grants permission. The service
+and adapter repeat the checks independently of the view. Keep edits to
+existing files available under their own rules. Before enabling Windows,
+verify redirects including junctions, case, Unicode, permissions, held
+identities, exclusive publication and trash on its actual provider.
 
 For directory publication, candidate native operations include
 `renameatx_np` with `RENAME_EXCL` on macOS and `FileRenameInfo` with
@@ -849,7 +856,7 @@ and rewrite preview cannot act on a creation. Only `pending` offers Create.
    `O_RDWR | O_EXCL | O_CREAT | O_NOFOLLOW` and mode `0600`. Write, flush
    and verify the complete bytes. Keep the handle and compare the stage
    name to it. Check the public parent chain, authority and conflicting
-   buffers again, then call `linkExclusive` without yielding. A competing
+   buffers again, then call `publishExclusive` without yielding. A competing
    destination remains untouched and settles `exists`. An unsupported
    link fails closed. Never switch to Apply.
 6. Verify the public identity against the stage and the exact byte digest.
@@ -905,7 +912,7 @@ private item.
    private URI goes to VS Code. A new arrival at the public name survives
    even during an asynchronous trash call.
 4. On a known refusal or failed trash with the item still held, restore a
-   regular file by exclusive link to its original verified parent. Drop
+   regular file with `publishExclusive` to its original verified parent. Drop
    the private link only after checking both names. If the name is taken,
    the parent changed or safe restoration is unavailable, preserve the
    held item and offer the recovery guidance below. Never
@@ -1045,6 +1052,13 @@ shutdown never publish, retry, clean up or trash anything.
   provider errors.
 
 ### D20. Evidence required before release (C12)
+
+**Mac release gate.** Okey runs the [disposable Mac kit](../../scripts/workshop-create-files-mac/README.md)
+on this revision before #484 merges. Record the commit, desktop and OS
+versions, volume format and case behavior, automated outcomes and the
+manual Trash, restore and reveal observations. A skipped or inconclusive
+check leaves the gate open. Linux results cannot establish APFS behavior.
+Windows remains disabled pending separate NTFS evidence.
 
 **Primitive checks on Linux.** In VS Code 1.148.0's Electron 43.8.10
 runtime in Node mode (24.22.1), two workers raced 125 publications of
