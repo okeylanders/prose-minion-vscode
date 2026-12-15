@@ -147,6 +147,7 @@ elsewhere.
 | Low | ["Choose a model…" opens the header's picker through a DOM query](2026-12-09-workshop-choose-a-model-dom-query.md) (PR #449 release review P3-6) | Identified |
 | Low | [A persona's measure search prints unrounded average gaps](2026-12-09-measure-search-unrounded-gaps.md) (2.18.0 release prep, Fable) | Identified |
 | Medium | ["Never overwrite" renames are check-then-rename in VS Code's disk provider](2026-12-15-never-overwrite-rename-is-check-then-rename.md) (2.20 design check, P2-2) | Identified |
+| Low | [measure.search's omission hint is a fragment that invites dropping the defaults](2026-12-15-measure-search-omission-hint-fragment.md) (2.20 design check P3-9; release review of #480) | Identified |
 | Low | [The Assistant's "Choose file" button's accessible name doesn't start with its label](../archive/tech-debt/2026-12-09-assistant-choose-file-accessible-name.md) (2.18.0 installed smoke) | Resolved in 2.19 by [#453](https://github.com/okeylanders/prose-minion-vscode/pull/453) (design patches, item 1) |
 
 ## Review Guidance
