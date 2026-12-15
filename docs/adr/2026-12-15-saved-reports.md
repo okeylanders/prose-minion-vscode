@@ -307,6 +307,12 @@ separate request.
   out-of-scope details. Never reuse a previous room’s authorization.
   The writer can still open a local report outside configured groups.
 
+**Review amendment, 2026-12-15.** Reject leading or trailing whitespace
+in a saved report `<path>` or a dictionary `<file>` at the shared codec.
+Trimming could address another file. Accept internal spaces as written
+and preserve them in page continuations. For names with whitespace at
+the edges, use the unfiltered listing or the writer’s browser.
+
 The configured catalog returns filesystem paths. A Remote or WSL extension
 host that exposes a file-scheme root can use that identity with session
 storage. A virtual workspace URI requires its original provider, authority
@@ -342,9 +348,19 @@ Neither read adds, clears, renames or refreshes an entry.
 Keep dictionary history in memory for a virtual folder. A bare path
 could point to a local namesake. Bind the ledger to the original provider
 URI as well as the path, including in a multi-root workspace. Decline
-access if the identity cannot be verified or the workspace has changed.
+access when the identity cannot be verified or changes during an operation.
 A Remote or WSL extension host with a file-scheme workspace keeps using
 its verified filesystem.
+
+**Review amendment, 2026-12-15.** The workspace folder event invalidates
+both stores immediately, even on a round trip to the same folders. Reset
+the dictionary location, provider scope, entries and durability flags on
+its existing queue, after any already committed write finishes. Notify
+the open views to request a fresh snapshot. The next operation loads the
+new project or starts a fresh session history. Never transfer old entries
+or pending lookups to it. A lookup started before the switch can still
+return its answer to the writer. Its history authorization expires on
+the switch. No dictionary file or message shape changes.
 
 Call `record` once when the Workshop adopts a successful paid
 `dictionary.lookup` or `dictionary.full-entry` result.
