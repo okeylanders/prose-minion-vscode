@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { SavedReportFileSystem as ReportsDisk } from '@/__tests__/mocks/SavedReportFileSystem';
 import { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
-import { decodeSavedReport, encodeSavedReport, reportDigest, type SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
+import { decodeSavedReport, encodeSavedReport, MAX_REPORT_BYTES, reportDigest, type SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
 
 const file = '/novel/chapters/alice.md';
 const firstId = '11111111-1111-4111-8111-111111111111';
@@ -176,6 +176,27 @@ describe('SavedReportStore', () => {
     expect(await store.list(target)).toMatchObject({ unreadable: 1, entries: [] });
     expect(await store.delete(target, row.id, row.revision, () => true)).toBe(false);
     expect(disk.files.size).toBe(1);
+  });
+
+  it('refuses an oversized disk record before reading, decoding or claiming it', async () => {
+    expect(MAX_REPORT_BYTES).toBe(16 * 1024 * 1024);
+    const { store, disk, target } = setup();
+    await store.save(target, draft());
+    const row = (await store.list(target))!.entries[0];
+    const name = [...disk.files.keys()][0];
+    const stat = disk.stat.bind(disk);
+    jest.spyOn(disk, 'stat').mockImplementation(async path => {
+      const value = await stat(path);
+      return path === name ? { ...value, size: MAX_REPORT_BYTES + 1 } : value;
+    });
+    const prepare = jest.spyOn(disk, 'preparePrivateFile');
+    disk.readFileCalls.length = 0;
+    expect(await store.list(target)).toMatchObject({ entries: [], unreadable: 1 });
+    expect(await store.get(target, row.id)).toBeUndefined();
+    expect(await store.delete(target, row.id, row.revision, () => true)).toBe(false);
+    expect(disk.readFileCalls).toEqual([]);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(disk.files.has(name)).toBe(true);
   });
 
   it('refuses a short read hiding trailing bytes from the decoder', async () => {
