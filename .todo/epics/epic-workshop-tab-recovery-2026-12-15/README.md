@@ -42,7 +42,7 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 
 ## Integration with Draft Edit
 
-The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) found 137 registered message types before batch. The Draft Edit actions and cancellation survived the recovery removal. Both full runs passed 17,629 tests with a Jest worker teardown warning. The integrated check with #481 and #480 passed 1,170 tests across 53 suites with open-handle detection and no warning. Confirm that the package contains no native guard dependency or shipped binary.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) found 141 room message types after batch. The Draft Edit actions and cancellation survived the recovery removal. Both full runs passed 17,629 tests with a Jest worker teardown warning. The integrated check with #481 and #480 passed 1,170 tests across 53 suites with open-handle detection and no warning. Confirm that the package contains no native guard dependency or shipped binary.
 
 ## Finish
 

@@ -51,6 +51,7 @@ export interface UseCreativeVariationsAuthoringOptions {
   requestSubjectSelection: () => void;
   generate: (draft: WorkshopCreativeVariationsDraft) => string;
   cancelGeneration: (token?: string) => void;
+  branchPending?: boolean;
   roomRunActive: boolean;
   toolTargetActive: boolean;
   commitPending: boolean;
@@ -217,6 +218,7 @@ export function useCreativeVariationsAuthoring({
   requestSubjectSelection,
   generate,
   cancelGeneration,
+  branchPending,
   roomRunActive,
   toolTargetActive,
   commitPending,
@@ -616,6 +618,7 @@ export function useCreativeVariationsAuthoring({
     if (commitPending) {
       blockers.push('commit-in-flight');
     }
+    if (branchPending) { blockers.push('branch-pending'); }
     if (roomRunActive) {
       blockers.push('room-run-active');
     }
@@ -650,6 +653,7 @@ export function useCreativeVariationsAuthoring({
   }, [
     artifactUsage,
     artifactProjection.error,
+    branchPending,
     commitPending,
     draft.selections,
     draft.workup,

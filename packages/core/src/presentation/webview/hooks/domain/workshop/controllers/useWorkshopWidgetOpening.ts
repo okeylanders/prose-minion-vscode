@@ -83,6 +83,7 @@ export interface WorkshopLexicalGravityBuildSeedHost {
 }
 
 export interface UseWorkshopWidgetOpeningOptions {
+  branch?: { editId: string; config: WorkshopWidgetConfigSnapshot; applied: (id: string) => void };
   host: WorkshopWidgetOpeningHost;
   /** Absent where nothing can hand a subject over. */
   lexicalGravityBuild?: WorkshopLexicalGravityBuildSeedHost;
@@ -126,7 +127,7 @@ export type UseWorkshopWidgetOpeningReturn = WorkshopWidgetOpeningState &
   };
 
 export function useWorkshopWidgetOpening({
-  host,
+  host, branch,
   lexicalGravityBuild,
   standingDirectives,
   onError,
@@ -144,6 +145,32 @@ export function useWorkshopWidgetOpening({
   const [showVsTellOpening, setShowVsTellOpening] =
     React.useState<WorkshopShowVsTellOpening | null>(null);
   const [pendingWidgetConfigId, setPendingWidgetConfigId] = React.useState<string | null>(null);
+
+  // The config travelled with the granted edit. Acknowledge only after its own sheet has mounted.
+  const [branchId, setBranchId] = React.useState<string>();
+  const [retry, retryBranch] = React.useReducer((value: number) => value + 1, 0);
+  React.useEffect(() => {
+    if (!branch) { return; }
+    const { config, editId } = branch;
+    const openings = [gesturePlaygroundOpening, creativeVariationsOpening, showVsTellOpening];
+    if (branchId === editId) {
+      if (openings.some(sheet => sheet?.kind === 'clone' && sheet.config.id === config.id)) { branch.applied(editId); }
+      return;
+    }
+    // Hold this grant while the writer uses another sheet. A lost refusal would strand the host.
+    if (pendingWidgetConfigId || lexicalGravityOpening || openings.some(Boolean)) { return; }
+    if (isAnyOverlayOpen()) {
+      // Overlays owned below the app can close without re-rendering this controller.
+      const timer = setTimeout(retryBranch, 300);
+      return () => clearTimeout(timer);
+    }
+    if (config.widgetId === 'gesture-playground') { setGesturePlaygroundOpening({ kind: 'clone', config }); }
+    else if (config.widgetId === 'creative-variations') { setCreativeVariationsOpening({ kind: 'clone', config }); }
+    else if (config.widgetId === 'show-vs-tell') { setShowVsTellOpening({ kind: 'clone', config }); }
+    else { return; }
+    setBranchId(editId);
+  }, [branch, branchId, retry, gesturePlaygroundOpening, creativeVariationsOpening, showVsTellOpening,
+    lexicalGravityOpening, pendingWidgetConfigId]);
 
   const openWidgetConfig = React.useCallback((widgetConfigId: string) => {
     setPendingWidgetConfigId(widgetConfigId);
