@@ -294,11 +294,22 @@ separate request.
   has no configured group and stays outside persona discovery. No id
   gives permission to read a filesystem path.
 - Apply that same resolver to catalog entries. Share one root-aware
-  `listGroupFiles` result per group per operation. Check current workspace
-  and scope again before delivery. Reject missing, ambiguous, cross-group,
+  `listGroupFiles` result per group across an operation’s ids. Check current
+  workspace and scope again before delivery. In a multi-root workspace,
+  take one fresh authoritative listing per affected group for that final
+  check. A browse catalog can merge namesakes from two folders, including a
+  duplicate that appeared while the first file was being read. Reject missing, ambiguous, cross-group,
   unverified, removed, deleted and malformed targets without disclosing
   out-of-scope details. Never reuse a previous room’s authorization.
   The writer can still open a local report outside configured groups.
+
+The configured catalog returns filesystem paths. A Remote or WSL extension
+host that exposes a file-scheme root can use that identity with session
+storage. A virtual workspace URI requires its original provider, authority
+and path. Decline a path-only lookup when a virtual root could own the
+same file, even alongside a local namesake. A distinct file-scheme folder
+remains eligible. The writer can still use the original verified URI in
+the Assistant browser.
 
 ### D7. Use the existing dictionary history
 
@@ -321,6 +332,13 @@ and durability rules. Give persona reads a nonmutating first load. On bad
 history leave the original untouched and report unavailable. Reserve the
 existing set-aside and write path for a later authorized mutation.
 Neither read adds, clears, renames or refreshes an entry.
+
+Keep dictionary history in memory for a virtual folder. A bare path
+could point to a local namesake. Bind the ledger to the original provider
+URI as well as the path, including in a multi-root workspace. Decline
+access if the identity cannot be verified or the workspace has changed.
+A Remote or WSL extension host with a file-scheme workspace keeps using
+its verified filesystem.
 
 Call `record` once when the Workshop adopts a successful paid
 `dictionary.lookup` or `dictionary.full-entry` result.

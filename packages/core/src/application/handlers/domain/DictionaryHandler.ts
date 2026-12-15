@@ -5,8 +5,8 @@
  * SPRINT 05 REFACTOR: Now injects DictionaryService directly (facade removed)
  * SPRINT 03 (Sub-Epic 4): Added streaming + cancellation support
  * ADR 2026-10-14: Records Dictionary-tab lookups in the shared history and
- * answers the history routes. Workshop persona lookups call DictionaryService
- * directly, never through this handler, so they never enter the history.
+ * answers the history routes. Workshop records its own successful paid
+ * lookups in the same ledger after their evidence is adopted.
  */
 
 import { DictionaryService } from '@services/dictionary/DictionaryService';

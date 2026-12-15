@@ -2635,6 +2635,26 @@ queued work even when the Workshop checkpoint fails.
   or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
   Only an explicit Open brings one report’s inert Markdown into the view.
 
+### Private saved records in Workshop
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
+
+- Host and guest personas use `reports.catalog`, `reports.read`,
+  `dictionary.history` and `dictionary.entry`. Keep these reads off
+  sidecars, publication, manifests and Read in. The caller receives a
+  private card. Keep names, paths, queries and content out of logs.
+- Share a fresh configured listing per group within one operation. Verify
+  the group, path and current workspace again before delivery. A report
+  id alone grants no file access.
+- Use the window’s one `DictionaryHistoryStore` with `inspect` for
+  discovery. Preserve bad files unchanged. On adoption of a successful
+  paid standard or full entry, record once with `origin: 'workshop'`.
+  Old rows have no origin field. Reading, replaying, cancelling and
+  rejecting leave the ledger unchanged.
+- Bound the entire evidence frame with `PROMPT_BUDGETS.workshopSaved`.
+  Keep items whole and measure the next call and notices. Preserve filters
+  on paging. Charge unknown-window allowance only after settlement.
+
 ### Scansion writing tool
 
 A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.

@@ -33,6 +33,7 @@
 import {
   WORKSHOP_CAPABILITY_OPERATIONS,
   WORKSHOP_MEASURE_OPERATIONS,
+  workshopCapabilityFamily,
   type WorkshopCapabilityOperation
 } from '@shared/types/workshopCapabilities';
 
@@ -72,6 +73,10 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
 >> = {
   'dictionary.lookup': DICTIONARY_FIELDS,
   'dictionary.full-entry': DICTIONARY_FIELDS,
+  'dictionary.history': { query: TEXT, file: TEXT, page: TEXT },
+  'dictionary.entry': { id: { repeatable: true, plural: 'ids' } },
+  'reports.catalog': { group: TEXT, path: { attributes: ['group'], textKeys: ['text'] }, versions: TEXT, page: TEXT },
+  'reports.read': { id: { repeatable: true, plural: 'ids' } },
   'analysis.run': {
     toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT,
     path: { attributes: ['group'], textKeys: ['text'] }
@@ -283,6 +288,11 @@ function elementsOf(
 /** A native scopes array writes heterogeneous XML siblings in their original order. */
 function operationElements(operation: WorkshopCapabilityOperation, args: Record<string, unknown>): Element[] {
   const fields = WORKSHOP_NATIVE_CALL_FIELDS[operation];
+  if (workshopCapabilityFamily(operation) === 'saved' && Object.values(args).some(value =>
+    value === null || (isPlainObject(value) && Object.values(value).includes(null)))) {
+    // Dropping a narrowing could widen a private read to a whole group or the full ledger.
+    throw new Untranslatable('unmappable-value');
+  }
   if (!Object.prototype.hasOwnProperty.call(args, 'scopes') || !WORKSHOP_MEASURE_OPERATIONS.some(name => name === operation)) {
     return elementsOf(fields, args);
   }
@@ -317,10 +327,13 @@ function parseArguments(raw: string): Record<string, unknown> {
   return parsed;
 }
 
+const fieldText = (operation: WorkshopCapabilityOperation, text: string) =>
+  workshopCapabilityFamily(operation) === 'saved' ? escapeText(text).replace(/\r/g, '&#13;') : escapeText(text);
+
 const render = (operation: WorkshopCapabilityOperation, elements: readonly Element[]): string => [
   `<prose-minion-tool-call name="${escapeAttribute(operation)}">`,
   ...elements.map(({ name, attributes, text }) =>
-    `  <${name}${attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')}>${escapeText(text)}</${name}>`),
+    `  <${name}${attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')}>${fieldText(operation, text)}</${name}>`),
   '</prose-minion-tool-call>'
 ].join('\n');
 

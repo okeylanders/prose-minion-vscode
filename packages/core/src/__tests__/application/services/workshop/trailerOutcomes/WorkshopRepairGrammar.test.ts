@@ -22,6 +22,8 @@ const PROMPTS = path.join(__dirname, '../../../../../../resources/system-prompts
 const prompt = (file: string) => fs.readFileSync(path.join(PROMPTS, file), 'utf8');
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the closed family names. */
 const FILES: Record<WorkshopCapabilityFamily, string | undefined> = {
+  // Exercise the private grammar here even though runtime repair never calls a helper for these reads.
+  saved: 'saved-capability.md',
   dictionary: undefined, resource: undefined, analysis: 'analysis-capability.md', transcript: 'transcript-recall-capability.md',
   memory: 'project-memory-capability.md', lens: 'lens-capability.md', help: 'help-capability.md', history: 'history-capability.md',
   locations: 'locations-capability.md', problems: 'problems-capability.md', measure: 'measure-capability.md'

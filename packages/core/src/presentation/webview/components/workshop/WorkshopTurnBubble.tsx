@@ -325,6 +325,8 @@ const capabilityTruncationNote = (operation: WorkshopCapabilityOperation | undef
       return 'Result was bounded by the session-recall limits';
     case 'memory':
       return 'Result was bounded by the project-memory limits';
+    case 'saved':
+      return 'This read returned only the saved items that fit in the conversation';
     case 'lens':
       return 'Result was bounded by the lens-library limits';
     case 'help':

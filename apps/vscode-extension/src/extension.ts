@@ -823,7 +823,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       windowServices.workshopMeasures,
       projectScopeFiles,
       workshopCapabilityRepair,
-      windowServices.savedReports
+      windowServices.savedReports,
+      windowServices.dictionaryHistoryStore
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,

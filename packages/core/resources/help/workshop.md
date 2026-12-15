@@ -6,6 +6,8 @@ Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to 
 
 Ask a persona to run an analysis such as Fresh on a chapter from your configured project files. The tool reads the whole file if it fits its limits. It can also analyze your pinned excerpt. The report still appears in the conversation. By default, a verified file or selection also gets a copy in [Saved reports](overview.md#saved-reports).
 
+Ask your host or a guest to check saved reports before running another analysis. Name the configured chapter and ask for the latest report or an earlier version. You can also ask about a previous dictionary entry by word, definition or recorded file name. Only the participant you ask receives those records. Checking saved results adds no lookup or analysis charge. The conversation itself still uses your model.
+
 Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
 
 ## Pin a model to a session

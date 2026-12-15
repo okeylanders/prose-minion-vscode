@@ -40,6 +40,10 @@ describe('capability family names', () => {
   it.each([
     ['dictionary.lookup', undefined, "Writer's Dictionary"],
     ['dictionary.full-entry', undefined, "Writer's Dictionary"],
+    ['reports.catalog', undefined, 'Saved Reports'],
+    ['reports.read', undefined, 'Saved Reports'],
+    ['dictionary.history', undefined, 'Dictionary History'],
+    ['dictionary.entry', undefined, 'Dictionary History'],
     ['analysis.run', 'continuity', 'Continuity'],
     ['analysis.run', undefined, 'Analysis'],
     ['resource.catalog', undefined, 'Project Resources'],

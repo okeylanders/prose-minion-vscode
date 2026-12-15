@@ -20,7 +20,7 @@ const ROOT = 'prose-minion-tool-call';
 
 type Rejection = Extract<WorkshopCapabilityInspection, { kind: 'invalid' }>;
 
-/** One field element, in document order, its text trimmed. */
+/** One field element, in document order, its text trimmed unless the field requires exact spelling. */
 export interface WorkshopCapabilityXmlField {
   readonly name: string;
   readonly attributes: Readonly<Record<string, string>>;
@@ -28,7 +28,7 @@ export interface WorkshopCapabilityXmlField {
 }
 
 /**
- * A parsed call: its operation name, each unique field's trimmed text, and
+ * A parsed call: its operation name, each unique field's decoded text, and
  * every field element in order (a repeatable field appears once per element).
  */
 export interface WorkshopCapabilityXmlCall {
@@ -44,6 +44,7 @@ export interface WorkshopCapabilityXmlCall {
  * admits more than the strict default.
  */
 export interface WorkshopCapabilityXmlFieldPolicy {
+  exactText?(operation: string | undefined, field: string): boolean;
   repeatable(operation: string | undefined, field: string): boolean;
   attributes(operation: string | undefined, field: string): readonly string[];
 }
@@ -165,8 +166,9 @@ export function parseWorkshopCapabilityXmlDocument(
   parser.on('cdata', () => reject('mixed-content'));
   parser.on('closetag', () => {
     if (depth === 2 && currentField) {
-      fields.set(currentField, currentValue.trim());
-      elements.push({ name: currentField, attributes: currentAttributes, value: currentValue.trim() });
+      const value = policy.exactText?.(operation, currentField) ? currentValue : currentValue.trim();
+      fields.set(currentField, value);
+      elements.push({ name: currentField, attributes: currentAttributes, value });
       currentField = undefined;
       currentAttributes = {};
       currentValue = '';
