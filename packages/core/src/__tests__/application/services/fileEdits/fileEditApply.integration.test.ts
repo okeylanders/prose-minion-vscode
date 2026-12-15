@@ -188,10 +188,8 @@ describe('quotes copied from resource.read', () => {
     expect(fixture.documents.text).toBe(`Coat &amp; hat\r\nBlue\r\n${decoded}`);
   });
 
-  it.each([
-    { form: 'literal', lines: [literal, literal, decoded] },
-    { form: 'decoded', lines: [decoded, decoded] }
-  ])('keeps an ambiguous $form CRLF quote stale', async ({ lines }) => {
+  const ambiguous = [{ form: 'literal', lines: [literal, literal, decoded] }, { form: 'decoded', lines: [decoded, decoded] }];
+  it.each(ambiguous)('keeps an ambiguous $form CRLF quote stale', async ({ lines }) => {
     const fixture = await harness({ frame: multiline, text: lines.join('\r\n') });
     expect(fixture.card()?.operations[0]).toMatchObject({ find: 'Coat &amp; hat\nRed' });
     await fixture.act('apply', 'r1');
@@ -199,16 +197,18 @@ describe('quotes copied from resource.read', () => {
     expect(fixture.documents.applyCalls).toHaveLength(0);
   });
 
-  it('removes one transport layer and keeps new literals through save, reopen and Apply', async () => {
-    const escaped = fileEditFrame({ body: [
-      '<find>Tea &amp;amp; cake</find><replace-with>Tea &amp;amp; cake &lt;today&gt;. Write &amp; here.</replace-with>'
-    ] });
-    const fixture = await harness({ frame: escaped, text: 'Tea &amp; cake', named: true });
-    const operations = [{ op: 'replace', find: 'Tea &amp; cake', with: 'Tea &amp; cake &lt;today&gt;. Write &amp; here.' }];
+  const example = 'Tea & cake (HTML: Tea &amp; cake)';
+  it.each([
+    ['Tea &amp; cake', 'Tea &amp;amp; cake', 'Tea &amp;amp; cake &lt;today&gt;. Write &amp; here.', 'Tea &amp; cake &lt;today&gt;. Write &amp; here.'],
+    ['Tea & cake', 'Tea &amp; cake', example, example]
+  ])('preserves new literals beside %s through save, reopen and Apply', async (text, find, proposed, expected) => {
+    const escaped = fileEditFrame({ body: [`<find>${find}</find><replace-with>${proposed}</replace-with>`] });
+    const fixture = await harness({ frame: escaped, text, named: true });
+    const operations = [{ op: 'replace', find: text, with: expected }];
     expect((await fixture.savedCard('named'))?.operations).toEqual(operations);
     expect(fixture.card()?.operations).toEqual(operations);
     await fixture.act('apply', 'r1');
-    expect(fixture.documents.text).toBe(operations[0].with);
+    expect(fixture.documents.text).toBe(expected);
   });
 
   it('leaves the whole card unapplied when the decoded quote is ambiguous', async () => {

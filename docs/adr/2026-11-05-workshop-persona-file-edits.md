@@ -250,9 +250,10 @@ live text. If absent, it can undo one layer of the resource reader's
 once. In the replacement, each escape must match an occurrence in the
 quote by spelling and at least one adjacent word with its exact spacing.
 Two matching neighbors outrank one. Each occurrence must be the other's
-unique best match. New and ambiguous escapes stay literal, even when the
-quote contains that entity type. The card, saved session and Apply use
-this one pair. Apply always requires an exact match.
+unique best match. The spelling already in the file competes with the
+escaped spelling. If it ties or wins, leave the escape literal. This also
+holds for nested escapes (`&amp;lt;` competes with `&lt;`). The card, saved
+session and Apply use this one pair. Apply always requires an exact match.
 
 **The card's before and after for a rewrite** come from the host on request
 (D9). The host returns them only while the baseline holds; otherwise the card

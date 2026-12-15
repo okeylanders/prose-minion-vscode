@@ -2,7 +2,8 @@
 import { decodeXmlCharacterReferences } from '@/utils/xmlCharacterReferences';
 
 const TRANSPORT_ENTITY = /&(?:amp|lt|gt);/gu;
-const TOKENS = new RegExp(String.raw`${TRANSPORT_ENTITY.source}|[\p{L}\p{M}\p{N}]+|\s+|.`, 'gu');
+// Keep nested references together: one layer of `&amp;lt;` gives `&lt;`, not `<`.
+const TOKENS = /&(?:amp;)*(?:lt;|gt;)?|[\p{L}\p{M}\p{N}]+|\s+|./gu;
 
 export function decodeResourceQuote(quote: string): string {
   return quote.replace(TRANSPORT_ENTITY, decodeXmlCharacterReferences);
@@ -10,7 +11,8 @@ export function decodeResourceQuote(quote: string): string {
 
 interface Occurrence {
   readonly index: number;
-  readonly entity: string;
+  readonly written: string;
+  readonly decoded: string;
   readonly left: string | undefined;
   readonly right: string | undefined;
 }
@@ -28,9 +30,13 @@ function neighbor(tokens: readonly string[], at: number, step: 1 | -1): string |
 
 function occurrences(tokens: readonly string[]): Occurrence[] {
   const found: Occurrence[] = [];
-  tokens.forEach((entity, index) => {
-    if (entity.startsWith('&') && entity.endsWith(';')) {
-      found.push({ index, entity, left: neighbor(tokens, index, -1), right: neighbor(tokens, index, 1) });
+  tokens.forEach((written, index) => {
+    if (written.startsWith('&') || written === '<' || written === '>') {
+      const left = neighbor(tokens, index, -1);
+      const right = neighbor(tokens, index, 1);
+      if (left || right) {
+        found.push({ index, written, decoded: decodeResourceQuote(written), left, right });
+      }
     }
   });
   return found;
@@ -41,7 +47,8 @@ function uniqueMatch(from: Occurrence, candidates: readonly Occurrence[]): Occur
   let best: Occurrence | undefined;
   let score = 0;
   for (const other of candidates) {
-    if (other.entity !== from.entity) {
+    // Already-decoded text competes on equal terms with the escaped spelling.
+    if (other.written !== from.written && other.written !== from.decoded && other.decoded !== from.written) {
       continue;
     }
     const matches = Number(!!from.left && from.left === other.left) + Number(!!from.right && from.right === other.right);
@@ -58,8 +65,8 @@ function uniqueMatch(from: Occurrence, candidates: readonly Occurrence[]): Occur
 /**
  * A replacement can introduce literal Markdown entities of the very same
  * kind. Decode only reciprocal, unique matches, never by count or position.
- * At most 500 × 1,000 occurrences per direction under the find/replace
- * bounds (the shortest escape takes four characters). No alignment table.
+ * At most 500 source escapes (four characters or more) each scan at most
+ * the 4,000 replacement and 2,000 quote characters. No alignment table.
  */
 export function decodeCopiedEntities(quote: string, replacement: string): string {
   if (!replacement.includes('&')) {
@@ -68,11 +75,13 @@ export function decodeCopiedEntities(quote: string, replacement: string): string
   const source = occurrences(quote.match(TOKENS) ?? []);
   const result = replacement.match(TOKENS) ?? [];
   const proposed = occurrences(result);
-  const matches = new Map(source.map(original => [original, uniqueMatch(original, proposed)]));
-  for (const candidate of proposed) {
-    const original = uniqueMatch(candidate, source);
-    if (original && matches.get(original) === candidate) {
-      result[candidate.index] = decodeXmlCharacterReferences(candidate.entity);
+  for (const original of source) {
+    if (original.written === original.decoded) {
+      continue;
+    }
+    const candidate = uniqueMatch(original, proposed);
+    if (candidate?.written === original.written && uniqueMatch(candidate, source) === original) {
+      result[candidate.index] = original.decoded;
     }
   }
   return result.join('');

@@ -53,6 +53,8 @@ describe('FileEditStagingService', () => {
     ['new literal first', 'Write &amp; here. Tea &amp; cake', 'Write &amp; here. Tea & cake'],
     ['new literal last', 'Tea &amp; cake. Write &amp; here.', 'Tea & cake. Write &amp; here.'],
     ['two neighbors beat one', 'Tea &amp; pie or Tea &amp; cake', 'Tea &amp; pie or Tea & cake'],
+    ['weaker raw match', 'Tea & pie or Tea &amp; cake', 'Tea & pie or Tea & cake'],
+    ['other raw symbol', 'Tea < cake or Tea &amp; pie', 'Tea < cake or Tea & pie'],
     ['one neighbor changed', 'Tea &amp; pie. Write &amp; here.', 'Tea & pie. Write &amp; here.'],
     ['both neighbors changed', 'Write &amp; here.', 'Write &amp; here.'],
     ['two identical contexts', 'Tea &amp; cake, Tea &amp; cake', 'Tea &amp; cake, Tea &amp; cake'],
@@ -63,6 +65,22 @@ describe('FileEditStagingService', () => {
       operations: [{ op: 'replace', find: 'Tea &amp; cake', with: proposed }]
     });
     expect(result).toMatchObject({ operations: [{ op: 'replace', find: 'Tea & cake', with: expected }] });
+  });
+
+  it.each([
+    ['Tea & cake', 'Tea &amp; cake', 'Tea & cake (HTML: Tea &amp; cake)'],
+    ['Tea < cake', 'Tea &lt; cake', 'Tea &lt; cake beside Tea < cake'],
+    ['Tea > cake', 'Tea &gt; cake', 'Tea > cake or Tea &gt; pie'],
+    ['Tea & cake', 'Tea &amp; cake', 'Milk & cake or Tea &amp; pie'],
+    ['Tea & cake', 'Tea &amp; cake', 'Tea &amp;amp; cake'],
+    ['Tea &amp; cake', 'Tea &amp;amp; cake', 'Tea &amp; cake beside Tea &amp;amp; cake'],
+    ['Tea &lt; cake', 'Tea &amp;lt; cake', 'Tea &lt; cake beside Tea &amp;lt; cake']
+  ])('keeps authored escapes beside raw or nested spellings (%s, %s): %s', async (text, find, proposed) => {
+    const fakes = hostFakes({ candidates: [candidate('characters', 'characters/alice.md')], files: { [NOTE]: text } });
+    const result = await staging(fakes).stage(resource('characters', 'characters/alice.md'), {
+      operations: [{ op: 'replace', find, with: proposed }]
+    });
+    expect(result).toMatchObject({ operations: [{ op: 'replace', find: text, with: proposed }] });
   });
 
   it('matches mixed escapes independently and keeps new entities of each kind', async () => {
