@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Shared publication in review · Batch waits for #481** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Shared publication in review · Batch unlocked by #481** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
