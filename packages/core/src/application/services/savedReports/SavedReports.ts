@@ -59,7 +59,7 @@ export class SavedReports {
     const folders = workspace.workspaceFolders();
     const folder = folders.find(item => !item.nonLocal && isPathWithinRoot(item.path, file));
     if (!folder) {
-      const active = editor.currentSelection();
+      const active = editor.currentFile?.();
       if (folders.length || !active || hostFileIdentity(active.fsPath) !== hostFileIdentity(file)) { return undefined; }
     }
     const root = folder?.path ?? path.dirname(file);
@@ -190,7 +190,7 @@ export class SavedReports {
     const address = this.store.address(file);
     if (!address) { return Promise.resolve(false); }
     return this.store.delete(address, id, revision, () => {
-      const active = this.ports.editor.currentSelection();
+      const active = this.ports.editor.currentFile?.();
       return !!active && hostFileIdentity(active.fsPath) === hostFileIdentity(file);
     });
   }

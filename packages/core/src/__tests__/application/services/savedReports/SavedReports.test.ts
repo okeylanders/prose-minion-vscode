@@ -33,9 +33,7 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
   const fileSystem = new SavedReportFileSystem();
   const write = (value: string) => { fileSystem.files.set(path, new TextEncoder().encode(value)); };
   write(text);
-  const editor = createFakeEditorContext({ currentSelection: () => ({
-    fsPath: path, uriString: uri, relativePath: 'Alice.md', isEmpty: true, text: ''
-  }) });
+  const editor = createFakeEditorContext({ currentFile: () => ({ fsPath: path, uriString: uri }) });
   const shell = createFakeShellService({
     showInformationMessage: jest.fn().mockResolvedValue(undefined), showWarningMessage: jest.fn().mockResolvedValue(undefined)
   });
@@ -54,7 +52,7 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
       default: return handler.handleAnalyzeWritingTools({ ...base, type: MessageType.ANALYZE_WRITING_TOOLS, payload: { ...base.payload, focus: id } });
     }
   };
-  return { reports, analyze, fileSystem, run, live, settings, shell, send, write, handler };
+  return { reports, analyze, fileSystem, run, live, settings, shell, send, write, handler, editor };
 }
 
 describe('file report provenance and adoption', () => {
@@ -286,6 +284,21 @@ describe('file report provenance and adoption', () => {
     expect(shell.showWarningMessage).toHaveBeenCalledWith('Couldn’t save this report. The result is still available.');
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: MessageType.ANALYSIS_RESULT,
       payload: expect.objectContaining({ result: reply.content }) }));
+  });
+
+  it('never retrieves selected text for rootless file authority, comparison or deletion', async () => {
+    const { editor, reports, live } = setup([]);
+    const selected = jest.spyOn(editor, 'currentSelection').mockImplementation(() => {
+      throw new Error('A large editor selection must stay in the editor.');
+    });
+    const captured = await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice');
+    expect(await reports.completed(captured, reply)).toMatchObject({ kind: 'session' });
+    const row = (await reports.list(path))!.entries[0];
+    expect((await reports.open(path, row.id))?.standing).toBe('current');
+    expect(await reports.delete(path, row.id, row.revision)).toBe(true);
+    live.mockReturnValue('too-large');
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(selected).not.toHaveBeenCalled();
   });
 
   it('keeps rootless report ids private and never exposes the editor locator', async () => {
