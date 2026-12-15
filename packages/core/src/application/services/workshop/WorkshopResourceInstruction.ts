@@ -8,6 +8,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { WorkshopResourceGroupAvailability } from './WorkshopCapabilityXmlCodec';
 import { workshopResourceContinuationCall } from './WorkshopResourceReadRenderer';
+import { workshopResourceSearchCall } from './WorkshopResourceRequestCopy';
 import { workshopResourceCatalogCall } from './WorkshopResourceCatalog';
 
 /**
@@ -48,7 +49,7 @@ export function workshopResourceInstructionLines(
     'When missing project context could materially change your answer, proactively look for that context before asking the writer or proceeding without it.',
     'For scene or continuity questions, locate and inspect the relevant current and neighboring chapter or manuscript resources. For project-bible facts, search the projectBrief, general, characters, locations, themes, and things groups that are available.',
     'When the writer names one or more characters, locations, chapters, or files, search directly. You do not need a path or a prior catalog.',
-    'Search checks configured paths and labels before file contents, so a named lookup can disclose an exact readable path without loading the full group.',
+    'Search checks configured paths and labels before file contents within each file, in catalog order. Use resource.search to locate passages and measure.search for counts.',
     'Do not request the catalog first for a named lookup. List the catalog only when the writer wants an inventory or you lack a useful search term:',
     '<prose-minion-tool-call name="resource.catalog">',
     '  <group>characters</group>',
@@ -70,6 +71,9 @@ export function workshopResourceInstructionLines(
     '  <group>characters</group>',
     '</prose-minion-tool-call>',
     '',
+    'Each page searches live files. Edits can shift matches. When more matches remain, send the next call alone as written, for example:',
+    workshopResourceSearchCall({ query: 'Raven', group: 'characters' }, 2),
+    '',
     'Read any exact configured path without searching for it first. Paths are matched case-insensitively and successful evidence reports the canonical configured path:',
     '<prose-minion-tool-call name="resource.read">',
     '  <group>characters</group>',
@@ -88,7 +92,7 @@ export function workshopResourceInstructionLines(
     'A read of several files is one capability call with one result: each file under its own header, in the order named. A file that is missing or cannot be read is reported in its own section, and the others are still read.',
     'Name each file once. A read naming the same file twice, even in different letter case, is refused as duplicate-path. startLine and endLine are accepted only beside exactly one <path>; beside more they are refused as ambiguous-lines.',
     '',
-    `Resource ceilings are ${resourceBudgets.searchMatches} search matches and ${resourceBudgets.readBytes} read bytes for a read of one file. A read naming more shares ${resourceBudgets.readBytesMulti} read bytes fairly between its files.`,
+    `Search shows up to ${resourceBudgets.searchMatches} matches per page. A read of one file allows ${resourceBudgets.readBytes} read bytes. A read naming more shares ${resourceBudgets.readBytesMulti} read bytes fairly between its files.`,
     `Search scans at most ${resourceBudgets.searchFiles} files, ${resourceBudgets.searchFileBytes} source bytes per file, and ${resourceBudgets.searchTotalBytes} source bytes total; larger or omitted inputs are reported as bounded. Reads refuse source files larger than ${resourceBudgets.readSourceBytes} bytes before loading them.`,
     `Reads use a ${resourceBudgets.readDefaultLines}-line default window from line 1 of each file. Optional inclusive startLine/endLine fields may select another window of one file, but the ${resourceBudgets.readBytes}-byte hard ceiling cannot be overridden; request another window when needed.`,
     `Every read is also fitted to your context window: it delivers at most half the room left, and says so at its top when that limited it. A read is refused, with the room it had, when that holds less than ${resourceBudgets.readMinimumBytes} bytes for each file; name fewer files, or answer from what you have. When the size of your context window is unknown, the file reads of one user turn share ${resourceBudgets.readBytesMulti} bytes instead.`,

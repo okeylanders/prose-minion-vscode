@@ -253,6 +253,7 @@ export type WorkshopCapabilityRequest =
     }
   | {
       capability: 'resource.search';
+      page?: number;
       query: string;
       group?: ContextPathGroup;
     }

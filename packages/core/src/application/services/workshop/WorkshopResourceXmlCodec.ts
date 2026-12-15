@@ -132,7 +132,7 @@ function catalogRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elemen
 
 function searchRequest(fields: ReadonlyMap<string, string>): WorkshopResourceInspection {
   const operation = 'resource.search';
-  const fieldError = validateFields(operation, fields, ['query'], ['group']);
+  const fieldError = validateFields(operation, fields, ['query'], ['group', 'page']);
   if (fieldError) {
     return fieldError;
   }
@@ -143,9 +143,17 @@ function searchRequest(fields: ReadonlyMap<string, string>): WorkshopResourceIns
   if (group !== undefined && !isContextPathGroup(group)) {
     return reject(operation, 'unknown-resource-group', 'group');
   }
+  const written = fields.get('page');
+  const page = written === undefined ? undefined : workshopCapabilityPage(written);
+  if (page?.kind === 'invalid') {
+    return reject(operation, 'invalid-page', 'page');
+  }
   return {
     kind: 'request',
-    request: { capability: operation, query: fields.get('query')!, group: group as ContextPathGroup | undefined }
+    request: {
+      capability: operation, query: fields.get('query')!, group: group as ContextPathGroup | undefined,
+      ...(page ? { page: page.page } : {})
+    }
   };
 }
 

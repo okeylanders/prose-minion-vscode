@@ -16,6 +16,16 @@ type ResourceRequest = Extract<WorkshopCapabilityRequest, {
   capability: 'resource.catalog' | 'resource.search' | 'resource.read';
 }>;
 
+/** A search continuation preserves the literal and its optional scope. */
+export function workshopResourceSearchCall(
+  request: Pick<Extract<ResourceRequest, { capability: 'resource.search' }>, 'query' | 'group'>,
+  page: number
+): string {
+  const query = request.query.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const group = request.group ? `<group>${request.group}</group>` : '';
+  return `<prose-minion-tool-call name="resource.search"><query>${query}</query>${group}<page>${page}</page></prose-minion-tool-call>`;
+}
+
 /** How many paths a card's summary lists before "+N more". */
 const SUMMARY_PATHS = 2;
 
@@ -51,7 +61,7 @@ export function workshopResourceRequestLogSummary(request: ResourceRequest): str
       // Counts only: a narrowing's patterns never reach the log (S49).
       return `group=${request.group ?? 'all'}; page=${request.page ?? 1}; patterns=${request.match?.length ?? 0}`;
     case 'resource.search':
-      return `group=${request.group ?? 'all'}; queryChars=${request.query.length}`;
+      return `group=${request.group ?? 'all'}; page=${request.page ?? 1}; queryChars=${request.query.length}`;
     case 'resource.read': {
       const lines = `lines=${request.startLine ?? 'default'}-${request.endLine ?? 'default'}`;
       if (request.files.length === 1) {

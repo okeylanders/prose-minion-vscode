@@ -52,7 +52,7 @@ describe('WorkshopResourceCapability', () => {
     expect(catalog.metadata).toMatchObject({ fileCount: 2, group: 'characters', page: 1, pages: 1, truncated: false });
   });
 
-  it('caps literal search matches and reads returned paths', async () => {
+  it('pages literal search matches and reads returned paths', async () => {
     const lines = Array.from({ length: PROMPT_BUDGETS.workshopResource.searchMatches + 5 },
       (_, index) => `Threshold match ${index + 1}`
     ).join('\n');
@@ -66,6 +66,7 @@ describe('WorkshopResourceCapability', () => {
     expect(search.metadata).toMatchObject({
       filesScanned: 1,
       matchCount: PROMPT_BUDGETS.workshopResource.searchMatches,
+      totalMatches: 25, page: 1, pages: 2, bounded: false,
       truncated: true
     });
     expect(search.content?.match(/### \[characters\]/g)).toHaveLength(
@@ -213,6 +214,8 @@ describe('WorkshopResourceCapability', () => {
         truncated: false
       }
     });
+    expect(result.content).toContain('Matches 1–20 of 20 in 1 file.');
+    expect(result.content).not.toContain('<page>');
     expect(result.content).not.toContain('additional configured matches may not have been shown');
   });
 
@@ -423,6 +426,25 @@ describe('WorkshopResourceCapability', () => {
     const search = await capability.fulfill({ capability: 'resource.search', query: 'TOKEN' });
     expect(search.content).not.toContain('TOKEN=never');
     expect(search.metadata).toMatchObject({ matchCount: 0 });
+  });
+
+  it('qualifies a tolerant browse listing only for searches of affected groups', async () => {
+    jest.mocked(factory.createProvider).mockResolvedValue({
+      listResources, loadResources, incompleteGroups: new Set(['chapters'])
+    });
+    const search = { capability: 'resource.search', query: 'Raven' } as const;
+    const result = await capability.fulfill(search);
+    expect(result.content).toContain('at least 2 in at least 1 file');
+    expect(result.content).toContain('catalog lookup or metadata read failure');
+    expect((await capability.fulfill({ ...search, group: 'characters' })).status).toBe('success');
+  });
+
+  it('requests private diagnostics and keeps a failed listing out of the result', async () => {
+    jest.mocked(factory.createProvider).mockRejectedValueOnce(new Error('private file name'));
+    const result = await capability.fulfill({ capability: 'resource.search', query: 'Alice' });
+    expect(factory.createProvider).toHaveBeenCalledWith(expect.any(Array), 'counts');
+    expect(result.status).toBe('failed');
+    expect(JSON.stringify(result)).not.toContain('private file name');
   });
 
   it('cascades cancellation before provider I/O', async () => {

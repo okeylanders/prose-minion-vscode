@@ -46,7 +46,7 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
     args: { group: 'chapters', page: 2, matches: ['Drafts/chapter-4.*.md', 'Drafts/chapter-1*.md, Drafts/chapter-2*.md'] },
     request: { group: 'chapters', page: 2, match: ['Drafts/chapter-4.*.md', 'Drafts/chapter-1*.md', 'Drafts/chapter-2*.md'] }
   },
-  'resource.search': { args: { query: 'white rabbit' }, request: { query: 'white rabbit' } },
+  'resource.search': { args: { query: 'white rabbit', page: 2 }, request: { query: 'white rabbit', page: 2 } },
   'resource.read': {
     args: { group: 'chapters', paths: ['chapters/one.md', { path: 'notes/hatter.md', group: 'characters' }] },
     request: { files: [{ group: 'chapters', path: 'chapters/one.md' }, { group: 'characters', path: 'notes/hatter.md' }] }
@@ -138,6 +138,11 @@ describe('the Workshop\'s native tool-call translator', () => {
   it.each(WORKSHOP_CAPABILITY_OPERATIONS)('writes %s as XML the codec decodes to the request typed XML would give', (operation) => {
     const { args, request } = EVERY_OPERATION[operation];
     expect(decode(operation, args)).toEqual({ kind: 'request', request: { capability: operation, ...request } });
+  });
+
+  it('leaves malformed search pages to the shared page rule', () => {
+    expect(decode('resource.search', { query: 'tea', page: '01' }))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-page', field: 'page' });
   });
 
   it('translates open-room search, saved filters and the shared page field', () => {
