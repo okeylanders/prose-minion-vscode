@@ -70,6 +70,8 @@ touching the source's draft.
 
 ## 1. A stale rolling lock leaves the primary room stuck in recovery (Medium)
 
+**No native dependency (Okey, 2026-12-15).** The 2.20 lane's ADR (2026-11-25 D9a) added `fs-native-extensions` for an OS lock. The [2.20 design check](../releases/v2.20.0-design-check.md) (P2-1) proposed the repo's own fence instead, and Okey agreed: stage inside the claim's private directory (`.current.json.lock/<token>/next.json`) so that a recovered claim leaves a stalled writer nothing to publish. No guard file and no native module.
+
 **Evidence.** `writeCurrent` now holds `withRollingLock` on
 `.current.json.lock/` (`WorkshopSessionStore.ts`, `writeCurrent`). On `main`,
 `current.json` had no lock. If VS Code crashes while the lock is held, the
