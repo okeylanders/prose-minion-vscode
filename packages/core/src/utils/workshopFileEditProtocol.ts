@@ -19,9 +19,9 @@
  *     (prose's `insertWords` is the gateway's policy, D5).
  *   A frame with no operation is refused (`empty-edit`).
  * - **`<why>`:** required, one line within `whyCharacters`.
- * - **Each element's text** is trimmed, and held to its own bound. A frame
- *   longer than `frameCharacters` never reaches this: the reply reader drops
- *   it whole, unread.
+ * - **Each element's text** is trimmed and held to its own bound. The reply
+ *   reader checks `rewriteFrameCharacters` before decoding. After decoding,
+ *   it applies `frameCharacters` to frames other than standalone rewrites.
  *
  * The target is only what the frame named: the host stages it to an
  * identity (D4). Whether the class allows an operation (prose takes no

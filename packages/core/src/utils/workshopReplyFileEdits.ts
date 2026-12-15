@@ -9,8 +9,8 @@
  *   with them off, every frame is `file-edits-off`, dropped and counted;
  * - the frame closed, not nested, exactly tagged, and at the tail, as a
  *   memory frame is (`workshopReplyTrailerStructureRejection`);
- * - its inside within `frameCharacters` (`oversized` otherwise: dropped
- *   whole, never read);
+ * - its inside within `frameCharacters`, or `rewriteFrameCharacters` for
+ *   a standalone rewrite (the absolute limit before decoding);
  * - its inside decodes (`malformed:<fault>` otherwise);
  * - its file is no earlier frame's (`duplicate`): one frame per file;
  * - at most `proposalsPerReply` are kept: a well-formed one past them is
@@ -78,9 +78,18 @@ function judgeFrame(frame: WorkshopReplyTrailerFrame, atTail: boolean, open: boo
     return structural;
   }
   const inner = frame.inner ?? '';
-  if (inner.length > PROMPT_BUDGETS.workshopFileEdits.frameCharacters) {
+  const bounds = PROMPT_BUDGETS.workshopFileEdits;
+  if (inner.length > bounds.rewriteFrameCharacters) {
     return 'oversized';
   }
   const decoded = decodeWorkshopFileEdit(inner);
+  // Only a standalone rewrite gets the larger envelope. Preserve its specific
+  // length fault so the persona knows which part to shorten on retry.
+  const rewrite = decoded.kind === 'edit'
+    ? decoded.edit.operations[0].op === 'rewrite'
+    : decoded.fault === 'rewrite-too-long';
+  if (!rewrite && inner.length > bounds.frameCharacters) {
+    return 'oversized';
+  }
   return decoded.kind === 'edit' ? decoded.edit : `malformed:${decoded.fault}`;
 }

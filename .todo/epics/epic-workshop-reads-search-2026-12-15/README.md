@@ -1,6 +1,6 @@
 # D · Persona reads and search
 
-**2.20 · Medium · Paging in progress** · `epic/workshop-reads-search` → `release/v2.20.0`
+**2.20 · Medium · Release review** · `epic/workshop-reads-search` → `release/v2.20.0`
 
 A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
 
@@ -25,12 +25,17 @@ A persona needs the next match, the exact line number and control over which sta
 |---|---|
 | Put each file's own name hit before its lines. | Preserve existing name matches while applying R3’s file-first ordering. |
 | Reject duplicate section names at both codecs. | One canonical selection feeds row rendering, the estimate key and Rewind identity. |
+| Carry incomplete listing information per group through the search. | A provider that skips an unreadable directory cannot substantiate an exact total. Give a lower bound for that group. |
+| Escape carriage return and line feed as numeric references in continuations. | A line break can split a call, and XML can change a carriage return on the second read. |
+| Report bytes delivered with numbers separately from source size. | Added line prefixes can make the delivered text longer than the source. |
 
 ## Progress
 
 - [#467](https://github.com/okeylanders/prose-minion-vscode/pull/467) · Slice 00 merged into `epic/workshop-reads-search` at [`eb8075b59`](https://github.com/okeylanders/prose-minion-vscode/commit/eb8075b599b503a5dbc8cd90fb2d8a9a80c8b3f4).
-| Carry incomplete listing information per group through the search. | A provider that skips an unreadable directory cannot substantiate an exact total. Give a lower bound for that group. |
-- [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 is in review.
+- [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 merged into `epic/workshop-reads-search` at [`4673477ae`](https://github.com/okeylanders/prose-minion-vscode/commit/4673477aedba1aeb4c363892d1e33430ca80dab3).
+- [#474](https://github.com/okeylanders/prose-minion-vscode/pull/474) · Slice 02 merged into `epic/workshop-reads-search` at [`978a7f0ac`](https://github.com/okeylanders/prose-minion-vscode/commit/978a7f0ac25405ebc6ea51a693c1601dcc9b7aae).
+- [#476](https://github.com/okeylanders/prose-minion-vscode/pull/476) · Slice 03 merged into `epic/workshop-reads-search` at [`c0fb4a1f1`](https://github.com/okeylanders/prose-minion-vscode/commit/c0fb4a1f1d08e99bf0cafcc2ddf7d0fb81659e76).
+- [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480) · Release review at [`d813613a9`](https://github.com/okeylanders/prose-minion-vscode/commit/d813613a9d066bf2413bf7c44efb80b61ec15889).
 
 ## Finish
 

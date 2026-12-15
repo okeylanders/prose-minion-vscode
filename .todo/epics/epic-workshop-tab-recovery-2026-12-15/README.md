@@ -1,6 +1,6 @@
 # E · Workshop tab recovery
 
-**2.20 · Medium · Branch retry in progress** · `epic/workshop-tab-recovery` → `release/v2.20.0`
+**2.20 · Medium · Primary recovery in review** · `epic/workshop-tab-recovery` → `release/v2.20.0`
 
 Keep a Branch destination’s editable draft through a failed opening and give a primary room with a stale rolling claim an explicit way back to autosave.
 
@@ -24,10 +24,14 @@ Keep a Branch destination’s editable draft through a failed opening and give a
 |---|---|
 | Keep Branch unsaved and seed only its destination. | ADR 2026-11-25 and the current tabs integration test supersede the older named-branch description. |
 | Keep `branchEdit` on the rolling destination envelope. Require interprocess exclusion for primary settlement. | A stale last check cannot stop a suspended owner from resuming a write. Prove the adapter with two processes before enabling settlement. |
+| Keep the accepted edit in memory when a close cannot prove that a reopened slot still holds the edit or its receipt. | A replaced or deleted checkpoint leaves no durable copy even when the in-memory revision appears clean. |
+| Use a stable per-slot lock through a pinned Node-API adapter. Fall back to copy-only recovery where unsupported. | A paused process must remain excluded during publication. The SQLite test lost exclusion after an unrelated descriptor closed. |
 
 ## Progress
 
 - [#469](https://github.com/okeylanders/prose-minion-vscode/pull/469) · Slice 00 merged into `epic/workshop-tab-recovery` at [`54868cb50`](https://github.com/okeylanders/prose-minion-vscode/commit/54868cb502769d33905df3827cd7411ac99cdc57).
+- [#472](https://github.com/okeylanders/prose-minion-vscode/pull/472) · Slice 01 merged into `epic/workshop-tab-recovery` at [`4e492250c`](https://github.com/okeylanders/prose-minion-vscode/commit/4e492250cb1346063daeaea0f6ae0a5cbf543cbb).
+- [#478](https://github.com/okeylanders/prose-minion-vscode/pull/478) · Slice 02 is in review.
 
 ## Finish
 
