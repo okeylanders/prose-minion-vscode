@@ -80,14 +80,26 @@ export class PromptedPassageAssistant {
     private readonly outputChannel?: LogSink
   ) {}
 
+  /** Render once so a priced request can bind and send the exact same messages. */
+  async render<Focus extends string>(
+    profile: PromptedPassageProfile<Focus>, input: PassageAssistantInput, selected?: Focus
+  ) {
+    const focus = selected ?? profile.defaultFocus;
+    const sharedPrompts = await this.promptLoader.loadSharedPrompts();
+    const toolPrompts = await this.loadToolPrompts(profile, focus);
+    return {
+      toolName: profile.toolName(focus),
+      systemMessage: this.buildSystemMessage(profile, focus, sharedPrompts, toolPrompts),
+      userMessage: this.buildUserMessage(profile, focus, input)
+    };
+  }
+
   async analyze<Focus extends string>(
     profile: PromptedPassageProfile<Focus>,
     input: PassageAssistantInput,
     options: PassageAssistantOptions<Focus> = {}
   ): Promise<ExecutionResult> {
-    const focus = options.focus ?? profile.defaultFocus;
-    const sharedPrompts = await this.promptLoader.loadSharedPrompts();
-    const toolPrompts = await this.loadToolPrompts(profile, focus);
+    const rendered = await this.render(profile, input, options.focus);
     const retained = options.retainConversation === true;
     const usesGuides = options.includeCraftGuides !== false;
     // Retained (Workshop) runs use the caller-minted composite catalog;
@@ -99,9 +111,7 @@ export class PromptedPassageAssistant {
       : usesGuides ? this.createGuideCapability() : undefined;
 
     return this.agentRunEngine.runInitial({
-      toolName: profile.toolName(focus),
-      systemMessage: this.buildSystemMessage(profile, focus, sharedPrompts, toolPrompts),
-      userMessage: this.buildUserMessage(profile, focus, input),
+      ...rendered,
       policy: resolvePassageRunPolicy(
         options.includeCraftGuides,
         options.retainConversation,

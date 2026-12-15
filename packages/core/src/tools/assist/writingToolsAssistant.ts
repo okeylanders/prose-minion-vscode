@@ -40,6 +40,10 @@ export class WritingToolsAssistant {
     this.runner = new PromptedPassageAssistant(agentRunEngine, promptLoader, createGuideCapability, outputChannel);
   }
 
+  render(input: WritingToolsInput, focus: WritingToolsFocus) {
+    return this.runner.render(this.profile, input, focus);
+  }
+
   analyze(input: WritingToolsInput, options: WritingToolsOptions): Promise<ExecutionResult> {
     this.outputChannel?.appendLine(`[WritingToolsAssistant] Analyzing with focus="${options.focus}"`);
     return this.runner.analyze(this.profile, input, options);

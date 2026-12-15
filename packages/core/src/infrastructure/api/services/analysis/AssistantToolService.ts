@@ -28,6 +28,7 @@ import type {
   StoredContextSourceEntry
 } from '@orchestration/ContextSourceRecord';
 import { ResourceLoaderService } from '@orchestration/ResourceLoaderService';
+import { prepareReportBatchCall } from './ReportBatchCall';
 import { ToolOptionsProvider } from '../shared/ToolOptionsProvider';
 import { AnalysisResult, AnalysisResultFactory, AnalysisRunModel } from '@/domain/models/AnalysisResult';
 import {
@@ -414,6 +415,15 @@ export class AssistantToolService {
    */
   async refreshConfiguration(): Promise<void> {
     await this.initializeAssistants();
+  }
+
+  /** A whole-file batch authorizes a single, pre-rendered request without guide follow-ups. */
+  prepareReportBatchCall(toolId: WorkshopToolId, text: string, label: string, signal: AbortSignal) {
+    return prepareReportBatchCall({
+      manager: this.aiResourceManager, engine: this.currentAssistantEngine(), options: this.toolOptions,
+      dialogue: this.dialogueAssistant, prose: this.proseAssistant, writing: this.writingToolsAssistant,
+      scansion: this.scansionReports
+    }, toolId, text, label, signal);
   }
 
   private currentAssistantEngine(): AgentRunEngine | undefined {
