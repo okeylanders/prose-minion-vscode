@@ -153,6 +153,14 @@ Several of these notes still carry their build-time status line (for example
 | — | Save session says "Nothing to draft from yet" in a room that began with a Tools run (Medium bug) | Medium | Small; a standalone fix. Okey, 2026-12-15, cause confirmed: the host counts only a typed writer message and a host or guest reply, and the sheet's ask-on-open uses a different rule. **In 2.20** (Okey: "Yes put it 2.20"). | [tech debt](../tech-debt/2026-12-15-session-draft-nothing-to-draft-with-turns.md) |
 | 85 | A persona creates a new file in a project location (a character note, a theme document), making nested folders as needed | Medium | Medium; an addendum to ADR 2026-11-05 (Persona File Edits). New (Okey, 2026-12-15), **in 2.20**. **Filed with leans C1–C12:** `<create>` as one more file-edit operation; the same `off`/`ask` setting and a **Create** card; the path must be safe, `.md` or `.txt`, and match the group's patterns; missing folders made, never through a file or link; a never-overwrite write; opened after; **Remove** to the trash while unchanged. **Decided as leaned** (Okey, 2026-12-15: "yes to your leans on #85"): the path must match the group's patterns; Remove to the trash while unchanged; all eight groups. | [persona new files](feature-workshop-persona-new-files/README.md) |
 
+### Planned for 2.21 (Okey, 2026-12-15)
+
+`release/v2.21.0` is cut from `main` when 2.20.0 ships.
+
+| # | Idea | Priority | Size and notes | Note |
+|---|---|---|---|---|
+| 86 | A screen for everything Prose Minion has kept: phase 1, a "Reports" tab in the saved-items screen (all saved reports across the project); phase 2, a curated, narrated "Library" of the project folder, with a per-file dossier | Medium | Phase 1 small to medium; phase 2 medium to large, ADR first. New (Okey, 2026-12-15). **Designed** (Fable, `04c8596`) **and decided** (Okey, 2026-12-15): phase 1 a Reports tab in the saved-items screen, **in 2.21**, with search over report text and names; phase 2 the Library as a full tab, with "Everything on this file" pages and Narrate (the helper by default or a chosen persona; the chapter's text as an option); narrating the whole project comes later. | [library screen](feature-workshop-library-screen/README.md) |
+
 ### Proposed bundles, waiting on Okey's go-ahead
 
 Each runs on its own epic branch, cut from the open release branch, and reaches it through the release reviewer. They were proposed for 2.18 (Okey, 2026-12-03); they aren't in the 2.19 orchestrator's scope, so they wait for Okey's go-ahead.
@@ -174,7 +182,6 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
-| 86 | A screen for everything Prose Minion has kept: phase 1, a "Reports" tab in the saved-items screen (all saved reports across the project); phase 2, a curated, narrated "Library" of the project folder, with a per-file dossier | Medium | Phase 1 small to medium; phase 2 medium to large, ADR first. New (Okey, 2026-12-15). **Leans L1–L8**; a Fable design pass covers both phases and both placements (a tab in the existing screen, or a dedicated screen). Okey decides placement after the design. | [library screen](feature-workshop-library-screen/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
