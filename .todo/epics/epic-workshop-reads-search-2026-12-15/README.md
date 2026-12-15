@@ -1,6 +1,6 @@
 # D · Persona reads and search
 
-**2.20 · Medium · Planned** · `epic/workshop-reads-search` → `release/v2.20.0`
+**2.20 · Medium · Paging in progress** · `epic/workshop-reads-search` → `release/v2.20.0`
 
 A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
 
@@ -24,6 +24,13 @@ A persona needs the next match, the exact line number and control over which sta
 | Implementation choice | Reason |
 |---|---|
 | Put each file's own name hit before its lines. | Preserve existing name matches while applying R3’s file-first ordering. |
+| Reject duplicate section names at both codecs. | One canonical selection feeds row rendering, the estimate key and Rewind identity. |
+
+## Progress
+
+- [#467](https://github.com/okeylanders/prose-minion-vscode/pull/467) · Slice 00 merged into `epic/workshop-reads-search` at [`eb8075b59`](https://github.com/okeylanders/prose-minion-vscode/commit/eb8075b599b503a5dbc8cd90fb2d8a9a80c8b3f4).
+| Carry incomplete listing information per group through the search. | A provider that skips an unreadable directory cannot substantiate an exact total. Give a lower bound for that group. |
+- [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 is in review.
 
 ## Finish
 
