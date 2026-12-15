@@ -89,7 +89,7 @@ export interface DictionaryHistoryStoreOptions {
 }
 
 /**
- * Resolved once, at first load: the history belongs to the folder it was read
+ * Resolved once per workspace, at first load: the history belongs to the folder it was read
  * from, so a later workspace change can never write it into another project.
  */
 type DictionaryHistoryLocation =
@@ -103,6 +103,7 @@ export class DictionaryHistoryStore {
   private readonly changeListeners: ListenerSet<[]>;
 
   private entries: DictionaryHistoryEntry[] = [];
+  private generation = 0;
   private scope?: string;
   private location: DictionaryHistoryLocation | undefined;
   /** The last write failed; cleared by the next successful one. */
@@ -124,8 +125,27 @@ export class DictionaryHistoryStore {
     this.changeListeners = new ListenerSet(`${LOG_PREFIX} Change listener`, log);
   }
 
+  /** Capture before starting a lookup that might finish in another project. */
+  get workspaceVersion(): number { return this.generation; }
+
+  workspaceChanged(): void {
+    // Invalidate queued and in-flight work immediately, even for A → B → A.
+    // Reset on the same queue so a late read or rename cannot repopulate
+    // the next workspace. Subsequent operations wait for this reset.
+    const generation = ++this.generation;
+    this.queue = this.queue.then(() => {
+      if (generation !== this.generation) { return; }
+      this.entries = [];
+      this.location = undefined;
+      this.scope = undefined;
+      this.persistenceBlocked = false;
+      this.lastWriteFailed = false;
+      this.changeListeners.emit();
+    });
+  }
+
   /**
-   * Subscribe to record, delete, and clear. Returns the unsubscribe closure;
+   * Subscribe to record, delete, clear and workspace changes. Returns the unsubscribe closure;
    * each DictionaryHandler owns its registration and releases it on dispose.
    */
   onDidChange(listener: () => void): () => void {
@@ -170,9 +190,7 @@ export class DictionaryHistoryStore {
     input: DictionaryHistoryRecordInput,
     options: DictionaryHistoryRecordOptions = {}
   ): Promise<DictionaryHistoryEntry | undefined> {
-    // The folder can change while a write waits in the queue or stages its bytes.
-    const current = this.observeWorkspace();
-    return this.enqueue(async () => {
+    return this.enqueue(async current => {
       const entry = copyDictionaryHistoryEntry({
         id: this.createId(),
         ...(input.origin === 'workshop' && { origin: input.origin }),
@@ -186,8 +204,8 @@ export class DictionaryHistoryStore {
       const durabilityBefore = this.durabilityKey();
 
       const outcome = await this.writeLedger(candidate, () => current() && (options.beforeCommit?.() ?? true));
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
       if (outcome === 'withdrawn') {
-        if (!current()) { throw new Error('Dictionary history unavailable.'); }
         // The list is unchanged, but a failed staging write still degrades
         // durability; tell the popup rather than return silently.
         if (this.durabilityKey() !== durabilityBefore) {
@@ -198,29 +216,23 @@ export class DictionaryHistoryStore {
       this.entries = candidate;
       this.changeListeners.emit();
       return copyDictionaryHistoryEntry(entry);
-    }, 'regular', current);
+    });
   }
 
   /** Persist and emit only when an entry was removed. */
   delete(id: string): Promise<boolean> {
-    return this.enqueue(async () => {
+    return this.enqueue(async current => {
       const remaining = this.entries.filter((entry) => entry.id !== id);
       if (remaining.length === this.entries.length) {
         return false;
       }
-      this.entries = remaining;
-      await this.persist();
-      this.changeListeners.emit();
+      await this.persist(remaining, current);
       return true;
     });
   }
 
   clear(): Promise<void> {
-    return this.enqueue(async () => {
-      this.entries = [];
-      await this.persist();
-      this.changeListeners.emit();
-    });
+    return this.enqueue(current => this.persist([], current));
   }
 
   private workspaceScope(): string | undefined {
@@ -231,14 +243,16 @@ export class DictionaryHistoryStore {
 
   /** Equal filesystem paths can belong to different remote authorities. */
   private observeWorkspace(): () => boolean {
+    const generation = this.generation;
     const scope = this.workspaceScope();
-    return () => scope !== undefined && scope === this.workspaceScope()
+    return () => generation === this.generation && scope !== undefined && scope === this.workspaceScope()
       && (this.scope === undefined || scope === this.scope);
   }
 
   private enqueue<T>(
-    operation: () => Promise<T>, mode: HistoryReadMode = 'regular', current: () => boolean = this.observeWorkspace()
+    operation: (current: () => boolean) => Promise<T>, mode: HistoryReadMode = 'regular'
   ): Promise<T> {
+    const current = this.observeWorkspace();
     const run = this.queue.then(async () => {
       if (!current()) { throw new Error('Dictionary history unavailable.'); }
       await this.ensureLoaded(mode, current);
@@ -246,7 +260,9 @@ export class DictionaryHistoryStore {
       if (mode === 'inspect' && this.persistenceBlocked && !this.entries.length) {
         throw new Error('Dictionary history unavailable.');
       }
-      return operation();
+      const result = await operation(current);
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
+      return result;
     });
     // Keep the chain alive past a failed operation; the caller still sees it.
     this.queue = run.catch(() => undefined);
@@ -346,9 +362,12 @@ export class DictionaryHistoryStore {
     }
   }
 
-  /** Persist the in-memory ledger (delete, clear). */
-  private async persist(): Promise<void> {
-    await this.writeLedger(this.entries);
+  /** Publish a delete or clear only if the original workspace is still active. */
+  private async persist(entries: DictionaryHistoryEntry[], current: () => boolean): Promise<void> {
+    await this.writeLedger(entries, current);
+    if (!current()) { throw new Error('Dictionary history unavailable.'); }
+    this.entries = entries;
+    this.changeListeners.emit();
   }
 
   /**

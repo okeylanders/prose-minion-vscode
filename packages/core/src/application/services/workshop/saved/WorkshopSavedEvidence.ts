@@ -4,6 +4,7 @@ import type { WorkshopCapabilityResult, WorkshopSavedRequest } from '@shared/typ
 import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromptFrames';
 import { workshopCapabilityPageOf } from '../WorkshopCapabilityPaging';
 import { fitWorkshopWholeItemsToWindow } from '../reads/WorkshopReadWindowFit';
+import { isSavedFileFilter } from './WorkshopSavedXmlCodec';
 
 export type Listing = Extract<WorkshopSavedRequest, { capability: 'reports.catalog' | 'dictionary.history' }>;
 export type Reading = Exclude<WorkshopSavedRequest, Listing>;
@@ -46,6 +47,8 @@ function listingCall(request: Listing, page: number): string {
 }
 
 export function savedPage(request: Listing, rows: readonly string[], available: number, measure: Measure): WorkshopCapabilityResult {
+  const filter = request.capability === 'dictionary.history' ? request.file : request.path;
+  if (filter !== undefined && !isSavedFileFilter(filter)) { return savedFailure(request); }
   const slice = workshopCapabilityPageOf(rows.length, settings.catalogItems, request.page ?? 1);
   if (slice.pastEnd) {
     return savedFailure(request, 'The requested page is past the end. The last page is ' + slice.pages + '.');

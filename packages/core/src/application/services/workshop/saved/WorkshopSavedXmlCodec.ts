@@ -25,6 +25,11 @@ export function isDictionaryReference(value: string): boolean {
   return /^dict-hist-\d{1,16}-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
 }
 
+/** Trimming a saved label could select a different file. */
+export function isSavedFileFilter(value: string): boolean {
+  return value.trim() === value && isSafeConfiguredResourcePath(value);
+}
+
 export function inspectWorkshopSavedCall(operation: Operation, call: WorkshopCapabilityXmlCall): WorkshopCapabilityInspection {
   const { fields, elements } = call;
   const reject = (reason: WorkshopCapabilityRejectionReason, field: string): WorkshopCapabilityInspection =>
@@ -46,7 +51,7 @@ export function inspectWorkshopSavedCall(operation: Operation, call: WorkshopCap
     if (!group) { return reject('missing-field', 'group'); }
     if (!isContextPathGroup(group)) { return reject('unknown-resource-group', 'group'); }
     if (path && path.value.length > PROMPT_BUDGETS.workshopResource.pathCharacters) { return reject('oversized-input', 'path'); }
-    if (path && !isSafeConfiguredResourcePath(path.value)) { return reject('invalid-resource-path', 'path'); }
+    if (path && !isSavedFileFilter(path.value)) { return reject('invalid-resource-path', 'path'); }
     const versions = fields.get('versions');
     if (versions && (!path || versions !== 'all')) { return reject('unexpected-field', 'versions'); }
     return { kind: 'request', request: {
@@ -58,7 +63,7 @@ export function inspectWorkshopSavedCall(operation: Operation, call: WorkshopCap
     const file = fields.get('file');
     if (query && query.length > DICTIONARY_HISTORY_SEARCH_QUERY_CHARS) { return reject('oversized-input', 'query'); }
     if (file && file.length > PROMPT_BUDGETS.workshopResource.pathCharacters) { return reject('oversized-input', 'file'); }
-    if (file && !isSafeConfiguredResourcePath(file)) { return reject('invalid-resource-path', 'file'); }
+    if (file && !isSavedFileFilter(file)) { return reject('invalid-resource-path', 'file'); }
     return { kind: 'request', request: { capability: operation, ...(query && { query }), ...(file && { file }), ...page } };
   }
   if (!elements.length) { return reject('missing-field', 'id'); }

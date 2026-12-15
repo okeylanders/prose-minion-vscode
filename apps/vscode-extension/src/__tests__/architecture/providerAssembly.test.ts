@@ -640,6 +640,8 @@ describe('app-shell provider assembly', () => {
     const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(source.match(/new SavedReportStore\(/g)).toHaveLength(1);
     expect(source.match(/new SavedReports\(/g)).toHaveLength(1);
+    expect(source.match(/new DictionaryHistoryStore\(/g)).toHaveLength(1);
+    expect(source).toMatch(/onDidChangeWorkspaceFolders\(\(\) => \{\s*savedReports\.workspaceChanged\(\);\s*dictionaryHistoryStore\.workspaceChanged\(\);/);
     const room = source.indexOf('const createRoomServices');
     expect(room).toBeGreaterThan(0);
     expect(source.slice(0, room)).toMatch(/const savedReports = new SavedReports\(\s*new SavedReportStore\(/);

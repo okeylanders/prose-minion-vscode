@@ -141,7 +141,13 @@ describe('the Workshop\'s native tool-call translator', () => {
     expect(translate(operation as string, fields)).toEqual({ kind: 'untranslatable', fault: 'unmappable-value' });
   });
 
-  it.each(['Tea\rTable.md', ' Tea.md', 'Tea.md '])('preserves the exact saved file filter %j', file => {
+  it.each([' Tea.md', 'Tea.md ', '\nTea.md\n'])('rejects padding on native saved filters %j', file => {
+    expect(decode('dictionary.history', { file })).toMatchObject({ kind: 'invalid', field: 'file', reason: 'invalid-resource-path' });
+    expect(decode('reports.catalog', { path: { group: 'chapters', text: file } }))
+      .toMatchObject({ kind: 'invalid', field: 'path', reason: 'invalid-resource-path' });
+  });
+
+  it.each(['Tea\rTable.md', 'Chapter One/Tea  Table.md'])('preserves the exact saved file filter %j', file => {
     expect(decode('dictionary.history', { file })).toEqual({
       kind: 'request', request: { capability: 'dictionary.history', file }
     });
