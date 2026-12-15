@@ -2399,8 +2399,11 @@ is told of them:
   - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'
     text, bounded by `PROMPT_BUDGETS.workshopTrailerRepair`, written in the
     reply's own commit (`WorkshopDroppedTrailerFrames`), host-only like
-    `trailerOutcomes`. A one-card kind keeps every frame but the one it
-    kept; a several-card kind only when none landed; highlights none.
+    `trailerOutcomes`. A one-card kind keeps every frame except the one
+    that landed. Memory notes, file edits and to-do changes keep every
+    frame when none of their kind landed. When some file edits landed,
+    keep only the frames the file-edit reader rejects on their own.
+    Highlights keep none.
   - **The press carries ids only** (`WORKSHOP_TRAILER_RETRY`,
     `WorkshopTrailerRetryHandler`, behind the gate, answered by request id).
     The view's checks run before anything is awaited and again after the

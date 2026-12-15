@@ -49,7 +49,7 @@ export const WORKSHOP_FILE_EDIT_REASON_WORDS = Object.freeze({
   'authority-changed': 'The workspace folders or configured project files changed, so nothing changed. Ask again.',
   'host-failed': 'The editor could not make the change.',
   // An operation's fault (FileEditOperationFault, the planner's TextEditFaultKind).
-  'not-found': 'The text to change is no longer in the file.',
+  'not-found': 'A quoted passage doesn’t match the file exactly. Ask the persona to reread the file and quote it again.',
   ambiguous: 'The text to change appears more than once in the file, so it is not clear which to change.',
   overlapping: 'The suggested changes overlap or conflict, so none was made.',
   'conflicting-operations': 'The suggested changes overlap or conflict, so none was made.',
@@ -64,7 +64,7 @@ export const WORKSHOP_FILE_EDIT_REASON_WORDS = Object.freeze({
   'not-the-offered-file': 'This edit is for a different file than the one the reply offered, so it can’t be applied.',
   // The applier's refusals (DraftEditRefusal; `overlapping` is above).
   changed: 'The text changed as the edit went out, so nothing more was changed.',
-  protected: 'This would change protected text (front matter, code, links or markup), so nothing changed.',
+  protected: 'This edit touches protected Markdown. Fenced examples count as code, even when they contain dialogue. Front matter, link targets and HTML are also protected.',
   'line-break': 'This would change a line break, so nothing changed.',
   markup: 'This would change the passage’s Markdown structure, so nothing changed.',
   // The gateway's own outcome reasons.

@@ -1,6 +1,6 @@
 # E · Workshop tab recovery
 
-**2.20 · Medium · Planned** · `epic/workshop-tab-recovery` → `release/v2.20.0`
+**2.20 · Medium · Branch retry in review** · `epic/workshop-tab-recovery` → `release/v2.20.0`
 
 Keep a Branch destination’s editable draft through a failed opening and give a primary room with a stale rolling claim an explicit way back to autosave.
 
@@ -23,6 +23,13 @@ Keep a Branch destination’s editable draft through a failed opening and give a
 | Implementation choice | Reason |
 |---|---|
 | Keep Branch unsaved and seed only its destination. | ADR 2026-11-25 and the current tabs integration test supersede the older named-branch description. |
+| Keep `branchEdit` on the rolling destination envelope. Require interprocess exclusion for primary settlement. | A stale last check cannot stop a suspended owner from resuming a write. Prove the adapter with two processes before enabling settlement. |
+
+## Progress
+
+- [#469](https://github.com/okeylanders/prose-minion-vscode/pull/469) · Slice 00 merged into `epic/workshop-tab-recovery` at [`54868cb50`](https://github.com/okeylanders/prose-minion-vscode/commit/54868cb502769d33905df3827cd7411ac99cdc57).
+- [#472](https://github.com/okeylanders/prose-minion-vscode/pull/472) · Slice 01 is in review.
+| Keep the accepted edit in memory when a close cannot prove that a reopened slot still holds the edit or its receipt. | A replaced or deleted checkpoint leaves no durable copy even when the in-memory revision appears clean. |
 
 ## Finish
 

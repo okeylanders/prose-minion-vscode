@@ -345,7 +345,7 @@ describe('Apply: outcomes on the card (D8, D10)', () => {
     await stale.act('apply', 'r1');
     expect(stale.card()).toEqual(expect.objectContaining({ state: 'stale', reason: 'not-found' }));
     expect(stale.card()?.outcomes).toBeUndefined();
-    expect(stale.results()[0].message).toBe('The text to change is no longer in the file.');
+    expect(stale.results()[0].message).toContain('doesn’t match the file exactly');
 
     const refused = await setup({ apply: () => ({ state: 'refused', reason: 'protected', operations: [{ index: 0, outcome: 'refused' }], revealed: false, message: '' }) });
     await refused.act('apply', 'r1');

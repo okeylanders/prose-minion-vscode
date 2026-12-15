@@ -302,8 +302,10 @@ export interface PromptBudgets {
   readonly workshopFileEdits: Readonly<{
     /** Frames one reply may carry: past it, dropped and counted (Q4). */
     proposalsPerReply: number;
-    /** One frame's inside: a longer frame is dropped whole, unread past it. */
+    /** One ordinary edit frame's inside, including its target and markup. */
     frameCharacters: number;
+    /** Absolute read bound, leaving space for a whole-note rewrite plus its envelope. */
+    rewriteFrameCharacters: number;
     /** The one-line `<why>`. */
     whyCharacters: number;
     /** `<find>` / `<replace-with>` pairs one frame may carry. */
@@ -316,7 +318,9 @@ export interface PromptBudgets {
     insertWords: number;
     /** Every append and prepend, in characters: the codec's. */
     insertCharacters: number;
-    /** A `<rewrite>`'s new text. */
+    /** The limit the persona sees, including in retry feedback. */
+    rewritePromptCharacters: number;
+    /** New text accepted by the host and session codec, allowing for estimation error. */
     rewriteCharacters: number;
     /** A landed record's `before` and `after` (D10); past it, only their hashes. */
     revertCharacters: number;
@@ -1195,13 +1199,15 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopFileEdits: {
     proposalsPerReply: 5,
     frameCharacters: 24_000,
+    rewriteFrameCharacters: 34_000,
     whyCharacters: 200,
     editReplaces: 8,
     findCharacters: 2_000,
     replaceWithCharacters: 4_000,
     insertWords: 400,
     insertCharacters: 4_000,
-    rewriteCharacters: 16_000,
+    rewritePromptCharacters: 24_000,
+    rewriteCharacters: 32_000,
     revertCharacters: 4_000,
     landedContextCharacters: 80,
     // D5: prose replaces may change at most 60% of the touched paragraphs' characters, past a 300-character floor.
