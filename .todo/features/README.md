@@ -182,6 +182,7 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
+| 87 | The Workshop's context files list as full-width rows, so the × buttons line up and several files can be removed without moving the mouse; focus moves to the next × after a removal | Low to medium | Small; presentation only. New (Okey, 2026-12-15). **Leans W1–W5.** Open: Q1, which release (lean: 2.20, as a small standalone fix). | [context pills full width](feature-workshop-context-pills-full-width/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
