@@ -8,6 +8,8 @@
 - the sheet's own snapshot list says the room holds 5 complete turns, with Jill as host and a Dialogue & Beats instrument in the room;
 - above the sheet are a Dialogue & Beats report card, with "Talk directly to Dialogue & Beats" among its actions, and a long reply from Jill.
 
+**Release review** · [#496](https://github.com/okeylanders/prose-minion-vscode/pull/496) targets `release/v2.20.0`. See the [manual pass](../releases/v2.20.0-bundle-handoff.md#standalone-fix-for-save-session) and [Save session screenshots](https://github.com/okeylanders/prose-minion-vscode/blob/f91cce29129364f22e2adee5821f4dd00f22f6b9/docs/pr-reviews/evidence/workshop-session-draft-tools/README.md).
+
 ## Problem
 
 The words come from the host's answer `nothing-to-draft` (`WorkshopSessionDraftHandler.handleRequest`). The host decides with `workshopSessionHasExchange(facts.turns)` (`sessionDraft/WorkshopSessionDraftInput.ts`) over the room's whole ledger, read through the transcript projection (`projectWorkshopTranscriptTurn`).
