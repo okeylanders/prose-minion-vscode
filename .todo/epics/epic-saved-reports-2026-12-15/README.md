@@ -19,6 +19,8 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 
 **Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Slice 3 waits for B’s card in `release/v2.20.0` and an approved batch design.
 
+**Slice 1 review order.** Review storage and automatic producers first. Review the list as a separate increment after its design is approved. Private reads can use the verified store in the meantime. Slice 1 remains open until the writer can open and delete reports from that list.
+
 ## Defaults taken
 
 | Implementation choice | Reason |

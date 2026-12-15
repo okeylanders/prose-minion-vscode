@@ -7,3 +7,4 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] Ask for a configured file analysis in chat and retrieve it from another room. Supplied or prepended text must leave no extra report.
 - [ ] Ask for an old dictionary entry and search by definition. Check that reads add no cost or history rows and a fresh lookup adds one Workshop row.
 - [ ] After #82 lands, ask for two tools over two chapters. Change a file after Estimate. Confirm no dispatch on stale price. Run again, Stop midway and verify the count, saved successes and short receipt. Check the next message for a hint without report text.
+- [ ] In the storage harness, interrupt Delete after its claim and before the reply. Make sure a lost reply leaves a recoverable record. A competing replacement must never be deleted.

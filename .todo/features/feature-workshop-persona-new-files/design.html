@@ -167,7 +167,7 @@ document.addEventListener('click',event=>{
 /* Fixture cases describe proposed card states. All contents live in this page. */
 const recoveryCases={removed:'Moved to Trash',recovered:'Restored to hidden folder',held:'Interrupted · file found',unconfirmed:'Interrupted · unverified'}
 const options={
- note:{name:'Character note',cases:{pending:'Pending',creating:'Creating',created:'Created',...recoveryCases,exists:'Name taken on Create',refused:'Outside location',link:'Linked folder',unknown:'Outcome unknown',dirty:'Unsaved edits',changed:'Changed on disk',trash:'Trash unavailable'}},
+ note:{name:'Character note',cases:{pending:'Pending',creating:'Creating',created:'Created',...recoveryCases,exists:'Conflict after new folders',partial:'Write failed after folders',refused:'Outside location',link:'Linked folder',unknown:'Outcome unknown',dirty:'Unsaved edits',changed:'Changed on disk',trash:'Trash unavailable'}},
  prose:{name:'New chapter',cases:{pending:'Pending',created:'Created',...recoveryCases,exists:'Name taken on Create',unknown:'Outcome unknown'}}
 }
 const note=`# The Hatter
@@ -181,9 +181,11 @@ const chapter=`# A Minute to Six
 The hands of the clock pointed to a minute before six. Alice held her breath.
 
 “Don’t be silly,” said the Hatter. “It takes much longer than that.”`
+const folderLimit='This file system can’t guarantee that only empty folders will be removed.'
+const onCreate=['exists','partial','trash']
 let phase,expanded
 function start(){
- phase=['exists','trash'].includes(example)?'pending':example
+ phase=onCreate.includes(example)?'pending':example
  expanded=false
  render()
 }
@@ -196,7 +198,7 @@ function act(action){
    timer=setTimeout(()=>{
      const focus=$('#preview').contains(document.activeElement)
      expanded=$('details').open
-     phase=example==='exists'?'exists':example==='trash'?'trash':'created'
+     phase=onCreate.includes(example)?example:'created'
      render(focus?'#result':null)
    },1250)
  }else if(action==='decline'&&phase==='pending'){
@@ -209,7 +211,8 @@ function act(action){
  }else if(action==='open'){
    pop(prose?'08-a-minute-to-six.md':'the-hatter.md','<p class="small">Editor beside Workshop · Preview</p><pre class="sub">'+(prose?chapter:note)+'</pre>')
  }else if(action==='remove'&&phase==='created'){
-   pop('Move to Trash?',`<code>${pathFor(prose)}</code><p>Remove checks for changes again. It moves the unchanged file and any folders created with it that are still empty to the trash.</p>
+   pop('Move to Trash?',`<code>${pathFor(prose)}</code><p>Workshop checks the file again and moves it to Trash only if it’s unchanged.</p>
+     <p>${prose?'Existing folders stay in place.':'<strong>Both new folders stay in place.</strong> '+folderLimit}</p>
      ${recoveryHelp(prose)}`,btn('close','Cancel')+btn('confirm','Move to Trash','danger','trash'))
  }else if(action==='confirm'&&phase==='created'){
    $('dialog').close()
@@ -242,15 +245,16 @@ function render(focus,notice){
  const reply=prose?'I’ve drafted an opening for the chapter after the tea party.':'The Hatter has appeared in three scenes. I’ve drafted a note for the next time Alice meets him.'
  const why=prose?'Open with Alice watching the clock to carry the question of time into chapter eight.':'Keep the Hatter’s habit of folding napkin watches consistent across scenes.'
  const statuses={
-   pending:['Pending','Create saves a new file to disk and opens it beside Workshop. Existing files stay untouched.'],
+   pending:['Pending',prose?'Create saves a new file to disk and opens it beside Workshop. Existing files stay untouched.':'Create makes both folders, saves the new file and opens it beside Workshop. If the file cannot be saved, the folders may remain.'],
    creating:['Creating','Checking the path and creating the file…'],
-   created:['Created','Saved and opened beside Workshop. Remove moves the unchanged file to the trash.','ok'],
-   exists:['Already exists','Another file took this name. Nothing was overwritten. Ask Jill to suggest an edit to the existing file.','warn'],
+   created:['Created','Saved and opened beside Workshop. Remove moves the unchanged file to Trash and keeps the folders in place.','ok'],
+   exists:['Already exists',prose?'Another file took this name. Nothing was overwritten. Ask Jill to suggest an edit to the existing file.':'Another file took this name after Workshop created the folders. Workshop left that file untouched and kept both folders because they now contain a file.','warn'],
+   partial:['File not created','Workshop could not save the file. It left both folders in place because it could not verify they were the ones it created.','warn'],
    refused:['Refused','This path falls outside Characters. Ask Jill to suggest a project location first. Nothing was created.','warn'],
    link:['Refused','The supporting folder is a link. Choose a folder inside the project. Nothing was created.','warn'],
    unknown:['Unknown','Workshop lost confirmation. Check the file in Explorer before asking again. This action will not repeat.','warn'],
    declined:['Declined','Nothing was created.'],
-   removed:['Moved to Trash',prose?'The file went to the trash. Existing folders stayed in place.':'The file and both new, empty folders went to the trash.'],
+   removed:['Moved to Trash',prose?'The file went to Trash. Existing folders stayed in place.':'The file went to Trash. Both new folders stayed in place. '+folderLimit],
    recovered:['Restored outside project folder','Restore put the file in a hidden folder. Workshop verified the item. Show it in your file manager to move it back.','warn'],
    held:['Removal unknown','Removal was interrupted. Workshop verified the file in a hidden folder. Check the project and Trash before moving it.','warn'],
    unconfirmed:['Removal unknown','Workshop could not confirm removal or locate a verified item. Check the project folder and Trash. Workshop will not try again.','warn'],
@@ -267,8 +271,9 @@ function render(focus,notice){
    hasVerifiedItem()?btn('open','Show in file manager','primary','file'):
    canOpen?btn('open','Open','primary','file')+(phase==='created'?btn('remove','Remove','danger','trash'):''):''
  const guidance=phase==='created'||phase in recoveryCases?recoveryHelp(prose,hasVerifiedItem()):''
- const folders=!prose&&(phase==='pending'||creating||canOpen)?
-   `<p class="small">${icon('folder')} ${canOpen?'Created folders':'New folders'} · <code>supporting/</code> and <code>tea-party/</code></p>`:''
+ const kept=['removed','exists','partial'].includes(phase)
+ const folders=!prose&&(phase==='pending'||creating||canOpen||kept)?
+   `<p class="small">${icon('folder')} ${kept?'Folders kept':canOpen?'Created folders':'New folders'} · <code>supporting/</code> and <code>tea-party/</code></p>`:''
  const card=`
   <h2 class="row" id="title">${icon('add')} New file ${state(label,kind)}</h2>
   <div class="stack sub"><div class="row"><span class="label">${group}</span><small class="push">${prose?'Prose':'Notes'}</small></div>
@@ -278,7 +283,7 @@ function render(focus,notice){
   <p tabindex="-1" id="result" class="small foot ${kind}" ${guidance?'aria-describedby="recovery"':''}>${message}</p>
   ${guidance?`<div id="recovery">${guidance}</div>`:''}
   ${buttons?`<div class="row" aria-busy="${creating}">${buttons}</div>`:''}`
- draw(room(reply,card),'Try Create, then Remove. Choose “Restored to hidden folder” to preview recovery in the file manager.',focus,notice||message)
+ draw(room(reply,card),'Try Create, then Remove. Choose “Restored to hidden folder” to preview recovery.'+(prose?'':' For a competing write, choose “Conflict after new folders” and press Create.'),focus,notice||message)
 }
 
 setup(Object.keys(options)[0])

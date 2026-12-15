@@ -18,6 +18,12 @@ A persona can propose a new note or chapter, including missing parent folders. O
 
 **Owners and dependencies.** C owns the creation service and file-edit extension. Read #465's actual merged file-edit ADR and retry changes before editing shared paths. Sequence outcomes with B. Coordinate prospective path matching with D.
 
+## Folder cleanup · C4 and C6
+
+In a two-process test, a replacement directory arrived between creation and the first identity check. In VS Code 1.148, an open directory handle allowed a writer to add a file after the last empty check. Trash moved that new file too. See the [ADR proposal and evidence](https://github.com/okeylanders/prose-minion-vscode/pull/473).
+
+**Okey approved this fallback on 2026-12-15.** “Yes, preserve folders when cleanup is unsafe”. Create nested folders as needed. Move the unchanged file to the trash on Remove. Clean up a folder only if the adapter can prove it made that folder and the operation will refuse a late child. Otherwise preserve it and explain why, including after an interrupted Create.
+
 ## Defaults taken
 
 | Implementation choice | Reason |
