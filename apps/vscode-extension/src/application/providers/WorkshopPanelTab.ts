@@ -8,7 +8,6 @@ import {
   MessageType,
   Platform,
   SURFACE_WORKSHOP,
-  type WorkshopBranchDraftMessage,
   type WorkshopPersistedSessionV2,
   isWorkshopBranchTitle,
   WorkshopExcerptSource,
@@ -29,13 +28,14 @@ import {
   type WorkshopLandOnTurnPayload,
 } from '@prose-minion/core';
 import { getWebviewHtml } from './webviewHtml';
+import { WorkshopBranchDelivery } from './WorkshopBranchDelivery';
 import { WorkshopTurnLandingHold } from './WorkshopTurnLandingHold';
 
 const MAX_RECEIVER = 80;
 
 export type WorkshopPanelOpening =
   | { purpose: 'reopen'; sessionId: string }
-  | { purpose: 'branch'; checkpoint: WorkshopPersistedSessionV2; drafts: readonly WorkshopBranchDraftMessage[] };
+  | { purpose: 'branch'; checkpoint: WorkshopPersistedSessionV2; acquired: { services: CoreServices; ready: Promise<void> } };
 
 export class WorkshopPanelTab {
   /** Opaque UI navigation handle for this attachment; never a disk slot or mutation destination. */
@@ -70,9 +70,12 @@ export class WorkshopPanelTab {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kinds are kebab-case protocol literals.
     'lightbox-tile': this.createSeedDelivery('lightbox-tile'),
     // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kinds are kebab-case protocol literals.
-    'selected-text': this.createSeedDelivery('selected-text')
+    'selected-text': this.createSeedDelivery('selected-text'),
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kind on the wire.
+    'branch-edit': this.createSeedDelivery('branch-edit')
   };
-
+  private readonly branch = new WorkshopBranchDelivery(this.panel, this.coreServices, this.seedDeliveries['branch-edit'],
+    () => this.closed ? undefined : this.seedReceiver);
 
   constructor(
     readonly roomId: string,
@@ -183,7 +186,8 @@ export class WorkshopPanelTab {
             this.onTitleChange();
           }
         }
-        return panel.webview.postMessage(message);
+        return message.type === MessageType.WORKSHOP_SESSION_STATE
+          ? this.branch.postSession(message) : panel.webview.postMessage(message);
       },
       this.platform,
       this.outputChannel,
@@ -191,6 +195,7 @@ export class WorkshopPanelTab {
     );
     const unsubscribe = this.coreServices.workshopSessionPersistenceCoordinator.onRoomReplaced(() => {
       this.opening = undefined;
+      this.branch.invalidateGrant();
       Object.values(this.seedDeliveries).forEach(delivery => delivery.close('room-changed'));
     });
     this.subscriptions.push({ dispose: unsubscribe });
@@ -214,8 +219,7 @@ export class WorkshopPanelTab {
       }
       return;
     }
-    // A handed-over seed's claim and answer are the provider's to take: they
-    // decide, for the panel that accepted it, whether it opens, and go no further.
+    // Seed claims and answers belong to this panel's provider.
     if (
       shape?.type === MessageType.WORKSHOP_SEED_CLAIM
       || shape?.type === MessageType.WORKSHOP_SEED_ANSWER
@@ -235,16 +239,10 @@ export class WorkshopPanelTab {
       return;
     }
     const handled = this.messageHandler?.handleMessage(message as Parameters<MessageHandler['handleMessage']>[0]);
-    // The mount request comes from a listening webview. Synthetic focus refreshes
-    // never consume a branch draft, and replacing the room cancels a pending one.
-    const branch = this.opening;
-    if (branch && shape?.type === MessageType.WORKSHOP_REQUEST_SESSION && handled) {
+    if (shape?.type === MessageType.WORKSHOP_REQUEST_SESSION && handled) {
+      const mounted = this.branch.request(shape.payload);
       void handled.then(() => {
-        if (this.closed || this.opening !== branch) { return; }
-        this.opening = undefined;
-        if (branch.purpose === 'branch') {
-          for (const draft of branch.drafts) { void panel.webview.postMessage(draft); }
-        }
+        if (!this.closed) { this.opening = undefined; mounted(); }
       });
     }
   }
@@ -384,7 +382,8 @@ export class WorkshopPanelTab {
           payload: result,
           timestamp: Date.now()
         };
-        void panel.webview.postMessage(message);
+        if (kind === 'branch-edit') { this.branch.grant(message); }
+        else { void panel.webview.postMessage(message); }
       }
     }, { mintDeliveryId: () => `${kind}-${randomUUID()}` });
   }
@@ -399,13 +398,7 @@ export class WorkshopPanelTab {
     Object.values(this.seedDeliveries).forEach((delivery) => delivery.close());
   }
 
-  /**
-   * A receiver's announcement, claim or answer from the current panel's
-   * webview. An announcement from a new receiver means the webview was
-   * replaced: every kind's delivery releases what the old one held, then
-   * sends what waits. A claim or answer goes to its kind's delivery, which
-   * ignores one from a receiver the panel no longer has.
-   */
+  /** A replacement webview cannot complete a grant from the previous receiver. */
   private receiveSeedMessage(panel: vscode.WebviewPanel, type: MessageType, payload: unknown): void {
     const shape = payload as {
       kind?: unknown; deliveryId?: unknown; opened?: unknown; reason?: unknown; receiver?: unknown;
@@ -419,6 +412,7 @@ export class WorkshopPanelTab {
       }
       if (receiver !== this.seedReceiver) {
         const replaced = this.seedReceiver !== undefined;
+        if (replaced) { this.branch.invalidateGrant(); }
         this.seedReceiver = receiver;
         if (replaced) {
           this.outputChannel.appendLine('[Workshop] The webview was reloaded; handoffs granted to the old one were released');
@@ -427,6 +421,7 @@ export class WorkshopPanelTab {
       }
       this.deliverSeeds(panel);
       this.landings.listening();
+      this.branch.offer();
       return;
     }
     const delivery = typeof shape?.kind === 'string' && Object.prototype.hasOwnProperty.call(this.seedDeliveries, shape.kind)
@@ -436,7 +431,12 @@ export class WorkshopPanelTab {
       return;
     }
     if (type === MessageType.WORKSHOP_SEED_CLAIM) {
+      if (shape.kind === 'branch-edit' && this.branch.repeatGrant(shape.deliveryId, receiver)) { return; }
       delivery.claim(panel, shape.deliveryId, receiver);
+      return;
+    }
+    if (shape.kind === 'branch-edit' && shape.opened === true) {
+      this.branch.applied(shape.deliveryId, receiver);
       return;
     }
     delivery.answer(panel, shape.opened === true
@@ -478,6 +478,7 @@ export class WorkshopPanelTab {
       return;
     }
     this.closed = true;
+    this.branch.invalidateGrant();
     this.closeSeeds();
     this.landings.clear();
     this.subscriptions.forEach(subscription => subscription?.dispose());

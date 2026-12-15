@@ -1238,6 +1238,13 @@ touching retained histories or whole-room operations:
   keeps its named claim, file, held results and composer. Folderless and
   multi-root branches use the ordinary in-memory tab rules. Rewind's
   **Branch in new tab instead** uses the same operation.
+- **A Branch keeps its pending edit until the editor acknowledges it** ([Tabs D8](docs/adr/2026-11-25-workshop-tabs.md#d8-keep-the-edit-with-the-branch-until-the-editor-accepts-it)).
+  The registry accepts the cut before creating its panel. The coordinator
+  carries `branchEdit` on that slot's rolling checkpoint. Seed Delivery's
+  `branch-edit` grant is one attempt. The composer or widget answers once
+  its editable state is installed. Hold Send and widget commit until the
+  coordinator settles the edit on its queue. A retry keeps the edit id but
+  refreshes the grant. Keep the field out of named saves and copies.
 - **The composer's restore keeps newer typing.** The message a Rewind or
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;

@@ -344,6 +344,8 @@ import {
   WorkshopSeedClaimResultMessage,
   WorkshopSeedAnswerMessage,
   WorkshopSeedReceiverMessage,
+  WorkshopBranchEditOfferedMessage,
+  WorkshopBranchEditSettledMessage,
   WorkshopStageLightboxTileMessage,
   WorkshopLightboxTileOfferedMessage,
   WorkshopAcceptLightboxTileMessage,
@@ -681,6 +683,8 @@ export type ExtensionToWebviewMessage =
   | WorkshopLexicalGravityLensCandidatesMessage
   | WorkshopLexicalGravityLensesSavedMessage
   | WorkshopLexicalGravityBuildSeedMessage
+  | WorkshopBranchEditOfferedMessage
+  | WorkshopBranchEditSettledMessage
   | WorkshopSeedClaimResultMessage
   | WorkshopLightboxTileOfferedMessage
   | WorkshopLightboxTileStagedMessage

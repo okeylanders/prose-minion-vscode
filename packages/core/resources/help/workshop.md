@@ -144,6 +144,8 @@ At the top of a long conversation, press **Show earlier turns** to load the prec
 
 To explore another direction, choose **Branch from here** under a turn in any saved or unsaved room. A new tab opens with a copy through that reply. On a writer message the copy ends just before the message, and its text returns to the new composer for editing, or its widget reopens there. The original tab keeps its conversation, draft and unsent search results. In a single-folder workspace, choose **Sessions → Save session…** in the new tab when you want to name the branch.
 
+If the new tab fails to open, find the branch under **Unsaved Sessions**. Reopen it to pick up the message or widget. The message goes above anything you have already typed in the new tab. Wait for the draft to open before sending. Once it opens, edits to the draft have the usual composer or widget lifetime. With no folder or several folders open, reopen the branch before closing the window.
+
 Choose **Rewind to here** to remove later turns from the current room, or **Edit from here** on a writer message to edit it and send again. In either confirmation, choose **Branch in new tab instead** to try the same cut in a new room and keep the original.
 
 Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.

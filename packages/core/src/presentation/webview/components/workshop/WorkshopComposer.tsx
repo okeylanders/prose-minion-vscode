@@ -45,6 +45,7 @@
  */
 
 import * as React from 'react';
+import { useWorkshopBranchComposer } from '@hooks/domain/workshop/useWorkshopBranchComposer';
 import { Icon } from '@components/shared/Icon';
 import { workshopComposerDraftAfterSeed } from '@utils/workshop/workshopComposerDraft';
 export { workshopComposerDraftAfterSeed };
@@ -110,6 +111,7 @@ interface WorkshopComposerProps {
    * rewound message) never replaces what the writer has typed since. It goes
    * ahead of it, a blank line between (PR #264 P2).
    */
+  branch?: { editId: string; text: string; applied: (id: string) => void };
   draftSeed?: { text: string; token: number; keepDraft?: boolean };
   /** Open the shared Edit/Preview sheet to choose the passage path before memory exists. */
   onAddExcerpt: () => void;
@@ -169,7 +171,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   scope,
   hasExcerpt,
   roomHasMemory,
-  draftSeed,
+  draftSeed, branch,
   onAddExcerpt,
   hasConversation,
   recipientLabel,
@@ -311,6 +313,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
     setDraft((current) => workshopComposerDraftAfterSeed(current, draftSeed));
     textareaRef.current?.focus();
   }, [draftSeed]);
+
+  useWorkshopBranchComposer(branch, setDraft, textareaRef);
 
   const openWithoutExcerpt = scope === 'open' && !hasExcerpt;
   // The passage path is only reachable from here while nobody has been

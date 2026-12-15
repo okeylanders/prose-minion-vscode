@@ -115,6 +115,49 @@ describe('Show vs. Tell commit, chip, and clone-and-recommit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open widget' }));
   };
 
+  it.each(['Creative Variations Explorer', 'Show vs. Tell Playground'])(
+    'allows a busy %s to close while a granted Branch widget waits', name => {
+      const service = new WorkshopSessionService(() => 1);
+      service.setSessionScope('open');
+      const config = service.createWidgetConfig({ widgetId: 'show-vs-tell', draft: generatedShowVsTellDraft() });
+      render(<WorkshopApp />);
+      deliver(room(service));
+      fireEvent.click(screen.getByRole('button', { name: 'Widgets' }));
+      fireEvent.click(screen.getAllByRole('button', { name: new RegExp(name) })[0]);
+      fireEvent.click(screen.getByRole('button', { name: 'Open widget' }));
+      const original = screen.getByRole('dialog', { name });
+      const receiver = sent(MessageType.WORKSHOP_SEED_RECEIVER)[0].payload.receiver;
+      const roomRevision = service.readRoomRevision();
+      expect(sent(MessageType.WORKSHOP_REQUEST_SESSION)[0].payload.receiver).toBe(receiver);
+      const identity = { deliveryId: 'id', receiver, roomRevision };
+      deliver({
+        type: MessageType.WORKSHOP_BRANCH_EDIT_OFFERED, source: 'extension.workshop', timestamp: 2,
+        payload: { ...identity, editId: 'edit', content: { kind: 'widget', widgetConfigId: config.id, config } }
+      });
+      deliver({
+        type: MessageType.WORKSHOP_SEED_CLAIM_RESULT, source: 'extension.workshop', timestamp: 3,
+        payload: { kind: 'branch-edit', deliveryId: 'id', granted: true }
+      });
+      expect(sent(MessageType.WORKSHOP_SEED_ANSWER)).toHaveLength(0);
+      const cancel = within(original).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
+      expect(cancel.disabled).toBe(false);
+      if (name === 'Creative Variations Explorer') { fireEvent.keyDown(window, { key: 'Escape' }); }
+      else { fireEvent.click(cancel); }
+      act(() => { jest.advanceTimersByTime(350); });
+      expect(sheet()).not.toBeNull();
+      expect(sent(MessageType.WORKSHOP_SEED_ANSWER).map(reply => reply.payload)).toEqual([
+        { kind: 'branch-edit', deliveryId: 'id', receiver, opened: true }
+      ]);
+      const commit = screen.getByRole('button', { name: 'Commit as new turn' }) as HTMLButtonElement;
+      expect(commit.disabled).toBe(true);
+      deliver({
+        type: MessageType.WORKSHOP_BRANCH_EDIT_SETTLED, source: 'extension.workshop', timestamp: 4,
+        payload: { ...identity, consumed: true }
+      });
+      expect(commit.disabled).toBe(false);
+    }
+  );
+
   it('authors, commits the exact draft, locks while pending, and closes on acceptance', () => {
     const service = new WorkshopSessionService(() => 1);
     service.setSessionScope('open');

@@ -318,7 +318,7 @@ export type UseWorkshopRoomReturn = WorkshopRoomState & WorkshopRoomActions & {
   persistedState: WorkshopRoomPersistence;
 };
 
-export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
+export const useWorkshopRoom = (receiver?: string): UseWorkshopRoomReturn => {
   const vscode = useVSCodeApi();
   const streaming = useStreaming();
 
@@ -778,8 +778,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   }), [clearStatus, beginReplacement, restoreReplacement]);
 
   const requestSession = React.useCallback(() => {
-    post(MessageType.WORKSHOP_REQUEST_SESSION, {});
-  }, [post]);
+    post(MessageType.WORKSHOP_REQUEST_SESSION, receiver ? { receiver } : {});
+  }, [post, receiver]);
 
   const clearError = React.useCallback(() => {
     setErrorMessage('');

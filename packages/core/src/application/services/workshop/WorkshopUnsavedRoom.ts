@@ -15,6 +15,7 @@ function isStartupTurn(turn: WorkshopTurn): boolean {
 
 /** An untouched room still contains host-generated identity, counters, timestamps and a start marker. */
 export function hasWorkshopRoomWork(session: WorkshopPersistedSessionV2): boolean {
+  if (session.branchEdit && session.branchEdit.kind !== 'consumed') { return true; }
   const room = session.workshop;
   // A writer can branch before their first message. Keep that intentional room on the closed-room shelf.
   return Boolean(isWorkshopBranchTitle(session.title) || room.excerpt || room.shelvedExcerpt || room.scope || room.selectedToolId ||
@@ -36,6 +37,7 @@ export function hasWorkshopRoomWork(session: WorkshopPersistedSessionV2): boolea
  * `hasWorkshopRoomWork`, so anything it keeps lists under Unsaved Sessions.
  */
 export function workshopRoomHoldsWork(session: WorkshopPersistedSessionV2): boolean {
+  if (session.branchEdit && session.branchEdit.kind !== 'consumed') { return true; }
   const room = session.workshop;
   return Boolean(room.turns.some(turn => !isStartupTurn(turn)) || session.conversations.length || room.participants.host.conversationKey ||
     room.todos.length || room.participants.personaGuests.some(guest => guest.liveness === 'live') ||

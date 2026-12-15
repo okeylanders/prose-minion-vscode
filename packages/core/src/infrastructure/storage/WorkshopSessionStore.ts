@@ -634,6 +634,11 @@ export class WorkshopSessionStore {
       : { available: false, reason: paths.reason };
   }
 
+  hasAcceptedRollingFile(): boolean {
+    const paths = this.requireAvailability();
+    return (this.rollingRevisions.get(paths.currentPath) ?? 'absent') !== 'absent';
+  }
+
   async readCurrent(): Promise<WorkshopPersistedSessionV2 | undefined> {
     return (await this.readCurrentWithRecovery())?.session;
   }
@@ -659,6 +664,9 @@ export class WorkshopSessionStore {
     options: { beforeCommit?: () => Promise<void>; canCommit?: () => boolean } = {}
   ): Promise<void> {
     const paths = this.requireAvailability();
+    if (session.branchEdit && session.branchEdit.roomId !== roomIdFromWorkshopFile(this.currentFileName)) {
+      throw new WorkshopRollingCheckpointConflictError();
+    }
     const decoded = this.validateSessionForWrite(session);
     const expected = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
     try {
@@ -1366,7 +1374,11 @@ export class WorkshopSessionStore {
     try {
       this.assertExactFileSize(bytes.byteLength, displayName);
       observed?.(bytes);
-      return decodeSessionFile(bytes, displayName);
+      const decoded = decodeSessionFile(bytes, displayName);
+      if (decoded.session.branchEdit && decoded.session.branchEdit.roomId !== roomIdFromWorkshopFile(displayName)) {
+        throw new Error('The Workshop branch edit belongs to another slot.');
+      }
+      return decoded;
     } catch (error) {
       if (error instanceof WorkshopSessionFileReadError) {
         throw error;

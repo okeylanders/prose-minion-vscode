@@ -335,6 +335,7 @@ const ELIGIBILITY_BLOCKERS: Record<ShowVsTellCommitIssueCode, ShowVsTellCommitBl
 export function deriveShowVsTellCommitBlockers(input: {
   generating: boolean;
   commitPending: boolean;
+  branchPending?: boolean;
   roomRunActive: boolean;
   toolTargetActive: boolean;
   draft: WorkshopShowVsTellDraft;
@@ -347,6 +348,7 @@ export function deriveShowVsTellCommitBlockers(input: {
   if (commitPending) {
     blockers.push('commit-in-flight');
   }
+  if (input.branchPending) { blockers.push('branch-pending'); }
   if (roomRunActive) {
     blockers.push('room-run-active');
   }

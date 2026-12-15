@@ -6,6 +6,7 @@
  * Workshop's own messages on top of it.
  */
 
+import type { useWorkshopBranchEdit } from '@hooks/domain/workshop/useWorkshopBranchEdit';
 import type { UseWorkshopSessionDraftReturn } from '@hooks/domain/workshop/useWorkshopSessionDraft';
 import { MessageType } from '@messages';
 import type {
@@ -143,6 +144,7 @@ export interface WorkshopAppMessageRouterDeps {
   earlierTurns?: Pick<UseWorkshopEarlierTurnsReturn, 'handleEarlierTurns' | 'handleSessionState'>;
   /** The Searched well's rows (ADR 2026-11-03 D11); absent reads as none. */
   searched?: Pick<UseWorkshopSearchedReturn, 'handleSessionState'>;
+  branchEdit?: ReturnType<typeof useWorkshopBranchEdit>;
   widgetHost: UseWorkshopWidgetHostReturn;
   gesturePlayground: UseGesturePlaygroundReturn;
   lexicalGravity: UseLexicalGravityReturn;
@@ -355,6 +357,8 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_LEXICAL_GRAVITY_LENSES_SAVED]: lexicalGravity.handleLensesSaved,
     [MessageType.WORKSHOP_LEXICAL_GRAVITY_BUILD_SEED]: lexicalGravity.handleBuildSeed,
     // Seed delivery's claim results, each to its own kind's receiver (PR #150 F-03; Lightbox Slice 4).
+    [MessageType.WORKSHOP_BRANCH_EDIT_OFFERED]: message => deps.branchEdit?.handleOffered(message),
+    [MessageType.WORKSHOP_BRANCH_EDIT_SETTLED]: message => deps.branchEdit?.handleSettled(message),
     [MessageType.WORKSHOP_SEED_CLAIM_RESULT]: (message) => {
       dispatchWorkshopSeedClaimResult(message, {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kinds are kebab-case protocol literals.
@@ -362,7 +366,9 @@ export function buildWorkshopAppMessageRoutes(
         // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kinds are kebab-case protocol literals.
         'lightbox-tile': lightboxTiles.handleSeedClaimResult,
         // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kinds are kebab-case protocol literals.
-        'selected-text': selectedText.handleSeedClaimResult
+        'selected-text': selectedText.handleSeedClaimResult,
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- seed kind on the wire.
+        'branch-edit': message => deps.branchEdit?.handleSeedClaimResult(message)
       });
     },
     [MessageType.WORKSHOP_LIGHTBOX_TILE_OFFERED]: lightboxTiles.handleTileOffered,
