@@ -42,6 +42,7 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 - [#474](https://github.com/okeylanders/prose-minion-vscode/pull/474) · Slice 02 merged into `epic/workshop-reads-search` at [`978a7f0ac`](https://github.com/okeylanders/prose-minion-vscode/commit/978a7f0ac25405ebc6ea51a693c1601dcc9b7aae).
 - [#476](https://github.com/okeylanders/prose-minion-vscode/pull/476) · Slice 03 merged into `epic/workshop-reads-search` at [`c0fb4a1f1`](https://github.com/okeylanders/prose-minion-vscode/commit/c0fb4a1f1d08e99bf0cafcc2ddf7d0fb81659e76).
 - [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480) · Release review at [`d813613a9`](https://github.com/okeylanders/prose-minion-vscode/commit/d813613a9d066bf2413bf7c44efb80b61ec15889).
+- [#489](https://github.com/okeylanders/prose-minion-vscode/pull/489) · Slice 04 is in review. Keep #480 on the exact head routed by Ada until its verdict.
 
 ## Finish
 
