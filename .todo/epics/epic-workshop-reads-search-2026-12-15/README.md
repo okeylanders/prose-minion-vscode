@@ -16,10 +16,13 @@ A persona needs the next match, the exact line number and control over which sta
 | 1 | `sprint/workshop-reads-search-01-paging` | #84 · Totals, live 20-match pages, explicit lower bounds, no changes to the sidebar. |
 | 2 | `sprint/workshop-reads-search-02-numbers` | #77 · Numbered reads, byte and room fit, exact hints and unmodified source identity. |
 | 3 | `sprint/workshop-reads-search-03-sections` | #83 · Two defaults, requested sections, cursor and persisted Category choice, unmodified full report. |
+| 4 | `sprint/workshop-reads-search-04-section-hint` | Clarify omitted sections without changing search defaults, totals or cursors. |
 
 **Owners and dependencies.** D owns the resource family, measurement rows and Category delivery. Keep the sidebar report stable. Reserve native fields before A’s reads, and reconcile shared run controls with B.
 
 ## Defaults taken
+
+Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-check.md).
 
 | Implementation choice | Reason |
 |---|---|
@@ -28,6 +31,9 @@ A persona needs the next match, the exact line number and control over which sta
 | Carry incomplete listing information per group through the search. | A provider that skips an unreadable directory cannot substantiate an exact total. Give a lower bound for that group. |
 | Escape carriage return and line feed as numeric references in continuations. | A line break can split a call, and XML can change a carriage return on the second read. |
 | Report bytes delivered with numbers separately from source size. | Added line prefixes can make the delivered text longer than the source. |
+| P3-10 · Align numbers to the last line delivered for each file in a multi-file read. | Each file has its own header and range. The prefix fits that file’s delivered lines and its share of the result budget. |
+| P3-9 · Tell the persona to start a fresh search and list every section it wants. Explicit sections replace the defaults. | Saying “add” can cause a follow-up to lose summary and files. A continuation must still decode as a complete call with the original section choice. |
+| P3-11 · Reconcile the shared lists against the actual release after every merge. | The [integration checks](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) cover route registration, native fields, prompts, session shapes, help and composition. |
 
 ## Progress
 

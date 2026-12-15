@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · List in progress** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Shared publication in progress · Batch waits for #481** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -15,7 +15,9 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | 0 | `sprint/saved-reports-00-adr` | New saved-reports ADR covering all three slices, storage failures, consent, reads, deletion and compatibility. |
 | 1a | `sprint/saved-reports-01-store` | All sixteen tools, exact file provenance, automatic saving, storage and recovery. |
 | 1b | `sprint/saved-reports-01-list` | Saved reports list with approved design, count, Open and Delete for the selected file. |
+| 1c | `sprint/saved-reports-01c-availability` | Session-only fallback on unsupported storage. Keep count, reads, automatic saves, Delete and later batch consistent. |
 | 2 | `sprint/saved-reports-02-reads` | Private `reports.catalog`, `reports.read`, `dictionary.history`, `dictionary.entry` and Workshop attribution on paid lookups. |
+| 2b | `sprint/saved-reports-02b-publication` | Shared exclusive publication with C and E, competing destination and error tests. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
 
 **Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Slice 3 waits for B’s card in `release/v2.20.0` and an approved batch design.
@@ -24,18 +26,43 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 
 ## Defaults taken
 
+Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-check.md).
+
 | Implementation choice | Reason |
 |---|---|
 | Compare selections against their saved span and keep the dispatch digest. | An edit elsewhere must leave a still-identical selection current (F2). |
 | Use one automatic-save setting for both automatic producers. Explicit batch Run authorizes its own saves. | F3–F5 distinguish unattended saves and a writer-approved batch. |
 | Require a verified whole-file excerpt for batch. Keep an opaque window key for a source without a workspace. | Batch runs require a file. A session-only Open or Delete must never invent a workspace path. |
 | Show Saved reports and a count beside the file name in Assistant. Open the existing modal for that source. | Keep reports from all three producers together and make the active file explicit. |
-| Read only the editor identity when checking a file address. Give an explicit user opt-out priority over a workspace opt-in. | A short selection should never cause an unbounded copy of a dirty document. A project cannot reverse the writer’s choice. |
+| P3-4 · Read only the editor identity when checking a file address. Give an explicit user opt-out priority over a workspace opt-in. | A short selection should never cause an unbounded copy of a dirty document. A project cannot reverse the writer’s choice. |
+| P2-4 · Bind Open and Delete to the displayed source with an opaque file reference, even if a different editor or no editor is active. After clearing the excerpt, show the active file when available. | The list needs a verified source for Open and Delete without sending a local path in a request. |
+| P3-1 · Preserve the analysed span and identify unsaved text when the saved bytes differ. | A report on a dirty selection should explain what it describes. When the file later matches, it becomes current. |
+| P1-1, P2-3 · Decide once per window and workspace generation, before private reads. Use session-only storage for Remote, WSL, linked ancestors and unverified providers or volumes. Keep passive checks out of the project and avoid probes after opt-out. | Unsupported storage must keep working in memory without making the writer dismiss repeated warnings. |
+| Preserve the provider address for Assistant. Require verified file authority for a configured persona read. | A path without the provider and workspace identity can point to unrelated content. |
+| Use session-only dictionary history for virtual folders. Compare the entire provider identity on every read and write. | Distinct virtual providers and a local project can share the same apparent file path. |
+| P2-2 · Route private publication through the shared `FileSystem.publishExclusive` operation. Keep preparation, final validation and cleanup with the report store. | Every lane must refuse an occupied name in the same operation that publishes the complete file. |
+| P3-2 · Use the spelling returned by the host directory for a verified entry. | Alternate case or Unicode spellings may refer to the same file on an insensitive volume. Keep distinct entries separate. |
+| P3-3 · Match the recorded dictionary file name exactly, including the workspace folder prefix when present. | The dictionary filter uses recorded history paths. The tests cover a matching name and a miss. |
+| P3-5 · Document ignore patterns for `.stage-*` and `.claim-*` inside `prose-minion/reports/files/`. | An interrupted operation can leave recovery data. Avoid sweeping it or editing a writer’s ignore file. |
+| P3-11 · Reconcile the shared lists against the actual release after every merge. | The [integration checks](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) cover route registration, native fields, prompts, session shapes, help and composition. |
+
+## Large project performance
+
+The [#488 review](https://github.com/okeylanders/prose-minion-vscode/blob/b3613664e8d9c939ac846b85cbdf9c0181892d3d/docs/pr-reviews/2026-12-15-pr-488-astra-e7302fc.md) found that each group page recounts every configured file. It skips manuscript text. Large projects with many report versions may see slower page turns.
+
+Keep exact counts in 2.20. Another window can save or delete a report without notifying this window, and group membership can change. A follow-up should measure first and later pages on large projects. Only reuse counts that remain current across those events. Preserve the last-page answer, the exact continuation and the check of current file access.
+
+## Integration checks
+
+The combined rehearsal with the other four lanes passed all three type checks. Keep both `openPrimaryRollingGuard` and `prepareLocalFile` in the VS Code adapter and both complete interfaces in `FileSystem`. Keep the report source notifications and workspace version together. The composition checks must pin the reports and dictionary dependencies in order. Recheck the native fields for saved reads alongside paging, numbered reads and result sections. Repeat these checks against the latest release before review.
 
 ## Progress
 
 - [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 merged into `epic/saved-reports` at [`a9c898ba3`](https://github.com/okeylanders/prose-minion-vscode/commit/a9c898ba3d65270702c400079cca574fc4eaa3fc).
 - [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475) · Slice 01a merged into `epic/saved-reports` at [`44aa3572a`](https://github.com/okeylanders/prose-minion-vscode/commit/44aa3572a27ff19cff67c902bc4e4e02d048edc2).
+- [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b merged into `epic/saved-reports` at [`fec4172df`](https://github.com/okeylanders/prose-minion-vscode/commit/fec4172dfc62d045c6a172aac729425fefef9192).
+- [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c merged into `epic/saved-reports` at [`ee93e8795`](https://github.com/okeylanders/prose-minion-vscode/commit/ee93e87958b5e26cc760b6555a091f55551cc170).
+- [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
 
 ## Finish
 

@@ -18,6 +18,10 @@ One `<prose-minion-draft-edit-run>` per reply for a verified excerpt file or con
 
 Run once per card through shared admission. Stop cancels. Started work survives tab close and room replacement, with no receipt leaking into a new room. Preserve the other pass’s flags and flags outside the selection. Persist the optional exact card and outcome counts, derive running on the host. Export one event. On the writer’s next message to that persona deliver the pass, file, counts and `problems.read` hint once. No flag text or automatic reply. Include typed `draftEditRun` outcomes, grammar, sync tests and both commit paths.
 
+## 04 · Keep Stop available
+
+Cover cancellation from VS Code progress after Workshop closes or the room changes. Extend the run-lifetime ADR first. Preserve command behavior, the one-door rule and the document handoff. Closing Workshop by itself still lets a dispatched run finish. A deliberate Stop must reach only its own unfinished work.
+
 ## Review before release
 
 B owns the card, shared admission and `DraftEditRunStarter`. Agree the reusable controls with A before A03. Keep D’s Category delivery intact. Coordinate trailer and prompt registries with C. Include failing-then-passing regression cases, the [live pass](live-pass.md), help and before-field evidence where applicable. Report each head to the orchestrator.
