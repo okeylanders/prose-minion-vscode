@@ -92,6 +92,12 @@ const LIGHTBOX_STYLE_IMPORTS = [
 // single-composition-point witnesses below remain live.
 
 describe('Workshop stylesheet assembly', () => {
+  it('loads both paid card sheets from the Workshop shell', () => {
+    const shell = fs.readFileSync(path.join(WEBVIEW_ROOT, 'styles/workshop/shell.css'), 'utf8');
+    expect(shell).toContain('@import "./draftEdit.css";');
+    expect(shell).toContain('@import "./reportBatch.css";');
+  });
+
   it('keeps the whole Workshop cascade at its single composition point', () => {
     const source = fs.readFileSync(WORKSHOP_APP, 'utf8');
     const actualOrder = [...source.matchAll(/import ['"](.*\.css)['"];?/g)]
