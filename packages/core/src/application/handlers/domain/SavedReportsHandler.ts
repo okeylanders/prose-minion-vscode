@@ -33,6 +33,7 @@ function sameSource(a: SavedReportAddress, b: SavedReportAddress): boolean {
 export class SavedReportsHandler {
   private binding?: Binding;
   private pending = 0;
+  private savesDuringLookup?: SavedReportAddress[];
   private tracksEditor = false;
   private editorUri?: string;
   private disposed = false;
@@ -44,7 +45,9 @@ export class SavedReportsHandler {
     });
     const unsubscribe = reports.onChanged(change => {
       if (change.reason === 'source-changed') { this.invalidate(); }
-      else if (this.binding && sameSource(this.binding.address, change.address)) {
+      else if (change.reason === 'saved' && this.savesDuringLookup) {
+        this.savesDuringLookup.push(change.address);
+      } else if (this.binding && sameSource(this.binding.address, change.address)) {
         this.send({ kind: 'refresh', reason: change.reason, sourceKey: this.binding.sourceKey });
       }
     });
@@ -59,6 +62,7 @@ export class SavedReportsHandler {
     this.disposed = true;
     this.binding = undefined;
     this.pending++;
+    this.savesDuringLookup = undefined;
     this.stop();
   }
 
@@ -71,6 +75,7 @@ export class SavedReportsHandler {
 
   private invalidate(): void {
     this.pending++;
+    this.savesDuringLookup = undefined;
     this.binding = undefined;
     this.tracksEditor = false;
     this.send({ kind: 'refresh', reason: 'source-changed' });
@@ -81,29 +86,60 @@ export class SavedReportsHandler {
       || !/^[a-zA-Z0-9_-]{1,128}$/.test(payload.requestId)) { return; }
     const ticket = ++this.pending;
     const current = () => ticket === this.pending && !this.disposed;
+    this.savesDuringLookup = undefined;
     let result: SavedReportsResult;
     try {
+      if (payload.action === 'source') {
+        await this.bind(payload, current);
+        return;
+      }
       result = await this.answer(payload, current);
     } catch { result = { kind: 'failed' }; }
     if (current()) { this.send({ ...result, requestId: payload.requestId }); }
   }
 
-  private async answer(payload: SavedReportsRequestMessage['payload'], current: () => boolean): Promise<SavedReportsResult> {
-    if (payload.action === 'source') {
-      this.binding = undefined;
-      if (Object.keys(payload).some(key => !['action', 'requestId', 'excerptRef'].includes(key))) {
-        return { kind: 'unavailable' };
-      }
-      this.tracksEditor = payload.excerptRef === undefined || this.reports.rootless;
-      this.editorUri = this.tracksEditor ? this.editor.currentFile?.()?.uriString : undefined;
-      const uri = payload.excerptRef === undefined ? this.editorUri : this.reports.sources.resolve(payload.excerptRef);
-      if (typeof uri !== 'string' || uri.length > 8192) { return { kind: 'unavailable' }; }
-      const source = await this.reports.browserSource(uri);
-      if (!source || !current()) { return { kind: 'unavailable' }; }
-      const sourceKey = randomUUID();
-      this.binding = { ...source, sourceKey, rows: new Map() };
-      return { kind: 'source', sourceKey, displayPath: source.displayPath, total: source.total, durability: source.address.kind };
+  private async bind(
+    payload: Extract<SavedReportsRequestMessage['payload'], { action: 'source' }>, current: () => boolean
+  ): Promise<void> {
+    this.binding = undefined;
+    const { requestId, excerptRef } = payload;
+    this.tracksEditor = excerptRef === undefined || this.reports.rootless;
+    this.editorUri = this.tracksEditor ? this.editor.currentFile?.()?.uriString : undefined;
+    const uri = excerptRef === undefined ? this.editorUri : this.reports.sources.resolve(excerptRef);
+    if (typeof uri !== 'string' || uri.length > 8192
+      || Object.keys(payload).some(key => !['action', 'requestId', 'excerptRef'].includes(key))) {
+      this.send({ kind: 'unavailable', requestId });
+      return;
     }
+    // A save can land after the count snapshot and before the sidebar has a key to refresh.
+    // Coalesce matching notifications and repeat only that lookup, keeping the original URI.
+    const saves: SavedReportAddress[] = [];
+    this.savesDuringLookup = saves;
+    try {
+      while (current()) {
+        saves.length = 0;
+        const source = await this.reports.browserSource(uri);
+        if (!current()) { return; }
+        if (!source || (this.tracksEditor && this.editorUri !== this.editor.currentFile?.()?.uriString)) {
+          this.send({ kind: 'unavailable', requestId });
+          return;
+        }
+        if (saves.some(address => sameSource(address, source.address))) { continue; }
+        this.savesDuringLookup = undefined;
+        const sourceKey = randomUUID();
+        this.binding = { ...source, sourceKey, rows: new Map() };
+        this.send({ kind: 'source', requestId, sourceKey, displayPath: source.displayPath,
+          total: source.total, durability: source.address.kind });
+        return;
+      }
+    } finally {
+      if (current()) { this.savesDuringLookup = undefined; }
+    }
+  }
+
+  private async answer(
+    payload: Exclude<SavedReportsRequestMessage['payload'], { action: 'source' }>, current: () => boolean
+  ): Promise<SavedReportsResult> {
     const binding = this.binding;
     const viewing = () => current() && this.binding === binding
       && (!this.tracksEditor || this.editorUri === this.editor.currentFile?.()?.uriString);

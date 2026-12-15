@@ -167,6 +167,68 @@ describe('Saved reports in the Assistant', () => {
     expect(post.mock.calls[0][0].payload).toMatchObject({ kind: 'source', displayPath: 'tea.md' });
   });
 
+  const saveAfterSnapshot = async (reports: SavedReports, uri: string, time: number) =>
+    reports.completed(await reports.assistant('fresh', { uri, displayPath: 'ignored' }, text), {
+      toolName: 'Fresh', content: markdown, timestamp: new Date(time), replySource: 'provider',
+      model: { scope: 'assistant', requestedModelId: 'reader', servedModelIds: ['reader'] }
+    });
+
+  it('coalesces matching saves after the initial count snapshot before issuing one source key', async () => {
+    const { source, reports, post, list } = setup();
+    const read = reports.browserSource.bind(reports);
+    const lookup = jest.spyOn(reports, 'browserSource').mockImplementationOnce(async uri => {
+      const first = await read(uri);
+      expect(first?.total).toBe(0);
+      for (const time of [1, 2]) {
+        await saveAfterSnapshot(reports, uri, time);
+      }
+      return first;
+    });
+    const bound = await source(sourceUri);
+    expect(bound).toMatchObject({ displayPath: 'tea.md', total: 2 });
+    expect(lookup.mock.calls.map(([uri]) => uri)).toEqual([sourceUri, sourceUri]);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect((await list(bound.sourceKey, true)).entries).toHaveLength(2);
+  });
+
+  it('drops a superseded count refresh without opening or retargeting the previous file', async () => {
+    const { source, reports, post, ask, issued, list, seed } = setup();
+    await seed(1);
+    const { sourceKey } = await source(sourceUri);
+    const { id, revision } = (await list(sourceKey)).entries[0];
+    post.mockClear();
+    const read = reports.browserSource.bind(reports);
+    const lookup = jest.spyOn(reports, 'browserSource').mockImplementationOnce(async uri => {
+      const first = await read(uri);
+      await saveAfterSnapshot(reports, uri, 2);
+      return first;
+    }).mockImplementationOnce(async uri => {
+      const refreshed = await read(uri);
+      await source();
+      return refreshed;
+    });
+    const open = jest.spyOn(reports, 'open');
+    await ask({ action: 'source', excerptRef: issued(sourceUri) });
+    expect(lookup).toHaveBeenCalledTimes(3);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0].payload).toMatchObject({ kind: 'source', displayPath: 'pepper.md', total: 0 });
+    expect(await ask({ action: 'open', sourceKey, id, revision })).toMatchObject({ kind: 'changed' });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat a lookup for a concurrent save on another source', async () => {
+    const { source, reports, post } = setup();
+    const read = reports.browserSource.bind(reports);
+    const lookup = jest.spyOn(reports, 'browserSource').mockImplementationOnce(async uri => {
+      const first = await read(uri);
+      await saveAfterSnapshot(reports, pathToFileURL(other).href, 1);
+      return first;
+    });
+    expect(await source(sourceUri)).toMatchObject({ displayPath: 'tea.md', total: 0 });
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('refreshes only the bound file after a background save or a failure', async () => {
     const { source, reports, post, store } = setup();
     const { sourceKey } = await source(sourceUri);
