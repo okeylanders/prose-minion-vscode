@@ -360,7 +360,15 @@ the open views to request a fresh snapshot. The next operation loads the
 new project or starts a fresh session history. Never transfer old entries
 or pending lookups to it. A lookup started before the switch can still
 return its answer to the writer. Its history authorization expires on
-the switch. No dictionary file or message shape changes.
+the switch. The dictionary file format stays the same.
+
+A pending **Clear history** confirmation in a multi-root window could
+otherwise erase the saved history of the last folder left open. Attach
+the workspace generation to the popup’s list. Echo that generation
+on Clear and Delete, and decline stale or unstamped requests before
+touching the ledger. Reset the popup’s confirmation, search and history
+navigation on a new generation, even when the next list is nonempty or
+shares ids with the previous one. The generation stays in memory.
 
 Call `record` once when the Workshop adopts a successful paid
 `dictionary.lookup` or `dictionary.full-entry` result.
