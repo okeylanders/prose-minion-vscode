@@ -96,14 +96,16 @@ export function workshopNameLine(state: WorkshopNameDraftState): WorkshopNameLin
 
 export type WorkshopTopicsSettled = 'failed' | 'nothing-to-draft' | WorkshopSessionDraftReason;
 
-const DRAFT_REASONS: Record<Exclude<WorkshopTopicsSettled, 'failed'>, string> = {
-  'private-only': 'Only private messages with an instrument so far. The helper skips those messages.',
-  'runs-only': 'No public reply to your Tools run yet. Try again after a report or a persona’s reply.',
-  'needs-writer': 'Send a message to a persona or run a tool to start a draft.',
-  'needs-reply': 'Try again after a persona replies or a tool returns a report.',
-  empty: 'Send a message to a persona or run a tool, then wait for a reply.',
-  'nothing-to-draft': 'Nothing to draft from yet. The helper needs a public message or Tools run and a reply.'
-};
+function draftReason(reason: Exclude<WorkshopTopicsSettled, 'failed'>): string {
+  switch (reason) {
+    case 'private-only': return 'Only private messages with an instrument so far. The helper skips those messages.';
+    case 'runs-only': return 'No public reply to your Tools run yet. Try again after a report or a persona’s reply.';
+    case 'needs-writer': return 'Send a message to a persona or run a tool to start a draft.';
+    case 'needs-reply': return 'Try again after a persona replies or a tool returns a report.';
+    case 'empty': return 'Send a message to a persona or run a tool, then wait for a reply.';
+    case 'nothing-to-draft': return 'Nothing to draft from yet. The helper needs a public message or Tools run and a reply.';
+  }
+}
 
 export interface WorkshopTopicsFieldState {
   readonly text: string;
@@ -207,7 +209,7 @@ export function workshopTopicsLine(state: WorkshopTopicsFieldState, roomTurns: n
     return { words: 'Couldn’t draft the topics.', control: 'try-again', placeholder };
   }
   if (state.settled) {
-    return { words: DRAFT_REASONS[state.settled], control: 'suggest', placeholder };
+    return { words: draftReason(state.settled), control: 'suggest', placeholder };
   }
   const text = state.text.trim();
   if (state.held && text === state.held.text) {
