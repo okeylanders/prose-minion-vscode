@@ -20,8 +20,36 @@ export class VsCodeWorkspace implements Workspace {
     return (vscode.workspace.workspaceFolders ?? []).map((folder) => ({
       path: folder.uri.fsPath,
       name: folder.name,
-      ...(folder.uri.scheme && (folder.uri.scheme !== 'file' || folder.uri.authority) ? { nonLocal: true as const } : {}),
+      ...(folder.uri.scheme && (folder.uri.scheme !== 'file' || folder.uri.authority) ? { nonLocal: true as const, providerRoot: folder.uri.toString() } : {}),
     }));
+  }
+
+  /** Preserve the exact provider and authority throughout report reads. */
+  reportSource(raw: string) {
+    if (!/^[a-z][a-z0-9+.-]*:\//i.test(raw) || /[\\?#\u0000-\u0020]|%(?:00|2f|5c)/i.test(raw)) { return undefined; }
+    const uri = vscode.Uri.parse(raw, true);
+    if (uri.scheme === 'file' || uri.query || uri.fragment) { return undefined; }
+    const folder = vscode.workspace.getWorkspaceFolder(uri)?.uri;
+    if (!folder || uri.scheme !== folder.scheme || uri.authority !== folder.authority) { return undefined; }
+    const prefix = folder.path.replace(/\/$/, '') + '/';
+    if (!uri.path.startsWith(prefix)) { return undefined; }
+    const relativePath = uri.path.slice(prefix.length);
+    const parts = relativePath.split('/');
+    if (parts.some(part => !part || part === '.' || part === '..' || /[\\\u0000-\u001f]/.test(part))) { return undefined; }
+    return {
+      uri: uri.toString(), root: folder.toString(), relativePath,
+      async size() {
+        let current = folder;
+        for (let i = 0; i < parts.length; i++) {
+          current = vscode.Uri.joinPath(current, parts[i]);
+          const stat = await vscode.workspace.fs.stat(current);
+          if (i === parts.length - 1) { return stat.type === vscode.FileType.File ? stat.size : undefined; }
+          if (stat.type !== vscode.FileType.Directory) { return undefined; }
+        }
+        return undefined;
+      },
+      read: async () => vscode.workspace.fs.readFile(uri)
+    };
   }
 
   // NOTE: `Uri.file()` forces the `file:` scheme on the string-path boundary, so

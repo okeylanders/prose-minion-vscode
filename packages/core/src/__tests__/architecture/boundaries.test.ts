@@ -236,6 +236,16 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_DRAFT_EDIT_RUN', 'WORKSHOP_DRAFT_EDIT_CANCEL']
   },
   {
+    owner: 'application/handlers/domain/workshop/WorkshopReportBatchHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REPORT_BATCH_ESTIMATE', 'WORKSHOP_REPORT_BATCH_STOP']
+  },
+  {
+    owner: 'application/handlers/domain/workshop/WorkshopReportBatchHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_REPORT_BATCH_RUN', 'WORKSHOP_REPORT_BATCH_CANCEL']
+  },
+  {
     // A persona's passage-search card (ADR 2026-11-20 D20): the answers that lead to a room change wait behind the gate.
     owner: 'application/handlers/domain/workshop/WorkshopPassageSearchHandler.ts',
     registration: 'mutation',
@@ -624,6 +634,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopLocationsProposalHandler',
   'WorkshopMemoryDraftHandler',
   'WorkshopDraftEditHandler',
+  'WorkshopReportBatchHandler',
   'WorkshopPassageSearchHandler',
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
@@ -1435,6 +1446,13 @@ const WORKSHOP_READS_MODULES = [
  * sub-adapter like recall and memory. It imports nothing of either, shares
  * only the neutral paging module and `reads/`, and stays under 500 lines.
  */
+const WORKSHOP_SAVED_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'saved');
+const WORKSHOP_SAVED_MODULES = [
+  'WorkshopSavedCapability.ts',
+  'WorkshopSavedEvidence.ts',
+  'WorkshopSavedRecords.ts',
+  'WorkshopSavedXmlCodec.ts'
+];
 const WORKSHOP_LENS_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'lens');
 const WORKSHOP_LENS_MODULES = [
   'WorkshopLensCapability.ts',
@@ -1544,6 +1562,7 @@ const WORKSHOP_CAPABILITY_BOUNDARY = [
   ...collectSourceFiles(WORKSHOP_MEMORY_ROOT),
   ...collectSourceFiles(WORKSHOP_READS_ROOT),
   ...collectSourceFiles(WORKSHOP_LENS_ROOT),
+  ...collectSourceFiles(WORKSHOP_SAVED_ROOT),
   ...collectSourceFiles(WORKSHOP_HELP_ROOT),
   ...collectSourceFiles(WORKSHOP_HISTORY_ROOT),
   ...collectSourceFiles(WORKSHOP_MEASURE_ROOT),
@@ -2273,6 +2292,26 @@ describe('architectural boundaries', () => {
       .map((file) => path.relative(SRC_ROOT, file))).toEqual([]);
   });
 
+  it('keeps private saved evidence on read-only ports, with no model, room or file access (ADR 2026-12-15 D6–D8)', () => {
+    const files = collectSourceFiles(WORKSHOP_SAVED_ROOT);
+    expect(files.map(file => path.basename(file)).sort()).toEqual(WORKSHOP_SAVED_MODULES);
+    expect(WORKSHOP_CAPABILITY_BOUNDARY).toEqual(expect.arrayContaining(files));
+    const allowed = new Set([
+      './WorkshopSavedEvidence', './WorkshopSavedRecords', './WorkshopSavedXmlCodec',
+      '../WorkshopConfiguredResourceLookup', '../../ConfiguredResourceLookup',
+      '../WorkshopCapabilityPaging', '../reads/WorkshopReadWindowFit',
+      '@/infrastructure/storage/SavedReportCodec', '@/infrastructure/storage/pathContainment', '@/domain/models/ContextGeneration',
+      '@shared/constants/promptBudgets', '@shared/constants/dictionaryHistory',
+      '@shared/utils/foldedTextSearch', '@shared/types/context', '@/utils/workshopPromptFrames'
+    ]);
+    for (const file of files) {
+      const source = fs.readFileSync(file, 'utf8');
+      expect(source.split('\n').length).toBeLessThanOrEqual(500);
+      expect(moduleImports(file, source).filter(({ module, typeOnly }) => !typeOnly && !allowed.has(module))).toEqual([]);
+      expect(source).not.toMatch(/\.(?:record|save|delete|clear|writeFile|readFile|postMessage|createChatCompletion)\s*\(/);
+    }
+  });
+
   it('keeps the lens family read-only, off recall and memory, and under 500 lines (ADR 2026-11-17 D16)', () => {
     const lensFiles = collectSourceFiles(WORKSHOP_LENS_ROOT);
     const imports = lensFiles.flatMap((file) =>
@@ -2738,11 +2777,12 @@ describe('architectural boundaries', () => {
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
     // Draft Edit adds Estimate and Stop directly, Run and Cancel behind the room mutation gate.
-    expect(expectedOwnerPairs).toHaveLength(142);
+    // Report batches use the same gate policy as Draft Edit.
+    expect(expectedOwnerPairs).toHaveLength(146);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(69);
+      .toHaveLength(71);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(73);
+      .toHaveLength(75);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3497,6 +3537,7 @@ describe('architectural boundaries', () => {
       'projectMemoryManager.ts',
       'reactionBrowser.ts',
       'reactions.ts',
+      'reportBatch.ts',
       'savedSessionOpen.ts',
       'searched.ts',
       'seedDelivery.ts',

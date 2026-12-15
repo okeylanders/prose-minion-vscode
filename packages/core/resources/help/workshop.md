@@ -4,7 +4,19 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+Ask a persona to run an analysis such as Fresh on a chapter from your configured project files. The tool reads the whole file if it fits its limits. It can also analyze your pinned excerpt. The report still appears in the conversation. By default, a verified file or selection also gets a copy in [Saved reports](overview.md#saved-reports).
+
+Ask your host or a guest to check saved reports before running another analysis. Name the configured chapter and ask for the latest report or an earlier version. You can also ask about a previous dictionary entry by word, definition or recorded file name. Only the participant you ask receives those records. Checking saved results adds no lookup or analysis charge. The conversation itself still uses your model.
+
 Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
+
+## Run a batch of reports
+
+Ask your host or a guest to run one or more Assistant tools on a group of files, a configured chapter or a complete pinned file. For example, ask for Fresh on each chapter. A selection or shortened pin needs a whole file first.
+
+Check the files, tools, skipped items, storage and price on the card. Each eligible file and tool uses one call. The estimate can differ from the final charge. **Run** authorizes the calls and saves the results, even with automatic saving off. If anything changes, review the new estimate and press **Run** again.
+
+**Cancel** dismisses a request before it starts. **Stop** keeps completed saves. A call already in progress can still cost money. The receipt shows results by tool, gaps and reported charges. Open [Saved reports](overview.md#saved-reports) for the full text, or ask the requesting persona about the results in your next message.
 
 ## Pin a model to a session
 

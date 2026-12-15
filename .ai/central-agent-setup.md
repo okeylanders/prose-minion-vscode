@@ -179,6 +179,7 @@ packages/core/src/
                 ├── bookmarks.ts
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
+                ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
                 ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
@@ -1572,7 +1573,7 @@ image files beside the sessions, or the `image` attachment kind:
   comes from `WorkshopSessionStore.imageAssetsFolder()`, so the session store
   stays the only module that builds the sessions folder's path; the asset
   store imports no session module (`boundaries.test.ts`).
-  - A write stages privately and renames without overwriting; a file already
+  - A write stages privately and requests a rename with `overwrite: false`. A file already
     under the name is verified and reused (`created: false`).
   - **Every read re-proves the reference:** a name built only from a 64-hex
     asset and a format in the table, a regular file (never a link) directly
@@ -2631,6 +2632,83 @@ An unmatched native paste and the Paste button’s clipboard fallback ask the ho
 
 Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
+### Saved reports
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D1–D5.
+`extension.ts` builds one `SavedReportStore` and `SavedReports` per window.
+The sidebar and every room use the same service. Deactivation drains its
+queued work even when the Workshop checkpoint fails.
+
+- With `proseMinion.reports.saveAutomatically` on, verify the exact file or
+  selection before dispatch. A label or a prepended excerpt’s
+  `workshopSource` cannot establish provenance. Keep absolute paths on
+  the host. Hash the exact text sent, including line endings. Check the
+  saved span again when reading.
+- `WorkshopAnalysisPath` admits one configured file for any catalog tool.
+  The XML and native forms share the same exclusive path or excerpt choice.
+  Keep Scansion’s own stricter bounds.
+- Save once at the Assistant’s successful completion or after Workshop
+  adopts its report. Ignore a cancelled, refused or replaced result. Keep
+  Copy, dated Save, and the in-thread report independent of storage.
+- Use one immutable file per version in `prose-minion/reports/files/`.
+  Use [the shared publication operation](docs/adr/2026-12-15-exclusive-file-publication.md)
+  for the volume probe, a new version and restoration of a deletion claim.
+  The adapter pins the source and checks its identity, directory and bytes
+  before calling `FileSystem.publishExclusive` synchronously. The caller
+  still owns the private stage. Never retry with a provider rename.
+  A corrupt or newer version stays in place. With
+  zero or multiple workspace folders, Remote, WSL, a linked ancestor,
+  or an unsupported provider or volume, show Session only. Use the
+  window store’s decision for all producers, reads and batch planning.
+  Keep actual save failures visible. Preserve unsaved selection evidence,
+  compare against the saved span and use canonical directory spelling.
+  Keep temporary and recovery directories out of Git per the overview.
+  Log ids, counts and closed outcomes only.
+- `SavedReportsHandler` belongs to the sidebar. Bind the excerpt source
+  first and use the active editor only when no excerpt source is set.
+  Correlate each page and reply to that binding. Check the observed row
+  revision before opening or deleting. Invalidate stale actions on source
+  or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
+  Only an explicit Open brings one report’s inert Markdown into the view.
+
+### Private saved records in Workshop
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
+
+- Host and guest personas use `reports.catalog`, `reports.read`,
+  `dictionary.history` and `dictionary.entry`. Keep these reads off
+  sidecars, publication, manifests and Read in. The caller receives a
+  private card. Keep names, paths, queries and content out of logs.
+- Share a fresh configured listing per group within one operation. Verify
+  the group, path and current workspace again before delivery. A report
+  id alone grants no file access.
+- Use the window’s one `DictionaryHistoryStore` with `inspect` for
+  discovery. Match the recorded file label exactly, with a folder prefix
+  only if it appears in history. Keep virtual ledgers in the window and
+  guard their provider identity. Preserve bad files unchanged. On adoption of a successful
+  paid standard or full entry, record once with `origin: 'workshop'`.
+  Old rows have no origin field. Reading, replaying, cancelling and
+  rejecting leave the ledger unchanged.
+- Bound the entire evidence frame with `PROMPT_BUDGETS.workshopSaved`.
+  Keep items whole and measure the next call and notices. Preserve filters
+  on paging. Charge unknown-window allowance only after settlement.
+
+### Workshop report batches
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D9–D13.
+
+- Resolve one host or guest request with Passage Search scopes and a
+  verified whole-file pin. Settlement checks names only.
+- WorkshopReportBatchHandler owns consent, progress, Stop and the receipt.
+  Share WorkshopPaidRunSlot with Draft Edit and paid searches. Replan
+  before dispatch. A changed approval requires a new press.
+- Freeze each actual Assistant request once per plan. Include the route
+  limits and tier in the pricing comparison. Dispatch one call at a time
+  with no retry or follow-up. Explicit Run authorizes each eligible save.
+- Persist only the request, receipt and delivery state on the original
+  turn. Check exact counts, preserve accepted saves and keep the discovery
+  hint with its requesting persona. Never replay a consumed hint.
+
 ### Scansion writing tool
 
 A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.
@@ -3334,11 +3412,16 @@ and a recovery copy's update. A new named-session writer joins it.
 
 A new module that renames or deletes joins the pinned list on purpose.
 
-- **The lock is `.<name>.lock/`,** taken by renaming a staged directory,
-  never over anything. It holds `owner-<token>.json` and the owner's own
+- **Provider limits.** The image store, Lightbox boards, named-session
+  creates and recovery copies request `overwrite: false`. VS Code 1.148’s
+  desktop provider checks the destination before renaming. A competing
+  file can arrive in between and be replaced. Verify directory behavior
+  separately. See the [tracked migration](.todo/tech-debt/2026-12-15-never-overwrite-rename-is-check-then-rename.md).
+- **The lock is `.<name>.lock/`,** taken by requesting a non-replacing
+  rename of a staged directory. It holds `owner-<token>.json` and the owner's own
   `<token>/` folder, where its staged `next.json` and its `prior.json`
-  live. Claim and publish are renames into and out of that folder, never
-  over anything, and renames never create a missing parent.
+  live. Claim and publish request non-replacing renames into and out of that
+  folder. Renames never create a missing parent.
 - **No automatic takeover** (D6e). A lock within its lease
   (`STORED_FILE_CLAIM_LEASE_MS`) is busy; one past it is
   `recovery-required`, in host words. Nothing in it is touched. Never add
@@ -3369,7 +3452,7 @@ A new module that renames or deletes joins the pinned list on purpose.
   `abandoned-<token>.json` (a rename), and answers recovery-required. A
   marker move that fails still keeps both copies.
 - **A refused room keeps its work in its own recovery session** (D6c), a
-  non-overwriting "<title> (local recovery)" create, one per refusal
+  "<title> (local recovery)" create requesting `overwrite: false`, one per refusal
   episode (`WorkshopNamedSessionRecoveryCopy`). Never rely on
   `current.json`: it is the workspace's, not the window's.
 - **The pinned-context lock is unchanged.** It still fences its own
@@ -4196,9 +4279,9 @@ records, when it saves, or how a saved one comes back:
 - **One store, one queue.** `LightboxBoardStore` is built only in
   `extension.ts`. It writes a new file per save through its queue: staged
   under a name with a random UUID (another window's store shares the
-  folder, not the queue), a synchronous commit point, then a rename that
-  never overwrites; a taken final name is never reported as this save. It
-  never deletes or overwrites a file it cannot read. Availability is read
+  folder), a synchronous commit point, then a rename requesting
+  `overwrite: false`. Treat a reported collision as a refusal. A provider
+  can still replace a file created after its destination check. Availability is read
   live: one folder saves; none, or several, is session-only.
 - **One folder per source, read whole.** `<source-slug>-<source-hash>/`:
   never a folder by slug alone. `LightboxBoardFiles` lists every board of
@@ -4231,7 +4314,7 @@ records, when it saves, or how a saved one comes back:
   keeps it and every save writes it. A rename, and a spark set aside,
   rewrite the file that holds the board through `LightboxBoardStore.replace`
   (`LightboxBoardRewrite`): checked, staged privately, the file *claimed*
-  by an atomic rename that never overwrites, then committed. Never rewrite
+  by a rename requesting `overwrite: false`, then committed. Never rewrite
   a saved file another way: a plain overwrite can bring back a board
   another window deleted. A new in-place change joins `LightboxBoardEdits`,
   finds its file at the rewrite's turn in the queue, changes only what the

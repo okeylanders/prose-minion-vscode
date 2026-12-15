@@ -16,6 +16,8 @@ import {
 } from '@shared/types/workshopCapabilities';
 
 const codec = new WorkshopCapabilityXmlCodec();
+const REPORT = 'report.chapters.' + 'c'.repeat(64) + '.0a1b2c3d-0000-4000-8000-000000000001';
+const ENTRY = 'dict-hist-1797300000000-0a1b2c3d-0000-4000-8000-000000000001';
 const SESSION = '0a1b2c3d-0000-4000-8000-000000000001';
 
 const translate = (name: string, args: unknown) =>
@@ -29,6 +31,13 @@ const decode = (name: string, args: unknown) => {
 
 /** One native call per operation, with the request the codec must decode it to. */
 const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; request: Record<string, unknown> }> = {
+  'reports.catalog': {
+    args: { path: { group: 'chapters', text: 'tea.md' }, versions: 'all', page: 2 },
+    request: { group: 'chapters', path: 'tea.md', versions: 'all', page: 2 }
+  },
+  'reports.read': { args: { ids: [REPORT] }, request: { ids: [REPORT] } },
+  'dictionary.history': { args: { query: 'watch', file: 'tea.md' }, request: { query: 'watch', file: 'tea.md' } },
+  'dictionary.entry': { args: { ids: [ENTRY] }, request: { ids: [ENTRY] } },
   'dictionary.lookup': {
     args: { word: 'curious', context: 'Alice at the rabbit hole.', purpose: 'Check tone.' },
     request: { word: 'curious', context: 'Alice at the rabbit hole.', purpose: 'Check tone.' }
@@ -124,6 +133,29 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
 };
 
 describe('the Workshop\'s native tool-call translator', () => {
+  it.each([
+    ['dictionary.history', { file: null }], ['dictionary.history', { query: null }],
+    ['reports.catalog', { group: 'chapters', path: null }],
+    ['reports.catalog', { path: { group: 'chapters', text: 'tea.md', path: null } }]
+  ])('rejects null saved evidence filters for %s', (operation, fields) => {
+    expect(translate(operation as string, fields)).toEqual({ kind: 'untranslatable', fault: 'unmappable-value' });
+  });
+
+  it.each([' Tea.md', 'Tea.md ', '\nTea.md\n'])('rejects padding on native saved filters %j', file => {
+    expect(decode('dictionary.history', { file })).toMatchObject({ kind: 'invalid', field: 'file', reason: 'invalid-resource-path' });
+    expect(decode('reports.catalog', { path: { group: 'chapters', text: file } }))
+      .toMatchObject({ kind: 'invalid', field: 'path', reason: 'invalid-resource-path' });
+  });
+
+  it.each(['Tea\rTable.md', 'Chapter One/Tea  Table.md'])('preserves the exact saved file filter %j', file => {
+    expect(decode('dictionary.history', { file })).toEqual({
+      kind: 'request', request: { capability: 'dictionary.history', file }
+    });
+    expect(decode('reports.catalog', { path: { group: 'chapters', text: file } })).toEqual({
+      kind: 'request', request: { capability: 'reports.catalog', group: 'chapters', path: file }
+    });
+  });
+
   it('selects a single catalog path for Scansion and retains its independent context', () => {
     const args = { toolId: 'scansion', path: { group: 'chapters', text: 'Drafts/Alice & Hare.md' },
       contextMode: 'replace', contextText: 'The scene is playful.' };

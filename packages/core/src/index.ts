@@ -147,6 +147,8 @@ export { WorkshopStandingDirectiveService } from '@/application/services/worksho
 export { LexicalGravityModelService } from '@services/widgets/LexicalGravityModelService';
 export { WorkshopHelpReference } from '@/application/services/workshop/help/WorkshopHelpReference';
 export { LexicalGravityLensRepository } from '@/infrastructure/storage/LexicalGravityLensRepository';
+export { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
+export { SavedReports } from '@/application/services/savedReports/SavedReports';
 export { DictionaryHistoryStore } from '@/infrastructure/storage/DictionaryHistoryStore';
 export { WorkshopWriterProfileService } from '@/application/services/workshop/WorkshopWriterProfileService';
 // Selected Text: the editor's selection by snapshot id (ADR 2026-11-14 D11)

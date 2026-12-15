@@ -4,15 +4,10 @@ import type { WorkshopDraftEditResult } from '@shared/types/messages/workshop/dr
 import { CONTEXT_PATH_GROUPS } from '@shared/types/context';
 import { CRAFT_FLAG_CATEGORIES } from '@/domain/models/CraftFlag';
 import { PROOFREAD_CATEGORIES, PROOFREAD_HOST_CATEGORIES } from '@/domain/models/ProofreadIssue';
-import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
+import { validPaidRunLabel } from '../session/WorkshopPaidRunRecords';
 import {
   boundedArrayAt, boundedStringAt, enumAt, exactObject, isNonNegativeInteger, isRecord, shapeError
 } from '../persistedValidation';
-
-export function validDraftEditLabel(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 4096 && value.trim().length > 0
-    && !/[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value) && isSafeConfiguredResourcePath(value);
-}
 
 function count(value: unknown, at: string, min = 0): number {
   if (!isNonNegativeInteger(value) || value < min) {
@@ -36,7 +31,7 @@ export function assertWorkshopDraftEditShape(turn: Record<string, unknown>, path
     shapeError(at, 'a request on a persona reply');
   }
   const card = exactObject(turn.draftEditRun, at, ['file', 'label', 'fileKey', 'pass'], ['categories', 'excerptVersion', 'lines', 'claim', 'cancelled']);
-  if (typeof card.fileKey !== 'string' || !/^[a-f0-9]{64}$/.test(card.fileKey) || !validDraftEditLabel(card.label)) {
+  if (typeof card.fileKey !== 'string' || !/^[a-f0-9]{64}$/.test(card.fileKey) || !validPaidRunLabel(card.label)) {
     shapeError(at, 'a file identity and relative path');
   }
   enumAt(card.pass, at + '.pass', ['proofread', 'craft-flags']);
@@ -140,41 +135,6 @@ export function stampDraftEditDelivery(turn: WorkshopTurn, writerId: string): vo
   if (card?.claim?.result && !card.claim.result.deliveredWith) {
     const { claim } = card;
     turn.draftEditRun = { ...card, claim: { ...claim, result: { ...card.claim.result, deliveredWith: writerId } } };
-  }
-}
-
-/** One writer message may carry several reports, each from a distinct earlier claim by its recipient. */
-export function assertWorkshopDraftEditLinks(turns: readonly WorkshopTurn[]): void {
-  const claims = new Set<string>();
-  const pending = new Map<string, WorkshopTurn>();
-  let reply: WorkshopTurn | undefined;
-  for (let index = turns.length - 1; index >= 0; index--) {
-    const turn = turns[index];
-    if (turn.role === 'user') {
-      if (reply && turn.artifact === 'persona_message' && turn.participant === 'writer' && !turn.widgetCommit
-        && !turn.passageSearchResults && !turn.categorySearchResults && !turn.editOfferRequest && !turn.trailerRetryRequest
-        && (reply.participant === 'host' ? !turn.personaId : turn.personaId === reply.personaId)) {
-        pending.set(turn.id, reply);
-      }
-      reply = undefined;
-    } else if (turn.role === 'assistant' && !turn.capability) {
-      reply = turn.artifact === 'persona_message' ? turn : undefined;
-    }
-    const claim = turn.draftEditRun?.claim;
-    if (!claim) {
-      continue;
-    }
-    if (claims.has(claim.id)) {
-      shapeError('draftEditRun.claim.id', 'a unique claim in the conversation');
-    }
-    claims.add(claim.id);
-    const delivered = claim.result?.deliveredWith;
-    if (delivered !== undefined) {
-      const answer = pending.get(delivered);
-      if (!answer || answer.personaId !== turn.personaId || answer.participant !== turn.participant) {
-        shapeError('draftEditRun.claim.result.deliveredWith', 'a later writer message answered by the requesting persona');
-      }
-    }
   }
 }
 

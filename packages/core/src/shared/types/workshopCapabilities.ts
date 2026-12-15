@@ -30,6 +30,10 @@ export type WorkshopMeasureOperation = typeof WORKSHOP_MEASURE_OPERATIONS[number
 export const WORKSHOP_CAPABILITY_OPERATIONS = [
   'dictionary.lookup',
   'dictionary.full-entry',
+  'dictionary.history',
+  'dictionary.entry',
+  'reports.catalog',
+  'reports.read',
   'analysis.run',
   'resource.catalog',
   'resource.search',
@@ -73,7 +77,7 @@ export const isWorkshopCapabilityOperation = (value: unknown): value is Workshop
  * of borrowing another family's name through an implicit "otherwise".
  */
 export type WorkshopCapabilityFamily =
-  | 'dictionary' | 'analysis' | 'resource' | 'transcript' | 'memory' | 'lens' | 'help' | 'history'
+  | 'dictionary' | 'saved' | 'analysis' | 'resource' | 'transcript' | 'memory' | 'lens' | 'help' | 'history'
   | 'locations' | 'problems' | 'measure';
 
 export function workshopCapabilityFamily(
@@ -83,6 +87,11 @@ export function workshopCapabilityFamily(
     case 'dictionary.lookup':
     case 'dictionary.full-entry':
       return 'dictionary';
+    case 'reports.catalog':
+    case 'reports.read':
+    case 'dictionary.history':
+    case 'dictionary.entry':
+      return 'saved';
     case 'analysis.run':
       return 'analysis';
     case 'resource.catalog':
@@ -223,7 +232,14 @@ export interface WorkshopResourceReadFile {
   path: string;
 }
 
+export type WorkshopSavedRequest =
+  | { capability: 'reports.catalog'; group: ContextPathGroup; path?: string; versions?: 'all'; page?: number }
+  | { capability: 'reports.read'; ids: string[] }
+  | { capability: 'dictionary.history'; query?: string; file?: string; page?: number }
+  | { capability: 'dictionary.entry'; ids: string[] };
+
 export type WorkshopCapabilityRequest =
+  | WorkshopSavedRequest
   | {
       capability: 'dictionary.lookup';
       word: string;
@@ -239,7 +255,7 @@ export type WorkshopCapabilityRequest =
   | {
       capability: 'analysis.run';
       toolId: WorkshopToolId;
-      /** Scansion may read this one configured file in place of the room's excerpt. */
+      /** Any analysis tool may read this one configured file in place of the room's excerpt. */
       path?: ConfiguredResourceRef;
       excerpt: WorkshopAnalysisInputSelection;
       context: WorkshopAnalysisInputSelection;

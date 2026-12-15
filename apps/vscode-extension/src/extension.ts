@@ -43,6 +43,8 @@ import {
   AssistantToolService,
   DictionaryService,
   DictionaryHistoryStore,
+  SavedReportStore,
+  SavedReports,
   ContextAssistantService,
   WordSearchService,
   CategorySearchService,
@@ -191,6 +193,7 @@ let workshopPanelProvider: WorkshopPanelProvider | undefined;
 let lightboxPanelProvider: LightboxPanelProvider | undefined;
 let workshopRoomsForShutdown: WorkshopRoomRegistry | undefined;
 let lightboxBoardLibrary: LightboxBoardLibrary | undefined;
+let savedReportsForShutdown: SavedReports | undefined;
 let workshopPinnedContextStoreForShutdown: WorkshopPinnedContextStore | undefined;
 let sessionIndexBackfillForShutdown: WorkshopSessionIndexBackfill | undefined;
 
@@ -327,6 +330,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform.workspace,
     outputChannel
   );
+  // All analysis producers in this window share the same report queue (ADR 2026-12-15).
+  const savedReports = new SavedReports(
+    new SavedReportStore(platform.fileSystem, platform.workspace, outputChannel),
+    platform,
+    (uri, maximumBytes) => documentEditor.peekBounded(uri, maximumBytes)
+  );
+  savedReportsForShutdown = savedReports;
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    savedReports.workspaceChanged();
+    dictionaryHistoryStore.workspaceChanged();
+  }));
   const contextAssistantService = new ContextAssistantService(
     aiResourceManager,
     resourceLoader,
@@ -689,6 +703,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
     dictionaryHistoryStore,
+    savedReports,
     contextAssistantService,
     proseStatsService,
     workshopMeasures,
@@ -867,7 +882,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { intake: fileAuthority, reader: workshopProblemsReader },
       windowServices.workshopMeasures,
       projectScopeFiles,
-      workshopCapabilityRepair
+      workshopCapabilityRepair,
+      windowServices.savedReports,
+      windowServices.dictionaryHistoryStore
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,
@@ -921,6 +938,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const coreServices: CoreServices = {
       ...windowServices,
       draftEditRunStarter,
+      reportBatch: { files: projectScopeFiles, reports: windowServices.savedReports, assistant: assistantToolService },
       assistantToolService,
       workshopSessionService,
       workshopHighlights: workshopHighlights.forRoom(),
@@ -1249,6 +1267,7 @@ export async function deactivate(): Promise<void> {
     lightboxPanel: lightboxPanelProvider,
     workshopSessions: workshopRoomsForShutdown,
     lightboxBoards: lightboxBoardLibrary,
+    savedReports: savedReportsForShutdown,
     projectMemory: undefined, // Each room drains its pending memory writes together with its checkpoint.
     pinnedContext: workshopPinnedContextStoreForShutdown,
     sessionIndexBackfill: sessionIndexBackfillForShutdown
@@ -1257,6 +1276,7 @@ export async function deactivate(): Promise<void> {
   lightboxPanelProvider = undefined;
   workshopRoomsForShutdown = undefined;
   lightboxBoardLibrary = undefined;
+  savedReportsForShutdown = undefined;
   workshopPinnedContextStoreForShutdown = undefined;
   sessionIndexBackfillForShutdown = undefined;
   await shutDownExtension(parts);

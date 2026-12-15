@@ -38,14 +38,15 @@ import {
   encodeDictionaryHistoryFile,
   toDictionaryHistorySummary
 } from '@/infrastructure/storage/dictionaryHistoryCodec';
-import { isMissingFileSystemPathError } from '@/infrastructure/storage/fileSystemErrors';
+import { fileSystemErrorCategory, isMissingFileSystemPathError } from '@/infrastructure/storage/fileSystemErrors';
 import {
   DictionaryHistoryDefinitionSearch,
   searchDictionaryHistoryDefinitions
 } from '@/infrastructure/storage/dictionaryHistorySearch';
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+const decoder = new TextDecoder('utf-8', { fatal: true });
+type HistoryReadMode = 'regular' | 'inspect';
 const LOG_PREFIX = '[DictionaryHistoryStore]';
 
 export interface DictionaryHistorySnapshot {
@@ -56,6 +57,7 @@ export interface DictionaryHistorySnapshot {
 }
 
 export interface DictionaryHistoryRecordInput {
+  origin?: 'workshop';
   request: DictionaryLookupRequest;
   modelIds: readonly string[];
   toolName: string;
@@ -87,12 +89,12 @@ export interface DictionaryHistoryStoreOptions {
 }
 
 /**
- * Resolved once, at first load: the history belongs to the folder it was read
+ * Resolved once per workspace, at first load: the history belongs to the folder it was read
  * from, so a later workspace change can never write it into another project.
  */
 type DictionaryHistoryLocation =
   | { kind: 'project'; directory: string; filePath: string }
-  | { kind: 'session'; reason: 'no-workspace' | 'multi-root' };
+  | { kind: 'session'; reason: 'no-workspace' | 'multi-root' | 'provider' };
 
 export class DictionaryHistoryStore {
   private readonly limit: number;
@@ -101,6 +103,8 @@ export class DictionaryHistoryStore {
   private readonly changeListeners: ListenerSet<[]>;
 
   private entries: DictionaryHistoryEntry[] = [];
+  private generation = 0;
+  private scope?: string;
   private location: DictionaryHistoryLocation | undefined;
   /** The last write failed; cleared by the next successful one. */
   private lastWriteFailed = false;
@@ -121,27 +125,47 @@ export class DictionaryHistoryStore {
     this.changeListeners = new ListenerSet(`${LOG_PREFIX} Change listener`, log);
   }
 
+  /** Capture before starting a lookup that might finish in another project. */
+  get workspaceVersion(): number { return this.generation; }
+
+  workspaceChanged(): void {
+    // Invalidate queued and in-flight work immediately, even for A → B → A.
+    // Reset on the same queue so a late read or rename cannot repopulate
+    // the next workspace. Subsequent operations wait for this reset.
+    const generation = ++this.generation;
+    this.queue = this.queue.then(() => {
+      if (generation !== this.generation) { return; }
+      this.entries = [];
+      this.location = undefined;
+      this.scope = undefined;
+      this.persistenceBlocked = false;
+      this.lastWriteFailed = false;
+      this.changeListeners.emit();
+    });
+  }
+
   /**
-   * Subscribe to record, delete, and clear. Returns the unsubscribe closure;
+   * Subscribe to record, delete, clear and workspace changes. Returns the unsubscribe closure;
    * each DictionaryHandler owns its registration and releases it on dispose.
    */
   onDidChange(listener: () => void): () => void {
     return this.changeListeners.add(listener);
   }
 
-  snapshot(): Promise<DictionaryHistorySnapshot> {
+  /** Workshop inspections never rename or replace unreadable history on a first read. */
+  snapshot(mode?: HistoryReadMode): Promise<DictionaryHistorySnapshot> {
     return this.enqueue(async () => ({
       entries: this.entries.map(toDictionaryHistorySummary),
       durability: this.durability(),
       limit: this.limit
-    }));
+    }), mode);
   }
 
-  get(id: string): Promise<DictionaryHistoryEntry | undefined> {
+  get(id: string, mode?: HistoryReadMode): Promise<DictionaryHistoryEntry | undefined> {
     return this.enqueue(async () => {
       const entry = this.entries.find((candidate) => candidate.id === id);
       return entry ? copyDictionaryHistoryEntry(entry) : undefined;
-    });
+    }, mode);
   }
 
   /**
@@ -149,8 +173,8 @@ export class DictionaryHistoryStore {
    * around its first hit (the 2026-11-14 search amendment). Reads every entry
    * held, at most the cap, and hands out no body.
    */
-  searchDefinitions(query: string): Promise<DictionaryHistoryDefinitionSearch> {
-    return this.enqueue(async () => searchDictionaryHistoryDefinitions(this.entries, query));
+  searchDefinitions(query: string, mode?: HistoryReadMode): Promise<DictionaryHistoryDefinitionSearch> {
+    return this.enqueue(async () => searchDictionaryHistoryDefinitions(this.entries, query), mode);
   }
 
   /** Insert newest first, evict past the limit, persist, and emit. Never rejects on a write failure. */
@@ -166,9 +190,10 @@ export class DictionaryHistoryStore {
     input: DictionaryHistoryRecordInput,
     options: DictionaryHistoryRecordOptions = {}
   ): Promise<DictionaryHistoryEntry | undefined> {
-    return this.enqueue(async () => {
+    return this.enqueue(async current => {
       const entry = copyDictionaryHistoryEntry({
         id: this.createId(),
+        ...(input.origin === 'workshop' && { origin: input.origin }),
         createdAt: this.now().toISOString(),
         request: input.request,
         modelIds: [...input.modelIds],
@@ -178,7 +203,8 @@ export class DictionaryHistoryStore {
       const candidate = [entry, ...this.entries].slice(0, this.limit);
       const durabilityBefore = this.durabilityKey();
 
-      const outcome = await this.writeLedger(candidate, options.beforeCommit);
+      const outcome = await this.writeLedger(candidate, () => current() && (options.beforeCommit?.() ?? true));
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
       if (outcome === 'withdrawn') {
         // The list is unchanged, but a failed staging write still degrades
         // durability; tell the popup rather than return silently.
@@ -195,30 +221,48 @@ export class DictionaryHistoryStore {
 
   /** Persist and emit only when an entry was removed. */
   delete(id: string): Promise<boolean> {
-    return this.enqueue(async () => {
+    return this.enqueue(async current => {
       const remaining = this.entries.filter((entry) => entry.id !== id);
       if (remaining.length === this.entries.length) {
         return false;
       }
-      this.entries = remaining;
-      await this.persist();
-      this.changeListeners.emit();
+      await this.persist(remaining, current);
       return true;
     });
   }
 
   clear(): Promise<void> {
-    return this.enqueue(async () => {
-      this.entries = [];
-      await this.persist();
-      this.changeListeners.emit();
-    });
+    return this.enqueue(current => this.persist([], current));
   }
 
-  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  private workspaceScope(): string | undefined {
+    const folders = this.workspace.workspaceFolders();
+    if (folders.some(folder => folder.nonLocal && !folder.providerRoot)) { return undefined; }
+    return JSON.stringify(folders.map(folder => [folder.path, !!folder.nonLocal, folder.providerRoot]));
+  }
+
+  /** Equal filesystem paths can belong to different remote authorities. */
+  private observeWorkspace(): () => boolean {
+    const generation = this.generation;
+    const scope = this.workspaceScope();
+    return () => generation === this.generation && scope !== undefined && scope === this.workspaceScope()
+      && (this.scope === undefined || scope === this.scope);
+  }
+
+  private enqueue<T>(
+    operation: (current: () => boolean) => Promise<T>, mode: HistoryReadMode = 'regular'
+  ): Promise<T> {
+    const current = this.observeWorkspace();
     const run = this.queue.then(async () => {
-      await this.ensureLoaded();
-      return operation();
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
+      await this.ensureLoaded(mode, current);
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
+      if (mode === 'inspect' && this.persistenceBlocked && !this.entries.length) {
+        throw new Error('Dictionary history unavailable.');
+      }
+      const result = await operation(current);
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
+      return result;
     });
     // Keep the chain alive past a failed operation; the caller still sees it.
     this.queue = run.catch(() => undefined);
@@ -246,18 +290,22 @@ export class DictionaryHistoryStore {
     if (folders.length !== 1) {
       return { kind: 'session', reason: 'multi-root' };
     }
+    // The dictionary file adapter takes paths. A virtual URI's path alone
+    // could target a namesake on the extension host's own filesystem.
+    if (folders[0].nonLocal || folders[0].providerRoot) { return { kind: 'session', reason: 'provider' }; }
     const directory = path.join(folders[0].path, 'prose-minion', 'history');
     return { kind: 'project', directory, filePath: path.join(directory, 'dictionary.json') };
   }
 
-  private async ensureLoaded(): Promise<void> {
+  private async ensureLoaded(mode: HistoryReadMode, current: () => boolean): Promise<void> {
     if (this.location) {
       return;
     }
     const location = this.resolveLocation();
-    this.location = location;
+    this.scope = this.workspaceScope();
     if (location.kind === 'session') {
-      this.log.appendLine(`${LOG_PREFIX} No single project folder (${location.reason}); history lasts for this session only.`);
+      this.location = location;
+      this.log.appendLine(`${LOG_PREFIX} Session history only (${location.reason}).`);
       return;
     }
 
@@ -265,17 +313,25 @@ export class DictionaryHistoryStore {
     try {
       text = decoder.decode(await this.fileSystem.readFile(location.filePath));
     } catch (error) {
-      if (isMissingFileSystemPathError(error)) {
+      const category = fileSystemErrorCategory(error);
+      if (category === 'ENOENT' || category === 'FileNotFound'
+        || (category === 'no error code' && isMissingFileSystemPathError(error))) {
+        this.location = location;
         return;
       }
+      if (mode === 'inspect') { throw new Error('Dictionary history unavailable.'); }
+      this.location = location;
       this.persistenceBlocked = true;
       this.log.appendLine(
-        `${LOG_PREFIX} Could not read ${DICTIONARY_HISTORY_DISPLAY_PATH}; it will not be overwritten and history lasts for this session only: ${errorMessage(error)}`
+        `${LOG_PREFIX} Could not read ${DICTIONARY_HISTORY_DISPLAY_PATH}; it will not be overwritten and history lasts for this session only: ${fileSystemErrorCategory(error)}`
       );
       return;
     }
 
+    if (!current()) { throw new Error('Dictionary history unavailable.'); }
     const decoded = decodeDictionaryHistoryFile(text);
+    if (mode === 'inspect' && decoded.kind === 'invalid') { throw new Error('Dictionary history unavailable.'); }
+    this.location = location;
     if (decoded.kind === 'invalid') {
       await this.setAsideInvalidFile(location, decoded.reason);
       return;
@@ -301,14 +357,17 @@ export class DictionaryHistoryStore {
     } catch (error) {
       this.persistenceBlocked = true;
       this.log.appendLine(
-        `${LOG_PREFIX} ${DICTIONARY_HISTORY_DISPLAY_PATH} was unreadable (${reason}) and could not be set aside; it will not be overwritten and history lasts for this session only: ${errorMessage(error)}`
+        `${LOG_PREFIX} ${DICTIONARY_HISTORY_DISPLAY_PATH} was unreadable (${reason}) and could not be set aside; it will not be overwritten and history lasts for this session only: ${fileSystemErrorCategory(error)}`
       );
     }
   }
 
-  /** Persist the in-memory ledger (delete, clear). */
-  private async persist(): Promise<void> {
-    await this.writeLedger(this.entries);
+  /** Publish a delete or clear only if the original workspace is still active. */
+  private async persist(entries: DictionaryHistoryEntry[], current: () => boolean): Promise<void> {
+    await this.writeLedger(entries, current);
+    if (!current()) { throw new Error('Dictionary history unavailable.'); }
+    this.entries = entries;
+    this.changeListeners.emit();
   }
 
   /**
@@ -367,7 +426,7 @@ export class DictionaryHistoryStore {
   private recordWriteFailure(error: unknown): void {
     this.lastWriteFailed = true;
     this.log.appendLine(
-      `${LOG_PREFIX} Could not save ${DICTIONARY_HISTORY_DISPLAY_PATH}; keeping history for this session: ${errorMessage(error)}`
+      `${LOG_PREFIX} Could not save ${DICTIONARY_HISTORY_DISPLAY_PATH}; keeping history for this session: ${fileSystemErrorCategory(error)}`
     );
   }
 
@@ -384,8 +443,4 @@ export class DictionaryHistoryStore {
   private durabilityKey(): string {
     return JSON.stringify(this.durability());
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

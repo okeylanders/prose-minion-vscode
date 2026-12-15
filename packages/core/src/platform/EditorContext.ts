@@ -88,6 +88,9 @@ export interface EditorContext {
    */
   currentSelection(): ActiveSelectionInfo | undefined;
 
+  /** The same live editor's file identity, without fetching selected text or a document buffer. */
+  currentFile?(): Pick<ActiveSelectionInfo, 'fsPath' | 'uriString'> | undefined;
+
   /**
    * Fires when that selection, its text, or its editor may have changed: a
    * selection change, another editor taking focus, an edit to that document,

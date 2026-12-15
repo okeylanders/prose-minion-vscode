@@ -61,6 +61,8 @@ export type DictionaryHistoryTarget = Pick<
 >;
 
 export interface DictionaryHistoryState {
+  /** Identifies the displayed workspace, never persisted. */
+  workspaceVersion: number | null;
   /** Newest first. */
   entries: DictionaryHistorySummary[];
   /** `null` until the host's first list arrives. */
@@ -120,6 +122,7 @@ export type UseDictionaryHistoryReturn = DictionaryHistoryState & DictionaryHist
   };
 
 interface HistoryNavigation {
+  workspaceVersion: number | null;
   entries: DictionaryHistorySummary[];
   durability: DictionaryHistoryDurability | null;
   limit: number;
@@ -163,6 +166,7 @@ export const useDictionaryHistory = (target: DictionaryHistoryTarget): UseDictio
   } = useDictionaryHistorySearch();
 
   const [navigation, setNavigation] = React.useState<HistoryNavigation>(() => ({
+    workspaceVersion: null,
     entries: [],
     durability: null,
     limit: DICTIONARY_HISTORY_LIMIT,
@@ -194,18 +198,24 @@ export const useDictionaryHistory = (target: DictionaryHistoryTarget): UseDictio
   }, [requestHistory]);
 
   const handleHistory = React.useCallback((message: DictionaryHistoryMessage) => {
-    const { entries, durability, limit } = message.payload;
+    const { entries, durability, limit, workspaceVersion } = message.payload;
+    const { cursorId, pendingEntryId, draft, workspaceVersion: previous } = navigationRef.current;
+    if (previous !== null && workspaceVersion < previous) { return; }
+    // Copied projects may have identical ids. Keep the persisted cursor on
+    // the initial list, but drop all history navigation across a switch.
+    const changed = previous !== null && workspaceVersion !== previous;
+    if (changed) { cancelDefinitionSearch(); }
     const listed = new Set(idsOf(entries));
-    const { cursorId, pendingEntryId, draft } = navigationRef.current;
     commit({
+      workspaceVersion,
       entries,
       durability,
       limit,
-      cursorId: cursorId !== null && listed.has(cursorId) ? cursorId : null,
-      pendingEntryId: pendingEntryId !== null && listed.has(pendingEntryId) ? pendingEntryId : null,
-      draft: entries.length === 0 ? null : draft
+      cursorId: !changed && cursorId !== null && listed.has(cursorId) ? cursorId : null,
+      pendingEntryId: !changed && pendingEntryId !== null && listed.has(pendingEntryId) ? pendingEntryId : null,
+      draft: changed || entries.length === 0 ? null : draft
     });
-  }, [commit]);
+  }, [cancelDefinitionSearch, commit]);
 
   const { restoreView } = target;
   const handleHistoryEntry = React.useCallback((message: DictionaryHistoryEntryMessage) => {
@@ -296,24 +306,29 @@ export const useDictionaryHistory = (target: DictionaryHistoryTarget): UseDictio
     applyStep({ kind: 'entry', id });
   }, [applyStep, navigationLocked]);
 
+  // Use the generation the writer saw, even when a newer list arrives
+  // before React replaces the old buttons.
+  const { workspaceVersion } = navigation;
   const deleteEntry = React.useCallback((id: string) => {
+    if (workspaceVersion === null || workspaceVersion !== navigationRef.current.workspaceVersion) { return; }
     vscode.postMessage({
       type: MessageType.DELETE_DICTIONARY_HISTORY_ENTRY,
       source: SOURCE,
-      payload: { id },
+      payload: { id, workspaceVersion },
       timestamp: Date.now()
     });
-  }, [vscode]);
+  }, [vscode, workspaceVersion]);
 
   const clearHistory = React.useCallback(() => {
+    if (workspaceVersion === null || workspaceVersion !== navigationRef.current.workspaceVersion) { return; }
     commit({ draft: null });
     vscode.postMessage({
       type: MessageType.CLEAR_DICTIONARY_HISTORY,
       source: SOURCE,
-      payload: {},
+      payload: { workspaceVersion },
       timestamp: Date.now()
     });
-  }, [commit, vscode]);
+  }, [commit, vscode, workspaceVersion]);
 
   const followRecordedEntry = React.useCallback((id?: string) => {
     commit({ cursorId: id ?? null, pendingEntryId: null });
@@ -332,6 +347,7 @@ export const useDictionaryHistory = (target: DictionaryHistoryTarget): UseDictio
 
   return {
     // State
+    workspaceVersion,
     entries,
     durability,
     limit,

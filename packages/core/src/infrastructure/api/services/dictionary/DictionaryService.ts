@@ -156,7 +156,7 @@ export type DictionaryLookupResult = AnalysisResult & {
 
 /** A block's result with its run's models and reply source (Workshop stamps). */
 type DictionaryRunBlockResult = DictionaryBlockResult
-  & Pick<ExecutionResult, 'models' | 'replySource'>
+  & Pick<ExecutionResult, 'models' | 'replySource' | 'finishReason'>
   & { readonly dispatchOrder?: number };
 
 /** One block attempt, held in dispatch order across concurrent blocks and their retries. */
@@ -169,7 +169,8 @@ interface DictionaryBlockReceipt {
  * A full entry, with the stamp-only reading of its runs (`DictionaryRunModel`).
  * The handler sends the webview only the payload's own fields.
  */
-export type ParallelDictionaryResult = FastGenerateDictionaryResultPayload & DictionaryRunModels & Pick<ExecutionResult, 'inferenceCalls'>;
+export type ParallelDictionaryResult = FastGenerateDictionaryResultPayload & DictionaryRunModels
+  & Pick<ExecutionResult, 'inferenceCalls'> & { readonly incomplete?: true };
 
 export class DictionaryService {
   private dictionaryUtility?: DictionaryUtility;
@@ -574,7 +575,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
       this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" completed in ${duration}ms`);
       return {
         blockName, content: result.content, duration, usage: result.usage, modelId: result.modelId,
-        models: result.models, replySource: result.replySource, dispatchOrder
+        models: result.models, replySource: result.replySource, finishReason: result.finishReason, dispatchOrder
       };
     };
 
@@ -723,6 +724,10 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
         totalBlocks: selectedBlocks.length
       },
       modelIds,
+      // A cut-off provider response is still paid evidence. Preserve the
+      // text and receipts without retrying it or certifying a complete entry.
+      ...(blockResults.some(block => block.finishReason !== undefined && block.finishReason !== 'stop')
+        && { incomplete: true as const }),
       ...dictionaryEntryRunModel(includedBlocks),
       inferenceCalls: receipts.flatMap(receipt => receipt.inferenceCalls),
       usage: sumTokenUsage(receipts.flatMap(receipt =>

@@ -70,6 +70,7 @@ import type {
 import type { ShowVsTellService } from '@services/widgets/showVsTell/ShowVsTellService';
 import type { LexicalGravityModelService } from '@services/widgets/LexicalGravityModelService';
 import type { LexicalGravityLensRepository } from '@/infrastructure/storage/LexicalGravityLensRepository';
+import type { SavedReports } from '@/application/services/savedReports/SavedReports';
 import type { DictionaryHistoryStore } from '@/infrastructure/storage/DictionaryHistoryStore';
 import type { WorkshopStandingDirectiveService } from '@/application/services/workshop/directives/WorkshopStandingDirectiveService';
 import type { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
@@ -171,6 +172,7 @@ export interface ResultCache {
 export interface CoreServices {
   /** The window's shared, flag-only command entry (ADR 2026-10-21, 2026-12-15). */
   draftEditRunStarter: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
+  reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
   assistantExcerptFinder?: Pick<import('@/infrastructure/context/AssistantExcerptSourceFinder').AssistantExcerptSourceFinder, 'find'>;
   /** This room's read-only Workshop diagnostic sets, when the host supports them. */
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
@@ -178,6 +180,7 @@ export interface CoreServices {
   dictionaryService: DictionaryService;
   /** Shared Dictionary-tab lookup history, persisted under prose-minion/history (ADR 2026-10-14). */
   dictionaryHistoryStore: DictionaryHistoryStore;
+  savedReports: SavedReports;
   contextAssistantService: ContextAssistantService;
   /** Window-local probe used when a picker changes the Workshop scope's speed. */
   hasWorkshopConversation?: () => boolean;
@@ -327,6 +330,7 @@ export type WindowServices = Pick<CoreServices,
   | 'assistantToolService'
   | 'dictionaryService'
   | 'dictionaryHistoryStore'
+  | 'savedReports'
   | 'contextAssistantService'
   | 'hasWorkshopConversation'
   | 'proseStatsService'

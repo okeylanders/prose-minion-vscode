@@ -202,6 +202,13 @@ export interface PromptBudgets {
     catalogItems: number;
     readSections: number;
   }>;
+  /** Saved evidence is indivisible. Unknown input windows share one fallback per participant turn. */
+  readonly workshopSaved: Readonly<{
+    catalogItems: number;
+    readItems: number;
+    itemBytes: number;
+    fallbackTokens: number;
+  }>;
   /** Bounds for a page of current file diagnostics. Text limits use UTF-16 code units. */
   readonly workshopProblems: Readonly<{
     rowsPerPage: number;
@@ -1144,6 +1151,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   },
   workshopCapabilityPaging: { pageDigits: 9 },
   workshopLens: { catalogItems: 50, readSections: 7 },
+  workshopSaved: { catalogItems: 20, readItems: 8, itemBytes: 256 * 1024, fallbackTokens: 16_000 },
   workshopProblems: { rowsPerPage: 16, sourceCharacters: 80, messageCharacters: 800, quoteCharacters: 240 },
   workshopHistory: {
     logPageCommits: 20,

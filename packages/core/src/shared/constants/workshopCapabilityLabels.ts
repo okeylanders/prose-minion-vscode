@@ -31,6 +31,8 @@ export function workshopCapabilityFamilyLabel(
   toolLabel?: string
 ): string {
   switch (workshopCapabilityFamily(operation)) {
+    case 'saved':
+      return operation === 'reports.catalog' || operation === 'reports.read' ? 'Saved Reports' : 'Dictionary History';
     case 'dictionary':
       return "Writer's Dictionary";
     case 'resource':

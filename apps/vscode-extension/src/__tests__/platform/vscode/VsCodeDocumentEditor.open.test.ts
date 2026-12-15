@@ -68,6 +68,30 @@ describe('VsCodeDocumentEditor.open', () => {
   });
 });
 
+describe('VsCodeDocumentEditor.peekBounded', () => {
+  it('distinguishes no open file from an oversized dirty document without copying its text', () => {
+    const editor = new VsCodeDocumentEditor({ appendLine: jest.fn() } as never);
+    workspace.textDocuments = [];
+    expect(editor.peekBounded(URI, 8)).toBeUndefined();
+    const getText = jest.fn(() => 'Alice read.');
+    const dirty = { ...document(), getText, positionAt: (offset: number) => Math.min(offset, 200_000_000),
+      offsetAt: (position: number) => position };
+    workspace.textDocuments = [dirty];
+    expect(editor.peekBounded(URI, 8)).toBe('too-large');
+    expect(getText).not.toHaveBeenCalled();
+  });
+
+  it('checks the exact UTF-8 boundary after the cheap length test', () => {
+    const editor = new VsCodeDocumentEditor({ appendLine: jest.fn() } as never);
+    const text = 'Tea 🫖';
+    const dirty = { ...document(), getText: () => text, positionAt: () => text.length, offsetAt: (value: number) => value };
+    workspace.textDocuments = [dirty];
+    expect(editor.peekBounded(URI, Buffer.byteLength(text) - 1)).toBe('too-large');
+    expect(editor.peekBounded(URI, Buffer.byteLength(text))).toMatchObject({ text });
+    expect(() => editor.peekBounded(URI, NaN)).toThrow(RangeError);
+  });
+});
+
 describe('VsCodeDocumentEditor.peek', () => {
   it('reads an open document and loads nothing', async () => {
     workspace.openTextDocument.mockReset();

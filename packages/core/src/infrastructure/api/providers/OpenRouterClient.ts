@@ -401,8 +401,10 @@ export class OpenRouterClient {
       throw this.toApiError(data.error, undefined, undefined, preGeneration, inference);
     }
 
-    if (!data.choices || data.choices.length === 0) {
-      throw new Error('No response from OpenRouter API');
+    // An HTTP success can carry billed usage even when it has no answer.
+    if (!Array.isArray(data.choices) || !isRecord(data.choices[0]?.message)) {
+      throw new OpenRouterApiError('No response from OpenRouter API', undefined, undefined, undefined,
+        undefined, true, this.readInferenceFacts(data));
     }
 
     const usage = this.toTokenUsage(data.usage);

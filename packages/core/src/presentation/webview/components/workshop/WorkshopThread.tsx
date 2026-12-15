@@ -1,6 +1,7 @@
 /** Render completed Workshop history with sidecar-correlated affordances. */
 
 import type { WorkshopDraftEditControls } from '@hooks/domain/workshop/useWorkshopDraftEdit';
+import type { WorkshopReportBatchControls } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import type { WorkshopSavedSessionOpenControls } from './editOffers/WorkshopSavedSessionChip';
 import type { WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { workshopFindVisibleRanges, type WorkshopFindMatches } from '@utils/workshopFindHighlights';
@@ -102,6 +103,7 @@ interface WorkshopThreadProps {
   locationsProposal?: WorkshopLocationsProposalControls;
   /** A priced flag request in this room (ADR 2026-11-19 D29). */
   draftEdit?: WorkshopDraftEditControls;
+  reportBatch?: WorkshopReportBatchControls;
   /** A persona's passage-search card (ADR 2026-11-20 D19). */
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
@@ -166,7 +168,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   fileEdits,
   todoReceipt,
   locationsProposal,
-  draftEdit, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
+  draftEdit, reportBatch, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
   reactions,
   editOffers,
   trailerWarning,
@@ -320,6 +322,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
               todoReceipt={todoReceipt}
               locationsProposal={locationsProposal}
               draftEdit={draftEdit}
+              reportBatch={reportBatch}
               passageSearch={passageSearch}
               onOpenSentAttachment={onOpenSentAttachment}
               turnImages={turnImages}

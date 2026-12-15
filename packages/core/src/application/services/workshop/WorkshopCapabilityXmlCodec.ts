@@ -41,13 +41,17 @@ import {
   inspectWorkshopMeasureCall,
   WORKSHOP_MEASURE_FIELD_POLICY
 } from '@/application/services/workshop/measure/WorkshopMeasureXmlCodec';
+import { inspectWorkshopSavedCall } from './saved/WorkshopSavedXmlCodec';
 import { inspectWorkshopProblemsCall } from '@/application/services/workshop/problems/WorkshopProblemsXmlCodec';
 import type { WorkshopCapabilityXmlCall, WorkshopCapabilityXmlFieldPolicy } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import { countWords } from '@/utils/textUtils';
 
 /** Each family's repeatable fields and attributes; every other field is unique and bare. */
 export const WORKSHOP_CAPABILITY_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy = {
+  exactText: (operation, field) => (operation === 'reports.catalog' && field === 'path')
+    || (operation === 'dictionary.history' && field === 'file'),
   repeatable: (operation, field) =>
+    ((operation === 'reports.read' || operation === 'dictionary.entry') && field === 'id') ||
     WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_PROJECT_MEMORY_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_HELP_FIELD_POLICY.repeatable(operation, field) ||
@@ -57,7 +61,7 @@ export const WORKSHOP_CAPABILITY_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy 
     WORKSHOP_RESOURCE_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_MEASURE_FIELD_POLICY.repeatable(operation, field),
   attributes: (operation, field) => [
-    ...(operation === 'analysis.run' && field === 'path' ? ['group'] : []),
+    ...((operation === 'analysis.run' || operation === 'reports.catalog') && field === 'path' ? ['group'] : []),
     ...WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_HISTORY_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_LOCATIONS_FIELD_POLICY.attributes(operation, field),
@@ -123,6 +127,9 @@ export type WorkshopCapabilityRejectionReason =
   | 'invalid-reactor'
   // Project memory (WorkshopProjectMemoryXmlCodec).
   | 'invalid-kind'
+  | 'invalid-saved-id'
+  | 'duplicate-saved-id'
+  | 'too-many-saved-items'
   | 'invalid-memory-id'
   | 'too-many-memories'
   | 'duplicate-memory'
@@ -229,6 +236,11 @@ export class WorkshopCapabilityXmlCodec {
   private inspectCall(document: Extract<ReturnType<typeof parseWorkshopCapabilityXmlDocument>, { kind: 'call' }>): WorkshopCapabilityInspection {
     const { operation, fields } = document;
     switch (operation) {
+      case 'dictionary.history':
+      case 'dictionary.entry':
+      case 'reports.catalog':
+      case 'reports.read':
+        return inspectWorkshopSavedCall(operation, document);
       case 'dictionary.lookup':
       case 'dictionary.full-entry':
         return this.dictionaryRequest(operation, fields);
@@ -317,7 +329,7 @@ export class WorkshopCapabilityXmlCodec {
   private analysisRequest({ fields, elements }: WorkshopCapabilityXmlCall): WorkshopCapabilityInspection {
     const toolId = fields.get('toolId');
     const pathElement = elements.find(element => element.name === 'path');
-    const usePath = toolId === 'scansion' && !!pathElement;
+    const usePath = !!pathElement;
     const fieldError = usePath
       ? this.validateFields(fields, ['toolId', 'path', 'contextMode'], ['contextText'])
       : this.validateFields(fields, ['toolId', 'excerptMode', 'contextMode'], ['excerptText', 'contextText']);

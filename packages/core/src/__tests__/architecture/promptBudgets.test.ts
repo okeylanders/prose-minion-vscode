@@ -21,6 +21,8 @@ const LOOKS_LIKE_LIMIT = /(?:^MAX(?:_|$)|_(?:MAX|LIMIT|CAP|CEILING|THRESHOLD)(?:
 // Existing bounds that are explicitly not prompt truncation: provider
 // concurrency, protocol tolerance, and bounded webview layout.
 const NON_PROMPT_LIMITS = new Set([
+  // The report codec rejects oversized on-disk records before reading. Persona evidence has its own prompt budget.
+  'infrastructure/storage/SavedReportCodec.ts:MAX_REPORT_BYTES',
   // Named-session titles are file and browser labels; no prompt sees them.
   'application/services/workshop/WorkshopSessionTitles.ts:WORKSHOP_SESSION_TITLE_MAX_LENGTH',
   // A Build lens seed's delivery id is a host-minted correlation id; no prompt sees it.

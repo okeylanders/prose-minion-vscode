@@ -54,7 +54,7 @@ const summaryOf = (entry: DictionaryHistoryEntry): DictionaryHistorySummary => (
 
 const historyList = (...entries: DictionaryHistoryEntry[]): HostMessage => ({
   type: MessageType.DICTIONARY_HISTORY,
-  payload: { entries: entries.map(summaryOf), durability: { kind: 'session', reason: 'no-workspace' }, limit: 50 }
+  payload: { workspaceVersion: 0, entries: entries.map(summaryOf), durability: { kind: 'session', reason: 'no-workspace' }, limit: 50 }
 });
 
 const streamStarted = (requestId: string): HostMessage => ({

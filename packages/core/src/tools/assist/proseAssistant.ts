@@ -60,6 +60,10 @@ export class ProseAssistant {
     this.runner = new PromptedPassageAssistant(agentRunEngine, promptLoader, createGuideCapability);
   }
 
+  render(input: ProseAssistantInput) {
+    return this.runner.render(PROSE_PROFILE, input);
+  }
+
   analyze(input: ProseAssistantInput, options?: ProseAssistantOptions): Promise<ExecutionResult> {
     return this.runner.analyze(PROSE_PROFILE, input, options);
   }

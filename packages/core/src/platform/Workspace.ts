@@ -23,11 +23,23 @@ export interface WorkspaceFolderInfo {
   path: string;
   /** A non-file URI cannot identify a local Assistant source by its filesystem path. */
   nonLocal?: true;
+  /** Host-only root URI to keep providers and authorities distinct. */
+  providerRoot?: string;
   /** Display name. */
   name: string;
 }
 
+export interface ProviderReportSource {
+  readonly uri: string;
+  readonly root: string;
+  readonly relativePath: string;
+  /** Check every descendant using the original provider. Never translate to a local path. */
+  size(): Promise<number | undefined>;
+  read(): Promise<Uint8Array>;
+}
+
 export interface Workspace {
+  reportSource?(uri: string): ProviderReportSource | undefined;
   /** All open workspace folders as absolute paths (live; reflects current state). */
   workspaceFolders(): WorkspaceFolderInfo[];
   /** Extension install dir (bundled resources live under `<extensionPath>/resources`). */

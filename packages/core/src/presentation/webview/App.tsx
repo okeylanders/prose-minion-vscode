@@ -24,6 +24,7 @@ import { usePersistence } from './hooks/usePersistence';
 import { useAppMessageRouter } from './hooks/useAppMessageRouter';
 
 // Domain hooks
+import { useSavedReports } from './hooks/domain/useSavedReports';
 import { useAnalysis } from './hooks/domain/useAnalysis';
 import { useCadence } from './hooks/domain/useCadence';
 import { useScansionReport } from './hooks/domain/useScansionReport';
@@ -73,6 +74,7 @@ export const App: React.FC = () => {
     }
   }, [focusUnsavedSessions, settings.showSettings]);
   const selection = useSelection();
+  const savedReports = useSavedReports(selection.excerptSource ? selection.reportSourceRef ?? null : undefined);
   const publishingSettings = usePublishingSettings();
   const wordSearchSettings = useWordSearchSettings();
   const wordFrequencySettings = useWordFrequencySettings();
@@ -127,6 +129,7 @@ export const App: React.FC = () => {
 
   // Message routing using Strategy pattern (the route map lives in useAppMessageRouter)
   useAppMessageRouter({
+    savedReports,
     scansion,
     analysis,
     metrics,
@@ -339,6 +342,7 @@ export const App: React.FC = () => {
               unsavedSessions={unsavedSessions}
               onManageUnsavedSessions={() => { setFocusUnsavedSessions(true); settings.open(); }}
               analysis={analysis}
+              savedReports={savedReports}
               context={context}
               selection={selection}
               modelsSettings={modelsSettings}

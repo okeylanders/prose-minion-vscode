@@ -61,7 +61,7 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
     this.messageHandler?.dispose();
     this.messageHandler = new MessageHandler(
       this.coreServices,
-      (message) => webviewView.webview.postMessage(message),
+      (message) => webviewView.webview.postMessage(this.coreServices.savedReports?.sources.forSidebar(message) ?? message),
       this.platform,
       this.outputChannel,
       this.uiActions
@@ -135,7 +135,8 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
       }
       // Hidden or disposed during posting: the next visible, mounted view retries the selection.
     };
-    void view.webview.postMessage(selection).then(settle, () => settle(false));
+    const outgoing = this.coreServices.savedReports?.sources.forSidebar(selection) ?? selection;
+    void view.webview.postMessage(outgoing).then(settle, () => settle(false));
   }
 
   /**

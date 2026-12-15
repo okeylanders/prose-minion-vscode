@@ -40,6 +40,10 @@ export class VsCodeSettingsStore implements SettingsStore {
     return 'default';
   }
 
+  getUserValue<T>(section: string, key: string): T | undefined {
+    return vscode.workspace.getConfiguration(section).inspect<T>(key)?.globalValue;
+  }
+
   getWorkspaceValue<T>(section: string, key: string): T | undefined {
     return vscode.workspace.getConfiguration(section).inspect<T>(key)?.workspaceValue;
   }

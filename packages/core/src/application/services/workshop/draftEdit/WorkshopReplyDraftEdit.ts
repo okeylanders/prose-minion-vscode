@@ -9,7 +9,7 @@ import { WORKSHOP_DRAFT_EDIT_RUN_TAG, type WorkshopReplyDraftEditRunControl } fr
 import type { WorkshopContextIntakeService } from '../WorkshopContextIntakeService';
 import { resolveWorkshopHistoryFile, workshopHistoryExcerptFile, type WorkshopHistoryFileFault } from '../history/WorkshopHistoryFiles';
 import { workshopIntakeCatalogScope } from '../WorkshopIntakeCatalogScope';
-import { validDraftEditLabel } from './WorkshopDraftEditRecords';
+import { validPaidRunLabel } from '../session/WorkshopPaidRunRecords';
 
 export interface WorkshopDraftEditFiles {
   readonly intake: Pick<WorkshopContextIntakeService, 'authorizeExcerptReread' | 'openCatalog' | 'configuredGroupFiles' | 'workspaceRoots' | 'toDisplayPath'>;
@@ -62,7 +62,7 @@ async function resolveFile(file: WorkshopDraftEditRequest['file'], files: Worksh
       return faults[target.fault];
     }
     const label = file.kind === 'excerpt' ? intake.toDisplayPath(target.fsPath) : target.label;
-    if (label !== target.label || !validDraftEditLabel(label)) {
+    if (label !== target.label || !validPaidRunLabel(label)) {
       return file.kind === 'excerpt' ? 'excerpt-unreadable' as const : 'unknown-file' as const;
     }
     return { key: fileKey(target.fsPath), uri: pathToFileURL(target.fsPath).href, label };

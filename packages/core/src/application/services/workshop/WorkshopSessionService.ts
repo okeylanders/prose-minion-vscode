@@ -42,6 +42,7 @@ import {
   WorkshopTodoClosedBy,
   WorkshopEarlierTurnsPage,
   WorkshopTurn,
+  WorkshopReportBatchReceipt,
   type WorkshopDroppedTrailerFrame,
   type WorkshopTrailerRetryAnswer,
   WorkshopTurnModel,
@@ -1732,6 +1733,10 @@ export class WorkshopSessionService {
         case 'analysis.run': return 'tool_report';
         case 'dictionary.lookup': return 'dictionary_lookup';
         case 'dictionary.full-entry': return 'dictionary_full_entry';
+        case 'dictionary.history': return 'dictionary_history';
+        case 'dictionary.entry': return 'dictionary_entry';
+        case 'reports.catalog': return 'reports_catalog';
+        case 'reports.read': return 'reports_read';
         case 'resource.catalog': return 'resource_catalog';
         case 'resource.search': return 'resource_search';
         case 'resource.read': return 'resource_read';
@@ -1963,7 +1968,8 @@ export class WorkshopSessionService {
     categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
     goToTurn?: WorkshopTurn['goToTurn'],
     goToSavedSession?: WorkshopTurn['goToSavedSession'],
-    draftEditRun?: WorkshopTurn['draftEditRun']
+    draftEditRun?: WorkshopTurn['draftEditRun'],
+    reportBatch?: WorkshopTurn['reportBatch']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2099,6 +2105,7 @@ export class WorkshopSessionService {
       turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
     }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
+    if ((isHost || isGuest) && reportBatch) { turn.reportBatch = reportBatch; }
     if ((isHost || isGuest) && draftEditRun) {
       turn.draftEditRun = draftEditRun;
     }
@@ -2316,7 +2323,31 @@ export class WorkshopSessionService {
   answerLocationsProposal = (turnId: string, answers: readonly WorkshopLocationsGroupAnswer[]): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => answerWorkshopLocationsProposalOnTurn(turn, answers));
 
-  /** Called only for the lines already placed on a committed writer message to this author. */
+  /** A terminal card records either one receipt or a cancellation before dispatch. */
+  settleReportBatch(turnId: string, result: WorkshopReportBatchReceipt | 'cancelled'): boolean {
+    let accepted = false;
+    this.turnLedger.update(turnId, turn => {
+      const card = turn.reportBatch;
+      if (card && !card.receipt && !card.cancelled) {
+        accepted = true;
+        turn.reportBatch = result === 'cancelled' ? { ...card, cancelled: true } : { ...card, receipt: result };
+      }
+    });
+    return accepted;
+  }
+
+  commitReportBatchHints(writerId: string, batches: readonly { turnId: string; receiptId: string }[]): void {
+    for (const { turnId, receiptId } of batches) {
+      this.turnLedger.update(turnId, turn => {
+        const card = turn.reportBatch;
+        const receipt = card?.receipt;
+        if (card && receipt?.id === receiptId && !receipt.consumed && !receipt.deliveredWith) {
+          turn.reportBatch = { ...card, receipt: { ...receipt, deliveredWith: writerId } };
+        }
+      });
+    }
+  }
+
   commitDraftEditReports(writerId: string, reports: readonly { turnId: string; claimId: string }[]): void {
     for (const report of reports) {
       this.turnLedger.update(report.turnId, turn => {

@@ -22,10 +22,12 @@ import { WorkshopHighlightProposal } from './WorkshopHighlightProposal';
 import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
 import { WorkshopDraftEditHandler } from '@handlers/domain/workshop/WorkshopDraftEditHandler';
+import { WorkshopReportBatchHandler } from '@handlers/domain/workshop/WorkshopReportBatchHandler';
 import { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { resolveWorkshopReplyDraftEdit } from '@/application/services/workshop/draftEdit/WorkshopReplyDraftEdit';
+import { resolveWorkshopReplyReportBatch } from '@/application/services/workshop/reportBatch/WorkshopReplyReportBatch';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
@@ -103,6 +105,7 @@ export class WorkshopSliceComposition {
   private readonly todoHandler: WorkshopTodoHandler;
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
   private readonly draftEdit: WorkshopDraftEditHandler;
+  private readonly reportBatch: WorkshopReportBatchHandler;
   private readonly paidRuns: WorkshopPaidRunSlot;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
@@ -361,6 +364,10 @@ export class WorkshopSliceComposition {
       postMessage, postSessionState: host.postSessionState, settled: () => this.afterRoomRunSettled(),
       log: line => outputChannel.appendLine(line)
     });
+    this.reportBatch = new WorkshopReportBatchHandler({
+      paid: this.paidRuns, session, persistence: sessionPersistence, ports: dependencies.reportBatch,
+      postMessage, postSessionState: host.postSessionState, settled: () => this.afterRoomRunSettled()
+    });
     this.bookmarkHandler = new WorkshopBookmarkHandler(
       session,
       outputChannel,
@@ -612,6 +619,7 @@ export class WorkshopSliceComposition {
     );
     this.locationsProposalHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopLocationsProposalHandler'));
     this.draftEdit.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopDraftEditHandler'));
+    this.reportBatch.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopReportBatchHandler'));
     this.passageSearchHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopPassageSearchHandler'));
     this.bookmarkHandler.registerRoutes(
       router,
@@ -666,6 +674,10 @@ export class WorkshopSliceComposition {
   replyTodoStatus = (reply: string) => this.todoHandler.replyTodoStatus(reply);
 
   /** A reply's passage-search request, checked before completion (ADR 2026-11-20 D17); no await without the tag. */
+  replyReportBatch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyReportBatch(reply, {
+    hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
+  }, this.dependencies.session.getExcerpt());
+
   replyDraftEditRun = (reply: string, signal: AbortSignal) => resolveWorkshopReplyDraftEdit(reply, {
     intake: this.dependencies.contextIntakeService, getExcerpt: () => this.dependencies.session.getExcerpt()
   }, signal);
@@ -684,6 +696,7 @@ export class WorkshopSliceComposition {
 
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): read when a turn is sent to the webview. */
   runningDraftEdit = (turnId: string) => this.draftEdit.running(turnId);
+  runningReportBatch = (turnId: string) => this.reportBatch.running(turnId);
 
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);
 
@@ -747,6 +760,7 @@ export class WorkshopSliceComposition {
     this.memoryDraftHandler.dispose();
     this.sessionDraftHandler.dispose();
     this.draftEdit.dispose();
+    this.reportBatch.dispose();
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();

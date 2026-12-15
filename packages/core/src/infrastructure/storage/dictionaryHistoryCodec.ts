@@ -98,6 +98,7 @@ export function toDictionaryHistorySummary(entry: DictionaryHistoryEntry): Dicti
   const { request } = entry;
   return {
     id: entry.id,
+    ...(entry.origin === 'workshop' && { origin: entry.origin }),
     createdAt: entry.createdAt,
     word: request.word,
     contextPreview: previewContext(request.context),
@@ -116,6 +117,7 @@ export function toDictionaryHistorySummary(entry: DictionaryHistoryEntry): Dicti
 export function copyDictionaryHistoryEntry(entry: DictionaryHistoryEntry): DictionaryHistoryEntry {
   return {
     id: entry.id,
+    ...(entry.origin === 'workshop' && { origin: entry.origin }),
     createdAt: entry.createdAt,
     request: copyRequest(entry.request),
     modelIds: [...entry.modelIds],
@@ -148,6 +150,7 @@ function decodeEntry(value: unknown): DictionaryHistoryEntry | undefined {
   const request = decodeRequest(value.request);
   if (
     !request
+    || (value.origin !== undefined && value.origin !== 'workshop')
     || typeof value.id !== 'string' || value.id.length === 0
     || typeof value.createdAt !== 'string' || !Number.isFinite(Date.parse(value.createdAt))
     || !isModelIdList(value.modelIds)
@@ -158,6 +161,7 @@ function decodeEntry(value: unknown): DictionaryHistoryEntry | undefined {
   }
   return copyDictionaryHistoryEntry({
     id: value.id,
+    ...(value.origin === 'workshop' && { origin: value.origin }),
     createdAt: value.createdAt,
     request,
     modelIds: value.modelIds,
