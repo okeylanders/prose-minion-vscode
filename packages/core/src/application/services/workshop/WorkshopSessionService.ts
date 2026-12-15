@@ -1730,6 +1730,10 @@ export class WorkshopSessionService {
         case 'analysis.run': return 'tool_report';
         case 'dictionary.lookup': return 'dictionary_lookup';
         case 'dictionary.full-entry': return 'dictionary_full_entry';
+        case 'dictionary.history': return 'dictionary_history';
+        case 'dictionary.entry': return 'dictionary_entry';
+        case 'reports.catalog': return 'reports_catalog';
+        case 'reports.read': return 'reports_read';
         case 'resource.catalog': return 'resource_catalog';
         case 'resource.search': return 'resource_search';
         case 'resource.read': return 'resource_read';

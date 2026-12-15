@@ -43,6 +43,9 @@ export function createRecallRunHarness(options: {
   help?: (log: LogSink) => WorkshopHelpReferencePort;
   history?: WorkshopHistoryPorts;
   problems?: WorkshopProblemsPorts;
+  sources?: WorkshopResourceSources;
+  reports?: ConstructorParameters<typeof WorkshopPersonaCapabilityFactory>[15];
+  dictionaryHistory?: ConstructorParameters<typeof WorkshopPersonaCapabilityFactory>[16];
   room?: Parameters<typeof setupCoordinator>[0];
 } = {}) {
   const harness = setupCoordinator(options.room);
@@ -56,7 +59,7 @@ export function createRecallRunHarness(options: {
   const factory = new WorkshopPersonaCapabilityFactory(
     {} as DictionaryService,
     {} as WorkshopAnalysisSidePass,
-    { createProvider: jest.fn() } as unknown as WorkshopResourceSources,
+    options.sources ?? { createProvider: jest.fn() } as unknown as WorkshopResourceSources,
     session,
     log,
     recall,
@@ -65,7 +68,7 @@ export function createRecallRunHarness(options: {
     options.help?.(log) ?? unavailableHelpReference,
     options.history ?? unavailableFileHistory,
     unavailableProjectLocations,
-    options.problems
+    options.problems, undefined, undefined, undefined, options.reports, options.dictionaryHistory
   );
   /** Everything every provider request carried, as one string. */
   const sent: string[] = [];

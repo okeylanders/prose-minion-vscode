@@ -16,6 +16,8 @@ import {
 } from '@shared/types/workshopCapabilities';
 
 const codec = new WorkshopCapabilityXmlCodec();
+const REPORT = 'report.chapters.' + 'c'.repeat(64) + '.0a1b2c3d-0000-4000-8000-000000000001';
+const ENTRY = 'dict-hist-1797300000000-0a1b2c3d-0000-4000-8000-000000000001';
 const SESSION = '0a1b2c3d-0000-4000-8000-000000000001';
 
 const translate = (name: string, args: unknown) =>
@@ -29,6 +31,13 @@ const decode = (name: string, args: unknown) => {
 
 /** One native call per operation, with the request the codec must decode it to. */
 const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; request: Record<string, unknown> }> = {
+  'reports.catalog': {
+    args: { path: { group: 'chapters', text: 'tea.md' }, versions: 'all', page: 2 },
+    request: { group: 'chapters', path: 'tea.md', versions: 'all', page: 2 }
+  },
+  'reports.read': { args: { ids: [REPORT] }, request: { ids: [REPORT] } },
+  'dictionary.history': { args: { query: 'watch', file: 'tea.md' }, request: { query: 'watch', file: 'tea.md' } },
+  'dictionary.entry': { args: { ids: [ENTRY] }, request: { ids: [ENTRY] } },
   'dictionary.lookup': {
     args: { word: 'curious', context: 'Alice at the rabbit hole.', purpose: 'Check tone.' },
     request: { word: 'curious', context: 'Alice at the rabbit hole.', purpose: 'Check tone.' }

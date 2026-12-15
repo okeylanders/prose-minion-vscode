@@ -72,6 +72,10 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
 >> = {
   'dictionary.lookup': DICTIONARY_FIELDS,
   'dictionary.full-entry': DICTIONARY_FIELDS,
+  'dictionary.history': { query: TEXT, file: TEXT, page: TEXT },
+  'dictionary.entry': { id: { repeatable: true, plural: 'ids' } },
+  'reports.catalog': { group: TEXT, path: { attributes: ['group'], textKeys: ['text'] }, versions: TEXT, page: TEXT },
+  'reports.read': { id: { repeatable: true, plural: 'ids' } },
   'analysis.run': {
     toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT,
     path: { attributes: ['group'], textKeys: ['text'] }

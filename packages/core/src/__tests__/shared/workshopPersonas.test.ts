@@ -22,6 +22,7 @@ import {
   WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
   WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
   WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
+  WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
   WORKSHOP_TODO_STATUS_PROMPT_PATH,
   WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
   WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
@@ -122,6 +123,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
         WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
         WORKSHOP_INTERACTION_MODE_PROMPT_PATHS.conversational,
         WORKSHOP_RELATIONAL_CONTRACT_PROMPT_PATH,
@@ -155,6 +157,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
         WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
         WORKSHOP_INTERACTION_MODE_PROMPT_PATHS.conversational,
         WORKSHOP_RELATIONAL_CONTRACT_PROMPT_PATH,
@@ -191,6 +194,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
         WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
         WORKSHOP_INTERACTION_MODE_PROMPT_PATHS.conversational,
         WORKSHOP_RELATIONAL_CONTRACT_PROMPT_PATH,
@@ -318,6 +322,10 @@ describe('Workshop persona catalog and packaged prompts', () => {
         case 'memory.catalog':
         case 'memory.search':
         // Private in v1, the read too (ADR 2026-11-17 D16).
+        case 'reports.catalog':
+        case 'reports.read':
+        case 'dictionary.history':
+        case 'dictionary.entry':
         case 'lens.catalog':
         case 'lens.read':
         case 'help.search':
@@ -345,7 +353,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         expect(sharedList).toContain(phrase);
       } else {
         // Private discovery, or a whole read-only family, which the charter says stays private whole (ADR 2026-11-17 D16).
-        expect(operation).toMatch(/\.(catalog|search)$|^(lens|help)\.|^history\.log$|^locations\.|^problems\.read$/);
+        expect(operation).toMatch(/\.(catalog|search)$|^(lens|help)\.|^reports\.(catalog|read)$|^dictionary\.(history|entry)$|^history\.log$|^locations\.|^problems\.read$/);
       }
     }
   });

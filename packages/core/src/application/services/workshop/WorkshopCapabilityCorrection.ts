@@ -99,6 +99,7 @@ const CONTRACT_GROUPS = CONTEXT_PATH_GROUPS.map((group) => ({ group, fileCount: 
 /** Each family's grammar: its persona prompt file, or `undefined` where the grammar is the capability contract in code. */
 const GRAMMAR_FILES: Readonly<Record<WorkshopCapabilityFamily, string | undefined>> = Object.freeze({
   dictionary: undefined,
+  saved: undefined,
   resource: undefined,
   analysis: 'workshop-personas/analysis-capability.md',
   transcript: 'workshop-personas/transcript-recall-capability.md',
@@ -178,7 +179,7 @@ export class WorkshopCapabilityCorrection {
     }
     const words = workshopCapabilityCorrectionWords(rejection);
     const operation = rejection.operation;
-    if (!this.repair || !isWorkshopCapabilityOperation(operation) || NOT_FORM.has(rejection.reason)
+    if (!this.repair || !isWorkshopCapabilityOperation(operation) || workshopCapabilityFamily(operation) === 'saved' || NOT_FORM.has(rejection.reason)
       || rejection.callMarkerCount !== undefined || candidate === undefined || this.signal.aborted) {
       return words;
     }

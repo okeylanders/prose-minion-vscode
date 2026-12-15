@@ -116,6 +116,9 @@ export const WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH =
 export const WORKSHOP_LENS_CAPABILITY_PROMPT_PATH =
   'workshop-personas/lens-capability.md';
 
+export const WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH =
+  'workshop-personas/saved-capability.md';
+
 /**
  * The stable `history.*` grammar (ADR 2026-11-19 D11; G1: no setting): a
  * file's git history, read-only. In the system prompt for host and guest
@@ -318,7 +321,8 @@ export function workshopPersonaSystemPromptPaths(
     // Unconditional capability grammars for host and guest alike (ADR 2026-11-17 D16).
     ...(participant
       ? [WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH, WORKSHOP_HELP_CAPABILITY_PROMPT_PATH, WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
-        WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH, WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH, WORKSHOP_LENS_CAPABILITY_PROMPT_PATH]
+        WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH, WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH, WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH]
       : []),
     WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
     WORKSHOP_INTERACTION_MODE_PROMPT_PATHS[behavior.interactionMode],
