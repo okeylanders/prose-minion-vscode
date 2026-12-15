@@ -1,6 +1,6 @@
 # The Workshop's context files list as full-width rows, so their × buttons line up
 
-**Status:** New idea (Okey, 2026-12-15). Filed with leans W1–W5. Not bundled.
+**Status:** **In 2.20** (Okey, 2026-12-15: "put #87 in 2.20 🙂"), as a small standalone fix branch from `release/v2.20.0`. Leans W1–W5 stand as written.
 **Priority:** Low to medium (an everyday friction)
 **Size:** Small; presentation only (CSS plus one focus rule), no ADR.
 **Index row:** 87
@@ -38,7 +38,7 @@ So every × is in the same column, one row apart.
 
 ## Question for Okey
 
-- **Q1. Which release?** Lean: 2.20, as a small standalone fix like #496, since 2.20 hasn't reached release prep. Or 2.21?
+- **Q1. Which release?** **Settled: 2.20** (Okey, 2026-12-15).
 
 ## Related
 
