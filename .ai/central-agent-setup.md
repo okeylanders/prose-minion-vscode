@@ -2623,6 +2623,12 @@ queued work even when the Workshop checkpoint fails.
   Publish exclusively. A corrupt or newer version stays in place. With
   zero or multiple workspace folders, keep only session entries addressed
   by an opaque host key. Log ids, counts and closed outcomes only.
+- `SavedReportsHandler` belongs to the sidebar. Bind the excerpt source
+  first and use the active editor only when no excerpt source is set.
+  Correlate each page and reply to that binding. Check the observed row
+  revision before opening or deleting. Invalidate stale actions on source
+  or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
+  Only an explicit Open brings one report’s inert Markdown into the view.
 
 ### Scansion writing tool
 

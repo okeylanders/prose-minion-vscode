@@ -10,9 +10,11 @@ import { checkReportRoot } from '@/infrastructure/storage/SavedReportFiles';
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { hostFileIdentity } from '@/infrastructure/context/ContextGroupFiles';
 import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorkspaceResource';
+import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
 import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import { type SavedReportStore, type SavedReportAddress, type ReportSave } from '@/infrastructure/storage/SavedReportStore';
 import type { SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
+import { SavedReportSources } from './SavedReportSources';
 import { reportStanding, verifyReportText, type ReportProvenance } from './SavedReportProvenance';
 
 type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell'>;
@@ -40,12 +42,28 @@ function sourcePath(uri: string): string | undefined {
     ? fileURLToPath(url) : undefined;
 }
 
+type ReportChange = { reason: 'saved' | 'save-failed'; address: SavedReportAddress } | { reason: 'source-changed' };
+
 export class SavedReports {
+  readonly sources = new SavedReportSources();
+  private readonly changes = new Set<(change: ReportChange) => void>();
+
   constructor(
     private readonly store: SavedReportStore,
     private readonly ports: ReportPorts,
     private readonly peekBounded: (uri: string, maximumBytes: number) => { text: string } | 'too-large' | undefined
   ) {}
+
+  onChanged(listener: (change: ReportChange) => void): () => void {
+    this.changes.add(listener);
+    return () => this.changes.delete(listener);
+  }
+
+  private notify(change: ReportChange): void {
+    for (const listener of this.changes) {
+      try { listener(change); } catch { /* A closing sidebar cannot undo a committed save. */ }
+    }
+  }
 
   private enabled(): boolean {
     const { settings } = this.ports;
@@ -54,7 +72,7 @@ export class SavedReports {
     return (user === undefined || user === true) && settings.get<boolean>('proseMinion', key, true) === true;
   }
 
-  private async savedText(file: string): Promise<string | undefined> {
+  private async inspect(file: string) {
     const { workspace, editor, fileSystem } = this.ports;
     const folders = workspace.workspaceFolders();
     const folder = folders.find(item => !item.nonLocal && isPathWithinRoot(item.path, file));
@@ -65,9 +83,41 @@ export class SavedReports {
     const root = folder?.path ?? path.dirname(file);
     await checkReportRoot(fileSystem, root);
     const inspected = await inspectWorkspaceResource(fileSystem, root, file);
-    const max = PROMPT_BUDGETS.fileExcerpt.bytes;
     if (inspected.kind !== 'ok' || inspected.fileType !== FileType.File || !Number.isSafeInteger(inspected.sizeBytes)
-      || inspected.sizeBytes < 0 || inspected.sizeBytes > max) { return undefined; }
+      || inspected.sizeBytes < 0) { return undefined; }
+    return { root, folder, folders, sizeBytes: inspected.sizeBytes };
+  }
+
+  /** A rootless file is available only while its editor remains the host's current file. */
+  get rootless(): boolean { return this.ports.workspace.workspaceFolders().length === 0; }
+
+  /** Recheck file metadata before each browser command, even for a previously valid source. */
+  async browserFileAvailable(file: string, address: SavedReportAddress): Promise<boolean> {
+    const source = await this.inspect(file).catch(() => undefined);
+    return !!source && this.store.current(address);
+  }
+
+  /** The label from a view never chooses a file. Resolve a local source and count only valid records. */
+  async browserSource(uri: string) {
+    const file = sourcePath(uri);
+    if (!file) { return undefined; }
+    const address = this.store.address(file);
+    if (!address) { return undefined; }
+    const source = await this.inspect(file);
+    if (!source || !this.store.current(address)) { return undefined; }
+    const prefix = source.folders.length > 1 && source.folder ? source.folder.name + '/' : '';
+    const displayPath = assistantSourceDisplayPath(prefix + path.relative(source.root, file).split(path.sep).join('/'));
+    if (!displayPath) { return undefined; }
+    const listing = await this.store.list(address);
+    if (!listing) { throw new Error('listing-unavailable'); }
+    return { file, address, displayPath, total: listing.entries.length };
+  }
+
+  private async savedText(file: string): Promise<string | undefined> {
+    const inspected = await this.inspect(file);
+    const max = PROMPT_BUDGETS.fileExcerpt.bytes;
+    if (!inspected || inspected.sizeBytes > max) { return undefined; }
+    const { fileSystem } = this.ports;
     const bytes = await (fileSystem.readFileBounded?.(file, max) ?? fileSystem.readFile(file));
     return bytes !== 'too-large' && bytes.byteLength === inspected.sizeBytes ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : undefined;
   }
@@ -149,6 +199,9 @@ export class SavedReports {
         ...(costsKnown && usage?.costUsd !== undefined && { costUsd: usage.costUsd })
       }, () => origin === 'batch' || this.enabled());
     } catch { outcome = { kind: 'failed' }; }
+    if (outcome.kind !== 'withdrawn') {
+      this.notify({ reason: outcome.kind === 'failed' ? 'save-failed' : 'saved', address });
+    }
     if (origin !== 'batch') {
       if (outcome.kind === 'failed') {
         void this.ports.shell.showWarningMessage('Couldn’t save this report. The result is still available.').catch(() => undefined);
@@ -186,16 +239,20 @@ export class SavedReports {
     return this.store.current(address) ? { ...read, standing: standing(read.report) } : undefined;
   }
 
-  delete(file: string, id: string, revision: string): Promise<boolean> {
+  delete(file: string, id: string, revision: string, stillViewing?: () => boolean): Promise<boolean> {
     const address = this.store.address(file);
     if (!address) { return Promise.resolve(false); }
-    return this.store.delete(address, id, revision, () => {
+    return this.store.delete(address, id, revision, stillViewing ?? (() => {
       const active = this.ports.editor.currentFile?.();
       return !!active && hostFileIdentity(active.fsPath) === hostFileIdentity(file);
-    });
+    }));
   }
 
-  workspaceChanged(): void { this.store.workspaceChanged(); }
+  workspaceChanged(): void {
+    this.sources.clear();
+    this.store.workspaceChanged();
+    this.notify({ reason: 'source-changed' });
+  }
 
-  shutDown(): Promise<void> { return this.store.shutDown(); }
+  shutDown(): Promise<void> { this.sources.clear(); return this.store.shutDown(); }
 }

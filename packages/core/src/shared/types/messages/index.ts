@@ -18,6 +18,7 @@ export * from './warnings';
 
 // Domain-specific messages
 export * from './analysis';
+export * from './savedReports';
 export * from './dictionary';
 export * from './dictionaryHistory';
 export * from './context';
@@ -377,7 +378,10 @@ import type { CadenceListenExtensionToWebviewMessage, CadenceListenWebviewToExte
 import type { CadenceExtensionToWebviewMessage, CadenceWebviewToExtensionMessage } from './cadence';
 import { PassageSearchExtensionToWebviewMessage, PassageSearchWebviewToExtensionMessage } from './passageSearch';
 
+import type { SavedReportsRequestMessage, SavedReportsReplyMessage } from './savedReports';
+
 export type WebviewToExtensionMessage =
+  | SavedReportsRequestMessage
   | AnalyzeDialogueMessage
   | AnalyzeProseMessage
   | AnalyzeWritingToolsMessage
@@ -577,6 +581,7 @@ export type WebviewToExtensionMessage =
   | CadenceListenWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
+  | SavedReportsReplyMessage
   | WorkshopExportDiagramsRequestMessage
   | CadenceScansionStartedMessage
   | AnalysisResultMessage
