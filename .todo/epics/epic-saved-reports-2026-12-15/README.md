@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Shared publication in progress · Batch waits for #481** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Shared publication in review · Batch waits for #481** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -63,6 +63,7 @@ The combined rehearsal with the other four lanes passed all three type checks. K
 - [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b merged into `epic/saved-reports` at [`fec4172df`](https://github.com/okeylanders/prose-minion-vscode/commit/fec4172dfc62d045c6a172aac729425fefef9192).
 - [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c merged into `epic/saved-reports` at [`ee93e8795`](https://github.com/okeylanders/prose-minion-vscode/commit/ee93e87958b5e26cc760b6555a091f55551cc170).
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
+- [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b is in review.
 
 ## Finish
 
