@@ -82,6 +82,64 @@ Before this addendum, the session browser's **Open** and the saved-item screens'
 
 A tab's named session file or rolling slot can change under it (a git pull, another window). A window-wide watcher, a check at send and at load, and a host-started reload through the room-replacement transaction keep the tab current: a clean tab reloads, a dirty one asks, a removed file asks, and a running reply is never interrupted. [ADR 2026-12-09](2026-12-09-workshop-session-file-sync.md)
 
+## Proposed amendment · 2026-12-15 · Workshop tab recovery
+
+Only [items 0b and 1](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) change here. [Build and review checks](../../.todo/epics/epic-workshop-tab-recovery-2026-12-15/kickoff-prompt.md)
+
+### D8. Keep the edit with the Branch until the editor accepts it
+
+Today [`branchFrom`](../../packages/core/src/application/services/workshop/WorkshopSessionPersistenceCoordinator.ts) returns the edit separately from the checkpoint. [`WorkshopPanelTab.receive`](../../apps/vscode-extension/src/application/providers/WorkshopPanelTab.ts) clears the opening before posting the edit. A failed post loses the only route back to the text. The cut itself can be empty when the writer chose the first message.
+
+**One destination.** D5 and [Rewind and Branch §7](2026-09-30-workshop-rewind-and-branch.md#7-branch-installs-the-live-cut-in-an-unsaved-tab) apply to both Branch gestures. After the source checks pass, the registry accepts the validated cut and its edit together under the reserved UUID, before panel creation or hydration can fail. Before acceptance, unwind the reservation on failure. Afterwards, keep that slot even if the shell, import or mount fails. Run D3a's close and flush against the accepted cut if installation never finished. Keep a failed flush in the registry. Tell the writer where to reopen it. Concurrent retries join that slot. Never export again, make a named save or change the source.
+
+**One pending edit.** The destination coordinator owns an optional, exact `branchEdit` on the v2 rolling envelope. All variants have `editId`, `roomId`, `sessionId` and `kind`. The host mints the edit id and binds it to the destination slot and session. A `composer` adds `text`. A `widget` adds `widgetConfigId` for a released config in this cut. A `consumed` receipt adds nothing. The attachments already belong to the cut.
+
+Count a pending edit as work in the registry, on disk and at Open, even before the first turn. Carry it through ordinary autosaves, close and rollback. Keep Branch's no-write gesture. Restart can recover the edit from the first successful rolling checkpoint onward. Before that, or throughout D3b's in-memory lifetime, only the host holds it.
+
+| Step | Owner and evidence |
+|---|---|
+| Offer | After the destination's session arrives and a listening receiver announces itself, the attached panel uses Seed Delivery's offer, claim and grant for this kind. Bind each attempt to the edit, slot, session, open-room instance, room revision and receiver. A synthetic focus refresh cannot claim it. |
+| Apply | On the current grant, the composer installs the text ahead of newer typing with one blank line between them. A widget waits until its matching config has loaded and its editable sheet has opened. A busy sheet, a failed fetch or a mere request for a config leaves the edit pending. |
+| Acknowledge | Record the edit id with the applied editor state in the same update. Send the ids of the grant and receiver only after that update commits. If the answer is lost, the same editor answers again by edit id without inserting text or opening a sheet again. Keep this id through later typing and any restoration of that editor state. |
+| Settle | The panel checks the current grant. On the session-operation queue the coordinator checks the binding again and replaces the pending payload with an id-only receipt. For a checkpointed slot, commit this change under D3c against the accepted bytes before confirming consumption. For a purely in-memory edit, commit in the registry and include the receipt in the next ordinary checkpoint. Serialize a first write racing this transition with it. |
+
+**Lost answers.** The grant authorizes one attempt. A successful post, grant, timeout or disconnect alone clears nothing. On a lost confirmation, read the receipt and acknowledge again. On an uncertain write, read the exact slot back. Only a matching committed receipt proves consumption. Keep a failed transition retryable and hold Send or widget commit until settlement, so an already sent message cannot return as a draft.
+
+A new receiver gets a new grant for a still pending edit. A surviving editor uses its recorded id. If the editor itself died before settlement, a fresh editor can rebuild one draft from the pending checkpoint. A receipt alone never seeds an editor. This guarantees one committed handoff and one insertion per surviving draft. The editor may have displayed the draft before a crash. Later keystrokes retain the ordinary composer's lifetime.
+
+**Replacement.** Close invalidates the attempt. A room replacement invalidates it even on Rewind, which keeps the same instance. Ignore late grants, widget loads and answers. Restore a rolled-back room's pending edit under a fresh binding. Keep Open in another tab under D6b while the edit is pending. Resolve the handoff before Save or a cut that would discard it. An explicit confirmed reset can discard the old room. For D7, treat an unsettled handoff as a reload hold. Retain the room under D3a if a conflict prevents settlement. A copy in a different slot cannot acknowledge or replay the original's edit.
+
+**Compatibility.** [The v2 codec](2026-07-30-workshop-session-codec-evolution.md) reads absent as no handoff. Validate the exact pending or receipt shape, ids, text limits and released config reference. Protect unreadable or mismatched data. Keep the field out of named sessions, exports, indexes, prompts and further branches. Older readers can reject a file carrying it. Keep original checkpoints when rolling back.
+
+### D9. Recover a stale primary rolling claim only with the writer's confirmation
+
+[Persona Tools D6e](2026-11-19-workshop-persona-tools.md) governs the lease and explicit recovery. [`recoverRollingRoom`](../../packages/core/src/infrastructure/storage/WorkshopSessionStore.ts) still opens an independent copy and leaves the original claim alone. Its picker token hashes a path and entry names. It cannot authorize removal. UUID slots retain that copy-only path.
+
+**The save-error notice.** Preserve the typed `WorkshopRollingCheckpointRecoveryRequiredError` through the coordinator's local recovery and mirror paths. Offer **Recover…** on the primary room's notice for that outcome only. Ask the writer to close other windows on this workspace and confirm that Workshop will keep a copy before clearing the stalled claim. Cancel does nothing. The panel returns only a request id, room revision and opaque offer id. The host binds that offer to the evidence in step 1 below when it raises the notice. A new observation requires fresh confirmation.
+
+**What stops a paused writer.** Today [`LocalRollingClaim.replace`](../../apps/vscode-extension/src/platform/vscode/VsCodeFileSystem.ts) checks its marker and then awaits a rename from a sibling temporary. Removing the lock between those steps leaves the rename free to overwrite the next owner's work. Rechecking the token just before rename leaves the same gap.
+
+Require an adapter operation that excludes other processes across the entire critical section. Use a nonblocking OS lock on a stable per-slot file outside the removable claim, released by the OS on process exit. Never unlink or rotate that file. Exclude its name from session scans and the watch. Serialize callers within the process too.
+
+All participating primary writers take the guard for claim installation, and again from owner and revision validation through publication, index work and release, including cleanup on error or shutdown. Mark that protocol in the owner record when installing the claim. Await all physical operations before dropping the guard. A writer suspended inside makes recovery busy. One suspended outside must acquire the guard again and prove its original token still owns the slot before it can mutate anything. After settlement that check fails.
+
+**Implementation gate.** Prove these semantics with the actual adapter and two processes before enabling settlement. An old owner record with just `token` and `at` gives no evidence that its writer observes the guard. On such a lock, an unverified provider or an ambiguous owner, keep copy-only recovery and explain why the claim remains. Lease expiry, a confirmation and a process-local queue cannot supply this guarantee. Keep the platform operation behind a port, with VS Code wiring in the app.
+
+**One confirmed operation.** Run on the coordinator's session-operation queue after earlier saves, without waiting on writes queued behind it.
+
+1. Match the offer to the accepted workspace root, `legacy` slot, live room and revision. Refuse an active run, a changed room or an expired offer. Under the guard compare the exact `current.json` bytes or proven absence, the lock identity, owner record bytes, UUID token, private directory and stale lease against the original observation. Refuse links, unexpected entries, unreadable data or any mismatch.
+2. Keep the last readable checkpoint in a fresh UUID slot through D3c, with a fresh session id and without overwrite. Read it back and verify the recovered content. Preserve distinct newer edits in the room's D6c local recovery session under the named lock. If a first save left no checkpoint, verify the live work in recovery first. Keep uncommitted temporaries intact. Retain the copy's identity for retry and reuse only a verified match.
+3. With the guard still held, revalidate all evidence, the protected copies and the current room. Retire only that token's verified claim by an atomic rename to a fresh private retirement path. This is the settlement point. Keep the retired data until cleanup succeeds. No recursive deletion at the shared lock path. An interrupted cleanup can only touch that retirement. A second confirmation cannot retire a successor.
+4. Release the guard. Retry the latest dirty revision or pending named mirror through the ordinary checked write. Preserve the original expected revision. A changed file follows D7. Clear the error only when the appropriate write succeeds. A failed retry leaves the work and copies available and reports that autosave still needs attention.
+
+Before settlement any busy, failed or stale check stops with the original claim undisturbed. A copy already committed stays available. Report the failed step. Logs for both decisions carry ids, kinds and closed outcomes only.
+
+### Required witnesses for 2.20
+
+- Extend [the tab integration cases](../../apps/vscode-extension/src/__tests__/application/workshopTabs.integration.test.ts) for both editors. Fail the opening, lose a post and each acknowledgement, reopen from Unsaved Sessions and restart after a flush. Exercise replacement, stale and duplicate answers, newer typing, a failed receipt write and a folderless reopen. Assert one applied edit, no replay after settlement and unchanged source draft, claims, held results and files.
+- Read authentic pre-field named and rolling fixtures. Reject mixed variants, wrong identities and invalid widget references without overwriting the originals.
+- Extend [the store races](../../packages/core/src/__tests__/infrastructure/storage/WorkshopSessionStore.test.ts) and [real adapter tests](../../apps/vscode-extension/src/__tests__/platform/vscode/VsCodeFileSystem.rollingClaim.test.ts). Kill a writer mid-save, restart, cancel, confirm, verify the copy, edit and reload `current.json`. Pause a live owner on each side of guard acquisition and at publication. Resume after a successor writes where possible. Assert the successor's bytes, index and token survive. Race two confirmations, change the root, bytes and owner independently, fail the copy and retry, and retain legacy, UUID and copy-only controls.
+
 ## Review and release witnesses
 
 - Start two unsaved rooms with distinguishable excerpts and turns. Pin, rewind, abort and export in A; check B's history, pins, export, and active run.
