@@ -100,6 +100,12 @@ Always at tea, because it is always six o'clock.</create>
 
 The Linux desktop probe reproduced a new child being trashed after the provider checked that a directory was empty. A newly created directory could also be replaced before its first open. Okey approved the [safe cleanup fallback](../../epics/epic-workshop-create-files-2026-12-15/README.md) on 2026-12-15.
 
+### Platform coverage (Okey, 2026-12-15)
+
+The [2.20 design check](../../releases/v2.20.0-design-check.md) (P2-6) found Create's safety proven on Linux only. Okey: "yes".
+- The D20 provider probes run on Okey's Mac before the Create and Remove cards (#484) merge.
+- Until Windows is proven, Create refuses there and shows the provider-limits help.
+
 ### C5 implementation finding
 
 VS Code 1.148’s desktop disk provider checks for an existing destination before an ordinary rename. The 2.20 probe reproduced a competing file being overwritten between those steps. Keep C5’s guarantee by publishing the complete private stage to an absent name in one exclusive filesystem operation. Then remove the private name. On Linux the bundled runtime’s hard link operation produced one intact winner and one refusal in each of 125 races. Test the actual provider on each platform, preserve a competitor and refuse when no safe operation is available. In an isolated Linux Extension Development Host the trash preserved an unchanged fixture, a competing file survived, a nonempty folder stayed intact and a provider without trash received zero delete calls. The test used a disposable trusted profile. OS Restore targeted a private staging path. Explain how to drag the item to the displayed project folder. Repeat on macOS and Windows.
