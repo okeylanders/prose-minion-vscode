@@ -890,8 +890,13 @@ private item.
    catalog exclusion. This child exists only inside the new, exclusively
    owned directory. Never create, use or clean the project's build
    folders. Refuse any collision. Keep the item's original basename.
-   After the final synchronous checks, move one item into the empty
-   private child. Ordinary rename is confined to this private destination.
+   Create a zero-byte regular file there with exclusive creation, keep
+   its descriptor and verify its identity, type and empty bytes before
+   the move. Only this attempt's private placeholder may be replaced.
+   A populated directory can be renamed to an absent name. It cannot
+   displace a regular file. Require that filesystem guarantee and never
+   retry a failed rename against an empty name. Delete a leftover
+   placeholder only after proving it is still the same empty file.
    Verify the detached entry against the handle, bytes and authority
    again. Never trash a replacement caught by the move. Only the verified
    private URI goes to VS Code. A new arrival at the public name survives
@@ -949,8 +954,13 @@ If Restore already put an item in the private location, or an interrupted
 move left it there, let the writer reveal it in the system file manager.
 Reuse the card's existing Open position only for this recovery case, with
 a clear reveal label. The host rechecks the bound root, attempt, expected
-basename and entire no-link path before `revealFileInOS`. This is
-read-only. It never moves, overwrites or automatically trashes anything.
+basename and entire no-link path before `revealFileInOS`. If another
+file replaces the source at the rename and a second arrival blocks
+rollback, the held item can belong to another writer. Require the
+host's recovery proof and the matching interrupted reservation to show
+the **holding folder**. Explain that the item inside needs checking.
+Never open or follow a substituted entry. Reveal is read-only.
+It never moves, overwrites or automatically trashes anything.
 Never put a private path or token in the webview, notification or log.
 Use the approved guidance and recovery case in the card.
 
@@ -1089,8 +1099,11 @@ Use invented Alice projects and regressions that fail before the fix.
   tree publication and verify both identities survive.
 - **Remove and recovery.** Exercise changed bytes, identical replacement
   bytes, dirty hidden buffers, late edits, missing trash, changed ownership,
-  partial folder cleanup and duplicate presses. Test replacement before
-  and after detachment, an occupied rollback path, forged receipts and
+  partial folder cleanup and duplicate presses. At the native rename,
+  substitute a populated directory and verify it stays in place. Race a
+  first file into the source then a second into the rollback name. Verify
+  both survive and only an authenticated attempt can show the folder.
+  Test replacement after detachment, forged receipts and
   a live buffer made dirty during the check. Add a child through a
   retained directory handle after validation and before the trash move.
   Require the provider to reject the move or the adapter to withhold it.

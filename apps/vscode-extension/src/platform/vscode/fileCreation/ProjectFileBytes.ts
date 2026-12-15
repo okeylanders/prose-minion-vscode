@@ -33,7 +33,11 @@ function editorAt(absolute: string, fileId?: string): vscode.TextDocument | unde
   const key = absolute.normalize('NFC').toLowerCase();
   let found: vscode.TextDocument | undefined;
   for (const doc of vscode.workspace.textDocuments) {
-    if (doc.isClosed || doc.uri.scheme !== 'file' || doc.uri.authority) { continue; }
+    if (doc.isClosed || doc.uri.authority) { continue; }
+    if (doc.uri.scheme === 'untitled' && doc.uri.fsPath.normalize('NFC').toLowerCase() === key) {
+      throw new PathFailure('dirty');
+    }
+    if (doc.uri.scheme !== 'file') { continue; }
     const name = doc.uri.fsPath;
     if (name === absolute) {
       if (found) { throw new PathFailure('dirty'); }

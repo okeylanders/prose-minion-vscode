@@ -89,6 +89,14 @@ describe('VS Code host on the local filesystem', () => {
     expect(fs.readdirSync(path.dirname(target))).toEqual(['Alice.md']);
   });
 
+  it('refuses a named untitled document already aimed at the proposed path', () => {
+    const uri = { ...vscode.Uri.file(target), scheme: 'untitled' } as vscode.Uri;
+    editor.textDocuments = [{ uri, isDirty: true, isClosed: false, version: 1, getText: () => 'Alice' }];
+    expect(host.inspect(root, file.path)).toMatchObject({ reason: 'dirty' });
+    expect(host.publish(file, randomUUID(), current)).toMatchObject({ reason: 'dirty' });
+    expect(fs.readdirSync(root)).toEqual([]);
+  });
+
   it('refuses a dirty hidden editor with equal text', async () => {
     const receipt = create();
     editor.textDocuments = [{ uri: vscode.Uri.file(target), isDirty: true, isClosed: false, version: 2, getText: () => content }];
@@ -234,5 +242,50 @@ describe('VS Code host on the local filesystem', () => {
     expect((await host.trash(file, receipt, randomUUID(), current)).kind).toBe('unknown');
     expect(fs.readFileSync(target, 'utf8')).toBe('Another Alice.');
     expect(fs.readFileSync(path.join(root, 'test-trash'), 'utf8')).toBe(content);
+  });
+
+  it('refuses a populated directory substituted immediately before native detachment without moving it', async () => {
+    const receipt = create();
+    const native = jest.requireActual<typeof fs>('node:fs');
+    const rename = native.renameSync;
+    const original = target + '.saved';
+    jest.spyOn(native, 'renameSync').mockImplementationOnce((source, destination) => {
+      rename(target, original);
+      fs.mkdirSync(target);
+      fs.writeFileSync(path.join(target, 'late.txt'), 'Another writer.');
+      rename(source, destination);
+    });
+    const result = await host.trash(file, receipt, randomUUID(), current);
+    expect(trash).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(target, 'late.txt'))).toBe(true);
+    expect(fs.readFileSync(path.join(target, 'late.txt'), 'utf8')).toBe('Another writer.');
+    expect(fs.readFileSync(original, 'utf8')).toBe(content);
+    expect(result.kind).toBe('refused');
+    expect(fs.readdirSync(root)).toEqual(['Cast']);
+  });
+
+  it('reveals the holding folder if a competing file was detached and another writer blocked rollback', async () => {
+    const receipt = create();
+    const attempt = randomUUID();
+    const native = jest.requireActual<typeof fs>('node:fs');
+    const rename = native.renameSync;
+    const original = target + '.saved';
+    jest.spyOn(native, 'renameSync').mockImplementationOnce((source, destination) => {
+      rename(target, original);
+      fs.writeFileSync(target, 'First arrival.', { flag: 'wx' });
+      rename(source, destination);
+      fs.writeFileSync(target, 'Second arrival.', { flag: 'wx' });
+    });
+    expect(await host.trash(file, receipt, attempt, current)).toMatchObject({ kind: 'unknown', attempt });
+    expect(trash).not.toHaveBeenCalled();
+    expect(fs.readFileSync(target, 'utf8')).toBe('Second arrival.');
+    expect(fs.readFileSync(original, 'utf8')).toBe(content);
+    expect(await host.reveal(file, receipt, attempt, current)).toBe(false);
+    expect(await host.reveal(file, receipt, attempt, current, true)).toBe(true);
+    expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(1);
+    const [command, uri] = (vscode.commands.executeCommand as jest.Mock).mock.calls[0];
+    expect(command).toBe('revealFileInOS');
+    expect(fs.statSync(uri.fsPath).isDirectory()).toBe(true);
+    expect(fs.readFileSync(path.join(uri.fsPath, 'Alice.md'), 'utf8')).toBe('First arrival.');
   });
 });

@@ -63,5 +63,5 @@ export interface ProjectFileHost {
   publish(file: StagedProjectFile, id: string, current: ProjectFileAuthority): ProjectFilePublication;
   trash(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<ProjectFileRemoval>;
   open(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): Promise<boolean>;
-  reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<boolean>;
+  reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, interrupted?: boolean): Promise<boolean>;
 }

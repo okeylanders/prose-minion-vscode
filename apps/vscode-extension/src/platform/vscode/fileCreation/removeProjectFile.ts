@@ -33,6 +33,7 @@ export async function removeProjectFile(
   let out: Directory | undefined;
   let fd: number | undefined;
   let held: string | undefined;
+  let placeholder: { fd: number; id: string } | undefined;
   let detached = false;
   let dispatched = false;
   let result: ProjectFileRemoval;
@@ -53,13 +54,30 @@ export async function removeProjectFile(
     out = chain.privateDirectory(privateDir, 'out', current);
     held = path.join(out.anchor, chain.basename);
     const uri = vscode.Uri.file(path.join(file.root, attemptName(attempt), 'out', chain.basename));
-    if (inspectEntry(held)) { throw new PathFailure('changed'); }
+    // The destination must be a regular file. An empty destination NAME would also accept a populated directory.
+    // Reserve our own zero-byte private entry and hold it through rename. Never retry against an absent name.
+    chain.check(current);
+    const slot = fs.openSync(held, 'wx+', 0o600);
+    try {
+      placeholder = { fd: slot, id: identity(fs.fstatSync(slot, { bigint: true })) };
+    } catch (error) { close(slot); throw error; }
     checkRegular(chain.target, receipt);
     checkBytes(fd, bytes, receipt.identity);
     editor();
     chain.check(current);
-    fs.renameSync(chain.target, held);
-    detached = true;
+    verify(held, placeholder.id);
+    checkBytes(placeholder.fd, Buffer.alloc(0), placeholder.id);
+    try {
+      fs.renameSync(chain.target, held);
+      detached = true;
+    } catch (error) {
+      // A directory cannot displace our regular entry. Only an intact placeholder proves no move took place.
+      try { verify(held, placeholder.id); } catch { detached = true; }
+      if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') { throw new PathFailure('changed'); }
+      throw error;
+    }
+    close(placeholder.fd);
+    placeholder = undefined;
     checkRegular(held, receipt);
     verify(uri.fsPath, receipt.identity);
     checkBytes(fd, bytes, receipt.identity);
@@ -79,11 +97,18 @@ export async function removeProjectFile(
   } finally {
     if (fd !== undefined) { close(fd); }
     try {
+      if (placeholder && held && !detached) {
+        chain.check(current);
+        verify(held, placeholder.id);
+        checkBytes(placeholder.fd, Buffer.alloc(0), placeholder.id);
+        fs.unlinkSync(held);
+      }
       if (out) { chain.releasePrivate(out, current); }
       if (privateDir) { chain.releasePrivate(privateDir, current); }
     } catch {
       if (result!.kind === 'removed') { result!.privateCleanupFailed = true; }
     }
+    if (placeholder) { close(placeholder.fd); }
     chain.close();
   }
   return result;
@@ -91,7 +116,8 @@ export async function removeProjectFile(
 
 /** Reveal only a restored or held item from the authenticated attempt. No project mutation. */
 export async function revealRecoveredFile(
-  file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority
+  file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority,
+  interrupted = false
 ): Promise<boolean> {
   const chain = new ProjectFilePath();
   try {
@@ -101,10 +127,20 @@ export async function revealRecoveredFile(
     const out = chain.privateDirectory(privateDir, 'out');
     const held = path.join(out.anchor, chain.basename);
     const uri = vscode.Uri.file(path.join(file.root, attemptName(attempt), 'out', chain.basename));
-    checkRegular(held, receipt);
-    verify(uri.fsPath, receipt.identity);
-    chain.check(current);
-    await vscode.commands.executeCommand('revealFileInOS', uri);
+    const observed = fs.lstatSync(held, { bigint: true });
+    if (observed.isFile() && observed.nlink === 1n && identity(observed) === receipt.identity) {
+      verify(uri.fsPath, receipt.identity);
+      chain.check(current);
+      await vscode.commands.executeCommand('revealFileInOS', uri);
+    } else {
+      // A last-instant replacement may have been caught by the move. A blocked rollback leaves it here.
+      // Only an interrupted, host-authenticated attempt can reveal the containing folder, never the replacement.
+      if (!interrupted) { return false; }
+      const directory = vscode.Uri.file(path.dirname(uri.fsPath));
+      verify(directory.fsPath, out.id);
+      chain.check(current);
+      await vscode.commands.executeCommand('revealFileInOS', directory);
+    }
     return true;
   } catch { return false; } finally { chain.close(); }
 }

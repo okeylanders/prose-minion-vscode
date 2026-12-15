@@ -63,8 +63,8 @@ export class VsCodeProjectFileHost implements ProjectFileHost {
     } catch { return false; } finally { chain.close(); }
   }
 
-  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<boolean> {
+  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority, interrupted = false): Promise<boolean> {
     if (!this.local(file.root)) { return false; }
-    return revealRecoveredFile(file, receipt, attempt, () => this.local(file.root) && current());
+    return revealRecoveredFile(file, receipt, attempt, () => this.local(file.root) && current(), interrupted);
   }
 }

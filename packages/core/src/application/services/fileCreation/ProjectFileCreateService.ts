@@ -110,8 +110,11 @@ export class ProjectFileCreateService {
   async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<boolean> {
     try {
       const allowed = this.authority(file, current);
-      return validId(attempt) && allowed() && this.deps.memory.get(recovery(attempt)) === evidence(file, receipt, attempt) &&
-        await this.deps.host.reveal(file, receipt, attempt, allowed);
+      if (!validId(attempt) || !validId(receipt.id) || !allowed() || this.busy) { return false; }
+      const expected = evidence(file, receipt, attempt);
+      if (this.deps.memory.get(recovery(attempt)) !== expected) { return false; }
+      const interrupted = this.deps.memory.get(proof(receipt.id)) === 'removing.' + expected;
+      return await this.deps.host.reveal(file, receipt, attempt, allowed, interrupted);
     } catch { return false; }
   }
 
