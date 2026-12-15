@@ -121,8 +121,9 @@ const CALL_CLOSE = '</prose-minion-tool-call>';
 
 /** Today's words (moved from `WorkshopPersonaCapability`), unchanged. */
 export function workshopCapabilityCorrectionWords(rejection: Rejection): string {
-  const measure = isWorkshopCapabilityOperation(rejection.operation) && workshopCapabilityFamily(rejection.operation) === 'measure';
-  const field = !measure && rejection.field ? ` Field: ${rejection.field}.` : '';
+  const privateField = isWorkshopCapabilityOperation(rejection.operation)
+    && ['measure', 'saved'].includes(workshopCapabilityFamily(rejection.operation));
+  const field = !privateField && rejection.field ? ` Field: ${rejection.field}.` : '';
   const multipleCalls = rejection.callMarkerCount !== undefined
     ? `Your response contained ${rejection.callMarkerCount} tool-call opening tags. ` +
       'None of those requests ran. Send exactly one bare XML tool call with no other calls or prose, ' +

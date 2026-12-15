@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { WORKSHOP_CAPABILITY_LARGEST_LISTING } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import {
+  getWorkshopPersona, WORKSHOP_HOST_BASE_PROMPT_PATH, WORKSHOP_GUEST_BASE_PROMPT_PATH,
+  WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH, workshopPersonaSystemPromptPaths
+} from '@shared/constants/workshopPersonas';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const codec = new WorkshopCapabilityXmlCodec();
@@ -77,4 +81,15 @@ it('can address the last page of even the largest saved listing', () => {
   const page = '<page>' + lastPage + '</page>';
   expect(parse('reports.catalog', '<group>chapters</group>' + page)).toMatchObject({ request: { page: lastPage } });
   expect(parse('dictionary.history', page)).toMatchObject({ request: { page: lastPage } });
+});
+
+it('teaches the four private operations only to hosts and guests and keeps them off tool sidecars', () => {
+  const jill = getWorkshopPersona('jill')!;
+  const behavior = { interactionMode: 'balanced', expressionLevel: 'subtle', relationalDepth: 'attuned' } as const;
+  const grammar = (base: string) => workshopPersonaSystemPromptPaths(base, jill, behavior,
+    { projectMemory: true, fileEdits: true }).filter(part => part === WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH);
+  for (const base of [WORKSHOP_HOST_BASE_PROMPT_PATH, WORKSHOP_GUEST_BASE_PROMPT_PATH]) {
+    expect(grammar(base)).toEqual([WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH]);
+  }
+  expect(grammar('workshop-tools/example.md')).toEqual([]);
 });
