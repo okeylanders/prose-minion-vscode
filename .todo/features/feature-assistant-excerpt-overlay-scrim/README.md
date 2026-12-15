@@ -1,6 +1,6 @@
 # The Assistant's chosen-file overlay hides the excerpt behind it
 
-**Status:** **In 2.20** (Okey, 2026-12-15: "We should probably fix this design in 2.20. The background (text box) behind the buttons should be blurred out (or some solid overlay)"). Filed with leans S1–S4. A small standalone fix from `release/v2.20.0`.
+**Status:** **In 2.20** (Okey, 2026-12-15: "We should probably fix this design in 2.20. The background (text box) behind the buttons should be blurred out (or some solid overlay)"). Filed with leans S1–S4. A small standalone fix from `release/v2.20.0`, **built by a Claude session** (`session_01Urwcev1ZqbFE4eEStxAC6B`, branch `fix/assistant-excerpt-overlay-scrim`; Okey, 2026-12-15: Astra was using up his Codex usage).
 **Priority:** Medium (it's what a writer sees every time a file is chosen)
 **Size:** Small; presentation only, no ADR.
 
