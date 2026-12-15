@@ -3,8 +3,8 @@
  *
  * File operations go through `vscode.workspace.fs` for virtual/remote
  * providers. Local rolling claims can release their own token when VS Code closes
- * the RPC channel during window reload. The other methods are
- * pass-throughs of the prior inline calls, on plain string paths.
+ * the RPC channel during window reload. Owners of an authorized local
+ * stage use publishExclusive for one synchronous native publication.
  *
  * CAVEAT (string-path port boundary): each call reconstructs a URI via
  * `vscode.Uri.file(path)`, which forces the `file:` scheme. So this faithfully
@@ -24,6 +24,7 @@
  * explicitly so a future shape-drift is caught by the compiler instead of
  * suppressed.
  */
+import { linkExclusive } from './linkExclusive';
 import * as fs from 'node:fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -121,6 +122,9 @@ export class VsCodeFileSystem implements FileSystem {
     await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(filePath)));
     await vscode.workspace.fs.writeFile(vscode.Uri.file(filePath), data);
   }
+
+  /** The owning adapter has validated both local paths and keeps the private stage. */
+  readonly publishExclusive = (stagedPath: string, targetPath: string): void => linkExclusive(stagedPath, targetPath);
 
   rename(fromPath: string, toPath: string, options?: { overwrite?: boolean }): Promise<void> {
     return Promise.resolve(
