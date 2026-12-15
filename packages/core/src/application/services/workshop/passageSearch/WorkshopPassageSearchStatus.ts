@@ -157,6 +157,7 @@ export function workshopCategorySearchRequestForWebview(turn: Turn, room: CardRo
     relevance: card.relevance,
     ngramMode: card.ngramMode,
     wordLimit: card.wordLimit,
+    ...(card.sections && { sections: [...card.sections] }),
     ...(card.answer && { answer: card.answer }),
     ...(room && { view: cardView(card, turn.id, room, workshopPaidSearchReceipt(room.ledger(), turn.id, 'category'),
       (counts): counts is WorkshopCategorySearchCounts => 'words' in counts) })

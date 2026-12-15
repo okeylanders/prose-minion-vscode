@@ -150,9 +150,9 @@ describe('Workshop measure parity', () => {
     expect(found.rows).toContain(`just: ${target.totalOccurrences} occurrences in ${target.filesWithMatches} sources`);
     expect(found.rows).toContain(`just average gap: ${target.overallAverageGap} words`);
     for (const occurrence of file.occurrences) {
-      expect(found.rows).toContain(`just · F2 hit ${occurrence.index}, line ${occurrence.line}: ${measureField(occurrence.snippet)}`);
+      expect(found.rows).toContain(`just · F2 · ${measureField(file.relative)} hit ${occurrence.index}, line ${occurrence.line}: ${measureField(occurrence.snippet)}`);
     }
-    expect(found.rows).toContain(`just · F2 cluster, lines ${file.clusters[0].startLine}–${file.clusters[0].endLine}: ` +
+    expect(found.rows).toContain(`just · F2 · ${measureField(file.relative)} cluster, lines ${file.clusters[0].startLine}–${file.clusters[0].endLine}: ` +
       `${file.clusters[0].count} hits spanning ${file.clusters[0].spanWords} words · ${measureField(file.clusters[0].snippet)}`);
   });
 

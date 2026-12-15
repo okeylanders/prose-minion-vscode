@@ -18,6 +18,9 @@
  */
 
 import * as React from 'react';
+import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
+import { stampWorkshopCategorySearchOnReply } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchRecords';
+import { workshopTurnForWebview } from '@/application/services/workshop/fileEdits/WorkshopFileEditWebviewView';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MessageType, type WorkshopCategorySearchCardView, type WorkshopCategorySearchCounts, type WorkshopPassageSearchCardView, type WorkshopTurn } from '@messages';
 import { WorkshopTurnBubble } from '@components/workshop/WorkshopTurnBubble';
@@ -199,6 +202,25 @@ describe('the category request uses the same paid-search card and routes', () =>
   beforeEach(() => {
     vscode = createMockVSCode();
     jest.mocked(useVSCodeApi).mockReturnValue(vscode);
+  });
+
+  it.each(['files', 'summary', 'context', ''])('renders the host-projected Category selection "%s"', async section => {
+    const choice = section ? `<section>${section}</section>` : '';
+    const reply = 'I can check.\n<prose-minion-category-search><category>Tea things</category><excerpt/>' +
+      choice + '</prose-minion-category-search>';
+    const resolved = await resolveWorkshopReplyCategorySearch(reply, { hasExcerpt: true, signal: new AbortController().signal });
+    expect(resolved?.card).toBeDefined();
+    const turn: WorkshopTurn = { ...categoryCard(), categorySearchRequest: undefined, kind: 'message', artifact: 'persona_message' };
+    stampWorkshopCategorySearchOnReply(turn, true, { request: resolved?.card });
+    const projected = workshopTurnForWebview(turn, {
+      fileEditsOpen: false, runActive: false, ledger: () => [turn], authorPresent: () => true
+    });
+    render(<Room ready revision={5} turns={[projected]} />);
+    expect(category().getByText('Sections for Jill · ' + (section || 'summary, context'))).toBeTruthy();
+    expect(projected.categorySearchRequest?.sections).toEqual(section ? [section] : undefined);
+    if (section) {
+      expect(projected.categorySearchRequest?.sections).not.toBe(turn.categorySearchRequest?.sections);
+    }
   });
 
   it('draws the Category request under the persona reply and the delivery as a room line', () => {

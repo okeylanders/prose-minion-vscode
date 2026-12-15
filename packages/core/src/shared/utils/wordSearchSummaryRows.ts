@@ -3,6 +3,7 @@ import type { WordSearchResult } from '@messages';
 interface PersonaTable {
   /** Map the measurement's local source IDs back to their display labels. */
   readonly labels?: ReadonlyMap<string, string>;
+  readonly source: (id: string) => string;
   readonly field: (value: string) => string;
 }
 
@@ -18,9 +19,8 @@ export function wordSearchSummaryRows(result: WordSearchResult, persona?: Person
       : files;
     for (const file of ordered) {
       const word = target.target || '—';
-      const name = persona ? label(file.relative) : file.relative || file.file || '—';
       const cells = [
-        persona ? persona.field(name) : name,
+        persona ? persona.source(file.relative) : file.relative || file.file || '—',
         `\`${persona ? persona.field(word) : word}\``,
         file.count ?? 0, file.clusters?.length ?? 0
       ];

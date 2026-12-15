@@ -53,6 +53,11 @@ export function workshopSearchRows(
   labels?: ReadonlyMap<string, string>
 ): string[] {
   if (!result.targets.length) { return ['No searchable words or phrases in the requested targets.']; }
+  // Keep each source identifiable on every page, even when two display labels clip to the same text.
+  const source = (id: string) => {
+    const label = labels?.get(id);
+    return label ? `${measureField(id)} · ${measureField(label)}` : measureField(id);
+  };
   const rows: string[] = [];
   if (sections.includes('summary')) {
     const criteria = result.options;
@@ -66,8 +71,9 @@ export function workshopSearchRows(
     }
   }
   if (sections.includes('files')) {
+    const cell = (text: string) => text.replace(/\|/g, '\\u007c').replace(/`/g, '\\u0060');
     const table = wordSearchSummaryRows(result, {
-      labels, field: value => measureField(value).replace(/\|/g, '\\u007c').replace(/`/g, '\\u0060')
+      labels, source: id => cell(source(id)), field: value => cell(measureField(value))
     });
     if (table.length) { rows.push('| File | Word | Hits | Cluster Count | Average gap |', '|:-----|:-----|-----:|--------------:|------------:|', ...table); }
   }
@@ -76,7 +82,7 @@ export function workshopSearchRows(
     for (const target of result.targets) {
       const term = measureField(target.target);
       for (const file of target.perFile) {
-        const origin = `${term} · ${measureField(file.relative)}`;
+        const origin = `${term} · ${source(file.relative)}`;
         if (section === 'context') {
           for (const hit of file.occurrences) {
             rows.push(`${origin} hit ${hit.index}, line ${hit.line}: ${measureField(hit.snippet)}`);

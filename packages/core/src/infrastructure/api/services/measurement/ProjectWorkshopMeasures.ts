@@ -166,7 +166,7 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       if (!Array.isArray(measured)) {
         return measured;
       }
-      const legend = request.capability === 'measure.search' && !measured.length ? [] : resolved.files.map((file, index) =>
+      const legend = request.capability === 'measure.search' ? [] : resolved.files.map((file, index) =>
         `F${index + 1} · ${measureField(projectScopeDisplayLabel(file.displayPath, file.absolutePath))}`);
       return { kind: 'rows', rows: [...legend, ...measured], sources: resolved.files.length, omitted: resolved.leftOut.length };
     } catch {
