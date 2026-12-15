@@ -169,6 +169,8 @@ export interface ResultCache {
  * application layer. This is intentionally a plain bundle, not a DI container.
  */
 export interface CoreServices {
+  /** The window's shared, flag-only command entry (ADR 2026-10-21, 2026-12-15). */
+  draftEditRunStarter: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
   assistantExcerptFinder?: Pick<import('@/infrastructure/context/AssistantExcerptSourceFinder').AssistantExcerptSourceFinder, 'find'>;
   /** This room's read-only Workshop diagnostic sets, when the host supports them. */
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;

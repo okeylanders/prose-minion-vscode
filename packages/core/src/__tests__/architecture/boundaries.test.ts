@@ -226,6 +226,16 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_SHOW_HIGHLIGHTS', 'WORKSHOP_CLEAR_HIGHLIGHTS', 'WORKSHOP_ANSWER_HIGHLIGHT_PROMPT']
   },
   {
+    owner: 'application/handlers/domain/workshop/WorkshopDraftEditHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_DRAFT_EDIT_ESTIMATE', 'WORKSHOP_DRAFT_EDIT_STOP']
+  },
+  {
+    owner: 'application/handlers/domain/workshop/WorkshopDraftEditHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_DRAFT_EDIT_RUN', 'WORKSHOP_DRAFT_EDIT_CANCEL']
+  },
+  {
     // A persona's passage-search card (ADR 2026-11-20 D20): the answers that lead to a room change wait behind the gate.
     owner: 'application/handlers/domain/workshop/WorkshopPassageSearchHandler.ts',
     registration: 'mutation',
@@ -613,6 +623,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopLightboxTileHandler',
   'WorkshopLocationsProposalHandler',
   'WorkshopMemoryDraftHandler',
+  'WorkshopDraftEditHandler',
   'WorkshopPassageSearchHandler',
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
@@ -2098,7 +2109,7 @@ describe('architectural boundaries', () => {
   });
 
   it('keeps every Workshop module off the document ports: persona edits go through the gateway (ADR 2026-11-05 D4)', () => {
-    const documentPorts = /\b(?:DocumentEditor|DraftEditApplier|ProjectFileEditGateway)\b|\.documents\.(?:open|reveal|watch|applyEdits)\(/;
+    const documentPorts = /\b(?:DocumentEditor|DraftEditApplier|DraftEditUseCase|CraftFlagsUseCase|ProjectFileEditGateway)\b|\.documents\.(?:open|reveal|watch|applyEdits)\(/;
     const workshop = collectSourceFiles(SRC_ROOT)
       .map((file) => path.relative(SRC_ROOT, file).split(path.sep).join('/'))
       .filter((file) => !file.startsWith('__tests__/'))
@@ -2106,6 +2117,13 @@ describe('architectural boundaries', () => {
 
     expect(workshop.length).toBeGreaterThan(100);
     expect(workshop.filter((file) => documentPorts.test(fs.readFileSync(path.join(SRC_ROOT, file), 'utf8')))).toEqual([]);
+  });
+
+  it('offers Workshop a flag-only starter through CoreServices (ADR 2026-10-21, 2026-12-15)', () => {
+    const contracts = fs.readFileSync(path.join(HANDLERS_ROOT, 'MessageHandlerContracts.ts'), 'utf8');
+    expect(contracts).toContain("draftEditRunStarter: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter");
+    const starter = fs.readFileSync(path.join(SRC_ROOT, 'application/services/DraftEditRunStarter.ts'), 'utf8');
+    expect(starter).not.toMatch(/\b(?:DocumentEditor|IssueAnnotator|DraftEditApplier|DraftEditUseCase|CraftFlagsUseCase|fix|applyEdits)\b/);
   });
 
   it('never saves a document: file edits read files and write only through the applier (ADR 2026-11-05 D7)', () => {
@@ -2718,11 +2736,12 @@ describe('architectural boundaries', () => {
     // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
-    expect(expectedOwnerPairs).toHaveLength(138);
+    // Draft Edit adds Estimate and Stop directly, Run and Cancel behind the room mutation gate.
+    expect(expectedOwnerPairs).toHaveLength(142);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(67);
+      .toHaveLength(69);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(71);
+      .toHaveLength(73);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3457,6 +3476,7 @@ describe('architectural boundaries', () => {
       'categorySearch.ts',
       'context.ts',
       'creativeVariations.ts',
+      'draftEditRun.ts',
       'editOffers.ts',
       'fileEdits.ts',
       'findInChat.ts',

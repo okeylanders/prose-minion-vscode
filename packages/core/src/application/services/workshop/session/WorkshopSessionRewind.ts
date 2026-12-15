@@ -39,6 +39,7 @@ import {
   validateWorkshopSessionStateV1
 } from '@/application/services/workshop/WorkshopSessionStateV1Integrity';
 import { clonePersistedJson } from '@/application/services/workshop/persistedJson';
+import { draftEditDeliveryWithin } from '../draftEdit/WorkshopDraftEditRecords';
 import { workshopBookmarksWithin } from '@/application/services/workshop/session/WorkshopBookmarkRecords';
 import { workshopReactionsWithin } from '@/application/services/workshop/session/WorkshopReactionRecords';
 import {
@@ -213,7 +214,7 @@ export function rewindWorkshopSession(
     widgetConfigs: source.widgetConfigs?.map((config) =>
       releaseDroppedThreadCommit(config, keptTurnIds, source.turns)),
     writerSources,
-    turns,
+    turns: turns.map(turn => draftEditDeliveryWithin(turn, keptTurnIds)),
     participants: {
       ...participants,
       chatTarget: repairedChatTarget(

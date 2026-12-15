@@ -815,6 +815,8 @@ export interface PromptBudgets {
     concurrency: number;
     /** Output ceiling per chunk; a reply that reaches it is rejected, never salvaged. */
     outputTokens: number;
+    /** Typical reply tokens per chunk for the Workshop price, before reasoning. */
+    typicalOutputTokens: number;
     /** A whole-file run over this many words asks first; a selection never does. */
     confirmWholeFileWords: number;
     /** A reply longer than this is refused before it is read. */
@@ -1457,6 +1459,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     chunkWords: 1_200,
     concurrency: 3,
     outputTokens: 4_000,
+    typicalOutputTokens: 750,
     confirmWholeFileWords: 15_000,
     responseCharacters: 40_000,
     quoteCharacters: 300,

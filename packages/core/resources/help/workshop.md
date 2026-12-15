@@ -220,6 +220,18 @@ A host or guest can mark your to-dos **Done** or **Dismissed** once they are han
 
 The change lands at once. A receipt under the reply lists each to-do, its session and its new status, with **Undo** beside each. A saved session's change shows **Saving…** until it is written. If that session changed on disk since the persona read it, or another window is writing it, nothing is overwritten and the receipt says so. If Prose Minion closed before the change was saved, the receipt says so when the room opens again; the change is never retried. A closed to-do then reads, for example, "Done · by Jill in Polish 6.11". Your own tick or reopen clears that line. Undo works only in the room that made the change, and only while the to-do still has the status it set. If a saved session is open in another window, that window's next save is refused rather than writing the old status back; reopen the session there to load the change.
 
+## Ask for Proofread or Craft Flags
+
+Try “Proofread the file behind this excerpt” or “Check Chapter 7 for gestures and continuity.” A host or guest can request one file per reply. Pin an excerpt from the editor or name a file in a configured context group. Pasted text has no file to check.
+
+The card estimates a whole-file pass. If you pinned a selection from that file, you can choose its lines instead. Craft Flags uses only categories enabled in Settings. It may read the whole chapter for context while flagging only your selection. When the chapter is too long, choose a shorter selection to read it alone.
+
+Review the file, scope, model, requests and estimated cost. **Run** opens the file beside Workshop and starts the pass. **Cancel** dismisses the request without sending text. A changed price needs another press. Only one paid run can use the room at a time.
+
+**Stop** on the card cancels the run. Once it starts, the editor can finish it even if you close Workshop or switch rooms. To stop it then, choose **Cancel** in the VS Code progress notification for that file. Requests already sent may cost money. If a reopened card has no confirmed result, it cannot run again.
+
+Look in the editor and **Problems** for flags. You choose whether to fix anything. Your next message to the requesting persona carries counts. Ask that persona to read Problems to discuss individual flags.
+
 ## A passage search a persona asks for
 
 A host or guest can ask for a passage search when a question needs many files read for moments, not words: every time a character does something, each place a motif returns. The persona names where to look: context groups, single files in them, or this room's excerpt. It can narrow a group with up to 8 patterns, written as you write a context path in Settings and separated by commas, so it can search only Book 1's chapters, say. A narrowed group still reads only that group's files, and a request with a pattern that finds none of them is dropped. The persona cannot name a folder or a file outside your groups, so set your context paths first if the files are not in a group.
