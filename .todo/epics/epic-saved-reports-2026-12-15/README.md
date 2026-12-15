@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Store in review** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · List in review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -30,11 +30,14 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | Use one automatic-save setting for both automatic producers. Explicit batch Run authorizes its own saves. | F3–F5 distinguish unattended saves and a writer-approved batch. |
 | Require a verified whole-file excerpt for batch. Keep an opaque window key for a source without a workspace. | Batch runs require a file. A session-only Open or Delete must never invent a workspace path. |
 | Show Saved reports and a count beside the file name in Assistant. Open the existing modal for that source. | Keep reports from all three producers together and make the active file explicit. |
+| Read only the editor identity when checking a file address. Give an explicit user opt-out priority over a workspace opt-in. | A short selection should never cause an unbounded copy of a dirty document. A project cannot reverse the writer’s choice. |
+| Give the sidebar an opaque file reference. After clearing the excerpt, show the active file when available. | The list needs a verified source for Open and Delete without sending a local path in a request. |
 
 ## Progress
 
 - [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 merged into `epic/saved-reports` at [`a9c898ba3`](https://github.com/okeylanders/prose-minion-vscode/commit/a9c898ba3d65270702c400079cca574fc4eaa3fc).
-- [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475) · Slice 01a is in review.
+- [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475) · Slice 01a merged into `epic/saved-reports` at [`44aa3572a`](https://github.com/okeylanders/prose-minion-vscode/commit/44aa3572a27ff19cff67c902bc4e4e02d048edc2).
+- [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b is in review.
 
 ## Finish
 
