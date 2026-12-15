@@ -4,6 +4,8 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+Ask a persona to run an analysis such as Fresh on a chapter from your configured project files. The tool reads the whole file if it fits its limits. It can also analyze your pinned excerpt. The report still appears in the conversation. By default, a verified file or selection also gets a copy in [Saved reports](overview.md#saved-reports).
+
 Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
 
 ## Pin a model to a session

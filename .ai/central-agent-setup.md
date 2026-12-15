@@ -2598,6 +2598,29 @@ An unmatched native paste and the Paste button’s clipboard fallback ask the ho
 
 Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
+### Saved reports
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D1–D5.
+`extension.ts` builds one `SavedReportStore` and `SavedReports` per window.
+The sidebar and every room use the same service. Deactivation drains its
+queued work even when the Workshop checkpoint fails.
+
+- With `proseMinion.reports.saveAutomatically` on, verify the exact file or
+  selection before dispatch. A label or a prepended excerpt’s
+  `workshopSource` cannot establish provenance. Keep absolute paths on
+  the host. Hash the exact text sent, including line endings. Check the
+  saved span again when reading.
+- `WorkshopAnalysisPath` admits one configured file for any catalog tool.
+  The XML and native forms share the same exclusive path or excerpt choice.
+  Keep Scansion’s own stricter bounds.
+- Save once at the Assistant’s successful completion or after Workshop
+  adopts its report. Ignore a cancelled, refused or replaced result. Keep
+  Copy, dated Save, and the in-thread report independent of storage.
+- Use one immutable file per version in `prose-minion/reports/files/`.
+  Publish exclusively. A corrupt or newer version stays in place. With
+  zero or multiple workspace folders, keep only session entries addressed
+  by an opaque host key. Log ids, counts and closed outcomes only.
+
 ### Scansion writing tool
 
 A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.
