@@ -1,7 +1,7 @@
 # Exclusive publication of a staged local file
 
 Accepted for 2.20 on 2026-12-15. Applies to the final publication step in
-saved reports, project file creation and primary Workshop recovery.
+saved reports and project file creation.
 
 ## Evidence
 
@@ -45,10 +45,13 @@ revisions and recovery at their existing owners.
 - The project file adapter keeps its directory walk and guarded stage.
   A competitor blocks Create or restoration. Remove preserves its private
   recovery item if the target is occupied.
-- Primary recovery keeps the writer's stage inside its claim. Retirement
-  takes that stage out of reach. A first publication cannot replace a
-  winner. Authorized replacement of an existing revision still belongs
-  to the claim protocol.
+
+[Okey deferred primary Workshop recovery](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7725345988)
+beyond 2.20. In one of 1,500 races, a writer that had already resolved
+the parent directory completed a late rename after the claim was retired.
+Exclusive publication could protect a future first create. Replacing an
+existing revision still needs a separate solution. The tabs D8 change
+remains independent.
 
 Stored formats, reads and existing provider operations remain compatible.
 The [older rename callers](../../.todo/tech-debt/2026-12-15-never-overwrite-rename-is-check-then-rename.md)
