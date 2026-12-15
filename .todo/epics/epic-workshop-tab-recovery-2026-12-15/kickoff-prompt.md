@@ -18,6 +18,10 @@ Expose Recover… on the primary save-error notice for a recovery-required rolli
 
 Include the crash-mid-write witness for `current.json`, restart and successful subsequent autosave. Keep UUID and copy-only controls. Exclude 0, 0c and 2–7.
 
+## 03 · Okey’s dependency decision
+
+Keep D8. Replace the native guard and remove the dependency and all packaging steps. Stage the primary file inside `.current.json.lock/<token>/next.json`. Retire the specific claim on explicit confirmation. Account for a rename that resolved its parent before retirement. Test a late publish, two confirmations, changed bytes, an interrupted first save, a successor index and release by a previous owner. Verify ordinary autosave and the absence of native lock artifacts in the VSIX. Use the common FileSystem operation for first publication.
+
 ## Review before release
 
 E owns the destination handoff, rolling claims and primary notice. Coordinate shared session keys and ADR 2026-11-19 with B. Only Medium items 0b and 1 are in scope. Include failing-then-passing regression cases, the [live pass](live-pass.md), help and before-field evidence where applicable. Report each head to the orchestrator.

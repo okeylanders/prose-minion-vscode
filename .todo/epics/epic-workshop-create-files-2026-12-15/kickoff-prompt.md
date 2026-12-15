@@ -20,6 +20,10 @@ Reuse the existing trailer, five-frame cap, required why, setting off/ask, claim
 
 Show the group, path, missing folders, reason and expandable contents. Create writes once, then opens beside the room without stealing focus. Give Open and guarded Remove after success. Model pending, creating, created, exists, refused and unknown. A lost outcome must never replay a write. Wire C10's closed reasons, the shared words, prompt sync, optional exact sessions and content-free export.
 
+## Platform gate for #484
+
+Okey will run the D20 probes on his Mac against the proposed code. Supply a reproducible disposable-workspace check and record the results before merging. Until Windows is proven, refuse Create there at staging and action time and explain the provider limits in help. Exercise the shared exclusive publication operation for both creation and rollback without loosening the host’s checks.
+
 ## Review before release
 
 C owns the creation service and file-edit extension. Read #465's actual merged file-edit ADR and retry changes before editing shared paths. Sequence outcomes with B. Coordinate prospective path matching with D. Include failing-then-passing regression cases, the [live pass](live-pass.md), help and before-field evidence where applicable. Report each head to the orchestrator.
