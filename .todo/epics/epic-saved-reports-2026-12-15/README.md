@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Awaiting a fresh release review** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Merged into release** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -74,7 +74,7 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 - [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
 - [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 merged into `epic/saved-reports` at [`25690611c`](https://github.com/okeylanders/prose-minion-vscode/commit/25690611c7aa1f3d9e3d16f8d21d35af1598a68c).
 - [#495](https://github.com/okeylanders/prose-minion-vscode/pull/495) · Slice 04 merged into `epic/saved-reports` at [`298e0f03a`](https://github.com/okeylanders/prose-minion-vscode/commit/298e0f03adae72d855e7bda9030ce5862eab1109).
-- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · Sent [`298e0f03a`](https://github.com/okeylanders/prose-minion-vscode/commit/298e0f03adae72d855e7bda9030ce5862eab1109) to Ada for a fresh review after [green sprint CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49551870095).
+- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Approved](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7741431064) at [`298e0f03a`](https://github.com/okeylanders/prose-minion-vscode/commit/298e0f03adae72d855e7bda9030ce5862eab1109). Ada merged this into `release/v2.20.0` at [`6c38f89c6`](https://github.com/okeylanders/prose-minion-vscode/commit/6c38f89c6cf23794b59be22deec6a9d16f6ff7d6).
 
 ## Review of [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076)
 
