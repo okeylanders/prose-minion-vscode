@@ -1,6 +1,6 @@
 # E · Workshop tab recovery
 
-**2.20 · Medium · Branch retry only · Removing deferred recovery** · `epic/workshop-tab-recovery` → `release/v2.20.0`
+**2.20 · Medium · Branch retry only · Integrated checks** · `epic/workshop-tab-recovery` → `release/v2.20.0`
 
 Keep the editable draft in the destination when opening a Branch fails. Only item 0b ships in 2.20. Under [Okey’s updated decision](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7725345988), item 1 stays open in the [tabs follow-up](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md).
 
@@ -17,7 +17,7 @@ Keep the editable draft in the destination when opening a Branch fails. Only ite
 | 2 | `sprint/workshop-tab-recovery-02-recover` | Superseded. Item 1 reached the epic only. Its implementation must be removed before release review. |
 | 3 | `sprint/workshop-tab-recovery-03-defer` | Keep #472 and #465, defer D9 and D9a, remove the guard, dependency, commands, help and packaging specific to #478. Verify the VSIX and D8 regressions. |
 
-**Owners and dependencies.** E owns Branch seed handoff and acknowledgement. Sync the merged #481 from release before requesting a new review of #482. The existing copy-only behavior remains unchanged.
+**Owners and dependencies.** E owns Branch seed handoff and acknowledgement. The sync includes Draft Edit, numbered reads and search. Request fresh review against that combination. The existing copy-only behavior remains unchanged.
 
 ## Defaults taken
 
@@ -37,8 +37,8 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 - [#469](https://github.com/okeylanders/prose-minion-vscode/pull/469) · Slice 00 merged into `epic/workshop-tab-recovery` at [`54868cb50`](https://github.com/okeylanders/prose-minion-vscode/commit/54868cb502769d33905df3827cd7411ac99cdc57).
 - [#472](https://github.com/okeylanders/prose-minion-vscode/pull/472) · Slice 01 merged into `epic/workshop-tab-recovery` at [`4e492250c`](https://github.com/okeylanders/prose-minion-vscode/commit/4e492250cb1346063daeaea0f6ae0a5cbf543cbb).
 - [#478](https://github.com/okeylanders/prose-minion-vscode/pull/478) · Slice 02 merged into `epic/workshop-tab-recovery` at [`1f7b48b73`](https://github.com/okeylanders/prose-minion-vscode/commit/1f7b48b736bca359cdabc510110d0a6f7880d8db).
-- [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) · Hold [`507cd3ff2`](https://github.com/okeylanders/prose-minion-vscode/commit/507cd3ff207a77d9a4f7b99431a8833eccd1f4f9). The planning sync still contains the rejected dependency.
-- [#491](https://github.com/okeylanders/prose-minion-vscode/pull/491) · Slice 03 is in review. It removes the primary recovery changes while retaining Branch retry.
+- [#491](https://github.com/okeylanders/prose-minion-vscode/pull/491) · Slice 03 merged into `epic/workshop-tab-recovery` at [`e230fd86d`](https://github.com/okeylanders/prose-minion-vscode/commit/e230fd86d6c2aac4c2fa8dd9b91a76b9feed07b2).
+- [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) · After #491, the release sync at [`e23b8751e`](https://github.com/okeylanders/prose-minion-vscode/commit/e23b8751e3f82d2909594b78c6759d9fc9f82ecb) includes #481 and #480. Verify the integrated head and request fresh release review.
 
 ## Integration with Draft Edit
 
