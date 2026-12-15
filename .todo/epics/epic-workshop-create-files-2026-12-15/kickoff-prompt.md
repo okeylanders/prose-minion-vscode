@@ -12,7 +12,7 @@ Map C1–C12 onto the file-edit ADR, including all eight groups and the workspac
 
 - Compose once in the app and expose through `CoreServices`. Pin the boundary. Workshop cannot call filesystem writes, rename or delete. Existing files remain Draft Edit's.
 - At staging and at action validate a group and raw relative path before normalization. Reject excerpt, absolute, drive, traversal, tilde, backslash, control, oversized, ambiguous, linked and wrong-extension targets. Only .md and .txt matching that group's patterns in exactly one root. A missing group match directs the persona to the location proposal.
-- Create parents in order. Publish private staged content by no-overwrite rename and handle a competing arrival as exists. Never remove a pre-existing folder. Clean up only known owned, still-empty folders after failure or authorized removal. Check disk hash and unsaved edits before trash. Refuse any changed identity. Exercise races, partial failure and a missing trash provider.
+- Create parents in order. Publish the complete private stage in a single operation that refuses an occupied name. Prove that guarantee at the filesystem boundary, including a competing arrival after the last check. On an occupied name return exists. See the [C5 implementation finding](../../features/feature-workshop-persona-new-files/README.md#c5-implementation-finding). Never remove a pre-existing folder. Clean up only known owned, still-empty folders after failure or authorized removal. Check disk hash and unsaved edits before trash. Refuse any changed identity. Exercise races, partial failure and a missing trash provider.
 
 ## 02 · One card per file
 

@@ -24,6 +24,9 @@ import type {
   WorkshopTrailerWarningView
 } from '@shared/types/messages/workshop/trailerWarning';
 import { WORKSHOP_MEMORY_EDIT_TRAILER_DROP_REASONS } from '@shared/types/workshopTrailerOutcomes';
+import { PROMPT_BUDGETS } from './promptBudgets';
+
+const EDIT = PROMPT_BUDGETS.workshopFileEdits;
 
 const MALFORMED = "the request wasn't written in a form Prose Minion can read";
 const MISPLACED = "it wasn't at the end of the reply";
@@ -40,6 +43,10 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'over-cap': 'it was past the number one reply can carry',
   off: 'that kind of suggestion is turned off',
   oversized: 'it was too long',
+  'rewrite-too-long': `the whole-note rewrite exceeded the ${EDIT.rewriteCharacters.toLocaleString('en-US')}-character limit`,
+  'find-too-long': `the quoted passage exceeded the ${EDIT.findCharacters.toLocaleString('en-US')}-character limit`,
+  'replace-with-too-long': `the replacement exceeded the ${EDIT.replaceWithCharacters.toLocaleString('en-US')}-character limit`,
+  'insert-too-long': `the added passage exceeded the ${EDIT.insertCharacters.toLocaleString('en-US')}-character limit`,
   'not-staged': "Prose Minion couldn't prepare it",
   'notes-unreadable': "the project's notes couldn't be read just then",
   'target-not-found': "it named a note that isn't there",

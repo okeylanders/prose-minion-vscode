@@ -1,12 +1,12 @@
 # C · Create a file in a project location
 
-**2.20 · Medium · Planned** · `epic/workshop-create-files` → `release/v2.20.0`
+**2.20 · Medium · ADR in review** · `epic/workshop-create-files` → `release/v2.20.0`
 
 A persona can propose a new note or chapter, including missing parent folders. Only the writer can create it or move an unchanged creation to the trash.
 
 [#85 · C1–C12](../../features/feature-workshop-persona-new-files/README.md)
 
-[Build and review kickoff](kickoff-prompt.md) · [Architecture runway](../../releases/v2.20.0-bundle-runway.md) · [Live pass](live-pass.md)
+[Build and review kickoff](kickoff-prompt.md) · [Architecture runway](../../releases/v2.20.0-bundle-runway.md) · [Live pass](live-pass.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 ## Order and acceptance
 
@@ -23,6 +23,12 @@ A persona can propose a new note or chapter, including missing parent folders. O
 | Implementation choice | Reason |
 |---|---|
 | Keep a separate 16,000-character create bound. | C7 defines it independently of the larger rewrite allowance in #465. |
+| Record invalid creates as closed drops at reply commit. Resolve later conflicts on the existing card. | Preserve retry counts and keep a durable outcome for an authorized operation. |
+| On a trusted local disk, publish the private stage with an exclusive hard link and then remove the private name. Require a verified no-replace primitive on each supported provider. | The desktop disk provider can overwrite a competing file between the existence check and rename. On Linux, 125 two-worker races produced one complete winner and one refusal each. |
+
+## Progress
+
+- [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 is in review.
 
 ## Finish
 

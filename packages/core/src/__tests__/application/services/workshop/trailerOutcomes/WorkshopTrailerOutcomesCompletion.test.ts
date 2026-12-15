@@ -218,9 +218,26 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
   });
 
   describe('a file-edit frame dropped as the reply was read', () => {
+    const bounds = PROMPT_BUDGETS.workshopFileEdits;
+    it('identifies the overlong rewrite for Try again when two other cards landed', async () => {
+      const rewrite = fileEditFrame({ path: 'characters/guide.md', body: [`<rewrite>${'x'.repeat(bounds.rewriteCharacters + 1)}</rewrite>`] });
+      const turn = await staged([fileEditFrame(), rewrite, fileEditFrame({ path: 'characters/hatter.md' })].join('\n'));
+      expect(turn.fileEditProposals).toHaveLength(2);
+      expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'rewrite-too-long', count: 1 }]);
+      expect(nextFrame()).toContain('rewrite exceeded 24,000 characters');
+      expect(nextFrame()).not.toMatch(/32,?000|34,?000/);
+      expectCountsOnly(turn);
+      expect(session.readRoomLedger().find(entry => entry.id === turn.id)?.droppedTrailerFrames).toEqual([
+        { kind: 'file-edit', text: rewrite.slice(0, PROMPT_BUDGETS.workshopTrailerRepair.frameCharacters), cut: true }
+      ]);
+    });
+
     const cap = PROMPT_BUDGETS.workshopFileEdits.proposalsPerReply;
     it.each<[WorkshopTrailerDropReason, string, number, boolean]>([
       ['malformed', fileEditFrame({ why: null }), 0, true],
+      ['find-too-long', fileEditFrame({ body: [`<find>${'x'.repeat(bounds.findCharacters + 1)}</find><replace-with>y</replace-with>`] }), 0, true],
+      ['replace-with-too-long', fileEditFrame({ body: [`<find>x</find><replace-with>${'y'.repeat(bounds.replaceWithCharacters + 1)}</replace-with>`] }), 0, true],
+      ['insert-too-long', fileEditFrame({ body: [`<append>${'x'.repeat(bounds.insertCharacters + 1)}</append>`] }), 0, true],
       ['misplaced', `${sentinelFileEditFrame()}\n\nAnd one more thought after it.`, 0, true],
       ['duplicate', `${fileEditFrame()}\n${fileEditFrame()}`, 1, true],
       ['over-cap', Array.from({ length: cap + 1 }, (_, index) => fileEditFrame({ path: `characters/p${index}.md` })).join('\n'), cap, true],
