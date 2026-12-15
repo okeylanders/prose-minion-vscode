@@ -17,6 +17,7 @@ export type ReportSave = { kind: 'saved' | 'session'; id: string } | { kind: 'fa
 export class SavedReportStore {
   private queue = Promise.resolve();
   private closed = false;
+  private generation = 0;
   private readonly files: SavedReportFiles;
   private readonly keys = new Map<string, string>();
   private readonly memory = new Map<string, Map<string, ReportVersion>>();
@@ -30,11 +31,14 @@ export class SavedReportStore {
     this.files = new SavedReportFiles(fs);
   }
 
+  /** Distinguish a return to the same folder set from an uninterrupted run. */
+  workspaceChanged(): void { this.generation++; }
+
   /** Called with a trusted host file only. The returned address and the key map stay in this process. */
   address(absolutePath: string): SavedReportAddress | undefined {
     if (this.closed || !path.isAbsolute(absolutePath)) { return undefined; }
     const roots = this.workspace.workspaceFolders();
-    const workspace = JSON.stringify(roots.map(folder => [folder.path, folder.nonLocal]));
+    const workspace = JSON.stringify([this.generation, roots.map(folder => [folder.path, folder.nonLocal])]);
     const folder = roots.find(item => !item.nonLocal && isPathWithinRoot(item.path, absolutePath));
     if (roots.length && !folder) { return undefined; }
     if (roots.length === 1 && folder) {
@@ -42,7 +46,7 @@ export class SavedReportStore {
       return isSafeConfiguredResourcePath(relativePath)
         ? { kind: 'project', workspace, root: folder.path, relativePath } : undefined;
     }
-    const identity = JSON.stringify([workspace, hostFileIdentity(absolutePath)]);
+    const identity = JSON.stringify([roots.map(root => root.path), hostFileIdentity(absolutePath)]);
     const key = this.keys.get(identity) ?? randomUUID();
     this.keys.set(identity, key);
     return { kind: 'session', workspace, key };
@@ -50,7 +54,7 @@ export class SavedReportStore {
 
   current(address: SavedReportAddress): boolean {
     const roots = this.workspace.workspaceFolders();
-    if (address.workspace !== JSON.stringify(roots.map(folder => [folder.path, folder.nonLocal]))) { return false; }
+    if (address.workspace !== JSON.stringify([this.generation, roots.map(folder => [folder.path, folder.nonLocal])])) { return false; }
     return address.kind === 'project'
       ? roots.length === 1 && !roots[0].nonLocal && roots[0].path === address.root && isSafeConfiguredResourcePath(address.relativePath)
       : roots.length !== 1;
@@ -87,7 +91,7 @@ export class SavedReportStore {
       if (!this.current(address)) { return undefined; }
       const listing = address.kind === 'project' ? await this.files.list(address) : {
         entries: [...(this.memory.get(address.key)?.values() ?? [])].map(record => reportSummary(structuredClone(record))),
-        unreadable: 0
+        unreadable: 0, recoveryNeeded: 0
       };
       listing.entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
       return this.current(address) ? listing : undefined;

@@ -52,6 +52,14 @@ export interface LocalRollingClaim {
   release(): boolean;
 }
 
+/** A pinned local file, held through the final authority check and native operation. */
+export interface PrivateFileOperation {
+  /** Publish without replacement, or remove the exact bytes inside a private claim. */
+  commit(): void;
+  /** Close the handle, recovering a failed claim if the original name is available. */
+  release(): Promise<void>;
+}
+
 export interface FileSystem {
   /**
    * Optional operations bound to the exact local rolling file and acquired writer token.
@@ -59,13 +67,11 @@ export interface FileSystem {
    */
   prepareRollingClaim?(filePath: string, token: string): LocalRollingClaim | undefined;
 
-  /** Create a private staged file exclusively in an existing directory. A collision throws. */
-  writePrivateFile?(path: string, bytes: Uint8Array): Promise<void>;
   /**
-   * Publish a complete staged sibling without ever replacing an existing name.
-   * The stage remains the caller's responsibility. Unsupported volumes throw.
+   * Optional local support for immutable files. Hold the exact file identity until release.
+   * Unsupported providers must refuse the operation. Callers must always release.
    */
-  publishExclusive?(stagedPath: string, finalPath: string): Promise<void>;
+  preparePrivateFile?(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete'): Promise<PrivateFileOperation>;
 
   /** Read a file's bytes. Throws if missing (mirrors workspace.fs). */
   readFile(path: string): Promise<Uint8Array>;
