@@ -13,7 +13,7 @@ Write a new ADR under `docs/adr/` first. Map F1–F8 and F10–F12 through the t
 - Compose one queued host store in `extension.ts` and expose through `CoreServices`. One immutable JSON per run in `prose-minion/reports/files/<file-slug>-<path-hash>/`. Stage privately and publish without overwrite. Do not overwrite unreadable records. With zero or multiple roots label storage session-only.
 - Capture tool, model, time, relative file, origin, lines, exact analysed SHA-256, available usage/cost and Markdown. Freeze provenance before dispatch. Check the saved file or the recorded line span when reading. Label versions current or earlier, newest per tool by default. Retain every run until Delete. Do not follow renames.
 - Exercise all Assistant completion paths and unchanged inherited file excerpts. Extend the Scansion-only configured path gate with each tool's own limits. Exclude pasted sourceless, supplied or prepended text. Test a file changed during the request. Honour default-on `proseMinion.reports.saveAutomatically`. A save failure leaves the analysis available.
-- Use `SavedItemBrowserModal` for the file's count, dates, version label, Open and Delete. Review the HTML in the feature folder with Okey before building the list.
+- Use `SavedItemBrowserModal` for the file's count, dates, version label, Open and Delete. Okey approved the list and batch designs. The entry point is **Saved reports** with a count beside the file name for a whole file or editor selection in Assistant. Open the modal over Assistant. Recheck the selected file on every action.
 
 ## 02 · Discover without spending
 

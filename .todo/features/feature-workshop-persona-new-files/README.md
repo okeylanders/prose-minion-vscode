@@ -1,6 +1,6 @@
 # A persona can create a new file in a project location
 
-**2.20** · ADR drafted against the file-edit changes under review in #465. [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
+**2.20** · ADR merged into the epic in #473. Creation service in progress. [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 **Status:** **Decided, in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"; then "yes to your leans on #85"). C1–C12 stand, and Q1–Q3 are settled as leaned:
 - **Q1:** the path must match the group's patterns. A folder no group covers is refused, and the persona suggests the location first.
@@ -58,14 +58,14 @@ Always at tea, because it is always six o'clock.</create>
 
 **C4. Missing folders are created** (Okey's "nested directories"), parent first.
 - Every segment that already exists must be a directory: not a file, and not a link (links are refused, as the catalog refuses them).
-- If a Create fails partway, it removes only the folders it made itself, and only if they're still empty. It never touches anything else.
+- If a Create fails partway, it removes only the folders it made itself, and only if they're still empty. It never touches anything else. When the adapter cannot prove ownership or guarantee that the folder stays empty through cleanup, keep it and explain why (Okey, 2026-12-15).
 
 **C5. Never overwrite.** The text is staged privately in the target folder, then renamed with `overwrite: false`, the board store's write. A file that appeared in the meantime leaves it untouched, and the card reads **already exists** in host words. An existing file is the edit path's job, and the persona is told so.
 
 **C6. A new file is written to disk, then opened.**
 - Unlike an edit, which is never saved for the writer, a create is a disk operation. There's nothing to lose because the file is new.
 - Create opens the file in an editor beside the Workshop without taking focus.
-- The card keeps **Remove** while the file still holds exactly the created text, checked by hash. Remove moves it to the trash, along with any folders the Create made that are now empty (Q2).
+- The card keeps **Remove** while the file still holds exactly the created text, checked by hash. Remove moves it to the trash, along with any folders the Create made that are now empty when C4’s safety checks can be guaranteed (Q2). Otherwise leave the folders in place and explain why. This does not prevent removing an unchanged file safely.
 
 **C7. Bounds.** The body is at most `createCharacters` (lean: 16,000, the rewrite bound) and must fit the frame bound. Front matter is allowed. An empty create is dropped.
 
@@ -95,3 +95,11 @@ Always at tea, because it is always six o'clock.</create>
 - [ADR 2026-11-05: Persona File Edits](../../../docs/adr/2026-11-05-workshop-persona-file-edits.md) and the [readiness note](../feature-workshop-file-edit-proposal-readiness/README.md).
 - [ADR 2026-11-19](../../../docs/adr/2026-11-19-workshop-persona-tools.md) D18–D28, the locations proposal: a path no group covers is that card's job.
 - #77 and #84 (same release) change `resource.read` and `resource.search`, which read the file once it exists.
+
+### C4 and C6 provider finding
+
+The Linux desktop probe reproduced a new child being trashed after the provider checked that a directory was empty. A newly created directory could also be replaced before its first open. Okey approved the [safe cleanup fallback](../../epics/epic-workshop-create-files-2026-12-15/README.md) on 2026-12-15.
+
+### C5 implementation finding
+
+VS Code 1.148’s desktop disk provider checks for an existing destination before an ordinary rename. The 2.20 probe reproduced a competing file being overwritten between those steps. Keep C5’s guarantee by publishing the complete private stage to an absent name in one exclusive filesystem operation. Then remove the private name. On Linux the bundled runtime’s hard link operation produced one intact winner and one refusal in each of 125 races. Test the actual provider on each platform, preserve a competitor and refuse when no safe operation is available. In an isolated Linux Extension Development Host the trash preserved an unchanged fixture, a competing file survived, a nonempty folder stayed intact and a provider without trash received zero delete calls. The test used a disposable trusted profile. OS Restore targeted a private staging path. Explain how to drag the item to the displayed project folder. Repeat on macOS and Windows.
