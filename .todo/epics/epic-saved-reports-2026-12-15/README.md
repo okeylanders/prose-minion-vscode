@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · ADR in review** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Store in progress** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -29,7 +29,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 
 ## Progress
 
-- [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 is in review.
+- [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 merged into `epic/saved-reports` at [`a9c898ba3`](https://github.com/okeylanders/prose-minion-vscode/commit/a9c898ba3d65270702c400079cca574fc4eaa3fc).
 
 ## Finish
 

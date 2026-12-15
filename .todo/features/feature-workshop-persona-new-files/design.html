@@ -100,7 +100,7 @@ dialog::backdrop{background:#0009}
   <footer class="small" id="hint"></footer>
 </main>
 <span id="notice" class="visually-hidden" role="status"></span>
-<dialog aria-labelledby="dialog-title"></dialog>
+<dialog aria-labelledby="dialog-title" aria-describedby="dialog-body"></dialog>
 <script>
 const $=selector=>document.querySelector(selector)
 const glyphs={
@@ -124,7 +124,7 @@ const room=(reply,card)=>`<div class="ribbon row">${icon('book')} <strong>Worksh
   </div>`
 function pop(title,body,buttons=btn('close','Close')){
  const modal=$('dialog')
- modal.innerHTML=`<div class="stack"><h2 id="dialog-title">${title}</h2>${body}<div class="row foot">${buttons}</div></div>`
+ modal.innerHTML=`<div class="stack"><h2 id="dialog-title">${title}</h2><div class="stack" id="dialog-body">${body}</div><div class="row foot">${buttons}</div></div>`
  modal.showModal()
 }
 function draw(html,hint,focus,announcement){
@@ -165,9 +165,10 @@ document.addEventListener('click',event=>{
  }else act(action)
 })
 /* Fixture cases describe proposed card states. All contents live in this page. */
+const recoveryCases={removed:'Moved to Trash',recovered:'Restored to hidden folder',held:'Interrupted · file found',unconfirmed:'Interrupted · unverified'}
 const options={
- note:{name:'Character note',cases:{pending:'Pending',creating:'Creating',created:'Created',exists:'Name taken on Create',refused:'Outside location',link:'Linked folder',unknown:'Outcome unknown',dirty:'Unsaved edits',changed:'Changed on disk',trash:'Trash unavailable'}},
- prose:{name:'New chapter',cases:{pending:'Pending',created:'Created',exists:'Name taken on Create',unknown:'Outcome unknown'}}
+ note:{name:'Character note',cases:{pending:'Pending',creating:'Creating',created:'Created',...recoveryCases,exists:'Name taken on Create',refused:'Outside location',link:'Linked folder',unknown:'Outcome unknown',dirty:'Unsaved edits',changed:'Changed on disk',trash:'Trash unavailable'}},
+ prose:{name:'New chapter',cases:{pending:'Pending',created:'Created',...recoveryCases,exists:'Name taken on Create',unknown:'Outcome unknown'}}
 }
 const note=`# The Hatter
 
@@ -201,10 +202,15 @@ function act(action){
  }else if(action==='decline'&&phase==='pending'){
    phase='declined'
    render('#result')
+ }else if(action==='open'&&hasVerifiedItem()){
+   const name=pathFor(prose).split('/').pop()
+   pop('Show in file manager',`<p class="small">File manager preview · Selected item</p><div class="row sub">${icon('file')}<code>${name}</code></div>
+     <p>Workshop verified the item again. Your files stay in place until you move them.</p>${recoveryHelp(prose,true)}`)
  }else if(action==='open'){
    pop(prose?'08-a-minute-to-six.md':'the-hatter.md','<p class="small">Editor beside Workshop · Preview</p><pre class="sub">'+(prose?chapter:note)+'</pre>')
  }else if(action==='remove'&&phase==='created'){
-   pop('Move to Trash?',`<code>${pathFor(prose)}</code><p>Remove checks for changes again. It moves the unchanged file and any folders created with it that are still empty to the trash.</p>`,btn('close','Cancel')+btn('confirm','Move to Trash','danger','trash'))
+   pop('Move to Trash?',`<code>${pathFor(prose)}</code><p>Remove checks for changes again. It moves the unchanged file and any folders created with it that are still empty to the trash.</p>
+     ${recoveryHelp(prose)}`,btn('close','Cancel')+btn('confirm','Move to Trash','danger','trash'))
  }else if(action==='confirm'&&phase==='created'){
    $('dialog').close()
    phase='removed'
@@ -213,6 +219,20 @@ function act(action){
 }
 function pathFor(prose){
  return prose?'chapters/book-2/08-a-minute-to-six.md':(example==='refused'?'notes':'characters')+'/supporting/tea-party/the-hatter.md'
+}
+// Only these examples simulate a host-verified item. Reuse the Open position for read-only reveal.
+function hasVerifiedItem(){
+ return phase==='recovered'||phase==='held'
+}
+function recoveryHelp(prose,verified=false){
+ const parts=pathFor(prose).split('/')
+ const name=parts.pop()
+ const source=verified?'the hidden folder':'Trash'
+ return `<div class="stack small strip">
+    ${verified?'':'<strong class="warn">Restore may put the file in a hidden folder.</strong>'}
+    <p>To recover it, drag <code>${name}</code> from ${source} to the project folder <code>${parts.join('/')}/</code>.</p>
+    <p>Recreate missing folders in your file manager first. If the name is taken, keep both files.</p>
+   </div>`
 }
 function render(focus,notice){
  const prose=view==='prose'
@@ -231,6 +251,9 @@ function render(focus,notice){
    unknown:['Unknown','Workshop lost confirmation. Check the file in Explorer before asking again. This action will not repeat.','warn'],
    declined:['Declined','Nothing was created.'],
    removed:['Moved to Trash',prose?'The file went to the trash. Existing folders stayed in place.':'The file and both new, empty folders went to the trash.'],
+   recovered:['Restored outside project folder','Restore put the file in a hidden folder. Workshop verified the item. Show it in your file manager to move it back.','warn'],
+   held:['Removal unknown','Removal was interrupted. Workshop verified the file in a hidden folder. Check the project and Trash before moving it.','warn'],
+   unconfirmed:['Removal unknown','Workshop could not confirm removal or locate a verified item. Check the project folder and Trash. Workshop will not try again.','warn'],
    dirty:['Created','There are unsaved edits. Remove is unavailable to protect your work.','warn'],
    changed:['Created','The file changed on disk. Remove is unavailable to protect your work.','warn'],
    trash:['Created','Trash is unavailable here. The file stays in place.','warn']
@@ -241,7 +264,9 @@ function render(focus,notice){
  const busy=creating?'aria-disabled="true"':''
  const buttons=phase==='pending'||creating?
    btn('create',creating?'Creating…':'Create','primary','add',busy)+btn('decline','Decline','','',busy):
+   hasVerifiedItem()?btn('open','Show in file manager','primary','file'):
    canOpen?btn('open','Open','primary','file')+(phase==='created'?btn('remove','Remove','danger','trash'):''):''
+ const guidance=phase==='created'||phase in recoveryCases?recoveryHelp(prose,hasVerifiedItem()):''
  const folders=!prose&&(phase==='pending'||creating||canOpen)?
    `<p class="small">${icon('folder')} ${canOpen?'Created folders':'New folders'} · <code>supporting/</code> and <code>tea-party/</code></p>`:''
  const card=`
@@ -250,9 +275,10 @@ function render(focus,notice){
     <code>${path}</code>${folders}</div>
   <p>${why}</p>
   <details ${expanded?'open':''}><summary>Proposed contents · ${content.length} characters</summary><pre class="sub">${content}</pre></details>
-  <p tabindex="-1" id="result" class="small foot ${kind}">${message}</p>
+  <p tabindex="-1" id="result" class="small foot ${kind}" ${guidance?'aria-describedby="recovery"':''}>${message}</p>
+  ${guidance?`<div id="recovery">${guidance}</div>`:''}
   ${buttons?`<div class="row" aria-busy="${creating}">${buttons}</div>`:''}`
- draw(room(reply,card),'Expand the contents before Create. Try Open and Remove after creation. Choose “Name taken on Create” to see a competing write.',focus,notice||message)
+ draw(room(reply,card),'Try Create, then Remove. Choose “Restored to hidden folder” to preview recovery in the file manager.',focus,notice||message)
 }
 
 setup(Object.keys(options)[0])

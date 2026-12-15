@@ -1,6 +1,6 @@
 # D · Persona reads and search
 
-**2.20 · Medium · Paging in progress** · `epic/workshop-reads-search` → `release/v2.20.0`
+**2.20 · Medium · Numbered reads next** · `epic/workshop-reads-search` → `release/v2.20.0`
 
 A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
 
@@ -30,7 +30,8 @@ A persona needs the next match, the exact line number and control over which sta
 
 - [#467](https://github.com/okeylanders/prose-minion-vscode/pull/467) · Slice 00 merged into `epic/workshop-reads-search` at [`eb8075b59`](https://github.com/okeylanders/prose-minion-vscode/commit/eb8075b599b503a5dbc8cd90fb2d8a9a80c8b3f4).
 | Carry incomplete listing information per group through the search. | A provider that skips an unreadable directory cannot substantiate an exact total. Give a lower bound for that group. |
-- [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 is in review.
+- [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 merged into `epic/workshop-reads-search` at [`4673477ae`](https://github.com/okeylanders/prose-minion-vscode/commit/4673477aedba1aeb4c363892d1e33430ca80dab3).
+| Escape carriage return and line feed as numeric references in continuations. | A line break can split a call, and XML can change a carriage return on the second read. |
 
 ## Finish
 

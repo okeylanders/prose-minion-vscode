@@ -1,6 +1,6 @@
 # A persona can create a new file in a project location
 
-**2.20** · ADR drafted against the file-edit changes under review in #465. [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
+**2.20** · File-edit fix #465 merged into release. ADR in review. [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 **Status:** **Decided, in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"; then "yes to your leans on #85"). C1–C12 stand, and Q1–Q3 are settled as leaned:
 - **Q1:** the path must match the group's patterns. A folder no group covers is refused, and the persona suggests the location first.
@@ -95,3 +95,7 @@ Always at tea, because it is always six o'clock.</create>
 - [ADR 2026-11-05: Persona File Edits](../../../docs/adr/2026-11-05-workshop-persona-file-edits.md) and the [readiness note](../feature-workshop-file-edit-proposal-readiness/README.md).
 - [ADR 2026-11-19](../../../docs/adr/2026-11-19-workshop-persona-tools.md) D18–D28, the locations proposal: a path no group covers is that card's job.
 - #77 and #84 (same release) change `resource.read` and `resource.search`, which read the file once it exists.
+
+### C5 implementation finding
+
+VS Code 1.148’s desktop disk provider checks for an existing destination before an ordinary rename. The 2.20 probe reproduced a competing file being overwritten between those steps. Keep C5’s guarantee by publishing the complete private stage to an absent name in one exclusive filesystem operation. Then remove the private name. On Linux the bundled runtime’s hard link operation produced one intact winner and one refusal in each of 125 races. Test the actual provider on each platform, preserve a competitor and refuse when no safe operation is available. In an isolated Linux Extension Development Host the trash preserved an unchanged fixture, a competing file survived, a nonempty folder stayed intact and a provider without trash received zero delete calls. The test used a disposable trusted profile. OS Restore targeted a private staging path. Explain how to drag the item to the displayed project folder. Repeat on macOS and Windows.
