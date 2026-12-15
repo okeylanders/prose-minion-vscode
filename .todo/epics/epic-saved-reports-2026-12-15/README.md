@@ -44,6 +44,8 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 | P3-2 · Use the spelling returned by the host directory for a verified entry. | Alternate case or Unicode spellings may refer to the same file on an insensitive volume. Keep distinct entries separate. |
 | P3-3 · Match the recorded dictionary file name exactly, including the workspace folder prefix when present. | The dictionary filter uses recorded history paths. The tests cover a matching name and a miss. |
 | P3-5 · Document ignore patterns for `.stage-*` and `.claim-*` inside `prose-minion/reports/files/`. | An interrupted operation can leave recovery data. Avoid sweeping it or editing a writer’s ignore file. |
+| Price the rendered request and the configured maximum output for each tool. Recheck model, tier, token ceilings and rates before dispatch. | A provider can accept fewer tokens than the model catalog advertises. Missing prices block Run. A changed plan requires a new confirmation. |
+| Send one request at a time. Keep accepted reports on Stop and separate reported costs from missing charges. | Serial dispatch limits Stop to one outstanding request. A started call can incur a charge even on failure. |
 | P3-11 · Reconcile the shared lists against the actual release after every merge. | The [integration checks](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) cover route registration, native fields, prompts, session shapes, help and composition. |
 
 ## Large project performance
