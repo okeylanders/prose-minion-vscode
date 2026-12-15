@@ -45,11 +45,7 @@ export class SavedReportsHandler {
     });
     const unsubscribe = reports.onChanged(change => {
       if (change.reason === 'source-changed') { this.invalidate(); }
-      else if (this.binding && this.binding.address.workspace === change.address.workspace
-        && this.binding.address.kind !== change.address.kind) {
-        // The writer opted back in and a deferred check selected session storage.
-        this.invalidate();
-      } else if (change.reason === 'saved' && this.savesDuringLookup) {
+      else if (change.reason === 'saved' && this.savesDuringLookup) {
         this.savesDuringLookup.push(change.address);
       } else if (this.binding && sameSource(this.binding.address, change.address)) {
         this.send({ kind: 'refresh', reason: change.reason, sourceKey: this.binding.sourceKey });
@@ -128,8 +124,7 @@ export class SavedReportsHandler {
           this.send({ kind: 'unavailable', requestId });
           return;
         }
-        if (saves.some(address => sameSource(address, source.address)
-          || (address.workspace === source.address.workspace && address.kind !== source.address.kind))) { continue; }
+        if (saves.some(address => sameSource(address, source.address))) { continue; }
         this.savesDuringLookup = undefined;
         const sourceKey = randomUUID();
         this.binding = { ...source, sourceKey, rows: new Map() };

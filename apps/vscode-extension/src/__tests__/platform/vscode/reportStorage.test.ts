@@ -10,7 +10,7 @@ let mockRemote: string | undefined;
 let mockWritable = true;
 jest.mock('vscode', () => {
   const parse = (uri: string) => {
-    const [, scheme, authority, name] = /^([\w-]+):\/\/([^/]*)(\/.*)$/.exec(uri)!;
+    const [, scheme, authority = '', name] = /^([\w-]+):(?:\/\/([^/]*))?(\/.*)$/.exec(uri)!;
     return { scheme, authority, path: name, fsPath: name, toString: () => uri };
   };
   return {
@@ -108,6 +108,17 @@ describe('report provider admission', () => {
     const other = path.join(root, 'linked');
     fs.symlinkSync(root, other, 'junction');
     expect(reportSourceSpelling(root, path.join(other, 'Tea-é.md'))).toBeUndefined();
+  });
+
+  it('recognizes a provider URI without an authority and preserves its canonical spelling', async () => {
+    mockRoot = vscode.Uri.parse('memfs:/novel');
+    const workspace = new VsCodeWorkspace(vscode.Uri.parse('file:///extension'));
+    const source = workspace.reportSource('memfs:/novel/Tea.md');
+    expect(source).toMatchObject({ root: 'memfs:/novel', uri: 'memfs:/novel/Tea.md', relativePath: 'Tea.md' });
+    expect(workspace.reportSource('memfs://other/novel/Tea.md')).toBeUndefined();
+    expect(workspace.reportSource('/novel/Tea.md')).toBeUndefined();
+    (vscode.workspace.fs.stat as jest.Mock).mockResolvedValueOnce({ type: 1, size: 3 });
+    expect(await source?.size()).toBe(3);
   });
 
   it('keeps the workspace scheme and authority on every provider read and refuses sibling authorities', async () => {

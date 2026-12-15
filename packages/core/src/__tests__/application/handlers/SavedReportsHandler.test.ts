@@ -101,6 +101,27 @@ describe('Saved reports in the Assistant', () => {
     expect(await source(sourceUri)).toMatchObject({ durability: 'session', sessionReason: 'volume', total: 1 });
   });
 
+  it.each([true, false])('invalidates an in-flight passive count when admission changes (save %s)', async save => {
+    const { reports, fileSystem, source, post, settings, ask, issued } = setup();
+    Object.assign(fileSystem, { reportStorage: (_root: string, probe: boolean) => probe ? 'volume' : 'deferred' });
+    settings.getUserValue = jest.fn().mockReturnValue(false);
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    const stat = fileSystem.stat.bind(fileSystem);
+    jest.spyOn(fileSystem, 'stat').mockImplementationOnce(async name => {
+      await blocked;
+      return stat(name);
+    });
+    const first = ask({ action: 'source', excerptRef: issued(sourceUri) });
+    settings.getUserValue = jest.fn().mockReturnValue(true);
+    if (save) { await saveAfterSnapshot(reports, sourceUri, 1); }
+    else { expect(reports.durability).toBe('session'); }
+    release();
+    await first;
+    expect(post.mock.calls.map(([message]) => message.payload)).toEqual([{ kind: 'refresh', reason: 'source-changed' }]);
+    expect(await source(sourceUri)).toMatchObject({ durability: 'session', sessionReason: 'volume', total: save ? 1 : 0 });
+  });
+
   it('keeps excerpt deletion bound to the host file even when Workshop leaves no active text editor', async () => {
     const { seed, focus, source, list, ask, store } = setup();
     await seed(1, chapter);

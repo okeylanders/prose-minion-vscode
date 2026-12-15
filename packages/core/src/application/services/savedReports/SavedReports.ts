@@ -55,7 +55,9 @@ export class SavedReports {
     private readonly store: SavedReportStore,
     private readonly ports: ReportPorts,
     private readonly peekBounded: (uri: string, maximumBytes: number) => { text: string } | 'too-large' | undefined
-  ) {}
+  ) {
+    this.store.onStorageChanged = () => this.notify({ reason: 'source-changed' });
+  }
 
   onChanged(listener: (change: ReportChange) => void): () => void {
     this.changes.add(listener);

@@ -15,6 +15,8 @@ export type SavedReportAddress = { readonly workspace: string } & (
 export type ReportSave = { kind: 'saved' | 'session'; id: string } | { kind: 'failed' | 'withdrawn' };
 
 export class SavedReportStore {
+  /** Invalidate a passive reader if the first permitted publication check selected session storage. */
+  onStorageChanged?: () => void;
   private readonly windowId = randomUUID();
   private queue = Promise.resolve();
   private closed = false;
@@ -59,7 +61,11 @@ export class SavedReportStore {
           ? this.fs.reportStorage(folder.path, allowProbe) : 'provider';
       }
     }
-    this.mode = { workspace, result };
+    const switched = this.mode?.workspace === workspace && this.mode.result === 'deferred'
+      && result !== 'deferred' && result !== 'project';
+    if (switched) { this.workspaceChanged(); }
+    this.mode = { workspace: this.scope(roots), result };
+    if (switched) { this.onStorageChanged?.(); }
     return result;
   }
 
@@ -72,7 +78,6 @@ export class SavedReportStore {
   address(file: string, allowProbe = true): SavedReportAddress | undefined {
     if (this.closed) { return undefined; }
     const roots = this.workspace.workspaceFolders();
-    const workspace = this.scope(roots);
     const provider = path.isAbsolute(file) ? undefined : this.workspace.reportSource?.(file);
     if (!provider && !path.isAbsolute(file)) { return undefined; }
     const folder = roots.find(item => provider
@@ -80,6 +85,7 @@ export class SavedReportStore {
       : !item.nonLocal && isPathWithinRoot(item.path, file));
     if ((roots.length || provider) && !folder) { return undefined; }
     const mode = this.storage(roots, allowProbe);
+    const workspace = this.scope(roots);
     const physical = provider?.uri ?? (folder && this.fs.reportSourceSpelling
       ? this.fs.reportSourceSpelling(folder.path, file) : file);
     if (!physical) { return undefined; }
@@ -175,6 +181,7 @@ export class SavedReportStore {
 
   async shutDown(): Promise<void> {
     this.closed = true;
+    this.onStorageChanged = undefined;
     await this.queue;
     this.memory.clear();
     this.keys.clear();

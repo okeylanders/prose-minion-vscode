@@ -26,7 +26,7 @@ export class VsCodeWorkspace implements Workspace {
 
   /** Preserve the exact provider and authority throughout report reads. */
   reportSource(raw: string) {
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /[\\?#\u0000-\u0020]|%(?:00|2f|5c)/i.test(raw)) { return undefined; }
+    if (!/^[a-z][a-z0-9+.-]*:\//i.test(raw) || /[\\?#\u0000-\u0020]|%(?:00|2f|5c)/i.test(raw)) { return undefined; }
     const uri = vscode.Uri.parse(raw, true);
     if (uri.scheme === 'file' || uri.query || uri.fragment) { return undefined; }
     const folder = vscode.workspace.getWorkspaceFolder(uri)?.uri;
