@@ -70,6 +70,8 @@ touching the source's draft.
 
 ## 1. A stale rolling lock leaves the primary room stuck in recovery (Medium)
 
+**Deferred out of 2.20 (Okey, 2026-12-15: "go with lean - #1").** The 2.20 lane's two-process tests showed that staging inside the claim directory alone still lets a late rename win (1 in 1,500 races: the writer had resolved its parent before recovery retired it). The only fix that held used a native OS lock, which Okey declined. Item 1 stays open with today's manual workaround (delete `prose-minion/sessions/.current.json.lock/`). A later fix without native code can try a recovery that only ever copies and never restores over the room. Item 0b shipped in 2.20 (sprint #472).
+
 **No native dependency (Okey, 2026-12-15).** The 2.20 lane's ADR (2026-11-25 D9a) added `fs-native-extensions` for an OS lock. The [2.20 design check](../releases/v2.20.0-design-check.md) (P2-1) proposed the repo's own fence instead, and Okey agreed: stage inside the claim's private directory (`.current.json.lock/<token>/next.json`) so that a recovered claim leaves a stalled writer nothing to publish. No guard file and no native module.
 
 **Evidence.** `writeCurrent` now holds `withRollingLock` on
