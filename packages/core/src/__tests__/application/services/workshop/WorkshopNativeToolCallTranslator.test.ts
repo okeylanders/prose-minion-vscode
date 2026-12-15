@@ -402,3 +402,27 @@ describe('only resource.read lineNumbers translates a native boolean', () => {
     expect(translate('resource.search', { lineNumbers: true })).toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
   });
 });
+
+describe('measure.search result sections', () => {
+  const fields = { excerpt: '', targets: ['tea'] };
+
+  it('reads both section argument names and normalizes their order', () => {
+    for (const name of ['section', 'sections']) {
+      expect(decode('measure.search', { ...fields, [name]: ['context', 'files'] }))
+        .toMatchObject({ kind: 'request', request: { sections: ['files', 'context'] } });
+      for (const list of [[], '[]']) {
+        expect(translate('measure.search', { ...fields, [name]: list })).toEqual({ kind: 'untranslatable', fault: 'empty-list' });
+      }
+    }
+    expect(translate('measure.stats', { excerpt: '', sections: ['summary'] }))
+      .toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
+  });
+
+  it('passes values through the closed XML grammar and preserves cursor isolation', () => {
+    for (const sections of [[''], ['report'], ['files', 'files'], ['<section>files</section>']]) {
+      expect(decode('measure.search', { ...fields, sections })).toMatchObject({ kind: 'invalid', reason: 'invalid-section' });
+    }
+    expect(decode('measure.search', { cursor: SESSION + '.2', sections: ['files'] }))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-cursor' });
+  });
+});
