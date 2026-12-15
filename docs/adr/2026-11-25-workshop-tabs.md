@@ -82,9 +82,9 @@ Before this addendum, the session browser's **Open** and the saved-item screens'
 
 A tab's named session file or rolling slot can change under it (a git pull, another window). A window-wide watcher, a check at send and at load, and a host-started reload through the room-replacement transaction keep the tab current: a clean tab reloads, a dirty one asks, a removed file asks, and a running reply is never interrupted. [ADR 2026-12-09](2026-12-09-workshop-session-file-sync.md)
 
-## Proposed amendment · 2026-12-15 · Workshop tab recovery
+## Amendment · 2026-12-15 · Workshop tab recovery (D8 accepted in 2.20.0; D9 and D9a deferred)
 
-Only [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) is in 2.20. D8 covers the editable Branch draft. Item 1 remains open. [Build and review checks](../../.todo/epics/epic-workshop-tab-recovery-2026-12-15/kickoff-prompt.md)
+D8 shipped in 2.20.0 ([#482](https://github.com/okeylanders/prose-minion-vscode/pull/482)). Only [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) is in 2.20. D8 covers the editable Branch draft. Item 1 remains open. [Build and review checks](../../.todo/epics/epic-workshop-tab-recovery-2026-12-15/kickoff-prompt.md)
 
 ### D8. Keep the edit with the Branch until the editor accepts it
 

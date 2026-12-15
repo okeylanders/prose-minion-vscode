@@ -124,18 +124,129 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
-  /* 2.19.0 pages. */
+  /* 2.20.0 pages. Copy only until the release artwork lands. */
   {
-    title: 'New: Show a persona a picture',
+    title: 'New: Saved reports, and a batch of them',
     tag: 'new',
     upgradeWarning: (
       <>
-        <b>Coming from 2.17? Back up your sessions before you continue.</b>{' '}
+        <b>Coming from 2.19? Back up your sessions before you continue.</b>{' '}
         Copy the entire <code>prose-minion/sessions/</code> folder, including <code>assets/</code>.
-        Update every installation that opens these sessions. Saving topics, images or suggested
-        messages can make a session unreadable in 2.17.
+        Update every installation that opens these sessions. A session holding one of
+        2.20&rsquo;s new cards can be unreadable in 2.19.
       </>
     ),
+    body: (
+      <>
+        Prose Minion now keeps a copy of each finished analysis of a file or a selection. In the
+        Assistant, select <b>Saved reports</b> beside the file name, then <b>Open</b> to read an
+        earlier report without running the tool again. Ask a persona to check saved reports, or a
+        past dictionary entry, before it runs anything.
+      </>
+    ),
+    note: (
+      <>
+        Ask a persona for a batch, such as Fresh on each chapter. The card shows the files, the
+        tools and an estimated price. <b>Run</b> approves the calls and saves each result;{' '}
+        <b>Stop</b> keeps what is already saved. Turn off <b>Reports: Save Automatically</b> to
+        stop new copies.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: A persona proposes a new file',
+    tag: 'new',
+    body: (
+      <>
+        Ask for a character note, a theme document, or a new chapter. The card shows the group,
+        the path, any new folders and the whole proposed file. <b>Create</b> saves it and opens it
+        beside the conversation; <b>Decline</b> leaves your project alone. A file already at that
+        path is never replaced.
+      </>
+    ),
+    note: (
+      <>
+        <b>Remove</b> moves the file to the Trash after you confirm, while it is still unchanged.
+        Create needs VS Code desktop on macOS or Linux with one trusted local project folder; on
+        Windows it is unavailable for now. <b>Suggested file edits</b> turns these suggestions
+        off too.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: A persona asks for Proofread or Craft Flags',
+    tag: 'new',
+    body: (
+      <>
+        Try &ldquo;Proofread the file behind this excerpt&rdquo; or &ldquo;Check Chapter 7 for
+        gestures and continuity.&rdquo; The card shows the file, the whole file or your pinned
+        lines, the model and an estimated price. <b>Run</b> opens the file beside the Workshop and
+        starts the pass. Flags land in the editor and <b>Problems</b>, and you choose what to fix.
+      </>
+    ),
+    note: (
+      <>
+        <b>Stop</b> on the card cancels the run. Once it has started, it finishes even if you close
+        the Workshop; choose <b>Cancel</b> in VS Code&rsquo;s progress notification to stop it then.
+        Your next message to the persona carries the counts.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Searches that page, and reads with line numbers',
+    tag: 'new',
+    body: (
+      <>
+        A persona&rsquo;s search of your project files now pages through every match, 20 at a
+        time, with the total and how many files matched. When you mention a line in a to-do, a
+        Problem or a search result, a persona can read the file with its real line numbers.
+      </>
+    ),
+    note: (
+      <>
+        Search results send only the sections a persona asks for: a summary and counts by file,
+        or context and clusters when it needs them. The Category Search card shows which
+        sections the persona will receive.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Tidier context rows, and smaller touches',
+    tag: 'new',
+    body: (
+      <>
+        In <b>Material → Context</b>, each file takes its own row, with its × at the right. Remove
+        one and focus moves to the next ×, so you can click the same spot to clear several.
+      </>
+    ),
+    note: (
+      <>
+        <b>Save session</b> suggests a name after a Tools run, even before you type a message.
+        A whole file chosen as the Assistant&rsquo;s excerpt dims the text behind its name. When a
+        suggested edit is too long or can&rsquo;t be applied, the warning says why, and{' '}
+        <b>Copy replacement</b> lets you paste it yourself.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  /* 2.19.0 and 2.18.0 pages, now primers. */
+  {
+    title: 'Show a persona a picture',
+    tag: 'primer',
     body: (
       <>
         Attach a map, a marked-up page, or a screenshot to your next message. Choose{' '}
@@ -183,8 +294,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: The tabs follow your VS Code theme',
-    tag: 'new',
+    title: 'The tabs follow your VS Code theme',
+    tag: 'primer',
     body: (
       <>
         The Workshop and Lightbox tabs now draw in your VS Code theme, light, dark, or high
@@ -228,8 +339,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A suggested next message',
-    tag: 'new',
+    title: 'A suggested next message',
+    tag: 'primer',
     body: (
       <>
         When a persona sees a clear next step, it can suggest your next message as faint text in
@@ -274,8 +385,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Drawings in replies, and “What’s new?”',
-    tag: 'new',
+    title: 'Drawings in replies, and “What’s new?”',
+    tag: 'primer',
     body: (
       <>
         Turn on <b>Conversation settings → Advanced → Drawings in replies</b> and a persona can
@@ -319,8 +430,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A tab that keeps up with git pull',
-    tag: 'new',
+    title: 'A tab that keeps up with git pull',
+    tag: 'primer',
     body: (
       <>
         A Workshop tab follows its session file on disk. After a <code>git pull</code>, a
@@ -355,8 +466,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Hear how a passage moves with Cadence',
-    tag: 'new',
+    title: 'Hear how a passage moves with Cadence',
+    tag: 'primer',
     body: (
       <>
         Open <b>Metrics → Cadence</b> in the sidebar, choose <b>Selection</b> or{' '}
@@ -394,8 +505,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Listen, and a Scansion Report',
-    tag: 'new',
+    title: 'Listen, and a Scansion Report',
+    tag: 'primer',
     body: (
       <>
         On a measured passage, <b>Listen</b> shows an estimated price, then asks a model whether
@@ -433,8 +544,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Personas measure your prose',
-    tag: 'new',
+    title: 'Personas measure your prose',
+    tag: 'primer',
     body: (
       <>
         Ask a host or guest how often you use a word, where your sentences run long, or whether
@@ -469,8 +580,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Session names and summaries',
-    tag: 'new',
+    title: 'Session names and summaries',
+    tag: 'primer',
     body: (
       <>
         <b>Save session</b> starts with a name built from the excerpt&rsquo;s file, the host
@@ -509,8 +620,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: To-dos, Reactions, and Bookmarks on one screen',
-    tag: 'new',
+    title: 'To-dos, Reactions, and Bookmarks on one screen',
+    tag: 'primer',
     body: (
       <>
         <b>Sessions → To-dos…</b> lists every to-do in this conversation and your saved
@@ -561,8 +672,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: See a request that didn’t go through',
-    tag: 'new',
+    title: 'See a request that didn’t go through',
+    tag: 'primer',
     body: (
       <>
         When a persona&rsquo;s search, suggested edit, memory note, to-do change, link, or
@@ -611,8 +722,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Find in chat, and a Searched list',
-    tag: 'new',
+    title: 'Find in chat, and a Searched list',
+    tag: 'primer',
     body: (
       <>
         Press <b>Ctrl+F</b> (<b>⌘F</b> on macOS) in a Workshop tab to find a message anywhere
@@ -657,8 +768,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Rooms keep your work, and the Assistant takes a file',
-    tag: 'new',
+    title: 'Rooms keep your work, and the Assistant takes a file',
+    tag: 'primer',
     body: (
       <>
         Opening a saved session never loses an unsaved room. An Open from <b>Sessions</b>, the

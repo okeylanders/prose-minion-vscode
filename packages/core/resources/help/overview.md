@@ -2,11 +2,23 @@
 
 ## About this reference
 
-Reference version: 2.19.0
+Reference version: 2.20.0
 
 Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics and Dictionary. Open Workshop for an ongoing conversation about a draft. Use **New Workshop Tab** to keep a second room open beside it. Open Lightbox for a board of measurements and readings about one chapter. For proofreading and line notes, right-click a Markdown or plain-text editor and open the Prose Minion submenu.
 
 Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. A persona can also answer "What's new?" or "When did this change?" from the release notes that ship with Prose Minion: it reads the newest release's notes, or searches every release for a feature's name, and names the release it read. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
+
+## What's new in 2.20.0
+
+Prose Minion now keeps a copy of each finished analysis of a file or selection. In the Assistant, select **Saved reports** beside the file name to open an earlier report without running the tool again. Ask a persona to check saved reports or past dictionary entries first, or to run a batch of reports across your chapters; the batch card shows the price before you press **Run**. See **Saved reports** and **Run a batch of reports** in the Workshop help.
+
+A persona can propose a new project file, such as a character note or a chapter, and you choose **Create** or **Decline**. **Remove** moves an unchanged file to the Trash. Create is unavailable on Windows for now. See **Create a new file** in the Workshop help.
+
+A persona can ask to run Proofread or Craft Flags on a file. The card shows the scope and price, and the flags appear in the editor. See **Ask for Proofread or Craft Flags**.
+
+A persona's project search pages through every match, a file read can carry line numbers, and search results send only the sections a persona asks for. Context files are full-width rows, and Save session can suggest a name after a Tools run.
+
+The Workshop startup tour opens again after this update, with the 2.20.0 pages first. See **Saved sessions across versions and windows** in the Workshop help for upgrade guidance.
 
 ## What's new in 2.19.0
 

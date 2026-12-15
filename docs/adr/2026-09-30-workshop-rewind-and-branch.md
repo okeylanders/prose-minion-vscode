@@ -10,7 +10,7 @@
 
 **2026-12-03, B1 and B2.** Branch opens the live cut in a fresh, unsaved Workshop tab. The operation writes no file. The destination owns its session, private rolling slot and any restored draft. This amendment supersedes the saved-source and named-branch procedures in the historical sprint notes below. [Workshop tab ownership](2026-11-25-workshop-tabs.md)
 
-**2026-12-15, proposed for 2.20.** The retry in [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) reopens that same unsaved destination. [Workshop tabs D8](2026-11-25-workshop-tabs.md#d8-keep-the-edit-with-the-branch-until-the-editor-accepts-it) governs an edit that has yet to reach its composer or widget. Rewind in place keeps §6's delivery.
+**2026-12-15, shipped in 2.20.0.** The retry in [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) reopens that same unsaved destination. [Workshop tabs D8](2026-11-25-workshop-tabs.md#d8-keep-the-edit-with-the-branch-until-the-editor-accepts-it) governs an edit that has yet to reach its composer or widget. Rewind in place keeps §6's delivery.
 
 ## Context
 
