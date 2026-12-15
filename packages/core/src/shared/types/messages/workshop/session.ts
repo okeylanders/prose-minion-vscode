@@ -981,7 +981,7 @@ export interface WorkshopBranchSessionMessage extends MessageEnvelope<{
 }
 
 /** Sent on webview mount: "give me the session as the host knows it". */
-export interface WorkshopRequestSessionMessage extends MessageEnvelope<Record<string, never>> {
+export interface WorkshopRequestSessionMessage extends MessageEnvelope<{ receiver?: string }> {
   type: MessageType.WORKSHOP_REQUEST_SESSION;
 }
 

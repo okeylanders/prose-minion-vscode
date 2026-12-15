@@ -116,12 +116,28 @@ describe('app-shell provider assembly', () => {
     const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
     expect(source).toContain([
       "const { services, ready } = opening?.purpose === 'branch'",
-      '      ? this.rooms.acquire(roomId, opening.checkpoint)',
+      '      ? opening.acquired',
       '      : this.rooms.acquire(roomId);'
     ].join('\n'));
+    expect(source.match(/\bthis\.rooms\.acquire\(/g)).toHaveLength(1);
     expect(source).toMatch(/new WorkshopPanelTab\(\s*roomId, panel, this\.extensionUri, services, ready/);
     const extension = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(extension).toMatch(/new WorkshopPanelProvider\(\s*context\.extensionUri,\s*workshopRooms,/);
+  });
+
+  it('acquires the reserved Branch room once before creating its panel and passes that acquisition to the tab', () => {
+    // docs/adr/2026-11-25-workshop-tabs.md D8. The failure and reopen cases live in workshopTabs.integration.test.ts.
+    const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
+    expect(source).toMatch(/await openWorkshopBranch\(this\.rooms, destinationId, checkpoint, drafts,\s*opening => this\.createPanel\(destinationId, opening, column\), \(\) => this\.tabs\.get\(destinationId\)\)/);
+    const branch = fs.readFileSync(path.join(PROVIDERS_ROOT, 'openWorkshopBranch.ts'), 'utf8');
+    const acquire = branch.indexOf('const acquired = rooms.acquire(roomId, checkpoint);');
+    const create = branch.indexOf("const tab = create({ purpose: 'branch', checkpoint, acquired });");
+    expect(branch.match(/\brooms\.acquire\(/g)).toHaveLength(1);
+    expect(branch.match(/\bcreate\(/g)).toHaveLength(1);
+    expect(acquire).toBeGreaterThan(-1);
+    expect(create).toBeGreaterThan(acquire);
+    expect(branch.indexOf('await tab.ready;')).toBeGreaterThan(create);
+    expect(branch).toContain('await rooms.release(roomId)');
   });
 
   it('WorkshopPanelProvider seeds excerpts through the webview workshop source convention', () => {
@@ -624,6 +640,8 @@ describe('app-shell provider assembly', () => {
     const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(source.match(/new SavedReportStore\(/g)).toHaveLength(1);
     expect(source.match(/new SavedReports\(/g)).toHaveLength(1);
+    expect(source.match(/new DictionaryHistoryStore\(/g)).toHaveLength(1);
+    expect(source).toMatch(/onDidChangeWorkspaceFolders\(\(\) => \{\s*savedReports\.workspaceChanged\(\);\s*dictionaryHistoryStore\.workspaceChanged\(\);/);
     const room = source.indexOf('const createRoomServices');
     expect(room).toBeGreaterThan(0);
     expect(source.slice(0, room)).toMatch(/const savedReports = new SavedReports\(\s*new SavedReportStore\(/);

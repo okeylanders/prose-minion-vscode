@@ -13,6 +13,7 @@ import {
   type WorkshopRoomCloseDestination,
   WorkshopUiActions
 } from '@prose-minion/core';
+import { openWorkshopBranch } from './openWorkshopBranch';
 import { WorkshopPanelTab, type WorkshopPanelOpening } from './WorkshopPanelTab';
 import { WorkshopUnsavedSessions, type WorkshopUnsavedRoomStore } from './WorkshopUnsavedSessions';
 import { nativeWorkshopEditors, revealNativeWorkshopEditor, waitForWorkshopEditor, WORKSHOP_EDITOR, type NativeWorkshopEditor } from './WorkshopNativeEditors';
@@ -375,7 +376,7 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
   private attachPanel(panel: vscode.WebviewPanel, roomId: string, focused: boolean, opening?: WorkshopPanelOpening): WorkshopPanelTab {
     this.unsavedSessions.invalidate(roomId);
     const { services, ready } = opening?.purpose === 'branch'
-      ? this.rooms.acquire(roomId, opening.checkpoint)
+      ? opening.acquired
       : this.rooms.acquire(roomId);
     const number = this.nextNumber++;
     if (roomId === PRIMARY_WORKSHOP_ROOM_ID) {
@@ -395,11 +396,8 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
               if (this.disposed || this.tabs.get(roomId) !== tab || !tab.stillShowsRoom(revision) || workspaceIdentity() !== workspace) {
                 throw new Error('The source room closed or its workspace changed.');
               }
-              const target = this.createPanel(destinationId, { purpose: 'branch', checkpoint, drafts }, column);
-              await target.ready;
-              if (this.tabs.get(destinationId) !== target) {
-                throw new Error('The new Workshop tab could not open the branch.');
-              }
+              await openWorkshopBranch(this.rooms, destinationId, checkpoint, drafts,
+                opening => this.createPanel(destinationId, opening, column), () => this.tabs.get(destinationId));
             }
           };
         }

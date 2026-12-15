@@ -161,3 +161,89 @@ describe('Workshop dictionary reads and paid history', () => {
     await expect(ledger.snapshot('inspect')).rejects.toThrow('unavailable');
   });
 });
+
+describe('dictionary history follows the workspace folder event', () => {
+  it('starts a fresh session after a multi-root change and reloads only the active single project', async () => {
+    const { open, folders, fs } = fixture();
+    fs.setJson(file, { formatVersion: 1, entries: [legacy] });
+    const original = new Map(fs.files);
+    folders.push({ name: 'notes', path: '/notes' });
+    const ledger = open();
+    const first = await ledger.record(input);
+    const changed = jest.fn();
+    ledger.onDidChange(changed);
+    folders.push({ name: 'other', path: '/other' });
+    ledger.workspaceChanged();
+    expect(await ledger.snapshot()).toMatchObject({ entries: [], durability: { kind: 'session', reason: 'multi-root' } });
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(await ledger.get(first.id, 'inspect')).toBeUndefined();
+    const second = await ledger.record(input);
+    expect((await ledger.snapshot('inspect')).entries.map(row => row.id)).toEqual([second.id]);
+    expect((await ledger.searchDefinitions('rabbit')).matches.map(row => row.id)).toEqual([second.id]);
+    folders.splice(1);
+    ledger.workspaceChanged();
+    expect(await ledger.get(legacy.id, 'inspect')).toEqual(legacy);
+    expect(await ledger.get(second.id)).toBeUndefined();
+    expect(fs.files).toEqual(original);
+    const third = await ledger.record(input);
+    expect((await open().snapshot()).entries.map(row => row.id)).toEqual([third.id, legacy.id]);
+  });
+
+  it.each(['record', 'delete', 'clear'])('withdraws a staged %s and queued read even after a round trip', async kind => {
+    const { open, folders, fs } = fixture();
+    fs.setJson(file, { formatVersion: 1, entries: [legacy] });
+    const original = new Map(fs.files);
+    const ledger = open();
+    const write = fs.writeFile.bind(fs);
+    jest.spyOn(fs, 'writeFile').mockImplementationOnce(async (name, data) => {
+      await write(name, data);
+      folders[0].path = '/other';
+      ledger.workspaceChanged();
+      folders[0].path = '/novel';
+      ledger.workspaceChanged();
+    });
+    const writeResult = kind === 'record' ? ledger.record(input)
+      : kind === 'delete' ? ledger.delete(legacy.id) : ledger.clear();
+    const staleRead = ledger.get(legacy.id, 'inspect');
+    await expect(writeResult).rejects.toThrow('unavailable');
+    await expect(staleRead).rejects.toThrow('unavailable');
+    expect(await ledger.get(legacy.id, 'inspect')).toEqual(legacy);
+    expect(fs.renameCalls).toHaveLength(0);
+    expect(fs.files).toEqual(original);
+  });
+
+  it('discards a late load failure and its write block before entering a new project', async () => {
+    const { open, folders, fs } = fixture();
+    const ledger = open();
+    jest.spyOn(fs, 'readFile').mockImplementationOnce(async () => {
+      folders[0].path = '/next';
+      ledger.workspaceChanged();
+      throw Object.assign(new Error('denied'), { code: 'EACCES' });
+    });
+    await expect(ledger.snapshot()).rejects.toThrow('unavailable');
+    const fresh = await ledger.record(input);
+    expect((await ledger.snapshot()).durability.kind).toBe('project');
+    expect(fs.files.has(file)).toBe(false);
+    expect(await open().get(fresh.id)).toEqual(fresh);
+  });
+
+  it('does not adopt a late committed result in a new provider or mix equal paths', async () => {
+    const { open, folders, fs } = fixture();
+    const ledger = open();
+    const rename = fs.rename.bind(fs);
+    jest.spyOn(fs, 'rename').mockImplementationOnce(async (...args) => {
+      await rename(...args);
+      folders[0] = { ...folders[0], nonLocal: true, providerRoot: 'memfs://one/novel' };
+      ledger.workspaceChanged();
+    });
+    await expect(ledger.record(input)).rejects.toThrow('unavailable');
+    expect((await ledger.snapshot('inspect')).entries).toEqual([]);
+    expect(fs.files.has(file)).toBe(true);
+    const local = new Map(fs.files);
+    const virtual = await ledger.record(input);
+    folders[0] = { ...folders[0], providerRoot: 'memfs://two/novel' };
+    ledger.workspaceChanged();
+    expect(await ledger.get(virtual.id)).toBeUndefined();
+    expect(fs.files).toEqual(local);
+  });
+});

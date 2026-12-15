@@ -2,7 +2,7 @@
 
 **Date Identified**: 2026-11-26
 **Reviewed**: 2026-11-26
-**Status**: Item 0 resolved (2026-12-09, `fix/about-you-import-bio` into `release/v2.19.0`). **Items 0b and 1 are in 2.20** (Okey, 2026-12-11: "add 77 with your leans, plus 81 and the bugs"). The Low items (0c, 2–7) are identified and wait
+**Status**: Item 0 resolved (2026-12-09, `fix/about-you-import-bio` into `release/v2.19.0`). **Item 0b resolved in 2.20** by [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) (`d6aa048`, 2026-12-15). **Item 1 deferred out of 2.20** (Okey, 2026-12-15: "go with lean - #1"; see below). The Low items (0c, 2–7) are identified and wait
 **Priority**: High (item 0, resolved), Medium (items 0b and 1), Low (the rest)
 **Estimated Effort**: Items 0 and 1 are each about a day. Each of the rest is a small patch with a test.
 

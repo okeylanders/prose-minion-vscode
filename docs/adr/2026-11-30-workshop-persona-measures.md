@@ -128,8 +128,11 @@ sidebar Summary's target-then-file rows. Keep the sidebar Markdown unchanged.
 Include the average gap when available in the persona's table. Bound and
 neutralize free text. Repeat target and source on detail rows so each page can stand
 alone. Keep source omissions, clipped-input notices and zero-hit reporting
-accurate for every choice. End the result with the omitted section names
-and their exact tags for a fresh measurement when anything was left out.
+accurate for every choice. When any sections are omitted, end each page
+with their names in plain text. Tell the persona to start a fresh
+`measure.search` and list every section it wants because an explicit list
+replaces the defaults. Keep XML fragments out of that guidance so the
+only suggested call on a page is its complete continuation when needed.
 
 **Continuation.** Freeze the choice, ordered rows and omission guidance
 in `WorkshopMeasureCapability` for this participant turn. Fit at most
@@ -143,7 +146,7 @@ A section, target or scope beside it is `invalid-cursor`. Preserve the
 UUIDv4 and positive one-based next row separated by a dot. Grant that
 cursor through `stageDelivery` only after admission. Reject cursors that
 were never issued, expired or belong to another operation. Replay
-starts at the same frozen row after edits. The terminal page has no hint.
+starts at the same frozen row after edits. The terminal page has no next call.
 Start a new measurement to change sections or continue in another turn.
 
 **Checks.** Teach frequency, density and chapter comparisons in

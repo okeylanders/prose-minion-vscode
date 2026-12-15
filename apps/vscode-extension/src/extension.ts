@@ -337,7 +337,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     (uri, maximumBytes) => documentEditor.peekBounded(uri, maximumBytes)
   );
   savedReportsForShutdown = savedReports;
-  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => savedReports.workspaceChanged()));
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    savedReports.workspaceChanged();
+    dictionaryHistoryStore.workspaceChanged();
+  }));
   const contextAssistantService = new ContextAssistantService(
     aiResourceManager,
     resourceLoader,

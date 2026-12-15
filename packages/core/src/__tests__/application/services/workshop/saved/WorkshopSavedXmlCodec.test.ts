@@ -71,10 +71,19 @@ it('decodes every example taught to hosts and guests and keeps both read limits 
   expect(prompt.split('1 to ' + PROMPT_BUDGETS.workshopSaved.readItems + ' distinct')).toHaveLength(3);
 });
 
+it.each([' Tea.md', 'Tea.md ', '\nTea.md', 'Tea.md&#9;', '&#160;Tea.md'])('rejects outer whitespace in %j', file => {
+  expect(parse('dictionary.history', '<file>' + file + '</file>')).toMatchObject({
+    kind: 'invalid', field: 'file', reason: 'invalid-resource-path'
+  });
+  expect(parse('reports.catalog', '<path group="chapters">' + file + '</path>')).toMatchObject({
+    kind: 'invalid', field: 'path', reason: 'invalid-resource-path'
+  });
+});
+
 it('preserves exact saved file spellings in XML while keeping existing operations trimmed', () => {
-  expect(parse('dictionary.history', '<file> Tea&#13;Table.md </file>')).toMatchObject({ request: { file: ' Tea\rTable.md ' } });
-  expect(parse('reports.catalog', '<path group="chapters"> Tea&#13;Table.md </path>'))
-    .toMatchObject({ request: { path: ' Tea\rTable.md ' } });
+  expect(parse('dictionary.history', '<file>Tea&#13;Table.md</file>')).toMatchObject({ request: { file: 'Tea\rTable.md' } });
+  expect(parse('reports.catalog', '<path group="chapters">Tea&#13;Table.md</path>'))
+    .toMatchObject({ request: { path: 'Tea\rTable.md' } });
   expect(parse('dictionary.lookup', '<word> tea </word><context> page </context><purpose> tone </purpose>')).toMatchObject({ request: { word: 'tea' } });
 });
 

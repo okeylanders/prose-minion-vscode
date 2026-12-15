@@ -1,4 +1,5 @@
 import { WorkshopSavedCapability } from '@/application/services/workshop/saved/WorkshopSavedCapability';
+import { savedPage } from '@/application/services/workshop/saved/WorkshopSavedEvidence';
 import { savedReportReference } from '@/application/services/workshop/saved/WorkshopSavedXmlCodec';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import type { WorkshopCapabilityResult, WorkshopSavedRequest } from '@shared/types/workshopCapabilities';
@@ -45,7 +46,8 @@ function fixture() {
     }))
   };
   const fs = new MemoryFileSystem();
-  const workspace = createFakeWorkspace({ workspaceFolders: () => [{ path: '/novel', name: 'novel' }] });
+  const folders = [{ path: '/novel', name: 'novel' }];
+  const workspace = createFakeWorkspace({ workspaceFolders: () => folders });
   let nextId = 0;
   const dictionary = new DictionaryHistoryStore(fs, workspace,
     { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }, { createId: () => dictionaryId(++nextId) });
@@ -57,7 +59,7 @@ function fixture() {
   const capability = new WorkshopSavedCapability({ ...groups, createProvider, openWorkspaceFolders: () => groups.openWorkspaceFolders() }, reports, dictionary, controller.signal);
   const run = (request: WorkshopSavedRequest, available = 50_000) =>
     capability.fulfill(request, budget(available), measure, record => record());
-  return { run, groups, createProvider, reports, files, controller, dictionary, add, fs, capability };
+  return { run, groups, createProvider, reports, files, controller, dictionary, add, fs, capability, folders };
 }
 
 describe('Private report discovery and opening', () => {
@@ -205,6 +207,30 @@ describe('Private dictionary evidence', () => {
     expect(groups.listGroupFiles).not.toHaveBeenCalled();
     expect(changes).not.toHaveBeenCalled();
     expect(fs.files).toEqual(before);
+  });
+
+  it('accepts only the new workspace’s ids and definitions after a folder change', async () => {
+    const { run, add, dictionary, reports, folders } = fixture();
+    const first = await add('spoon', 'silver');
+    folders.push({ path: '/notes', name: 'notes' });
+    reports.workspaceVersion++;
+    dictionary.workspaceChanged();
+    expect((await run({ capability: 'dictionary.entry', ids: [first.id] })).status).toBe('failed');
+    expect((await run(history)).metadata?.count).toBe(0);
+    const second = await add('tea', 'leaves', path);
+    const found = await run({ ...history, query: 'leaves', file: path });
+    expect(found.content).toContain(second.id);
+    expect(found.content).not.toContain(first.id);
+    expect((await run({ capability: 'dictionary.entry', ids: [second.id] })).content).toContain('leaves');
+  });
+
+  it('never serializes padded paths into next-page calls', () => {
+    const rows = Array.from({ length: count }, () => 'item');
+    for (const request of [{ ...catalog, path: ' ' + path }, { ...history, file: path + ' ' }]) {
+      const page = savedPage(request, rows, 50_000, measure);
+      expect(page.status).toBe('failed');
+      expect(page.content).toBeUndefined();
+    }
   });
 
   it('matches the exact multi-root history label and never silently drops a missing folder prefix', async () => {
