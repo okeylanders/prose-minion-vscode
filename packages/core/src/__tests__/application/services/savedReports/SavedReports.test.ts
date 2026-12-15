@@ -4,6 +4,7 @@ import { CadenceService } from '@services/measurement/CadenceService';
 import { pathToFileURL } from 'node:url';
 import { MessageType, type WorkshopExcerpt, type WorkshopToolId } from '@messages';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
 import { AnalysisHandler } from '@/application/handlers/domain/AnalysisHandler';
@@ -38,7 +39,7 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
   const shell = createFakeShellService({
     showInformationMessage: jest.fn().mockResolvedValue(undefined), showWarningMessage: jest.fn().mockResolvedValue(undefined)
   });
-  const live = jest.fn<string | undefined, [string]>().mockReturnValue(undefined);
+  const live = jest.fn<{ text: string } | 'too-large' | undefined, [string, number]>().mockReturnValue(undefined);
   const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
   const reports = new SavedReports(store, { editor, fileSystem, shell, settings, workspace }, live);
   const send = jest.fn().mockResolvedValue(undefined);
@@ -143,9 +144,31 @@ describe('file report provenance and adoption', () => {
     }
   });
 
+  it('skips an oversized saved file before asking for an open document, even for a short selection', async () => {
+    const { reports, fileSystem, live } = setup();
+    const stat = fileSystem.stat.bind(fileSystem);
+    jest.spyOn(fileSystem, 'stat').mockImplementation(async file => {
+      const result = await stat(file);
+      return file === path ? { ...result, size: PROMPT_BUDGETS.fileExcerpt.bytes + 1 } : result;
+    });
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(live).not.toHaveBeenCalled();
+    expect(fileSystem.readFileCalls).toEqual([]);
+  });
+
+  it('skips an oversized dirty buffer even if the small saved file matches the selection', async () => {
+    const { reports, live } = setup();
+    live.mockReturnValue('too-large');
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(live).toHaveBeenCalledWith(uri, PROMPT_BUDGETS.fileExcerpt.bytes);
+    expect(await reports.workshop('fresh', 'Alice', 'inherit', {
+      ...excerpt, text: 'Alice', source: { kind: 'editor-selection', sourceUri: uri, relativePath: 'Alice.md', startLine: 1, endLine: 1 }
+    })).toBeUndefined();
+  });
+
   it('verifies live unsaved text but compares it to the saved source on read', async () => {
     const { reports, live } = setup();
-    live.mockReturnValue('Alice read quickly.');
+    live.mockReturnValue({ text: 'Alice read quickly.' });
     const captured = await reports.assistant('prose', { ...source, endLine: 1 }, 'quickly');
     await reports.completed(captured, reply);
     expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
@@ -161,9 +184,9 @@ describe('file report provenance and adoption', () => {
     }
     expect(fileSystem.readFileCalls).toEqual([]);
     expect((await reports.assistant('fresh', range, 'Alice'))?.provenance.selection).toMatchObject({ startCharacter: 0 });
-    live.mockReturnValue('Alice read. Alice read.');
+    live.mockReturnValue({ text: 'Alice read. Alice read.' });
     expect(await reports.assistant('fresh', range, 'Alice')).toBeUndefined();
-    live.mockReturnValue('Preface Alice read.');
+    live.mockReturnValue({ text: 'Preface Alice read.' });
     const picker = await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice read.');
     expect(picker?.provenance).toEqual({ sha256: reportDigest('Alice read.') });
     expect(await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice')).toBeUndefined();

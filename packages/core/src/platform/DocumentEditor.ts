@@ -126,6 +126,8 @@ export interface DocumentEditor {
    * file; ADR 2026-11-05 D6).
    */
   peek(uri: string): DocumentSnapshot | undefined;
+  /** Read only an already open document within the byte budget. An oversized buffer cannot stand for a closed one. */
+  peekBounded?(uri: string, maximumBytes: number): DocumentSnapshot | 'too-large' | undefined;
   /**
    * Show the open document without taking focus (a preview tab in VS Code),
    * unless an editor already shows it. Whether it was shown now.

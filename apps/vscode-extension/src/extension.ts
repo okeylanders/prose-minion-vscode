@@ -331,7 +331,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const savedReports = new SavedReports(
     new SavedReportStore(platform.fileSystem, platform.workspace, outputChannel),
     platform,
-    uri => platform.documents.peek(uri)?.text
+    (uri, maximumBytes) => documentEditor.peekBounded(uri, maximumBytes)
   );
   savedReportsForShutdown = savedReports;
   context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => savedReports.workspaceChanged()));

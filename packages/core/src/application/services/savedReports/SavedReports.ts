@@ -44,7 +44,7 @@ export class SavedReports {
   constructor(
     private readonly store: SavedReportStore,
     private readonly ports: ReportPorts,
-    private readonly openText: (uri: string) => string | undefined
+    private readonly peekBounded: (uri: string, maximumBytes: number) => { text: string } | 'too-large' | undefined
   ) {}
 
   private enabled(): boolean {
@@ -58,8 +58,10 @@ export class SavedReports {
     const { workspace, editor, fileSystem } = this.ports;
     const folders = workspace.workspaceFolders();
     const folder = folders.find(item => !item.nonLocal && isPathWithinRoot(item.path, file));
-    const active = editor.currentSelection();
-    if (!folder && (folders.length || !active || hostFileIdentity(active.fsPath) !== hostFileIdentity(file))) { return undefined; }
+    if (!folder) {
+      const active = editor.currentSelection();
+      if (folders.length || !active || hostFileIdentity(active.fsPath) !== hostFileIdentity(file)) { return undefined; }
+    }
     const root = folder?.path ?? path.dirname(file);
     await checkReportRoot(fileSystem, root);
     const inspected = await inspectWorkspaceResource(fileSystem, root, file);
@@ -80,10 +82,11 @@ export class SavedReports {
       if (!absolute) { return undefined; }
       const address = this.store.address(absolute);
       if (!address) { return undefined; }
-      const live = savedFile ? undefined : this.openText(source.uri);
       const disk = await this.savedText(absolute);
       if (disk === undefined || !this.store.current(address)) { return undefined; }
-      const provenance = verifyReportText(live ?? disk, text, source, mode);
+      const live = savedFile ? undefined : this.peekBounded(source.uri, PROMPT_BUDGETS.fileExcerpt.bytes);
+      if (live === 'too-large') { return undefined; }
+      const provenance = verifyReportText(live?.text ?? disk, text, source, mode);
       return provenance && { address, toolId, origin, provenance };
     } catch { return undefined; }
   }
