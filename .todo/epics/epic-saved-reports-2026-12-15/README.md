@@ -59,7 +59,7 @@ Keep exact counts in 2.20. Another window can save or delete a report without no
 
 ## Integration checks
 
-The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) passed with 141 room routes, 146 ownership entries and a single publication operation. Keep private report preparation, storage admission, canonical spelling and source notifications. Preserve the dictionary and reports fields beside paging, numbered reads and result sections. Confirm that each Stop affects only its own operation.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) passed all 18,204 tests with 141 room routes, 146 ownership entries and a single publication operation. Keep private report preparation, storage admission, canonical spelling and source notifications. Preserve the dictionary and reports fields beside paging, numbered reads and result sections. Confirm that each Stop affects only its own operation.
 
 [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) passed [CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49482493280), all 17,897 local tests in 1,282 suites, type checks, lint and build. The local full run reported a Jest worker teardown warning. An additional 106 checks with open-handle detection passed without a warning. Simulated providers covered all sixteen tools, mixed charges and missing answers. Real provider behavior remains in the [live pass](live-pass.md).
 
@@ -72,7 +72,7 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
 - [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
 - [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 merged into `epic/saved-reports` at [`25690611c`](https://github.com/okeylanders/prose-minion-vscode/commit/25690611c7aa1f3d9e3d16f8d21d35af1598a68c).
-- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Sent to Ada for release review](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7726768102) at [`35e96ec2b`](https://github.com/okeylanders/prose-minion-vscode/commit/35e96ec2b0fe63a382944226b2a2578e9012b679) after syncing the release with #480 and #481. All 3,227 tests in 173 suites passed on the merged tree, along with type checks, lint and build.
+- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Sent to Ada for release review](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7726768102) at [`35e96ec2b`](https://github.com/okeylanders/prose-minion-vscode/commit/35e96ec2b0fe63a382944226b2a2578e9012b679) after syncing the release with #480 and #481. All 3,227 tests in 173 suites passed on the merged tree, along with type checks, lint and build. Both [branch CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49485143212) and [PR CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49485170149) passed on this head.
 
 ## Finish
 

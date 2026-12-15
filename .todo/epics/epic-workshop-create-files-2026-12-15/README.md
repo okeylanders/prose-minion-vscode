@@ -50,7 +50,7 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 
 ## Release integration
 
-The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) with batch and the Mac candidate passed all three type checks, 4,119 tests in 213 suites and six additional room checks. Repeat against the actual release branch.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) with batch and the Mac candidate passed all three type checks, 18,204 tests in 1,294 suites and six additional room checks. The package excluded the Mac test kit. Repeat the checks after the actual release sync.
 
 - Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) when integrating Draft Edit with Branch retry.
 - In `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`, keep `draftEditRunStarter`, `reportBatch` and creation in that order. Keep both ownership checks in `boundaries.test.ts` and preserve each trailer’s outcome words.
