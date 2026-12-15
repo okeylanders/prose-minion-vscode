@@ -1,0 +1,91 @@
+# A persona can create a new file in a project location
+
+**Status:** New idea, **in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"). Filed with leans C1–C12 and questions Q1–Q3.
+**Priority:** Medium
+**Size:** Medium. It needs an addendum to [ADR 2026-11-05](../../../docs/adr/2026-11-05-workshop-persona-file-edits.md) (Persona File Edits). Creating a file becomes one more operation of the existing file-edit trailer, so the card, the claim, the checkpoint, the honest states and the setting are all reused. What's new is the path rules, folder creation, a never-overwrite write, and a Remove action.
+**Index row:** 85
+
+## The idea
+
+Okey, 2026-12-15:
+
+> next idea to include in 2.20 is to let the persona created and write a file to any of the project locations. This is for instances where a need to create a new character file or theme document etc. It should be able to create nested directories if needed as well.
+
+Examples: a new character file under `characters/`, a theme document, a location note in a folder that doesn't exist yet.
+
+## What exists today
+
+- **Personas can only change files that already exist.** Persona File Edits (ADR 2026-11-05) lets a reply end with up to five `<prose-minion-file-edit>` trailers (`workshop-personas/file-edit-proposals.md`).
+  - Each one names an existing file, either by `<group>` and `<path>` from the catalog or as `<excerpt/>`.
+  - It carries find-and-replace pairs, `<append>`, `<prepend>` or `<rewrite>` (bounded by `PROMPT_BUDGETS.workshopFileEdits`; a rewrite is at most 16,000 characters).
+  - The writer presses Apply on a card. `proseMinion.workshop.fileEdits` is `off` or `ask`, with no `auto`.
+  - Staging resolves to a host identity, keeps a SHA-256 baseline, and classes the file as prose or notes. Apply writes through `DraftEditApplier` as one undo step, and never saves.
+  - A path the catalog doesn't list is refused, so there is no way to make a new file.
+- **The project locations are the eight context-path groups** (`CONTEXT_PATH_GROUPS`): characters, locations, themes, things, chapters, manuscript, projectBrief and general. Each is a list of patterns (`proseMinion.contextPaths.*`). The catalog lists `.md` and `.txt` files they match, with links refused.
+- **The host already has a never-overwrite write.** The `FileSystem` port has `createDirectory`, `writeFile` and `rename(…, { overwrite: false })`. The Lightbox board store writes a new file by staging it, then renaming with no overwrite (ADR 2026-10-19 D12). `delete` can use the trash.
+- **Personas can already suggest new project locations.** The locations proposal card (ADR 2026-11-19 D18–D28) adds context-path patterns on the writer's Apply.
+
+## Leans
+
+**C1. One more operation in the file-edit trailer: `<create>`.** Its body is the new file's whole text. A create takes no other change, as a rewrite doesn't. It shares the trailer's other rules: at most five trailers a reply, one per file, a required `<why>`, and a frame bound.
+
+```xml
+<prose-minion-file-edit>
+  <group>characters</group>
+  <path>characters/supporting/the-hatter.md</path>
+  <why>The Hatter came up three times today; he needs his own note.</why>
+  <create># The Hatter
+
+Always at tea, because it is always six o'clock.</create>
+</prose-minion-file-edit>
+```
+
+**C2. Same setting, same consent.** `proseMinion.workshop.fileEdits` governs creates too. With `off` the persona is never taught `<create>`. With `ask` the reply shows a card, and nothing is written until the writer presses **Create**. There is no `auto` (D12 keeps autonomy additive).
+
+**C3. Where a file may be created** is checked when the reply commits, and again at Create. The path must:
+- be in a configured group, never `<excerpt/>`;
+- be safe: workspace-relative, `/`-separated, with no `..`, no leading `/` or drive, no `~`, no backslash, no control characters, and at most the catalog's 500 characters. These are the context-path suggestions' rules, refused before anything normalizes them;
+- end in `.md` or `.txt`, the catalog's rule;
+- **match one of that group's patterns** through the real resolver, so the new file joins the catalog and the persona can read and edit it afterwards (Q1);
+- resolve under exactly one workspace root (an ambiguous multi-root target is refused, as staging does);
+- not exist yet.
+
+**C4. Missing folders are created** (Okey's "nested directories"), parent first.
+- Every segment that already exists must be a directory: not a file, and not a link (links are refused, as the catalog refuses them).
+- If a Create fails partway, it removes only the folders it made itself, and only if they're still empty. It never touches anything else.
+
+**C5. Never overwrite.** The text is staged privately in the target folder, then renamed with `overwrite: false`, the board store's write. A file that appeared in the meantime leaves it untouched, and the card reads **already exists** in host words. An existing file is the edit path's job, and the persona is told so.
+
+**C6. A new file is written to disk, then opened.**
+- Unlike an edit, which is never saved for the writer, a create is a disk operation. There's nothing to lose because the file is new.
+- Create opens the file in an editor beside the Workshop without taking focus.
+- The card keeps **Remove** while the file still holds exactly the created text, checked by hash. Remove moves it to the trash, along with any folders the Create made that are now empty (Q2).
+
+**C7. Bounds.** The body is at most `createCharacters` (lean: 16,000, the rewrite bound) and must fit the frame bound. Front matter is allowed. An empty create is dropped.
+
+**C8. The card** shows the group, the path with any new folders marked, the why, and the content (collapsed, expandable) so the writer reviews it before Create.
+- Its states are `pending`, `creating`, `created`, `exists`, `refused` and `unknown`. The words live in the one table, `shared/constants/workshopFileEditWords.ts`.
+- Once created, the card offers **Open** and **Remove**.
+
+**C9. Session state and export.** The proposal record gains `create` as an operation: optional and exact, forward-only, with a before-the-field fixture and no `schemaVersion` bump. Transcript export shows the path, the why and the state, never the content.
+
+**C10. The persona hears back** through trailer outcomes' file-edit side. It gains closed create reasons: `exists`, `not-in-group`, `unsafe-path`, `wrong-type`, `too-long`, `folder-is-file` and `link`, each mapped in `WorkshopTrailerDropReasons`.
+
+**C11. Boundaries.** No Workshop module calls the `FileSystem` port's write, rename or delete directly. The create goes through one host service, built in `extension.ts` and in `CoreServices`, which `boundaries.test.ts` pins beside the file-edit gateway. Workspace trust stays the boundary (D16).
+
+**C12. Text, tests and logs.**
+- The grammar section in `file-edit-proposals.md` is held to the codec by the existing prompt sync test, with every taught form decoding as written.
+- A help section explains Create and Remove.
+- Logs carry ids, counts and closed reasons, never a path, a folder name or content. Tests use *Alice*.
+
+## Questions for Okey
+
+- **Q1. Must the path match a group's patterns?** Lean: yes, so the new file is in the catalog and the persona can read and edit it afterwards. A folder no group covers is refused, with a line saying to add a location first (the locations card). Or should a create anywhere inside a group's folders be allowed, even if no pattern matches?
+- **Q2. Remove on the card** (to the trash, while the file is unchanged)? Lean: yes.
+- **Q3. Which groups?** Lean: all eight, including chapters and manuscript, so a persona can start a new chapter file. A new file has nothing to protect, so the prose edit rules don't apply. Or should creates be limited to the notes groups (characters, locations, themes, things, projectBrief, general)?
+
+## Related
+
+- [ADR 2026-11-05: Persona File Edits](../../../docs/adr/2026-11-05-workshop-persona-file-edits.md) and the [readiness note](../feature-workshop-file-edit-proposal-readiness/README.md).
+- [ADR 2026-11-19](../../../docs/adr/2026-11-19-workshop-persona-tools.md) D18–D28, the locations proposal: a path no group covers is that card's job.
+- #77 and #84 (same release) change `resource.read` and `resource.search`, which read the file once it exists.
