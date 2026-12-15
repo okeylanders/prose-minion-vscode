@@ -17,6 +17,7 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 ## Dictionary after changing folders
 
 - [ ] In a disposable multi-root workspace, add a history entry and leave the popup open. Change the folder set. Confirm that an old lookup cannot appear in the new history.
+- [ ] With disposable projects, open Clear in the first history, then change folders. Check that the confirmation closes and no entry in the new history is lost. Repeat for Delete.
 - [ ] Without a reload, perform a fresh lookup. Find the new entry in the popup and through `dictionary.history` and `dictionary.entry`. A lookup spanning the change must never write to the wrong location.
 - [ ] Before publication, run the session-only and no repeated warning check above on **both Remote and WSL**.
 
