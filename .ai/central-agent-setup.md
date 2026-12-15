@@ -2081,6 +2081,14 @@ card records:
     path. This is deliberately stricter than `resolveConfiguredResource`,
     which prefers an exact match: a case-distinct configured pair is read
     in two calls.
+- **Numbered reads** (ADR 2026-11-14, #77). Only `resource.read` takes
+  `<lineNumbers>on</lineNumbers>` or `true` (case insensitive). Only this
+  field accepts a native boolean. Include padded real file numbers and
+  tabs in window need, shares, minimum, whole-line packing, fit, solo
+  retries and admitted turn bytes. Recompute width per file at the last
+  delivered line. Keep the flag on every hint. Keep fingerprints, manifest
+  rows, Read in and exact quotes free of prefixes. Pin the instruction
+  and continuations in `resourceReadPromptSync.test.ts`.
 - **One call, one card, a row per file.** A read is one call against the
   turn's ceiling and one capability card whose metadata lists each file.
   - Manifest rows come from `WorkshopResourceCapability.deliveredSources`,
@@ -2166,9 +2174,8 @@ card records:
   Log page, counts and outcomes, use counts-only provider diagnostics,
   and direct occurrence counts to `measure.search`. Keep the XML and
   native fields and `resourceReadPromptSync.test.ts` together.
-- **Logs.** A read naming several files logs counts and groups, never a
-  path. A one-path read keeps the line it has always had, which names its
-  configured path (`workshopResourceRequestLogSummary`). A catalog logs its
+- **Logs.** Create one fresh counts-only provider per read or availability
+  check. Keep paths out of logs, including single-file requests. A catalog logs its
   group, page and pattern and file counts, never a pattern.
 
 ### Workshop Composer `@` Mentions
@@ -3179,6 +3186,9 @@ native call may become:
     under its own name or, for a field that repeats, its listed plural.
   - **Values.** Text or a number; a list for a field that repeats; an object
     of text and attributes for a field that carries attributes.
+  - **Boolean exception.** Translate JSON booleans only for
+    `resource.read`'s `lineNumbers`. The resource codec rejects
+    `false` as `invalid-line-numbers`. Keep shared scalars strict.
   - **A list written as text.** For a field that repeats, text that is a
     whole JSON array is read as that list (`listWrittenAsText`): a live
     model sent several paths that way (2026-11-17). Any other text, and

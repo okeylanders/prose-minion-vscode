@@ -59,7 +59,6 @@ export interface WorkshopResourceTurnContext {
 }
 
 export class WorkshopResourceCapability {
-  private providerPromise?: Promise<ContextResourceProvider>;
   private readonly readOperation: WorkshopResourceReadOperation;
   /** Manifest rows, beside each read's result: host-private, never in the card's metadata. */
   private readonly sources = new WeakMap<WorkshopCapabilityResult, readonly CapabilityDeliveredSource[]>();
@@ -70,9 +69,8 @@ export class WorkshopResourceCapability {
     private readonly turn: WorkshopResourceTurnContext
   ) {
     this.readOperation = new WorkshopResourceReadOperation({
-      resources: () => this.resources(),
+      provider: () => this.provider(),
       groupFiles: this.providerFactory,
-      load: async (resourcePath) => (await this.provider()).loadResources([resourcePath]),
       throwIfAborted: () => this.throwIfAborted(),
       rejected: (request, error, metadata) => this.rejected(request, error, metadata),
       log: (line) => this.outputChannel.appendLine(
@@ -82,7 +80,8 @@ export class WorkshopResourceCapability {
   }
 
   async availability(): Promise<WorkshopResourceGroupAvailability[]> {
-    const resources = await this.resources();
+    const resources = (await this.provider()).listResources();
+    this.throwIfAborted();
     const counts = new Map<ContextPathGroup, number>();
     for (const resource of resources) {
       counts.set(resource.group, (counts.get(resource.group) ?? 0) + 1);
@@ -150,7 +149,7 @@ export class WorkshopResourceCapability {
     let provider: ContextResourceProvider;
     let entries: ContextResourceSummary[];
     try {
-      provider = await this.providerFactory.createProvider(DEFAULT_CONTEXT_GROUPS, 'counts');
+      provider = await this.provider();
       entries = provider.listResources().filter(entry => !request.group || entry.group === request.group);
     } catch {
       this.throwIfAborted();
@@ -283,15 +282,9 @@ export class WorkshopResourceCapability {
     };
   }
 
-  private async provider(): Promise<ContextResourceProvider> {
-    this.providerPromise ??= this.providerFactory.createProvider(DEFAULT_CONTEXT_GROUPS);
-    return this.providerPromise;
-  }
-
-  private async resources(): Promise<ContextResourceSummary[]> {
-    const resources = (await this.provider()).listResources();
-    this.throwIfAborted();
-    return resources;
+  /** Each operation gets its own private listing, including a read after a live search. */
+  private provider(): Promise<ContextResourceProvider> {
+    return this.providerFactory.createProvider(DEFAULT_CONTEXT_GROUPS, 'counts');
   }
 
   private catalogSearchTerms(query: string): string[] {
@@ -345,7 +338,9 @@ export class WorkshopResourceCapability {
           ? request.query
           : request.group ?? 'all',
       error,
-      ...(metadata ? { metadata: { ...metadata } } : {})
+      ...(request.capability === 'resource.read' && request.lineNumbers
+        ? { metadata: { ...metadata, lineNumbers: true } }
+        : metadata ? { metadata: { ...metadata } } : {})
     };
   }
 

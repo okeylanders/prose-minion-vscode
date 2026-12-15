@@ -37,6 +37,8 @@ import {
 } from '@shared/types/workshopCapabilities';
 
 export interface WorkshopNativeCallFieldRule {
+  /** Only resource.read lineNumbers may spell a JSON boolean as XML text. */
+  readonly booleanText?: true;
   /** The field may appear more than once: an argument may be a list. */
   readonly repeatable?: boolean;
   /** Another argument name read as this field (a repeating field's plural). */
@@ -83,7 +85,8 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     group: TEXT,
     path: { repeatable: true, plural: 'paths', attributes: ['group'] },
     startLine: TEXT,
-    endLine: TEXT
+    endLine: TEXT,
+    lineNumbers: { booleanText: true }
   },
   'transcript.catalog': { persona: TEXT, match: TEXT, cursor: TEXT },
   'transcript.search': { query: TEXT, session: TEXT, persona: TEXT, match: TEXT, scope: TEXT, page: TEXT, cursor: TEXT },
@@ -202,7 +205,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 /** One element from one value: text, or for a field with attributes an object of its text and attributes. */
 function element(name: string, rule: WorkshopNativeCallFieldRule, value: unknown): Element {
   if (!isPlainObject(value)) {
-    return { name, attributes: [], text: scalar(value) };
+    return { name, attributes: [], text: rule.booleanText && typeof value === 'boolean' ? String(value) : scalar(value) };
   }
   const allowedAttributes = rule.attributes ?? [];
   if (allowedAttributes.length === 0) {

@@ -264,6 +264,8 @@ export type WorkshopCapabilityRequest =
       /** Only beside exactly one file. */
       startLine?: number;
       endLine?: number;
+      /** When present, prefix the delivered lines in every file with their source numbers. */
+      lineNumbers?: true;
     }
   | WorkshopTranscriptRecallRequest
   | WorkshopProjectMemoryRequest
