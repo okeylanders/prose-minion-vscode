@@ -110,7 +110,7 @@ export class SavedReportFiles {
   private async change(
     file: ProjectReportFile, name: string, bytes: Uint8Array, action: 'publish' | 'delete', permitted: () => boolean
   ): Promise<'committed' | 'withdrawn' | 'collision'> {
-    if (!this.fs.preparePrivateFile) { throw new Error('unsupported-provider'); }
+    if (!this.fs.publishExclusive || !this.fs.preparePrivateFile) { throw new Error('unsupported-provider'); }
     const operation = await this.fs.preparePrivateFile(name, bytes, action);
     let committed = false;
     try {
@@ -135,7 +135,7 @@ export class SavedReportFiles {
     const bytes = encodeSavedReport(record, file.relativePath);
     if (!bytes || !isReportId(record.id)) { throw new Error('invalid'); }
     if (!permitted()) { return 'withdrawn'; }
-    if (!this.fs.preparePrivateFile) { throw new Error('unsupported-provider'); }
+    if (!this.fs.publishExclusive || !this.fs.preparePrivateFile) { throw new Error('unsupported-provider'); }
     const folder = await this.directory(file, true);
     if (!folder) { throw new Error('unavailable'); }
     const result = await this.change(file, path.join(folder, record.id + '.json'), bytes, 'publish', permitted);

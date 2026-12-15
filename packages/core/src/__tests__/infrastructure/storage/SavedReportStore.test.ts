@@ -74,9 +74,9 @@ describe('SavedReportStore', () => {
     expect((await store.list(store.address('/novel/Chapters/ALICE.md')!))?.entries).toHaveLength(0);
   });
 
-  it('admits a provider without exclusive publication to session only', async () => {
+  it.each(['preparePrivateFile', 'publishExclusive'])('admits a provider without %s to session only', async missing => {
     const disk = new ReportsDisk();
-    Object.assign(disk, { preparePrivateFile: undefined });
+    Object.assign(disk, { [missing]: undefined });
     const { store, target } = setup(['/novel'], disk);
     expect(target).toMatchObject({ kind: 'session', reason: 'provider' });
     expect(store.durability).toBe('session');

@@ -2620,7 +2620,12 @@ queued work even when the Workshop checkpoint fails.
   adopts its report. Ignore a cancelled, refused or replaced result. Keep
   Copy, dated Save, and the in-thread report independent of storage.
 - Use one immutable file per version in `prose-minion/reports/files/`.
-  Publish exclusively. A corrupt or newer version stays in place. With
+  Use [the shared publication operation](docs/adr/2026-12-15-exclusive-file-publication.md)
+  for the volume probe, a new version and restoration of a deletion claim.
+  The adapter pins the source and checks its identity, directory and bytes
+  before calling `FileSystem.publishExclusive` synchronously. The caller
+  still owns the private stage. Never retry with a provider rename.
+  A corrupt or newer version stays in place. With
   zero or multiple workspace folders, Remote, WSL, a linked ancestor,
   or an unsupported provider or volume, show Session only. Use the
   window store’s decision for all producers, reads and batch planning.
@@ -2647,7 +2652,9 @@ Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
   the group, path and current workspace again before delivery. A report
   id alone grants no file access.
 - Use the window’s one `DictionaryHistoryStore` with `inspect` for
-  discovery. Preserve bad files unchanged. On adoption of a successful
+  discovery. Match the recorded file label exactly, with a folder prefix
+  only if it appears in history. Keep virtual ledgers in the window and
+  guard their provider identity. Preserve bad files unchanged. On adoption of a successful
   paid standard or full entry, record once with `origin: 'workshop'`.
   Old rows have no origin field. Reading, replaying, cancelling and
   rejecting leave the ledger unchanged.

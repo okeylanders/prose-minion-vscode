@@ -2,7 +2,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { canLinkOutsideProject, reportSourceSpelling, reportStorage } from '../../../platform/vscode/reportStorage';
+import { VsCodeFileSystem } from '../../../platform/vscode/VsCodeFileSystem';
+import { canLinkOutsideProject, reportSourceSpelling } from '../../../platform/vscode/reportStorage';
 import { VsCodeWorkspace } from '../../../platform/vscode/VsCodeWorkspace';
 
 let mockRoot: { scheme: string; fsPath: string; authority: string; path: string; toString(): string };
@@ -29,6 +30,7 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 describe('report provider admission', () => {
+  const host = new VsCodeFileSystem();
   let root: string;
   beforeEach(() => {
     mockRemote = undefined;
@@ -45,24 +47,29 @@ describe('report provider admission', () => {
     const native = jest.requireActual<typeof fs>('node:fs');
     const mkdir = jest.spyOn(native, 'mkdtempSync');
     const link = jest.spyOn(native, 'linkSync');
-    expect(canLinkOutsideProject(os.tmpdir(), root)).toBe(false);
+    const publish = jest.spyOn(host, 'publishExclusive');
+    expect(canLinkOutsideProject(os.tmpdir(), root, host.publishExclusive)).toBe(false);
     expect(mkdir).not.toHaveBeenCalled();
-    expect(canLinkOutsideProject(root, root)).toBe(true);
+    expect(canLinkOutsideProject(root, root, host.publishExclusive)).toBe(true);
     expect(link).toHaveBeenCalledTimes(2);
     const created = mkdir.mock.results[0].value;
     expect(fs.existsSync(created)).toBe(false);
     expect(fs.readdirSync(root)).toEqual([]);
-    expect(reportStorage(root, true)).toBe('project');
+    jest.spyOn(native, 'statfsSync').mockReturnValue({ type: 0 } as fs.StatsFs);
+    publish.mockClear();
+    expect(host.reportStorage(root, true)).toBe('project');
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish.mock.calls[1][1]).toBe(publish.mock.calls[0][1]);
   });
 
   it('avoids probing on opt-out, refuses a volume without links and leaves no stage', () => {
     const native = jest.requireActual<typeof fs>('node:fs');
     jest.spyOn(native, 'statfsSync').mockReturnValue({ type: 0 } as fs.StatsFs);
     const mkdir = jest.spyOn(native, 'mkdtempSync');
-    expect(reportStorage(root, false)).toBe('deferred');
+    expect(host.reportStorage(root, false)).toBe('deferred');
     expect(mkdir).not.toHaveBeenCalled();
     jest.spyOn(native, 'linkSync').mockImplementation(() => { throw Object.assign(new Error('unsupported'), { code: 'ENOTSUP' }); });
-    expect(reportStorage(root, true)).toBe('volume');
+    expect(host.reportStorage(root, true)).toBe('volume');
     expect(fs.existsSync(mkdir.mock.results[0].value)).toBe(false);
     expect(fs.readdirSync(root)).toEqual([]);
   });
@@ -70,7 +77,7 @@ describe('report provider admission', () => {
   it.each(['wsl', 'ssh-remote', 'dev-container'])('keeps %s on the provider, without a local probe', remote => {
     mockRemote = remote;
     const stat = jest.spyOn(jest.requireActual<typeof fs>('node:fs'), 'lstatSync');
-    expect(reportStorage(root, true)).toBe('remote');
+    expect(host.reportStorage(root, true)).toBe('remote');
     expect(reportSourceSpelling(root, path.join(root, 'Tea.md'))).toBe(path.join(root, 'Tea.md'));
     expect(stat).not.toHaveBeenCalled();
   });
@@ -80,14 +87,14 @@ describe('report provider admission', () => {
     const alias = path.join(root, 'alias');
     fs.mkdirSync(child);
     fs.symlinkSync(root, alias, 'junction');
-    expect(reportStorage(path.join(alias, 'book'), true)).toBe('linked');
+    expect(host.reportStorage(path.join(alias, 'book'), true)).toBe('linked');
     fs.symlinkSync(child, path.join(root, 'prose-minion'), 'junction');
-    expect(reportStorage(root, true)).toBe('linked');
+    expect(host.reportStorage(root, true)).toBe('linked');
     mockWritable = false;
-    expect(reportStorage(root, true)).toBe('provider');
+    expect(host.reportStorage(root, true)).toBe('provider');
     mockWritable = true;
     mockRoot.scheme = 'vscode-vfs';
-    expect(reportStorage(root, true)).toBe('provider');
+    expect(host.reportStorage(root, true)).toBe('provider');
   });
 
   it('keeps exact names distinct and resolves alternate spellings only with matching identity', () => {

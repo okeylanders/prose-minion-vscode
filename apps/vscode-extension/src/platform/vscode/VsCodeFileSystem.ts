@@ -35,7 +35,7 @@ import type { FileStat, FileSystem, FileType, LocalRollingClaim } from '@prose-m
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 export class VsCodeFileSystem implements FileSystem {
-  readonly reportStorage = reportStorage;
+  readonly reportStorage = (root: string, allowProbe: boolean) => reportStorage(root, allowProbe, this.publishExclusive);
   readonly reportSourceSpelling = reportSourceSpelling;
   prepareRollingClaim(filePath: string, token: string): LocalRollingClaim | undefined {
     const folders = vscode.workspace.workspaceFolders;
@@ -87,7 +87,7 @@ export class VsCodeFileSystem implements FileSystem {
   }
 
   async preparePrivateFile(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete') {
-    return prepareLocalFile(filePath, bytes, action, () => this.requireLocalDirectory(filePath));
+    return prepareLocalFile(filePath, bytes, action, () => this.requireLocalDirectory(filePath), this.publishExclusive);
   }
 
   private requireLocalDirectory(filePath: string): void {

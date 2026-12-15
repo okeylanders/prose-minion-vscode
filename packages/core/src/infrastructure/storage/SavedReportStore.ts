@@ -57,7 +57,7 @@ export class SavedReportStore {
       if (folder.nonLocal) {
         result = folder.providerRoot?.startsWith('vscode-remote:') ? 'remote' : 'provider';
       } else {
-        result = this.fs.preparePrivateFile && this.fs.reportStorage
+        result = this.fs.publishExclusive && this.fs.preparePrivateFile && this.fs.reportStorage
           ? this.fs.reportStorage(folder.path, allowProbe) : 'provider';
       }
     }

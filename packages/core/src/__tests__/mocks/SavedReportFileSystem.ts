@@ -18,6 +18,12 @@ export class SavedReportFileSystem extends MemoryFileSystem {
     return this.dirs.has(name) && ![...this.files.keys()].some(f => f.startsWith(name + path.sep))
       ? [] : super.readDirectory(name);
   }
+  readonly publishExclusive = (source: string, target: string): void => {
+    const entry = this.files.get(source);
+    if (!entry) { throw Object.assign(new Error('Missing stage'), { code: 'ENOENT' }); }
+    if (this.files.has(target)) { throw Object.assign(new Error('Alice collision'), { code: 'EEXIST' }); }
+    this.files.set(target, entry);
+  };
   async preparePrivateFile(name: string, bytes: Uint8Array, action: 'publish' | 'delete'): Promise<PrivateFileOperation> {
     const publishing = action === 'publish';
     const source = publishing ? path.join(path.dirname(name), '.stage-' + randomUUID()) : name;
@@ -28,8 +34,7 @@ export class SavedReportFileSystem extends MemoryFileSystem {
       commit: () => {
         if (!owned()) { throw new Error('changed'); }
         if (publishing) {
-          if (this.files.has(name)) { throw Object.assign(new Error('Alice collision'), { code: 'EEXIST' }); }
-          this.files.set(name, new Uint8Array(bytes));
+          this.publishExclusive(source, name);
         } else {
           this.files.delete(name);
         }
