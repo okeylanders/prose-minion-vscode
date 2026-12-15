@@ -78,13 +78,23 @@ describe('file-edit frames in a reply', () => {
     expect(extractWorkshopReplyControls(`Good.\n\n${fileEditFrame()}`, { memoryOpen: true }).fileEdits?.rejections).toEqual(['file-edits-off']);
   });
 
-  it('a frame past `frameCharacters` is dropped whole, unread, and never shows', () => {
+  it('a non-rewrite past `frameCharacters` is dropped whole and never shows', () => {
     const bound = PROMPT_BUDGETS.workshopFileEdits.frameCharacters;
     const huge = fileEditFrame({ body: [`<append>${'a'.repeat(bound)}</append>`] });
     const controls = extractWorkshopReplyControls(`Good.\n\n${huge}\n${fileEditFrame()}`, OPEN);
     expect(controls.rest).toBe('Good.');
     expect(controls.fileEdits?.rejections).toEqual(['oversized']);
     expect(controls.fileEdits?.proposals).toHaveLength(1);
+  });
+
+  it('keeps the ordinary frame limit even for valid replacements and bounds the rewrite envelope separately', () => {
+    const pair = (i: number) => `<find>quote ${i}</find><replace-with>${'x'.repeat(4_000)}</replace-with>`;
+    const ordinary = fileEditFrame({ body: Array.from({ length: 6 }, (_, i) => pair(i)) });
+    const overLimit = fileEditFrame({ body: [`<rewrite>${'a'.repeat(32_001)}</rewrite>`] });
+    const oversized = fileEditFrame({ body: [`<rewrite>${'a'.repeat(34_000)}</rewrite>`] });
+    const controls = extractWorkshopReplyControls([ordinary, overLimit, oversized].join('\n'), OPEN);
+    expect(controls.fileEdits?.rejections).toEqual(['oversized', 'malformed:rewrite-too-long', 'oversized']);
+    expect(controls.fileEdits?.proposals).toEqual([]);
   });
 
   describe('beside memory frames', () => {

@@ -832,7 +832,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
         </div>
       )}
       {memory && <WorkshopTurnMemoryCards turn={turn} controls={memory} />}
-      {fileEdits && <WorkshopTurnFileEdits turn={turn} controls={fileEdits} />}
+      {fileEdits && <WorkshopTurnFileEdits turn={turn} controls={fileEdits} onCopy={onCopy} />}
       {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
       {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
       {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
@@ -841,7 +841,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
         // Focus lands here, on the cards, not their Run (the design's frame 4).
         <div key={answer.id} className="pm-ws-retry-answer" data-pm-retry-answer={answer.id} tabIndex={-1}>
           {memory && <WorkshopTurnMemoryCards turn={answer} controls={memory} />}
-          {fileEdits && <WorkshopTurnFileEdits turn={answer} controls={fileEdits} />}
+          {fileEdits && <WorkshopTurnFileEdits turn={answer} controls={fileEdits} onCopy={onCopy} />}
           {todoReceipt && <WorkshopTodoReceipt turn={answer} controls={todoReceipt} />}
           {locationsProposal && answer.locationsProposal && <WorkshopLocationsProposalCard turn={answer} controls={locationsProposal} />}
           {passageSearch && (answer.passageSearchRequest || answer.categorySearchRequest) && <WorkshopPaidSearchCard turn={answer} controls={passageSearch} />}

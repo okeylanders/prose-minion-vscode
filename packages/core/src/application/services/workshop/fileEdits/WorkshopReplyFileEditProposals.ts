@@ -136,7 +136,7 @@ export async function resolveWorkshopReplyFileEdits(
 async function stageOne(staging: FileEditStaging, draft: WorkshopFileEditDraft, boundExcerpt?: FileEditIdentity): Promise<StagedOrRefused> {
   let result: FileEditStagingResult;
   try {
-    result = await staging.stage(draft.target, boundExcerpt ? { boundExcerpt } : undefined);
+    result = await staging.stage(draft.target, { boundExcerpt, operations: draft.operations });
   } catch {
     return { kind: 'refused', reason: 'unreadable' };
   }
@@ -152,15 +152,16 @@ async function stageOne(staging: FileEditStaging, draft: WorkshopFileEditDraft, 
 type StagedOrRefused = FileEditStagingResult | { readonly kind: 'refused'; readonly reason: typeof WORKSHOP_FILE_EDIT_UNPERSISTABLE_IDENTITY_REASON };
 
 function settle(draft: WorkshopFileEditDraft, result: StagedOrRefused): WorkshopFileEditProposal {
+  const operations = result.kind === 'staged' && result.operations ? result.operations : draft.operations;
   const common = {
     requested: { ...draft.target },
-    operations: draft.operations.map((operation) => ({ ...operation })),
+    operations: operations.map((operation) => ({ ...operation })),
     why: draft.why
   };
   if (result.kind === 'refused') {
     return { ...common, state: 'refused', reason: result.reason };
   }
-  const rewritesProse = result.class === 'prose' && draft.operations.some((operation) => operation.op === 'rewrite');
+  const rewritesProse = result.class === 'prose' && operations.some((operation) => operation.op === 'rewrite');
   return {
     ...common,
     target: { kind: result.target.kind, documentUri: result.target.documentUri, relativePath: result.target.relativePath },

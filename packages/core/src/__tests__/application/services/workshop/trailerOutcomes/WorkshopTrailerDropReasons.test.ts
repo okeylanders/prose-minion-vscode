@@ -35,6 +35,7 @@ import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromp
 import type { WorkshopMemoryEditDropReason } from '@/application/services/workshop/memory/WorkshopReplyMemoryEdit';
 import type { WorkshopFileEditProposalDrop } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
 import { WORKSHOP_MEMORY_FIELD_FAULTS } from '@/utils/workshopMemoryProposalFields';
+import { WORKSHOP_FILE_EDIT_FAULTS } from '@/utils/workshopFileEditProtocol';
 import type { WorkshopReplyMemoryRejection } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
@@ -142,7 +143,9 @@ describe('from a verdict to its recorded reason (D13)', () => {
 
   it('each side records only its own reasons, and every reason on its list can be reached', () => {
     const memory = new Set([...Object.values(MEMORY_READ), ...Object.values(MEMORY_EDIT), 'malformed']);
-    const fileEdits = new Set([...Object.values(FILE_EDIT_READ), ...Object.values(FILE_EDIT_SETTLEMENT), 'malformed']);
+    const decodedFaults = WORKSHOP_FILE_EDIT_FAULTS.map(fault =>
+      workshopFileEditTrailerDropReason({ at: 'read', reason: `malformed:${fault}` }));
+    const fileEdits = new Set([...Object.values(FILE_EDIT_READ), ...Object.values(FILE_EDIT_SETTLEMENT), ...decodedFaults]);
     expect([...memory].sort()).toEqual([...WORKSHOP_MEMORY_TRAILER_DROP_REASONS].sort());
     expect([...fileEdits].sort()).toEqual([...WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS].sort());
   });
