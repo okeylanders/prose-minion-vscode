@@ -16,7 +16,7 @@ export type WorkshopDraftEditCard = WorkshopDraftEditRequest & {
   /** Identity of the authorized file without saving its absolute path. */
   readonly fileKey: string;
   /** Derived on posting only. Never accepted by the persisted codec. */
-  readonly runningRequestId?: string;
+  readonly running?: { readonly requestId: string; readonly dispatched: boolean };
   readonly cancelled?: true;
   readonly excerptVersion?: number;
   readonly lines?: { readonly start: number; readonly end: number };
@@ -71,7 +71,7 @@ export type WorkshopDraftEditWebviewMessage =
 
 export interface WorkshopDraftEditAnswer extends WorkshopDraftEditPress {
   readonly action: 'estimate' | 'run' | 'stop' | 'cancel';
-  readonly outcome: 'priced' | 'price-changed' | 'running' | 'finished' | 'stopping' | 'refused';
+  readonly outcome: 'priced' | 'price-changed' | 'preparing' | 'running' | 'finished' | 'stopping' | 'refused';
   readonly message: string;
   readonly estimate?: WorkshopDraftEditPrice;
 }

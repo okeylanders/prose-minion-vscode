@@ -7,7 +7,7 @@ import {
 import type { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport } from '@handlers/MessageHandlerContracts';
 import type { WorkshopMutationRouteRegistrar } from '@handlers/domain/workshop/WorkshopRouteContracts';
-import type { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
+import type { WorkshopPaidRun, WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import type { WorkshopSessionPersistenceCoordinator } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import type { DraftEditRunEstimate, DraftEditRunStarter } from '@/application/services/DraftEditRunStarter';
@@ -50,6 +50,7 @@ function pressOf(value: unknown): Press | undefined {
 }
 
 export class WorkshopDraftEditHandler {
+  private readonly dispatched = new WeakSet<WorkshopPaidRun>();
   private readonly prices = new Map<string, Price>();
   private readonly unsubscribe: () => void;
 
@@ -76,9 +77,10 @@ export class WorkshopDraftEditHandler {
     registerMutation(MessageType.WORKSHOP_DRAFT_EDIT_CANCEL, take('cancel'), undefined, blocked('cancel'));
   }
 
-  running(turnId: string): string | undefined {
+  running(turnId: string): WorkshopDraftEditCard['running'] {
     const operation = this.room.paid.live();
-    return operation?.kind === 'draft-edit' && operation.turnId === turnId ? operation.requestId : undefined;
+    return operation?.kind === 'draft-edit' && operation.turnId === turnId
+      ? { requestId: operation.requestId, dispatched: this.dispatched.has(operation) } : undefined;
   }
 
   async handle(action: Action, raw: unknown): Promise<void> {
@@ -117,10 +119,9 @@ export class WorkshopDraftEditHandler {
     if (!shown?.estimate || !this.current(press, shown) || shown.estimate.planKey !== press.planKey || shown.scope !== press.scope) {
       return refuse(retry);
     }
-    let dispatched = false;
-    const operation = paid.take('draft-edit', press.turnId, press.requestId, ({ controller }) => {
-      if (!dispatched) {
-        controller.abort();
+    const operation = paid.take('draft-edit', press.turnId, press.requestId, detached => {
+      if (!this.dispatched.has(detached)) {
+        detached.controller.abort();
       }
     });
     if (!operation) {
@@ -137,7 +138,7 @@ export class WorkshopDraftEditHandler {
       if (!session.claimDraftEditRun(press.turnId, claimId, press.scope)) {
         return refuse('This request has already been used.');
       }
-      this.answer(press, action, 'running', 'Preparing the file…');
+      this.answer(press, action, 'preparing', 'Preparing the file…');
       this.room.postSessionState();
       const checkpoint = await persistence.checkpointDraftEditRun(press.roomRevision, press.turnId, claimId);
       if (!owns()) {
@@ -167,7 +168,13 @@ export class WorkshopDraftEditHandler {
           const freshTarget = await authorizeDraftEditPress(card, press.scope, this.room.files);
           return !!freshTarget && freshTarget.uri === target.uri && freshTarget.authorized();
         },
-        dispatched: () => { dispatched = true; }
+        dispatched: () => {
+          this.dispatched.add(operation);
+          if (owns()) {
+            this.answer(press, action, 'running', 'Reading the file…');
+            this.room.postSessionState();
+          }
+        }
       });
       if (result.kind === 'ran') {
         settlement = draftEditReport(result, shown.estimate.excluded);
@@ -181,7 +188,7 @@ export class WorkshopDraftEditHandler {
       }
     } catch {
       // A failure after handoff can still have cost money.
-      if (dispatched) {
+      if (this.dispatched.has(operation)) {
         settlement = { kind: 'failed' };
         message = 'Draft Edit could not finish.';
       }
@@ -190,7 +197,7 @@ export class WorkshopDraftEditHandler {
         if (signal.aborted && settlement === 'unsent') {
           settlement = { kind: 'cancelled' };
         }
-        if (settlement === 'unsent' && dispatched) {
+        if (settlement === 'unsent' && this.dispatched.has(operation)) {
           settlement = { kind: 'failed' };
         }
         const updated = session.settleDraftEditRun(press.turnId, claimId, settlement);

@@ -80,7 +80,10 @@ it('withholds Run after an unpriced refusal or replacement and ignores a late re
 
 it('keeps Stop available while locked, withholds replay and reports counts from the saved record', () => {
   const claimed = { ...base, draftEditRun: { ...base.draftEditRun!, claim: { scope: 'document' as const, id: 'opaque' } } };
-  const { rerender } = render(<Room turn={{ ...claimed, draftEditRun: { ...claimed.draftEditRun, runningRequestId: 'one' } }} locked />);
+  const { rerender } = render(<Room turn={{ ...claimed, draftEditRun: { ...claimed.draftEditRun, running: { requestId: 'one', dispatched: false } } }} locked />);
+  expect(screen.getByText('Preparing')).toBeTruthy();
+  expect(screen.queryByText(/You can close Workshop/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Stop' }).hasAttribute('disabled')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
   expect(last().payload.runRequestId).toBe('one');
   rerender(<Room turn={claimed} />);
@@ -94,4 +97,23 @@ it('keeps Stop available while locked, withholds replay and reports counts from 
   expect(screen.getByText('$0.02 spent')).toBeTruthy();
   expect(screen.getByText('problems.read')).toBeTruthy();
   expect(api.postMessage).toHaveBeenCalledTimes(1);
+});
+
+it('shows close guidance only after dispatch and keeps Stop available', () => {
+  const turn: WorkshopTurn = { ...base, draftEditRun: { ...base.draftEditRun!,
+    running: { requestId: 'two', dispatched: true }, claim: { id: 'one', scope: 'selection' }
+  } };
+  render(<Room turn={turn} locked />);
+  expect(screen.getByText('Running')).toBeTruthy();
+  expect(screen.getByText(/You can close Workshop/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(last().payload.runRequestId).toBe('two');
+});
+
+it.each([[.0031, '$0.0031 spent'], [.00001, '< $0.0001 spent']] as const)('shows a small provider charge of %s', (amount, expected) => {
+  const turn: WorkshopTurn = { ...base, draftEditRun: { ...base.draftEditRun!, claim: {
+    id: 'one', scope: 'document', result: { kind: 'cancelled', costUsd: amount }
+  } } };
+  render(<Room turn={turn} />);
+  expect(screen.getByText((_, el) => el?.textContent === 'Cancelled. No flags changed. ' + expected)).toBeTruthy();
 });

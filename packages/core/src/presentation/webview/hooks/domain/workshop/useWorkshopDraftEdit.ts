@@ -84,7 +84,7 @@ export function useWorkshopDraftEdit(
       }
       return;
     }
-    if (payload.action !== held.action || payload.requestId !== held.requestId || payload.outcome === 'running') {
+    if (payload.action !== held.action || payload.requestId !== held.requestId || payload.outcome === 'preparing' || payload.outcome === 'running') {
       return;
     }
     room.cards.set(payload.turnId, {

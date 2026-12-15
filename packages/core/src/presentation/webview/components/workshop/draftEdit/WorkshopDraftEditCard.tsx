@@ -7,8 +7,19 @@ import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/wor
 const categoryLabel = (id: string) => id === 'cliche' ? 'Cliché' : id.charAt(0).toUpperCase() + id.slice(1);
 const plural = (count: number, noun: string) => `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
 
+function spent(usd?: number): string {
+  if (usd === undefined) {
+    return 'Cost unavailable.';
+  }
+  if (usd > 0 && usd < 0.0001) {
+    return '< $0.0001 spent';
+  }
+  const digits = Number(usd.toFixed(2)) === usd ? 2 : 4;
+  return `$${usd.toFixed(digits)} spent`;
+}
+
 function receipt(result: WorkshopDraftEditResult, persona: string) {
-  const cost = result.costUsd === undefined ? 'Cost unavailable.' : `$${result.costUsd.toFixed(2)} spent`;
+  const cost = spent(result.costUsd);
   if (result.kind !== 'completed') {
     const message = result.kind === 'cancelled' ? 'Cancelled. No flags changed.'
       : result.kind === 'closed' ? 'The editor closed before the run finished. No flags were shown.' : 'The run could not finish.';
@@ -42,12 +53,12 @@ export function WorkshopDraftEditCard({ turn, controls }: { turn: WorkshopTurn; 
   }
   const title = card.pass === 'proofread' ? 'Proofread and Flag' : 'Craft Flags';
   const result = card.claim?.result;
-  const running = card.runningRequestId;
+  const running = card.running;
   const scope = card.claim?.scope ?? state?.scope ?? 'document';
   const lines = card.lines && `Excerpt · Lines ${card.lines.start}–${card.lines.end}`;
   const price = state?.estimate;
   const unavailable = !price && !!state?.message;
-  const status = card.cancelled ? 'Cancelled' : running ? 'Running' : result?.kind === 'completed'
+  const status = card.cancelled ? 'Cancelled' : running ? running.dispatched ? 'Running' : 'Preparing' : result?.kind === 'completed'
     ? result.interrupted ? 'Partial' : 'Complete'
     : result?.kind === 'cancelled' ? 'Stopped' : result?.kind === 'closed' ? 'Editor closed' : result ? 'Failed'
       : card.claim ? 'Outcome unknown' : unavailable ? 'Unavailable' : state?.repriced ? 'Price changed'
@@ -74,11 +85,13 @@ export function WorkshopDraftEditCard({ turn, controls }: { turn: WorkshopTurn; 
         </div> : <span className="pm-de-muted">{scope === 'document' ? 'Whole file' : lines}</span>}
       </div>
       {card.cancelled ? <div>Nothing sent.</div> : running ? <>
-        <div>{price ? `Reading ${words} · ${plural(price.calls, 'request')}. ` : 'Preparing the file. '}You can close Workshop while this runs.</div>
-        <progress aria-label="Run in progress" />
+        {running.dispatched
+          ? <div>{price && `Reading ${words} · ${plural(price.calls, 'request')}. `}You can close Workshop while this runs.</div>
+          : <div>Keep Workshop open while the file and price are checked.</div>}
+        <progress aria-label={running.dispatched ? 'Run in progress' : 'Preparing the run'} />
         <div className="pm-de-row">
-          <WorkshopPaidRunActions onStop={() => controls.stop(id, running)} stopping={!!state?.stopping} />
-          <span className="pm-de-muted">Requests already sent may incur charges.</span>
+          <WorkshopPaidRunActions onStop={() => controls.stop(id, running.requestId)} stopping={!!state?.stopping} />
+          {running.dispatched && <span className="pm-de-muted">Requests already sent may incur charges.</span>}
         </div>
       </> : result ? receipt(result, turn.personaLabel ?? 'the persona')
         : card.claim ? <div className="pm-de-warning">This run may have been charged. It cannot be run again.</div> : <>

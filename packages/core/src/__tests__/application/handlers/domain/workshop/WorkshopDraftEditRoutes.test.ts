@@ -140,6 +140,37 @@ describe('Draft Edit through the room routes', () => {
     expect(starter.run).toHaveBeenCalledTimes(2);
   });
 
+  it('posts Preparing through the checkpoint and pricing and Running only on handoff', async () => {
+    const { h, press, starter, answers, turn } = await setup();
+    const posted = () => (h.posted(MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.session.turns as WorkshopTurn[])
+      .find(t => t.draftEditRun)!.draftEditRun!;
+    let priced!: () => void;
+    let done!: () => void;
+    const pricing = new Promise<void>(resolve => { priced = resolve; });
+    const completed = new Promise<void>(resolve => { done = resolve; });
+    starter.run.mockImplementationOnce(async (_request, approval) => {
+      await pricing;
+      approval.dispatched();
+      await completed;
+      return success;
+    });
+    await press(estimate);
+    const running = press(run);
+    await settle();
+    expect(starter.run).toHaveBeenCalledTimes(1);
+    expect(posted()).toMatchObject({ running: { requestId: run, dispatched: false } });
+    expect(answers().at(-1)?.outcome).toBe('preparing');
+    priced();
+    await settle();
+    expect(posted()).toMatchObject({ running: { requestId: run, dispatched: true } });
+    expect(answers().at(-1)?.outcome).toBe('running');
+    expect(turn().draftEditRun).not.toHaveProperty('running');
+    done();
+    await running;
+    expect(posted()).toMatchObject({ claim: { result: { kind: 'completed' } } });
+    expect(posted()).not.toHaveProperty('running');
+  });
+
   it.each(['stop', 'close', 'replace', 'before'] as const)('separates explicit Stop and document handoff on %s', async action => {
     const { h, starter, press, turn, answers } = await setup();
     let finish!: (result: DraftEditRunResult) => void;
