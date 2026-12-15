@@ -103,9 +103,10 @@ const offers = (panel: ReturnType<typeof editorPanel>) =>
 const answers = (panel: ReturnType<typeof editorPanel>) =>
   panel.posted.filter(message => message.type === MessageType.WORKSHOP_BRANCH_EDIT_SETTLED).map(message => message.payload);
 
-async function grantBranch(panel: ReturnType<typeof editorPanel>, receiver: string) {
+async function grantBranch(panel: ReturnType<typeof editorPanel>, receiver: string, requestFirst = false) {
+  if (requestFirst) { await panel.send(MessageType.WORKSHOP_REQUEST_SESSION, { receiver }); }
   panel.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver });
-  await panel.send(MessageType.WORKSHOP_REQUEST_SESSION);
+  if (!requestFirst) { await panel.send(MessageType.WORKSHOP_REQUEST_SESSION, { receiver }); }
   const offered = offers(panel).at(-1)!;
   expect(offered).toMatchObject({ roomRevision: panel.snapshot().roomRevision, receiver });
   const claim = { receiver, kind: 'branch-edit', deliveryId: offered.deliveryId };
@@ -371,7 +372,7 @@ describe.each([
         const checkpoint = '/Book/prose-minion/sessions/current-' + slot + '.json';
         const current = () => mockFiles.json(checkpoint) as { branchEdit: { kind: string; editId: string } };
         if (folders.length) { expect(current().branchEdit.kind).toBe(kind); }
-        const second = await grantBranch(reopened, 'second');
+        const second = await grantBranch(reopened, 'second', failure === 'panel');
         expect(second.offered.editId).toBe(first.offered.editId);
         expect(second.offered.deliveryId).not.toBe(first.offered.deliveryId);
         reopened.ipc(MessageType.WORKSHOP_SEED_ANSWER, first.answer);
@@ -419,6 +420,91 @@ describe.each([
         settled.dispose();
       } finally {
         failed.mockRestore();
+        chat.mockRestore();
+      }
+    });
+  }
+
+  if (shape === 'single folder after reload') {
+    it('offers the newly installed branch after a clean slot reloads from its file', async () => {
+      await open('openWorkshop', 'The rabbit ran.');
+      const tab = await open('newWorkshopTab', 'Alice reached the crossroads.');
+      const receiver = 'still-mounted';
+      tab.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver });
+      await tab.send(MessageType.WORKSHOP_REQUEST_SESSION, { receiver });
+      await tab.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'after-edit' });
+      const roomId = mockSerializedSlots.get(tab.webview)!;
+      const path = '/Book/prose-minion/sessions/current-' + roomId + '.json';
+      const sessionId = '5874ed13-839b-4ee5-8b31-cc48e6101104';
+      const editId = '84d86497-1902-4490-b74b-f4fa9d83d90b';
+      const text = 'Which way now?';
+      const before = tab.snapshot().roomRevision;
+      const incoming = { ...mockFiles.json(path) as object, sessionId, title: 'Alice — branch',
+        branchEdit: { kind: 'composer', editId, sessionId, roomId, text } };
+      await mockFiles.writeFile(path, Buffer.from(JSON.stringify(incoming)));
+      // A writer action checks the followed file and broadcasts the new session without a mount request.
+      await tab.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Where is the rabbit?' });
+      expect(tab.snapshot().roomRevision).not.toBe(before);
+      expect(offers(tab)).toEqual([expect.objectContaining({
+        receiver, editId, roomRevision: tab.snapshot().roomRevision, content: { kind: 'composer', text }
+      })]);
+      tab.dispose();
+    });
+
+    it.each(['deleted', 'changed'])('keeps a clean pending branch in memory when its checkpoint is %s', async change => {
+      const source = await open('newWorkshopTab', 'The rabbit walked away.');
+      const chat = jest.spyOn(OpenRouterClient.prototype, 'createStreamingChatCompletion')
+        .mockImplementation(async function* () {
+          yield { token: 'The garden path.', done: false };
+          yield { token: '', done: true };
+        });
+      const text = 'Where did he go?';
+      const releases = jest.spyOn(WorkshopRoomRegistry.prototype, 'release');
+      try {
+        await source.send(MessageType.WORKSHOP_SEND_MESSAGE, { text });
+        const before = source.snapshot();
+        const turnId = before.turns.find(turn => turn.content === text)!.id;
+        await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId, roomRevision: before.roomRevision });
+        const tab = panels.at(-1)!;
+        const slot = mockSerializedSlots.get(tab.webview)!;
+        Object.assign(vscode.window, { showQuickPick: async (choices: { roomId: string }[]) => choices.find(c => c.roomId === slot) });
+        tab.dispose();
+        await releases.mock.results.at(-1)!.value;
+        const reopen = async () => {
+          await commands.get('prose-minion.reopenWorkshopRoom')!();
+          const panel = panels.at(-1)!;
+          expect(mockSerializedSlots.get(panel.webview)).toBe(slot);
+          return panel;
+        };
+        const clean = await reopen();
+        const prior = await grantBranch(clean, 'old');
+        const file = '/Book/prose-minion/sessions/current-' + slot + '.json';
+        const bytes = mockFiles.files.get(file)!;
+        if (change === 'deleted') { mockFiles.files.delete(file); }
+        else { mockFiles.files.set(file, Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(bytes).toString()), title: 'Another cut' }))); }
+        const alternate = mockFiles.files.get(file);
+        try {
+          clean.ipc(MessageType.WORKSHOP_SEED_ANSWER, prior.answer);
+          await clean.send(MessageType.WORKSHOP_REQUEST_SESSION);
+          expect(answers(clean).at(-1)?.consumed).toBe(false);
+          clean.dispose();
+          await expect(releases.mock.results.at(-1)!.value).rejects.toThrow();
+          expect(mockFiles.files.get(file)).toEqual(alternate);
+          const resumed = await reopen();
+          const retry = await grantBranch(resumed, 'retry');
+          expect(retry.offered.editId).toBe(prior.offered.editId);
+          expect(retry.offered.content).toEqual({ kind: 'composer', text });
+          expect(resumed.snapshot().excerpt?.text).toBe(before.excerpt?.text);
+          mockFiles.files.set(file, bytes);
+          resumed.ipc(MessageType.WORKSHOP_SEED_ANSWER, retry.answer);
+          await resumed.send(MessageType.WORKSHOP_REQUEST_SESSION);
+          expect(answers(resumed).at(-1)?.consumed).toBe(true);
+          resumed.dispose();
+        } finally {
+          if (mockFiles.files.get(file) === alternate) { mockFiles.files.set(file, bytes); }
+        }
+      } finally {
+        releases.mockRestore();
         chat.mockRestore();
       }
     });

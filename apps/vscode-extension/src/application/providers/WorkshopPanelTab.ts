@@ -77,7 +77,6 @@ export class WorkshopPanelTab {
   private readonly branch = new WorkshopBranchDelivery(this.panel, this.coreServices, this.seedDeliveries['branch-edit'],
     () => this.closed ? undefined : this.seedReceiver);
 
-
   constructor(
     readonly roomId: string,
     readonly panel: vscode.WebviewPanel,
@@ -187,7 +186,8 @@ export class WorkshopPanelTab {
             this.onTitleChange();
           }
         }
-        return panel.webview.postMessage(message);
+        return message.type === MessageType.WORKSHOP_SESSION_STATE
+          ? this.branch.postSession(message) : panel.webview.postMessage(message);
       },
       this.platform,
       this.outputChannel,
@@ -195,7 +195,7 @@ export class WorkshopPanelTab {
     );
     const unsubscribe = this.coreServices.workshopSessionPersistenceCoordinator.onRoomReplaced(() => {
       this.opening = undefined;
-      this.branch.roomChanged();
+      this.branch.invalidateGrant();
       Object.values(this.seedDeliveries).forEach(delivery => delivery.close('room-changed'));
     });
     this.subscriptions.push({ dispose: unsubscribe });
@@ -219,8 +219,7 @@ export class WorkshopPanelTab {
       }
       return;
     }
-    // A handed-over seed's claim and answer are the provider's to take: they
-    // decide, for the panel that accepted it, whether it opens, and go no further.
+    // Seed claims and answers belong to this panel's provider.
     if (
       shape?.type === MessageType.WORKSHOP_SEED_CLAIM
       || shape?.type === MessageType.WORKSHOP_SEED_ANSWER
@@ -241,8 +240,9 @@ export class WorkshopPanelTab {
     }
     const handled = this.messageHandler?.handleMessage(message as Parameters<MessageHandler['handleMessage']>[0]);
     if (shape?.type === MessageType.WORKSHOP_REQUEST_SESSION && handled) {
+      const mounted = this.branch.request(shape.payload);
       void handled.then(() => {
-        if (!this.closed) { this.opening = undefined; this.branch.mounted(); }
+        if (!this.closed) { this.opening = undefined; mounted(); }
       });
     }
   }
@@ -412,7 +412,7 @@ export class WorkshopPanelTab {
       }
       if (receiver !== this.seedReceiver) {
         const replaced = this.seedReceiver !== undefined;
-        if (replaced) { this.branch.reset(); }
+        if (replaced) { this.branch.invalidateGrant(); }
         this.seedReceiver = receiver;
         if (replaced) {
           this.outputChannel.appendLine('[Workshop] The webview was reloaded; handoffs granted to the old one were released');
@@ -478,7 +478,7 @@ export class WorkshopPanelTab {
       return;
     }
     this.closed = true;
-    this.branch.reset();
+    this.branch.invalidateGrant();
     this.closeSeeds();
     this.landings.clear();
     this.subscriptions.forEach(subscription => subscription?.dispose());

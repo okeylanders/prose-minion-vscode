@@ -300,7 +300,9 @@ export const WorkshopApp: React.FC = () => {
   // Domain hooks — same rails the sidebar rides (epic thesis: reuse, not
   // reinvention). Balance/models/tokens arrive through this webview's own
   // MessageHandler, owned by the shared full-tab chrome (Lightbox Slice 1).
-  const workshop = useWorkshopRoom();
+  // Bind this mount's session request and all claims to the same receiver, in either IPC order.
+  const { receiver: seedReceiver } = useWorkshopSeedReceiver();
+  const workshop = useWorkshopRoom(seedReceiver);
   const activePersona = getWorkshopPersona(workshop.selectedPersonaId)
     ?? getWorkshopPersona(DEFAULT_WORKSHOP_PERSONA_ID)!;
   const guestTargetPersonaId = workshop.chatTarget.kind === 'personaGuest'
@@ -434,8 +436,6 @@ export const WorkshopApp: React.FC = () => {
   const sessionDraft = useWorkshopSessionDraft();
   const widgetHost = useWorkshopWidgetHost();
   const gesturePlayground = useGesturePlayground();
-  // Seeds handed over from other tabs name this mount's receiver (PR #150 F-08).
-  const { receiver: seedReceiver } = useWorkshopSeedReceiver();
   const lexicalGravity = useLexicalGravity({ seedReceiver });
   const lightboxTiles = useWorkshopLightboxTiles({ seedReceiver });
   const selectedText = useWorkshopSelectedText({

@@ -55,17 +55,11 @@ export function useWorkshopBranchEdit(receiver: string, revision: number, onErro
     }
   }, [delivered, live, receiver, revision, onError]);
 
-  const busy = React.useCallback(() => {
-    if (!live) { return; }
-    claim.answer({ deliveryId: live.deliveryId, opened: false, reason: 'busy' });
-    setOffer(undefined);
-  }, [live, claim.answer]);
-
   const content = granted && !delivered ? live?.content : undefined;
   return {
     pending: !!live,
     composer: live && content?.kind === 'composer' ? { editId: live.editId, text: content.text, applied: setApplied } : undefined,
-    widget: live && content?.kind === 'widget' ? { editId: live.editId, config: content.config, applied: setApplied, busy } : undefined,
+    widget: live && content?.kind === 'widget' ? { editId: live.editId, config: content.config, applied: setApplied } : undefined,
     handleOffered, handleSettled, handleSeedClaimResult: claim.handleClaimResult, persistedState: {}
   };
 }

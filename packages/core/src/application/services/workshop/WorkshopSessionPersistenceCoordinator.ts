@@ -882,15 +882,36 @@ export class WorkshopSessionPersistenceCoordinator {
     await this.sessionOperationQueue;
     await this.autosaveQueue;
     if (this.initialUnavailableReason && !this.workspaceChangedSinceLoad()) { return; }
-    const preserved = await this.verifiedCloseAlternative();
+    const preserved = this.pendingBranchEdit() ? undefined : await this.verifiedCloseAlternative();
     if (preserved) { return preserved; }
     await this.flush();
+    if (this.pendingBranchEdit()) { await this.verifyPendingBranchForClose(); }
     if (this.hasPendingWrite() || (this.currentCheckpointError && this.localWorkPending)) {
-      const retried = await this.verifiedCloseAlternative();
+      const retried = this.pendingBranchEdit() ? undefined : await this.verifiedCloseAlternative();
       if (retried) { return retried; }
       throw new Error(this.lastSessionSaveStatus?.error ?? this.currentCheckpointError ??
         'The Workshop room still has unsaved changes.');
     }
+  }
+
+  /** Even a clean reopened branch can lose its only backing file. D3a must retain the live cut then. */
+  private async verifyPendingBranchForClose(): Promise<void> {
+    this.assertAcceptedWorkspace();
+    const pending = this.pendingBranchEdit();
+    const accepted = this.store.hasAcceptedRollingFile();
+    const session = accepted ? await this.store.readCurrent() : undefined;
+    if (pending && session?.sessionId === pending.sessionId && session.branchEdit?.editId === pending.editId) {
+      if (session.branchEdit.kind === pending.kind && (await this.store.readRollingForSync()).state === 'unchanged') {
+        this.assertAcceptedWorkspace();
+        return;
+      }
+      if (this.uncertainReceipt?.branchEdit?.editId === pending.editId && await this.verifyBranchReceipt(this.uncertainReceipt)) {
+        this.branchEdit = this.uncertainReceipt.branchEdit;
+        this.uncertainReceipt = undefined;
+        return;
+      }
+    }
+    throw new WorkshopRollingCheckpointConflictError();
   }
 
   private rememberCloseAlternative(checkpoint: WorkshopPersistedSessionV2, revision: number): void {

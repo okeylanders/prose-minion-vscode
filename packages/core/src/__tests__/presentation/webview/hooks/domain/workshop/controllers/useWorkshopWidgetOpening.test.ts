@@ -1,11 +1,16 @@
 /** @jest-environment jsdom */
 
 import { act, renderHook } from '@testing-library/react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useWorkshopBranchEdit } from '@hooks/domain/workshop/useWorkshopBranchEdit';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { useOverlayDismiss } from '@hooks/useOverlayDismiss';
 import {
   useWorkshopWidgetOpening,
   WorkshopWidgetOpeningHost
 } from '@hooks/domain/workshop/controllers/useWorkshopWidgetOpening';
 import {
+  MessageType,
   WorkshopCreativeVariationsWidgetConfigSnapshot,
   WorkshopGesturePlaygroundWidgetConfigSnapshot,
   WorkshopLexicalGravityWidgetConfigSnapshot,
@@ -21,6 +26,8 @@ import {
 import {
   generatedDraft
 } from '@/__tests__/presentation/webview/components/workshop/widgets/creativeVariations/creativeVariationsFixtures';
+
+jest.mock('@hooks/useVSCodeApi');
 
 const gestureConfig: WorkshopGesturePlaygroundWidgetConfigSnapshot = {
   id: 'wc-gesture',
@@ -103,29 +110,54 @@ const emptyHost = (): WorkshopWidgetOpeningHost => ({
 });
 
 describe('useWorkshopWidgetOpening', () => {
-  it('opens an editable widget once, keeps a busy sheet and acknowledges after the selected clone mounts', () => {
-    const branch = { config: creativeConfig, editId: 'branch', applied: jest.fn(), busy: jest.fn() };
+  it('holds the grant through a busy widget and a child overlay without a refusal that can get lost', () => {
+    jest.useFakeTimers();
+    const vscode = createMockVSCode();
+    (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
     const host = emptyHost();
-    const { result, rerender } = renderHook((enabled: boolean) => useWorkshopWidgetOpening({
-      host, branch: enabled ? branch : undefined, standingDirectives: [], onError: jest.fn(),
-      onCloseGesturePlayground: jest.fn(), onCloseLexicalGravity: jest.fn(),
-      onCloseCreativeVariations: jest.fn(), onCloseShowVsTell: jest.fn()
-    }), { initialProps: false });
-    act(() => result.current.launchWidget('gesture-playground'));
-    rerender(true);
-    expect(branch.busy).toHaveBeenCalledTimes(1);
-    expect(branch.applied).not.toHaveBeenCalled();
-    expect(result.current.gesturePlaygroundOpening).toEqual({ kind: 'new' });
-    rerender(false);
-    act(() => result.current.closeGesturePlayground());
-    rerender(true);
-    const opened = result.current.creativeVariationsOpening;
-    expect(opened).toEqual({ kind: 'clone', config: creativeConfig });
-    expect(branch.applied).toHaveBeenCalledWith('branch');
-    rerender(false);
-    rerender(true);
-    expect(result.current.creativeVariationsOpening).toBe(opened);
-    expect(host.requestWidgetConfig).not.toHaveBeenCalled();
+    const { result, unmount } = renderHook(() => {
+      const edit = useWorkshopBranchEdit('here', 7, jest.fn());
+      const opening = useWorkshopWidgetOpening({
+        host, branch: edit.widget, standingDirectives: [], onError: jest.fn(),
+        onCloseGesturePlayground: jest.fn(), onCloseLexicalGravity: jest.fn(),
+        onCloseCreativeVariations: jest.fn(), onCloseShowVsTell: jest.fn()
+      });
+      return { edit, opening };
+    });
+    const overlay = renderHook(() => useOverlayDismiss({ open: true, onClose: jest.fn() }));
+    const answers = () => vscode.postMessage.mock.calls.filter(([msg]) => msg.type === MessageType.WORKSHOP_SEED_ANSWER);
+    try {
+      act(() => result.current.opening.launchWidget('gesture-playground'));
+      act(() => result.current.edit.handleOffered({
+        source: 'extension.workshop', timestamp: 1, type: MessageType.WORKSHOP_BRANCH_EDIT_OFFERED,
+        payload: { receiver: 'here', deliveryId: 'd', roomRevision: 7, editId: 'branch',
+          content: { kind: 'widget', widgetConfigId: creativeConfig.id, config: creativeConfig } }
+      }));
+      act(() => result.current.edit.handleSeedClaimResult({
+        source: 'extension.workshop', timestamp: 2, type: MessageType.WORKSHOP_SEED_CLAIM_RESULT,
+        payload: { kind: 'branch-edit', deliveryId: 'd', granted: true }
+      }));
+      act(() => { jest.advanceTimersByTime(3000); });
+      expect(answers()).toHaveLength(0);
+      expect(result.current.edit.pending).toBe(true);
+      expect(result.current.opening.gesturePlaygroundOpening).toEqual({ kind: 'new' });
+      act(() => result.current.opening.closeGesturePlayground());
+      expect(result.current.edit.pending).toBe(true);
+      expect(result.current.opening.creativeVariationsOpening).toBeNull();
+      overlay.unmount();
+      act(() => { jest.advanceTimersByTime(350); });
+      const opened = result.current.opening.creativeVariationsOpening;
+      expect(opened).toEqual({ kind: 'clone', config: creativeConfig });
+      expect(answers()[0][0].payload).toMatchObject({ deliveryId: 'd', opened: true });
+      expect(result.current.edit.pending).toBe(true);
+      act(() => { jest.advanceTimersByTime(2600); });
+      expect(answers()).toHaveLength(2);
+      expect(result.current.opening.creativeVariationsOpening).toBe(opened);
+      expect(host.requestWidgetConfig).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+      jest.useRealTimers();
+    }
   });
 
   it('owns fresh, recommendation, and close transitions', () => {

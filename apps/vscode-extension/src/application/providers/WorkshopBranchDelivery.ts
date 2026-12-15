@@ -1,7 +1,7 @@
 /** Each grant belongs to one editor. The checkpoint remains the authority across grants (Tabs D8). */
 import type * as vscode from 'vscode';
 import {
-  type CoreServices, MessageType, type WorkshopBranchEditOfferedMessage,
+  type CoreServices, type ExtensionToWebviewMessage, MessageType, type WorkshopBranchEditOfferedMessage,
   type WorkshopBranchEditSettledMessage, type WorkshopSeedClaimResultMessage, type WorkshopSeedDelivery
 } from '@prose-minion/core';
 
@@ -18,6 +18,8 @@ type Attempt = {
 
 export class WorkshopBranchDelivery {
   private listening = false;
+  private requestedBy?: string;
+  private requestNumber = 0;
   private attempt?: Attempt;
   private retry?: ReturnType<typeof setTimeout>;
 
@@ -28,23 +30,34 @@ export class WorkshopBranchDelivery {
     private readonly receiver: () => string | undefined
   ) {}
 
-  mounted(): void {
-    this.listening = true;
-    this.offer();
-  }
-
-  roomChanged(): void {
-    const listening = this.listening;
-    this.reset();
-    // The replacement notification runs inside rollback. Rebind after it restores the identity and edit.
-    if (listening) {
-      this.listening = true;
-      queueMicrotask(() => this.offer());
-    }
-  }
-
-  reset(): void {
+  /** Session request and announcement can arrive in either order on reload. Ignore an old completion. */
+  request(payload: unknown): () => void {
+    const receiver = (payload as { receiver?: unknown } | undefined)?.receiver;
+    const request = ++this.requestNumber;
+    this.requestedBy = typeof receiver === 'string' ? receiver : undefined;
     this.listening = false;
+    if (this.requestedBy && this.requestedBy !== this.receiver()) { this.invalidateGrant(); }
+    return () => {
+      if (request !== this.requestNumber) { return; }
+      this.listening = true;
+      this.offer();
+    };
+  }
+
+  /** Replacement starts before hydrate has installed the new identity. Rebind only on its final snapshot. */
+  async postSession(message: Extract<ExtensionToWebviewMessage, { type: MessageType.WORKSHOP_SESSION_STATE }>): Promise<boolean> {
+    const receiver = this.receiver();
+    const persistence = this.services.workshopSessionPersistenceCoordinator;
+    const instance = persistence.openRoomInstance?.();
+    const sent = await this.panel.webview.postMessage(message);
+    if (sent && this.receiver() === receiver && persistence.openRoomInstance?.() === instance &&
+        this.services.workshopSessionService.readRoomRevision() === message.payload.session.roomRevision) {
+      this.offer();
+    }
+    return sent;
+  }
+
+  invalidateGrant(): void {
     this.attempt = undefined;
     clearTimeout(this.retry);
     this.delivery.close('room-changed');
@@ -52,7 +65,7 @@ export class WorkshopBranchDelivery {
 
   offer(): void {
     const receiver = this.receiver();
-    if (!this.listening || !receiver || this.attempt) { return; }
+    if (!this.listening || !receiver || this.attempt || (this.requestedBy && receiver !== this.requestedBy)) { return; }
     const persistence = this.services.workshopSessionPersistenceCoordinator;
     const edit = persistence.pendingBranchEdit?.();
     if (!edit) { return; }
