@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Storage fallback and private reads in review** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Private reads in review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -47,7 +47,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 ## Integration checks
 
 The combined rehearsal with the other four lanes passed all three type checks. Keep both `openPrimaryRollingGuard` and `prepareLocalFile` in the VS Code adapter and both complete interfaces in `FileSystem`. Keep the report source notifications and workspace version together. The composition checks must pin the reports and dictionary dependencies in order. Recheck the native fields for saved reads alongside paging, numbered reads and result sections. Repeat these checks against the latest release before review.
-- [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c is in review.
+- [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c merged into `epic/saved-reports` at [`ee93e8795`](https://github.com/okeylanders/prose-minion-vscode/commit/ee93e87958b5e26cc760b6555a091f55551cc170).
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 is in review.
 
 ## Finish
