@@ -1,7 +1,7 @@
 # Save session says "Nothing to draft from yet" in a room that plainly has a conversation
 
 **Date:** 2026-12-15
-**Status:** **Cause confirmed, in 2.20** (Okey, 2026-12-15: "You're right! I hadn't typed a message yet … Yes put it 2.20"). The room had only a Tools run and what followed it, with no typed message. "Overnight" was incidental: Okey started a report and came back to it the next day. The restart hypothesis below is ruled out.
+**Status:** **Resolved** in 2.20 by [#496](https://github.com/okeylanders/prose-minion-vscode/pull/496) (`c02fba9`, 2026-12-15): one shared `workshopSessionDraftStatus` for the host, the room view and the sheet's ask-on-open; a Tools run with a public report or synthesis counts; private instrument turns are skipped; the nothing-to-draft answer says why; Suggest stays. The cause was confirmed by Okey, and the release reviewer approved with no findings.
 **Priority:** Medium (a writer-visible failure of a 2.18 feature; no data at risk)
 **Found by:** Okey, 2026-12-15: "after a long period of time in a new workshop tab (like overnight) … when I go to save it for the first time with a name the auto naming and summary feature doesn't work. Even when I click suggest." With a screenshot (not stored here because it shows the manuscript). In it:
 - the Save session sheet's Summary reads "Nothing to draft from yet: the helper drafts once you and a persona have each said something";
