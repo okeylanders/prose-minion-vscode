@@ -87,10 +87,13 @@ export class PromptedPassageAssistant {
     const focus = selected ?? profile.defaultFocus;
     const sharedPrompts = await this.promptLoader.loadSharedPrompts();
     const toolPrompts = await this.loadToolPrompts(profile, focus, log);
+    // Each batch tool holds the same immutable source string in a private line list.
+    // Measurement, fingerprinting and the eventual handoff join the same parts on demand.
+    const lines = this.userMessageLines(profile, focus, input);
     return {
       toolName: profile.toolName(focus),
       systemMessage: this.buildSystemMessage(profile, focus, sharedPrompts, toolPrompts),
-      userMessage: this.buildUserMessage(profile, focus, input)
+      get userMessage() { return lines.join('\n'); }
     };
   }
 
@@ -157,11 +160,11 @@ export class PromptedPassageAssistant {
     ].filter(Boolean).join('\n\n---\n\n');
   }
 
-  private buildUserMessage<Focus extends string>(
+  private userMessageLines<Focus extends string>(
     profile: PromptedPassageProfile<Focus>,
     focus: Focus,
     input: PassageAssistantInput
-  ): string {
+  ): readonly string[] {
     const lines = [
       profile.taskInstruction(focus),
       '',
@@ -185,6 +188,6 @@ export class PromptedPassageAssistant {
     if (closingInstruction) {
       lines.push(closingInstruction);
     }
-    return lines.join('\n');
+    return lines;
   }
 }

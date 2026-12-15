@@ -48,7 +48,8 @@ function charge(calls?: ExecutionResult['inferenceCalls'] | ReturnType<typeof in
 }
 
 export async function prepareReportBatchCall(
-  ports: Ports, toolId: WorkshopToolId, text: string, label: string, signal: AbortSignal
+  ports: Ports, toolId: WorkshopToolId, text: string, label: string, signal: AbortSignal,
+  systemPrompts?: Map<string, string>
 ): Promise<PreparedReportBatchCall | 'too-large' | 'unavailable'> {
   const { manager, engine } = ports;
   if (!engine || signal.aborted || !text.trim()) { return 'unavailable'; }
@@ -68,6 +69,12 @@ export async function prepareReportBatchCall(
   const request = await (toolId === 'dialogue' ? ports.dialogue?.render(input)
     : toolId === 'prose' ? ports.prose?.render(input) : ports.writing?.render(input, toolId));
   if (!request || !model || signal.aborted || lifetime.aborted) { return 'unavailable'; }
+  // Reuse equal prompt bytes only within this plan. A new or changed prompt has its own key.
+  if (systemPrompts) {
+    const shared = systemPrompts.get(request.systemMessage);
+    if (shared === undefined) { systemPrompts.set(request.systemMessage, request.systemMessage); }
+    else { request.systemMessage = shared; }
+  }
   const optionsNow = () => ports.options.getOptions(toolId === 'dialogue' || toolId === 'prose' ? undefined : toolId);
   const options = optionsNow();
   await OpenRouterModels.fetchModels().catch(() => undefined);

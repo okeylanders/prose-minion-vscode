@@ -273,3 +273,27 @@ it('runs without AbortSignal.any on older hosts and releases cancellation listen
     if (descriptor) { Object.defineProperty(AbortSignal, 'any', descriptor); }
   }
 });
+
+it('keeps prompt bytes frozen across a large plan without reloading prompts at dispatch', async () => {
+  const { service, controller, complete } = batch;
+  const system = new Map<string, string>();
+  const source = 'The firelight fell across the stones. '.repeat(300) + 'The last word.';
+  const calls = await Promise.all(['one', 'two'].map(name =>
+    service.prepareReportBatchCall('fresh', source, name + '.md', controller.signal, system)));
+  expect(system.size).toBe(1);
+  const [first, second] = calls;
+  if (typeof first === 'string' || typeof second === 'string') { throw new Error('expected priced calls'); }
+  expect(first.fingerprint).not.toEqual(second.fingerprint);
+  const load = jest.spyOn(prompts, 'loadPrompt').mockRejectedValue(new Error('late prompt update'));
+  system.clear();
+  await first.send(controller.signal, () => true);
+  await second.send(controller.signal, () => true);
+  expect(load).not.toHaveBeenCalled();
+  const callsSent = complete.mock.calls.map(([messages]) => messages);
+  expect(callsSent).toHaveLength(2);
+  for (const [index, messages] of callsSent.entries()) {
+    expect(messages[1].content).toContain(source);
+    expect(messages[1].content).toContain(index === 0 ? 'one.md' : 'two.md');
+  }
+  expect(callsSent[0][0].content).toEqual(callsSent[1][0].content);
+});

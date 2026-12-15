@@ -418,12 +418,14 @@ export class AssistantToolService {
   }
 
   /** A whole-file batch authorizes a single, pre-rendered request without guide follow-ups. */
-  prepareReportBatchCall(toolId: WorkshopToolId, text: string, label: string, signal: AbortSignal) {
+  prepareReportBatchCall(
+    toolId: WorkshopToolId, text: string, label: string, signal: AbortSignal, systemPrompts?: Map<string, string>
+  ) {
     return prepareReportBatchCall({
       manager: this.aiResourceManager, engine: this.currentAssistantEngine(), options: this.toolOptions,
       dialogue: this.dialogueAssistant, prose: this.proseAssistant, writing: this.writingToolsAssistant,
       scansion: this.scansionReports
-    }, toolId, text, label, signal);
+    }, toolId, text, label, signal, systemPrompts);
   }
 
   private currentAssistantEngine(): AgentRunEngine | undefined {
