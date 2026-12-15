@@ -134,6 +134,14 @@ All participating primary writers take the guard for claim installation, and aga
 
 Before settlement any busy, failed or stale check stops with the original claim undisturbed. A copy already committed stays available. Report the failed step. Logs for both decisions carry ids, kinds and closed outcomes only.
 
+#### D9a. Local exclusion and distribution
+
+The VS Code adapter takes an exclusive nonblocking lock on a permanent `.current.json.guard` sibling. It holds the descriptor continuously from before claim installation through all publication, index and release work. Recovery acquires the same guard and releases it after the decision. The owner's record identifies the lock protocol. A busy guard refuses the operation.
+
+Pin [`fs-native-extensions` 1.5.5](https://github.com/holepunchto/fs-native-extensions/tree/53f88674d143adbb24892ca25b6cbc748c8878f7) in the app and verify its npm SHA-512 in the lockfile. The build ships the six Node-API binaries for Linux, macOS and Windows on x64 and arm64, the Apache 2.0 license and both Apple privacy manifests. They measured 470,339 bytes before compression and 169,027 bytes in a standalone ZIP. Keep binaries out of source control. Load only the extension's bundled build for this platform on Node-API 9 or later. No runtime download. Older runtimes, missing native support and unverified providers retain ordinary autosave and copy-only recovery.
+
+Linux uses an open file description lock, macOS uses `flock`, and Windows uses `LockFileEx`. On Linux x64, independent processes under Node 18.20.8 and VS Code 1.148.0’s bundled Node 24.22.1 refused a contender while the owner was suspended, retained the lock through an unrelated read and released it on process death. A writer paused outside the guard lost its token and could not change the successor’s bytes or index. The same read dropped SQLite’s POSIX lock. Version 1.6.0 of the native module crashed the Node 18 probe at load. Repeat the process and packaged-extension checks before changing versions.
+
 ### Required witnesses for 2.20
 
 - Extend [the tab integration cases](../../apps/vscode-extension/src/__tests__/application/workshopTabs.integration.test.ts) for both editors. Fail the opening, lose a post and each acknowledgement, reopen from Unsaved Sessions and restart after a flush. Exercise replacement, stale and duplicate answers, newer typing, a failed receipt write and a folderless reopen. Assert one applied edit, no replay after settlement and unchanged source draft, claims, held results and files.
