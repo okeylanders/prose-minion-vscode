@@ -61,20 +61,21 @@ export function savedPage(request: Listing, rows: readonly string[], available: 
 }
 
 export function savedWhole(
-  request: Reading, items: readonly SavedItem[], available: number, measure: Measure
+  request: Reading, items: readonly SavedItem[], available: number, measure: Measure, fallback: boolean
 ): WorkshopCapabilityResult {
   const missing = items.filter(item => item.text === undefined).length;
   const present = items.filter((item): item is Required<SavedItem> => item.text !== undefined);
   if (!present.length) { return savedFailure(request); }
-  const render = (shown: readonly Required<SavedItem>[], tooLarge: number, later: readonly SavedItem[]): WorkshopCapabilityResult => ({
+  const render = (shown: readonly Required<SavedItem>[], tooLarge: number, later: readonly SavedItem[], exhausted = 0): WorkshopCapabilityResult => ({
     capability: request.capability, status: 'success', requestSummary: savedSummary(request),
     content: [
       reference, ...shown.map(item => neutralizeReservedPersonaPromptDelimiters(item.text)),
       ...(missing ? [missing + ' unavailable. Check the current listing.'] : []),
       ...(tooLarge ? [tooLarge + ' too large to read whole. Omit these from further calls.'] : []),
+      ...(exhausted ? [exhausted + ' cannot fit in the remaining allowance this turn.'] : []),
       ...(later.length ? ['Remaining items', call(request.capability, later.map(item => field('id', item.id)).join(''))] : [])
     ].join('\n\n'),
-    metadata: { shown: shown.length, missing, tooLarge, deferred: later.length }
+    metadata: { shown: shown.length, missing, tooLarge, deferred: later.length, ...(exhausted && { exhausted }) }
   });
   // If a record cannot fit alone, suggesting its id again would send the reader into a loop.
   const candidates = present.filter(item => Buffer.byteLength(item.text, 'utf8') <= settings.itemBytes
@@ -83,7 +84,15 @@ export function savedWhole(
   if (!candidates.length) {
     return savedFailure(request, 'No requested item fits whole. Answer from the evidence already received.');
   }
-  return fitWorkshopWholeItemsToWindow(candidates, shown =>
-    render(candidates.filter(item => shown.has(item)), tooLarge, candidates.filter(item => !shown.has(item))),
-  measure, available) ?? noRoom(request);
+  return fitWorkshopWholeItemsToWindow(candidates, included => {
+    const shown = candidates.filter(item => included.has(item));
+    const deferred = candidates.filter(item => !included.has(item));
+    const result = render(shown, tooLarge, deferred);
+    if (!deferred.length) { return result; }
+    // Even with no intermediate reply, this result will reduce the next
+    // window. Never suggest a call whose smallest whole item cannot fit.
+    const remaining = available - Math.ceil(measure(result) / (fallback ? 1 : 2));
+    const possible = deferred.filter(item => measure(render([item], 0, [])) <= remaining);
+    return render(shown, tooLarge, possible, deferred.length - possible.length);
+  }, measure, available) ?? noRoom(request);
 }

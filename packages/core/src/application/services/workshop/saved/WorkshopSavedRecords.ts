@@ -7,13 +7,14 @@ import { DICTIONARY_HISTORY_SEARCH_QUERY_CHARS } from '@shared/constants/diction
 import { foldSearchQuery, foldSearchText } from '@shared/utils/foldedTextSearch';
 import { isSafeConfiguredResourcePath } from '../WorkshopConfiguredResourceLookup';
 import { configuredGroupFilesOnce, resolveConfiguredResource } from '../../ConfiguredResourceLookup';
-import type { SavedReports } from '../../savedReports/SavedReports';
+import type { SavedReports, ReportStandings } from '../../savedReports/SavedReports';
 import type { WorkshopResourceSources } from '../WorkshopResourceCapability';
 import { isDictionaryReference, parseSavedReportReference, savedReportReference } from './WorkshopSavedXmlCodec';
 import type { SavedItem } from './WorkshopSavedEvidence';
 
 type Request<Name> = Extract<WorkshopSavedRequest, { capability: Name }>;
-export type ReportReads = Pick<SavedReports, 'list' | 'open'>;
+type ReportFiles = Pick<SavedReports, 'list' | 'open' | 'count'>;
+export type ReportReads = ReportFiles & Pick<SavedReports, 'workspaceVersion'>;
 export type DictionaryReads = Pick<DictionaryHistoryStore, 'snapshot' | 'searchDefinitions' | 'get'>;
 type Row = NonNullable<Awaited<ReturnType<ReportReads['list']>>>['entries'][number];
 
@@ -31,7 +32,7 @@ export class WorkshopReportRecords {
   private readonly roots: string;
   private readonly selected = new Map<ContextPathGroup, Map<string, string>>();
 
-  constructor(private readonly reports: ReportReads, private readonly sources: WorkshopResourceSources,
+  constructor(private readonly reports: ReportFiles, private readonly sources: WorkshopResourceSources,
     private readonly signal: AbortSignal) {
     this.groups = configuredGroupFilesOnce(sources);
     this.roots = this.currentRoots();
@@ -57,11 +58,14 @@ export class WorkshopReportRecords {
 
   /** Recheck live group membership after reading. The root-aware listing is shared within the operation. */
   private async verify(): Promise<void> {
+    // A browse catalog can merge namesakes in different folders. Recheck the
+    // authoritative inventory once per group when a new namesake could be hidden.
+    const authority = this.sources.openWorkspaceFolders().length > 1 ? configuredGroupFilesOnce(this.sources) : this.groups;
     for (const [group, files] of this.selected) {
       const provider = await this.sources.createProvider([group], 'counts');
       const current = provider.listResources();
       for (const [path, file] of files) {
-        const result = await resolveConfiguredResource(current, group, path, this.groups);
+        const result = await resolveConfiguredResource(current, group, path, authority);
         if (result.kind !== 'found' || result.resource.absolutePath !== file) { throw unavailable(); }
       }
     }
@@ -77,14 +81,16 @@ export class WorkshopReportRecords {
     for (const { relativePath } of files) {
       if (path !== undefined && relativePath !== path) { continue; }
       const absolute = await this.authorize(group, relativePath);
+      if (path === undefined) {
+        const total = await this.reports.count(absolute);
+        if (total === undefined) { throw unavailable(); }
+        if (total) { rows.push(relativePath + ' · ' + total + (total === 1 ? ' report' : ' reports')); }
+        continue;
+      }
       const listing = await this.reports.list(absolute, request.versions === 'all');
       if (!listing) { throw unavailable(); }
-      if (path !== undefined) {
-        for (const row of listing.entries) {
-          rows.push(savedReportReference(group, relativePath, row.id) + ' · ' + describe(row));
-        }
-      } else if (listing.total) {
-        rows.push(relativePath + ' · ' + listing.total + (listing.total === 1 ? ' report' : ' reports'));
+      for (const row of listing.entries) {
+        rows.push(savedReportReference(group, relativePath, row.id) + ' · ' + describe(row));
       }
     }
     await this.verify();
@@ -93,6 +99,7 @@ export class WorkshopReportRecords {
 
   async read(ids: readonly string[]): Promise<SavedItem[]> {
     const result: SavedItem[] = [];
+    const standings: ReportStandings = new Map();
     await this.browse;
     for (const id of ids) {
       const ref = parseSavedReportReference(id);
@@ -103,7 +110,7 @@ export class WorkshopReportRecords {
       if (matches.length !== 1) { throw unavailable(); }
       const path = matches[0].relativePath;
       const absolute = await this.authorize(ref.group, path);
-      const found = await this.reports.open(absolute, ref.id);
+      const found = await this.reports.open(absolute, ref.id, standings);
       if (!found || found.report.id !== ref.id) { result.push({ id }); continue; }
       const label = describe({ ...found.report, standing: found.standing });
       result.push({ id, text: [id, path + ' · ' + label, found.report.markdown].join('\n') });
@@ -115,6 +122,7 @@ export class WorkshopReportRecords {
 
 export async function dictionaryRows(history: DictionaryReads, request: Request<'dictionary.history'>): Promise<string[]> {
   const query = foldSearchQuery(request.query ?? '', DICTIONARY_HISTORY_SEARCH_QUERY_CHARS);
+  if (request.query && !query) { throw unavailable(); }
   const search = query ? await history.searchDefinitions(request.query!, 'inspect') : undefined;
   const definitions = new Set(search?.matches.map(hit => hit.id));
   const listing = await history.snapshot('inspect');

@@ -280,6 +280,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
   private readonly correction: WorkshopCapabilityCorrection;
   private readonly resourceCapability: WorkshopResourceCapability;
   private readonly roomRevision: number;
+  private readonly workspaceVersion?: number;
   private readonly recallCapability: WorkshopTranscriptRecallCapability;
   private readonly memoryCapability: WorkshopProjectMemoryCapability;
   private readonly helpCapability: WorkshopHelpCapability;
@@ -312,6 +313,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
   ) {
     this.correction = new WorkshopCapabilityCorrection(repair, this.codec, turn.signal, (line) => outputChannel.appendLine(line));
     this.roomRevision = session.readRoomRevision();
+    this.workspaceVersion = reports?.workspaceVersion;
     const selections = turn.selectedTexts ?? [];
     const clip = turn.excerpt?.truncation;
     this.measureCapability = new WorkshopMeasureCapability(measures, {
@@ -1022,8 +1024,9 @@ export class WorkshopPersonaCapability implements AgentCapability<
     const history = this.dictionaryHistory;
     if (!history || !input.result.trim()) { return; }
     stage(() => {
-      if (this.turn.signal.aborted) { return; }
-      void history.record(input).catch(() => this.outputChannel.appendLine('[WorkshopPersonaCapability] dictionary history unavailable'));
+      const current = () => !this.turn.signal.aborted && this.workspaceVersion === this.reports?.workspaceVersion;
+      if (!current()) { return; }
+      void history.record(input, { beforeCommit: current }).catch(() => this.outputChannel.appendLine('[WorkshopPersonaCapability] dictionary history unavailable'));
     });
   }
 
@@ -1086,7 +1089,8 @@ export class WorkshopPersonaCapability implements AgentCapability<
     );
     if (this.turn.signal.aborted) throw this.abortError(entry.inferenceCalls);
     const failed = isApiKeyNotConfiguredWarning(entry.result) || entry.metadata.successCount === 0;
-    const partial = !failed && entry.metadata.partialFailures.length > 0;
+    const partial = !failed && (!!entry.incomplete || entry.metadata.partialFailures.length > 0
+      || entry.metadata.successCount !== entry.metadata.totalBlocks);
     if (!failed) {
       if (!partial && entry.metadata.successCount === entry.metadata.totalBlocks && entry.replySource !== 'host-fallback') {
         this.stageLookup(stage, {
@@ -1101,7 +1105,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       status: failed ? 'failed' : partial ? 'partial' : 'success',
       requestSummary: this.requestSummary(request),
       content: entry.result,
-      metadata: { ...entry.metadata },
+      metadata: { ...entry.metadata, ...(entry.incomplete && { truncated: true }) },
       usage: entry.usage,
       inferenceCalls: entry.inferenceCalls,
       error: failed ? entry.result : undefined

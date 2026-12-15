@@ -24,7 +24,10 @@ export class WorkshopSavedCapability {
     const available = window ? Math.floor(window.freeInputTokens / 2) : this.fallback;
     if (available <= 0) { return savedFailure(request, 'No room remains for saved evidence this turn.'); }
     try {
-      const result = await this.run(request, available, measure);
+      const version = this.reports?.workspaceVersion;
+      if (this.signal.aborted) { throw new Error('Cancelled'); }
+      const result = await this.run(request, available, measure, !window);
+      if (version !== this.reports?.workspaceVersion) { return savedFailure(request); }
       if (this.signal.aborted) { throw new Error('Cancelled'); }
       if (!window && result.status === 'success') {
         const used = measure(result);
@@ -37,24 +40,24 @@ export class WorkshopSavedCapability {
     }
   }
 
-  private async run(request: WorkshopSavedRequest, available: number, measure: Measure): Promise<WorkshopCapabilityResult> {
+  private async run(request: WorkshopSavedRequest, available: number, measure: Measure, fallback: boolean): Promise<WorkshopCapabilityResult> {
     switch (request.capability) {
       case 'dictionary.history':
         return this.dictionary ? savedPage(request, await dictionaryRows(this.dictionary, request), available, measure)
           : savedFailure(request);
       case 'dictionary.entry':
-        return this.dictionary ? savedWhole(request, await dictionaryItems(this.dictionary, request.ids), available, measure)
+        return this.dictionary ? savedWhole(request, await dictionaryItems(this.dictionary, request.ids), available, measure, fallback)
           : savedFailure(request);
       case 'reports.catalog':
       case 'reports.read': {
         const reports = this.reports;
-        if (!reports?.open || !reports.list) { return savedFailure(request); }
+        if (!reports?.open || !reports.list || !reports.count) { return savedFailure(request); }
         const reader = new WorkshopReportRecords({
-          open: reports.open.bind(reports), list: reports.list.bind(reports)
+          open: reports.open.bind(reports), list: reports.list.bind(reports), count: reports.count.bind(reports)
         }, this.resources, this.signal);
         return request.capability === 'reports.catalog'
           ? savedPage(request, await reader.catalog(request), available, measure)
-          : savedWhole(request, await reader.read(request.ids), available, measure);
+          : savedWhole(request, await reader.read(request.ids), available, measure, fallback);
       }
     }
   }

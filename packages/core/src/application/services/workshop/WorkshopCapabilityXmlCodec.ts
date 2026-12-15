@@ -48,6 +48,8 @@ import { countWords } from '@/utils/textUtils';
 
 /** Each family's repeatable fields and attributes; every other field is unique and bare. */
 export const WORKSHOP_CAPABILITY_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy = {
+  exactText: (operation, field) => (operation === 'reports.catalog' && field === 'path')
+    || (operation === 'dictionary.history' && field === 'file'),
   repeatable: (operation, field) =>
     ((operation === 'reports.read' || operation === 'dictionary.entry') && field === 'id') ||
     WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY.repeatable(operation, field) ||

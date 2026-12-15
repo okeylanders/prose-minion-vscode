@@ -18,7 +18,7 @@ it('keeps saved reads private through a host and guest run, transcript, checkpoi
     searchDefinitions: jest.fn().mockResolvedValue({ matches: [{ id: entry.id }] })
   };
   const reports = {
-    workshop: jest.fn(), completed: jest.fn(), open: jest.fn().mockResolvedValue({ report, standing: 'current' }),
+    count: jest.fn(), workshop: jest.fn(), completed: jest.fn(), open: jest.fn().mockResolvedValue({ report, standing: 'current' }),
     list: jest.fn().mockResolvedValue({ entries: [{ ...report, standing: 'current' }], total: 1 })
   };
   const room = createRecallRunHarness({

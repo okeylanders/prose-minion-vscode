@@ -238,6 +238,18 @@ describe('persona capability model stamps', () => {
     ]);
   });
 
+  it('keeps incomplete paid blocks in the room as partial results and out of dictionary history', async () => {
+    const record = jest.fn().mockResolvedValue(undefined);
+    dictionary.generateParallelDictionary.mockResolvedValueOnce({
+      incomplete: true, word: 'liminal', result: 'Partial marker', modelIds: ['reader'],
+      metadata: { totalDuration: 1, blockDurations: {}, partialFailures: [], successCount: 2, totalBlocks: 2 }
+    });
+    const outcome = await capability(record).fulfill(FULL_ENTRY);
+    expect(outcome.evidence).toContain('Partial marker');
+    expect(turnsWithArtifact('dictionary_full_entry')[0].capability?.status).toBe('partial');
+    expect(record).not.toHaveBeenCalled();
+  });
+
   it('omits cancelled, refused, failed, incomplete and fallback results without sacrificing a paid answer on storage failure', async () => {
     const record = jest.fn().mockRejectedValue(new Error('private failure'));
     const cancel = new AbortController();

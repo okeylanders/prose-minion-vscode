@@ -948,6 +948,10 @@ describe('AssistantToolService — real context-window refusal boundaries', () =
 describe('AssistantToolService — a room reopened from before session recall', () => {
   // __dirname = packages/core/src/__tests__/infrastructure/api/services/analysis -> packages/core
   const CORE_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..', '..');
+  const savedGrammar = fs.readFileSync(
+    path.join(CORE_ROOT, 'resources', 'system-prompts', 'workshop-personas', 'saved-capability.md'),
+    'utf8'
+  );
   const grammar = fs.readFileSync(
     path.join(CORE_ROOT, 'resources', 'system-prompts', 'workshop-personas', 'transcript-recall-capability.md'),
     'utf8'
@@ -1012,8 +1016,10 @@ describe('AssistantToolService — a room reopened from before session recall', 
       const [system, first] = conversations.getMessages((outcome as { conversationId: string }).conversationId);
       expect(system.role).toBe('system');
       expect(system.content).toContain(grammar.trim());
+      expect(system.content).toContain(savedGrammar.trim());
       expect(first).toEqual({ role: 'user', content: frozen });
       expect(first.content).not.toContain('transcript.');
+      expect(first.content).not.toMatch(/reports\.(?:catalog|read)|dictionary\.(?:history|entry)/);
     }
     engine.dispose();
   });

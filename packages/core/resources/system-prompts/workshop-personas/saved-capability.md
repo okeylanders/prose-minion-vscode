@@ -18,7 +18,7 @@ Copy 1 to 8 distinct ids from the file listing, one id per element.
 <prose-minion-tool-call name="reports.read"><id>report.chapters.298e504445b25c3e44a52c28c9d331935c53f0d3d1385b5fa49898113c7414ce.3b506176-80f2-4d78-9952-709ae632718d</id></prose-minion-tool-call>
 ```
 
-Before dictionary.lookup or dictionary.full-entry, check saved entries. The optional query searches words and definitions. The optional file filters the exact relative file name recorded on the lookup. Omit both fields to list recent entries.
+Before dictionary.lookup or dictionary.full-entry, check saved entries. The optional query searches words and definitions. The optional file filters the exact relative file name recorded on the lookup. Copy the complete file label from history. In a multi-root workspace it includes the folder name, for example `Novel/alice/06.md`. A shorter spelling will miss that entry. Omit both fields to list recent entries.
 
 ```xml
 <prose-minion-tool-call name="dictionary.history"><query>rabbit</query><file>alice/06.md</file></prose-minion-tool-call>

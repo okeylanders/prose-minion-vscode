@@ -65,6 +65,28 @@ describe('Workshop dictionary reads and paid history', () => {
     expect(await open().get(saved.id, 'inspect')).toEqual(saved);
   });
 
+  it.each(['new root', 'second root', 'while staging'])('cannot write Workshop entries to the previous project after %s', async kind => {
+    const { fs, open, folders } = fixture();
+    const ledger = open();
+    fs.setJson(file, { formatVersion: 1, entries: [legacy] });
+    await ledger.snapshot('inspect');
+    const before = new Map(fs.files);
+    const changed = jest.fn();
+    ledger.onDidChange(changed);
+    const move = () => { folders[0].path = '/other'; };
+    if (kind === 'while staging') {
+      const write = fs.writeFile.bind(fs);
+      jest.spyOn(fs, 'writeFile').mockImplementationOnce(async (name, bytes) => {
+        await write(name, bytes);
+        move();
+      });
+    } else if (kind === 'new root') { move(); }
+    else { folders.push({ name: 'elsewhere', path: '/other' }); }
+    await expect(ledger.record(input)).rejects.toThrow('unavailable');
+    expect(fs.files).toEqual(before);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   it('does not leak read or write errors and cannot show a stale workspace’s entries', async () => {
     const { fs, open, appendLine, folders } = fixture();
     const ledger = open();

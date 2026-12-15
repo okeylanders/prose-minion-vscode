@@ -244,8 +244,11 @@ separate request.
   has no configured group and stays outside persona discovery. No id
   gives permission to read a filesystem path.
 - Apply that same resolver to catalog entries. Share one root-aware
-  `listGroupFiles` result per group per operation. Check current workspace
-  and scope again before delivery. Reject missing, ambiguous, cross-group,
+  `listGroupFiles` result per group across an operation’s ids. Check current
+  workspace and scope again before delivery. In a multi-root workspace,
+  take one fresh authoritative listing per affected group for that final
+  check. A browse catalog can merge namesakes from two folders, including a
+  duplicate that appeared while the first file was being read. Reject missing, ambiguous, cross-group,
   unverified, removed, deleted and malformed targets without disclosing
   out-of-scope details. Never reuse a previous room’s authorization.
   The writer can still open a local report outside configured groups.

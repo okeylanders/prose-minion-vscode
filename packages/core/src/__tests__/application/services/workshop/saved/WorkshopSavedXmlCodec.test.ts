@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { WORKSHOP_CAPABILITY_LARGEST_LISTING } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
@@ -23,6 +24,7 @@ describe('Private saved report and dictionary calls', () => {
   });
 
   it.each([
+    ['reports.catalog', '<path group="chapters">   </path>'], ['dictionary.history', '<file>  </file>'],
     ['reports.catalog', ''], ['reports.catalog', '<group>elsewhere</group>'],
     ['reports.catalog', '<path>tea.md</path>'], ['reports.catalog', '<group>chapters</group><versions>all</versions>'],
     ['reports.catalog', '<group>chapters</group><path group="chapters">tea.md</path>'],
@@ -61,4 +63,18 @@ it('decodes every example taught to hosts and guests and keeps both read limits 
     return result.kind === 'request' ? result.request.capability : result.kind;
   })).toEqual(['reports.catalog', 'reports.catalog', 'reports.read', 'dictionary.history', 'dictionary.entry']);
   expect(prompt.split('1 to ' + PROMPT_BUDGETS.workshopSaved.readItems + ' distinct')).toHaveLength(3);
+});
+
+it('preserves exact saved file spellings in XML while keeping existing operations trimmed', () => {
+  expect(parse('dictionary.history', '<file> Tea&#13;Table.md </file>')).toMatchObject({ request: { file: ' Tea\rTable.md ' } });
+  expect(parse('reports.catalog', '<path group="chapters"> Tea&#13;Table.md </path>'))
+    .toMatchObject({ request: { path: ' Tea\rTable.md ' } });
+  expect(parse('dictionary.lookup', '<word> tea </word><context> page </context><purpose> tone </purpose>')).toMatchObject({ request: { word: 'tea' } });
+});
+
+it('can address the last page of even the largest saved listing', () => {
+  const lastPage = Math.ceil(WORKSHOP_CAPABILITY_LARGEST_LISTING / PROMPT_BUDGETS.workshopSaved.catalogItems);
+  const page = '<page>' + lastPage + '</page>';
+  expect(parse('reports.catalog', '<group>chapters</group>' + page)).toMatchObject({ request: { page: lastPage } });
+  expect(parse('dictionary.history', page)).toMatchObject({ request: { page: lastPage } });
 });

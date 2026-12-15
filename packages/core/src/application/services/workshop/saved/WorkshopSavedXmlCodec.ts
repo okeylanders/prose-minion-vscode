@@ -33,7 +33,7 @@ export function inspectWorkshopSavedCall(operation: Operation, call: WorkshopCap
     : operation === 'dictionary.history' ? ['query', 'file', 'page'] : ['id'];
   for (const element of elements) {
     if (!names.includes(element.name)) { return reject('unexpected-field', element.name); }
-    if (!element.value) { return reject(element.name === 'page' ? 'invalid-page' : 'empty-field', element.name); }
+    if (!element.value.trim()) { return reject(element.name === 'page' ? 'invalid-page' : 'empty-field', element.name); }
   }
   const rawPage = fields.get('page');
   const parsed = rawPage === undefined ? undefined : workshopCapabilityPage(rawPage);

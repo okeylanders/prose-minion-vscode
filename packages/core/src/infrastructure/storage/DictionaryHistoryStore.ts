@@ -170,6 +170,11 @@ export class DictionaryHistoryStore {
     input: DictionaryHistoryRecordInput,
     options: DictionaryHistoryRecordOptions = {}
   ): Promise<DictionaryHistoryEntry | undefined> {
+    // Keep an adopted room lookup in its original project, even if a different
+    // folder opens while it waits in the queue or while the write is staged.
+    const scope = input.origin === 'workshop' ? this.workspaceScope() : undefined;
+    const current = () => scope === undefined
+      || (scope === this.workspaceScope() && (this.scope === undefined || scope === this.scope));
     return this.enqueue(async () => {
       const entry = copyDictionaryHistoryEntry({
         id: this.createId(),
@@ -183,8 +188,9 @@ export class DictionaryHistoryStore {
       const candidate = [entry, ...this.entries].slice(0, this.limit);
       const durabilityBefore = this.durabilityKey();
 
-      const outcome = await this.writeLedger(candidate, options.beforeCommit);
+      const outcome = await this.writeLedger(candidate, () => current() && (options.beforeCommit?.() ?? true));
       if (outcome === 'withdrawn') {
+        if (!current()) { throw new Error('Dictionary history unavailable.'); }
         // The list is unchanged, but a failed staging write still degrades
         // durability; tell the popup rather than return silently.
         if (this.durabilityKey() !== durabilityBefore) {
@@ -195,7 +201,7 @@ export class DictionaryHistoryStore {
       this.entries = candidate;
       this.changeListeners.emit();
       return copyDictionaryHistoryEntry(entry);
-    });
+    }, 'regular', current);
   }
 
   /** Persist and emit only when an entry was removed. */
@@ -224,9 +230,13 @@ export class DictionaryHistoryStore {
     return JSON.stringify(this.workspace.workspaceFolders().map(folder => [folder.path, !!folder.nonLocal]));
   }
 
-  private enqueue<T>(operation: () => Promise<T>, mode: HistoryReadMode = 'regular'): Promise<T> {
+  private enqueue<T>(
+    operation: () => Promise<T>, mode: HistoryReadMode = 'regular', current: () => boolean = () => true
+  ): Promise<T> {
     const run = this.queue.then(async () => {
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
       await this.ensureLoaded(mode);
+      if (!current()) { throw new Error('Dictionary history unavailable.'); }
       if (mode === 'inspect' && (this.scope !== this.workspaceScope() || (this.persistenceBlocked && !this.entries.length))) {
         throw new Error('Dictionary history unavailable.');
       }
