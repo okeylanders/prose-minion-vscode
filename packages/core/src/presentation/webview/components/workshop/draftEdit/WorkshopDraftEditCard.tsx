@@ -46,7 +46,7 @@ export function WorkshopDraftEditCard({ turn, controls }: { turn: WorkshopTurn; 
   const { id, draftEditRun: card } = turn;
   const state = controls.cards.get(id);
   const pending = !!card && !card.claim && !card.cancelled;
-  useWorkshopPaidEstimate(id, pending, controls.estimate);
+  useWorkshopPaidEstimate(id, pending && !state, controls.estimate);
   const group = React.useId();
   if (!card) {
     return null;

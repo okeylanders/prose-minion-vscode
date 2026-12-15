@@ -206,6 +206,48 @@ describe('Draft Edit through the room routes', () => {
     }
   });
 
+  it('rejects old presses and late results after reopening identical turn, plan and request ids', async () => {
+    const { h, turn, starter, press, answers } = await setup();
+    const roomRevision = h.session.readRoomRevision();
+    const turnId = turn().id;
+    const snapshot = h.session.exportCommittedState();
+    const finishes: Array<(value: DraftEditRunResult) => void> = [];
+    starter.run.mockImplementation(async (_request, approval) => {
+      approval.dispatched();
+      return new Promise(resolve => finishes.push(resolve));
+    });
+    await press(estimate);
+    const first = press(run);
+    await settle();
+    h.session.hydrateCommittedState(snapshot, {}, h.session.getConversationBehavior());
+    h.roomInstance.replaced();
+    expect(turn().id).toBe(turnId);
+    expect(h.session.readRoomRevision()).not.toBe(roomRevision);
+    await press(estimate);
+    const count = answers().length;
+    await press(estimate, { roomRevision });
+    await press(cancel, { roomRevision });
+    await press(run, { roomRevision });
+    expect(answers()).toHaveLength(count);
+    expect(starter.estimate).toHaveBeenCalledTimes(2);
+    expect(starter.run).toHaveBeenCalledTimes(1);
+    const second = press(run);
+    await settle();
+    const active = starter.run.mock.calls[1][1];
+    await press(stop, { roomRevision, runRequestId: run });
+    expect(active.signal.aborted).toBe(false);
+    const posted = answers().length;
+    finishes[0](success);
+    await first;
+    expect(answers()).toHaveLength(posted);
+    expect(turn().draftEditRun?.claim?.result).toBeUndefined();
+    await press(stop, { runRequestId: run });
+    expect(active.signal.aborted).toBe(true);
+    finishes[1]({ kind: 'ran', pass: 'proofread', outcome: { kind: 'cancelled' } });
+    await second;
+    expect(turn().draftEditRun?.claim?.result?.kind).toBe('cancelled');
+  });
+
   it('tells only the author on a committed writer message, once, after a guest and a failed send', async () => {
     const { h, press, send, route, lastSent, turn } = await setup();
     await press(estimate);

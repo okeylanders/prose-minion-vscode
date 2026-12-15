@@ -1,8 +1,9 @@
 /** @jest-environment jsdom */
 import * as React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MessageType, type WorkshopTurn } from '@messages';
 import { useWorkshopDraftEdit } from '@hooks/domain/workshop/useWorkshopDraftEdit';
+import * as paidActions from '@components/workshop/WorkshopPaidRunActions';
 import { WorkshopDraftEditCard } from '@components/workshop/draftEdit/WorkshopDraftEditCard';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
@@ -116,4 +117,92 @@ it.each([[.0031, '$0.0031 spent'], [.00001, '< $0.0001 spent']] as const)('shows
   } } };
   render(<Room turn={turn} />);
   expect(screen.getByText((_, el) => el?.textContent === 'Cancelled. No flags changed. ' + expected)).toBeTruthy();
+});
+
+it('cannot spend a replacement price through the original Run button callback', () => {
+  const buttons = jest.spyOn(paidActions, 'WorkshopPaidRunActions');
+  try {
+    render(<Room />);
+    answer(last());
+    expect(screen.getByText('≈ $0.08')).toBeTruthy();
+    const firstRun = buttons.mock.calls.at(-1)![0].onRun!;
+    act(firstRun);
+    const first = last();
+    expect(first.payload.planKey).toBe('seen');
+    answer(first, { action: 'run', outcome: 'price-changed', estimate: { ...price, usd: .25, planKey: 'replacement' } });
+    expect(screen.getByText('≈ $0.25')).toBeTruthy();
+    act(firstRun);
+    expect(last()).toBe(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(last().payload.planKey).toBe('replacement');
+  } finally {
+    buttons.mockRestore();
+  }
+});
+
+it('expires the previous scope and price together, including a callback invoked before the next render', () => {
+  const { result } = renderHook(() => useWorkshopDraftEdit({ roomKey: 'room', roomRevision: 1, locked: false }));
+  act(() => result.current.estimate('reply'));
+  answer(last());
+  const whole = result.current;
+  act(() => {
+    whole.estimate('reply', 'selection');
+    whole.cancel('reply');
+  });
+  const selection = last();
+  expect(selection.type).toBe(MessageType.WORKSHOP_DRAFT_EDIT_ESTIMATE);
+  expect(selection.payload.scope).toBe('selection');
+  answer(selection);
+  act(() => {
+    whole.run('reply');
+    whole.estimate('reply', 'document');
+    whole.cancel('reply');
+  });
+  expect(last()).toBe(selection);
+  act(() => result.current.run('reply'));
+  expect(last().payload).toMatchObject({ scope: 'selection', planKey: 'seen' });
+});
+
+it('drops old Estimate, Run, Cancel and Stop on room replacement even with the same turn and plan', () => {
+  const { result, rerender } = renderHook(({ revision }) =>
+    useWorkshopDraftEdit({ roomKey: 'room-' + revision, roomRevision: revision, locked: false }),
+  { initialProps: { revision: 1 } });
+  act(() => result.current.estimate('reply'));
+  const first = last();
+  answer(first);
+  const old = result.current;
+  rerender({ revision: 2 });
+  act(() => result.current.estimate('reply'));
+  const next = last();
+  answer(first);
+  expect(result.current.cards.get('reply')?.estimate).toBeUndefined();
+  answer(next);
+  act(() => {
+    old.run('reply');
+    old.cancel('reply');
+    old.estimate('reply', 'selection');
+    old.stop('reply', 'same-run');
+  });
+  expect(last()).toBe(next);
+  act(() => result.current.run('reply'));
+  expect(last().payload).toMatchObject({ roomRevision: 2, planKey: 'seen' });
+});
+
+it('keeps a delayed Stop callback and its reply out of the next attempt', () => {
+  const { result } = renderHook(() => useWorkshopDraftEdit({ roomKey: 'room', roomRevision: 1, locked: false }));
+  act(() => result.current.estimate('reply'));
+  answer(last());
+  act(() => result.current.run('reply'));
+  const first = last();
+  const running = result.current;
+  act(() => running.stop('reply', first.payload.requestId));
+  const stop = last();
+  answer(first, { action: 'run', outcome: 'price-changed', estimate: { ...price, planKey: 'new' } });
+  act(() => result.current.run('reply'));
+  const second = last();
+  answer(stop, { action: 'stop', outcome: 'refused', message: 'Already ended.' });
+  act(() => running.stop('reply', first.payload.requestId));
+  expect(last()).toBe(second);
+  act(() => result.current.stop('reply', second.payload.requestId));
+  expect(last().payload.runRequestId).toBe(second.payload.requestId);
 });
