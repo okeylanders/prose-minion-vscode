@@ -254,8 +254,6 @@ export enum MessageType {
   WORKSHOP_PASSAGE_SEARCH_PROGRESS = 'workshop_passage_search_progress',
   WORKSHOP_RECOVER_NAMED_SESSION = 'workshop_recover_named_session',
   WORKSHOP_NAMED_SESSION_RECOVERY_RESULT = 'workshop_named_session_recovery_result',
-  WORKSHOP_RECOVER_PRIMARY_ROLLING = 'workshop_recover_primary_rolling',
-  WORKSHOP_PRIMARY_ROLLING_RECOVERY_RESULT = 'workshop_primary_rolling_recovery_result',
   WORKSHOP_SET_TURN_BOOKMARK = 'workshop_set_turn_bookmark',
   WORKSHOP_RENAME_BOOKMARK = 'workshop_rename_bookmark',
   WORKSHOP_RENAME_BOOKMARK_RESULT = 'workshop_rename_bookmark_result',

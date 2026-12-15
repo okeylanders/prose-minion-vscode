@@ -260,26 +260,6 @@ describe('Workshop persistence with the real store', () => {
     expect((await store.readCurrent())?.sessionId).toBe(saved.sessionId);
   });
 
-  it('refuses a different file that arrives while a rescued session is explicitly opening', async () => {
-    const { fs, store, coordinator } = setup();
-    const original = new TextEncoder().encode('{unreadable');
-    fs.files.set(currentPath, original);
-    await coordinator.initialize();
-    const saved = await coordinator.saveNamed('Rescued');
-    const replacement = new TextEncoder().encode(JSON.stringify(checkpoint('other-room', 'A different file')));
-    const write = fs.writeFile.bind(fs);
-    jest.spyOn(fs, 'writeFile').mockImplementation(async (file, bytes) => {
-      await write(file, bytes);
-      if (file.startsWith(currentPath + '.tmp-')) { fs.files.set(currentPath, replacement); }
-    });
-    await expect(coordinator.openNamed(saved.sessionId)).rejects.toThrow(/changed/);
-    expect(fs.files.get(currentPath)).toBe(replacement);
-    expect(coordinator.isCurrentCheckpointProtected()).toBe(true);
-    await coordinator.flush();
-    expect(fs.files.get(currentPath)).toBe(replacement);
-    expect(await store.readNamed(saved.sessionId)).toMatchObject({ title: 'Rescued' });
-  });
-
   it.each([false, true])('restores author-work eligibility after failed promotion (author dirty: %s)', async (dirty) => {
     const { fs, store, session, coordinator } = setup();
     const saved = await store.saveNamed(checkpoint('named', 'Saved'));

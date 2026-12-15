@@ -249,12 +249,6 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_RECOVER_NAMED_SESSION']
   },
   {
-    // Tabs D9 verifies copies on the session queue and retries autosave after leaving that queue.
-    owner: 'application/handlers/domain/workshop/WorkshopPrimaryRollingRecoveryRoute.ts',
-    registration: 'direct',
-    messageTypes: ['WORKSHOP_RECOVER_PRIMARY_ROLLING']
-  },
-  {
     owner: WORKSHOP_BOOKMARK_HANDLER_OWNER,
     registration: 'mutation',
     messageTypes: ['WORKSHOP_SET_TURN_BOOKMARK', 'WORKSHOP_RENAME_BOOKMARK']
@@ -2724,12 +2718,11 @@ describe('architectural boundaries', () => {
     // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
-    // Workshop Tabs D9 adds the primary rolling recovery confirmation on the session queue (direct).
-    expect(expectedOwnerPairs).toHaveLength(139);
+    expect(expectedOwnerPairs).toHaveLength(138);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(67);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(72);
+      .toHaveLength(71);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });

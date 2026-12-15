@@ -156,15 +156,9 @@ describe('boundaries (D6, D6a, D6b)', () => {
       .map(match => match[1].replace(/\s+/g, ' ').trim());
     expect(writes.sort()).toEqual([
       'paths, filePath, fileName, decoded, false',
-      "paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, local"
+      "paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, replace"
     ]);
-    // Tabs D9a passes its claim through both checkpoint publication and the index update.
-    const publish = store.slice(store.indexOf('  private async writeSnapshotWithSearchIndex('), store.indexOf('  private async writeSearchIndexAfterCommit('));
-    expect(publish).toContain('const publish = overwrite ? local?.replace : local?.create;');
-    expect(publish).toContain('this.writeAtomically(targetPath, session, overwrite, beforeCommit, publish)');
-    expect(publish).toContain('this.writeSearchIndexAfterCommit(paths, fileName, session, bytes, local)');
     const rolling = store.slice(store.indexOf('  async writeCurrent('), store.indexOf('  private async readRollingRevision('));
-    expect(rolling).toContain('this.named.withRollingLock(paths.currentPath, session.sessionId, async local =>');
     expect(rolling).toMatch(/withRollingLock\(paths\.currentPath[\s\S]+readRollingRevision\(paths\.currentPath\)[\s\S]+latest !== expected[\s\S]+throw new WorkshopRollingCheckpointConflictError[\s\S]+this\.writeSnapshotWithSearchIndex/);
   });
 });

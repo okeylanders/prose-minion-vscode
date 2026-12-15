@@ -1,7 +1,6 @@
 const path = require('path');
 const TsconfigPathsPlugin = require('tsconfig-paths-webpack-plugin');
 const { NormalModuleReplacementPlugin } = require('webpack');
-const rollingGuard = require('./scripts/rollingGuardBuild');
 
 // Shared @prose-minion/core lives one level up in the monorepo. Module resolution for
 // every `@`-alias (incl. `@prose-minion/core` itself) is DERIVED from the single
@@ -51,7 +50,7 @@ const DEVELOPMENT_WATCH_OPTIONS = {
 
 const extensionConfig = {
   target: 'node',
-  plugins: [forbidModule(rawDictionary, rawDictionaryReason), rollingGuard.plugin],
+  plugins: [forbidModule(rawDictionary, rawDictionaryReason)],
   mode: 'none',
   entry: './src/extension.ts',
   output: {
@@ -62,7 +61,6 @@ const extensionConfig = {
   },
   devtool: 'source-map',
   externals: {
-    ...rollingGuard.externals,
     vscode: 'commonjs vscode'
   },
   resolve: {
