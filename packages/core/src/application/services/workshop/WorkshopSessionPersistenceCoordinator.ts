@@ -923,6 +923,14 @@ export class WorkshopSessionPersistenceCoordinator {
     return this.checkpointHolding(generation, (turns) => turns?.find((turn) => turn.id === turnId)?.todoStatusChanges?.some((row) => row.state === 'saving') === true, `To-do receipt checkpoint turn=${turnId}`);
   }
 
+  /** Verify this exact paid claim in every recoverable snapshot before dispatch (ADR 2026-11-19 D31). */
+  checkpointDraftEditRun(generation: number, turnId: string, claimId: string): Promise<WorkshopFileEditCheckpointResult> {
+    return this.checkpointHolding(generation, (turns) => {
+      const claim = turns?.find((turn) => turn.id === turnId)?.draftEditRun?.claim;
+      return !!claim && claim.id === claimId && !claim.result;
+    }, `Draft Edit checkpoint turn=${turnId}`);
+  }
+
   private checkpointHolding(generation: number, holds: (turns: readonly WorkshopTurn[] | undefined) => boolean, label: string): Promise<WorkshopFileEditCheckpointResult> {
     const live = () => generation === this.session.readRoomRevision();
     const work = Promise.all([this.autosaveQueue, this.initializePromise ?? this.initialize(), this.sessionOperationQueue])

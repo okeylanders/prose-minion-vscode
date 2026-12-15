@@ -61,6 +61,7 @@ import {
 } from '@shared/constants/workshopEditOfferWords';
 import { readWorkshopEditOfferAnswer, type WorkshopEditOfferAnswerDropped } from '@/utils/workshopEditOfferAnswer';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
+import { settleWorkshopReplyDraftEdit } from '../draftEdit/WorkshopReplyDraftEdit';
 import { settleWorkshopMemoryProposals, WORKSHOP_REPLY_MEMORY_CLOSED } from '@/application/services/workshop/memory/WorkshopReplyMemory';
 import type { WorkshopFileEditProposalDrop } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
 import { buildWorkshopTrailerOutcomes, type WorkshopTrailerOutcomesInput } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesRecord';
@@ -217,7 +218,7 @@ export function completeWorkshopEditOfferRun(input: WorkshopRunCompletionInput, 
       memory: { cards: 0, drops: read.dropped.memory > 0 ? closedMemoryDrops(result.content) : [] },
       fileEdits: { proposals: cards, drops: fileEditDrops },
       // An answer carries no suggestion (ADR 2026-12-04, addendum 2026-12-09, N2): any frame is `wrong-run`, or `off`.
-      ...nextPromptDrops(result.content, input.nextPromptOpen === true)
+      ...closedRequestDrops(result.content, input.nextPromptOpen === true)
     }),
     undefined, undefined, undefined, undefined, result.serviceTiers, result.inferenceCalls
   );
@@ -267,7 +268,10 @@ function droppedLine(dropped: WorkshopEditOfferAnswerDropped): string {
 }
 
 /** A pressed offer's answer never keeps a suggestion: its frames, counted as dropped (N2). */
-function nextPromptDrops(content: string, open: boolean): Pick<WorkshopTrailerOutcomesInput, 'nextPrompt'> {
-  const control = extractWorkshopReplyControls(content, { memoryOpen: false, nextPrompt: { open, allowedRun: false } }).nextPrompt;
-  return control ? { nextPrompt: { kept: 0, drops: control.rejections } } : {};
+function closedRequestDrops(content: string, open: boolean): Pick<WorkshopTrailerOutcomesInput, 'nextPrompt' | 'draftEditRun'> {
+  const { nextPrompt, draftEditRun } = extractWorkshopReplyControls(content, { memoryOpen: false, nextPrompt: { open, allowedRun: false } });
+  return {
+    nextPrompt: nextPrompt && { kept: 0, drops: nextPrompt.rejections },
+    draftEditRun: draftEditRun && { cards: 0, drops: settleWorkshopReplyDraftEdit(draftEditRun, undefined, false, undefined).drops }
+  };
 }

@@ -6,7 +6,9 @@ import type { DraftEditOutcome } from '@/domain/models/DraftEdit';
 export type DraftEditRunRequest = {
   readonly uri: string;
   /** Absence means the whole document. Check the verified excerpt again in the live buffer. */
-  readonly selection?: { readonly start: number; readonly end: number; readonly text: string };
+  readonly selection?:
+    | { readonly start: number; readonly end: number; readonly text: string }
+    | { readonly startLine: number; readonly endLine: number; readonly text: string };
 } & (
   | { readonly pass: 'proofread' }
   | { readonly pass: 'craft-flags'; readonly categories?: readonly CraftFlagCategory[] }
@@ -39,7 +41,9 @@ export interface DraftEditRunApproval {
   readonly planKey: string;
   /** Explicit Stop. Room disposal withdraws permission to start only. */
   readonly signal: AbortSignal;
-  /** Check the room, single-use claim and file authority synchronously. */
+  /** Resolve the same catalog key or pinned file again after all asynchronous pricing. */
+  revalidate(): Promise<boolean>;
+  /** Check the room, single-use claim and excerpt version synchronously. */
   stillAuthorized(): boolean;
   /** The operation has passed to the document and can outlive its originating room. */
   dispatched(): void;

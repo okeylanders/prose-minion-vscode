@@ -69,6 +69,7 @@ function setup() {
   const flags = new CraftFlagsUseCase(craftPass, documents, crafts, log);
   const host = {
     activeEditor: jest.fn(() => ({ ...live, uri: 'file:///other.md' })),
+    canonicalUri: (value: string) => value,
     openBuffer: jest.fn(async () => ({
       lifetime: settings.lifetime,
       read: () => {
@@ -91,7 +92,7 @@ function setup() {
     if (price.kind !== 'ready') {
       throw new Error(price.kind);
     }
-    return { planKey: price.planKey, signal: controller.signal, stillAuthorized: () => settings.authorized, dispatched };
+    return { planKey: price.planKey, signal: controller.signal, stillAuthorized: () => settings.authorized, revalidate: jest.fn(async () => true), dispatched };
   };
   return {
     live, settings, quote, events, dispose, documents, proofs, crafts, proofPass, craftPass, proofread,
@@ -166,6 +167,46 @@ describe('a priced flag gesture', () => {
       expect(s.dispose).toHaveBeenCalledTimes(2);
     }
   );
+
+  it.each([
+    ['file:///C:/project/Alice.md', 'file:///c%3A/project/Alice.md'],
+    ['file:///project/Tea%20&%20Cakes%20(2).md', 'file:///project/Tea%20%26%20Cakes%20%282%29.md']
+  ])('uses the editor URI for %s and refuses a returned document with a different spelling', async (input, canonical) => {
+    const s = setup();
+    s.host.canonicalUri = value => value === input ? canonical : value;
+    s.live.uri = canonical;
+    const request = { ...proof, uri: input };
+    const approval = await s.approval(request);
+    expect(s.host.openBuffer.mock.calls).toEqual([[canonical, false]]);
+    s.live.uri = canonical.toLowerCase();
+    await expect(s.starter.run(request, approval)).resolves.toEqual({ kind: 'unavailable' });
+    expect(s.documents.watch).toHaveBeenCalledTimes(1);
+    expect(s.proofPass.proofread).not.toHaveBeenCalled();
+  });
+
+  it.each([proof, craft])('checks file authority again after pricing a $pass run and dispatches nothing when revoked', async request => {
+    const s = setup();
+    const approval = await s.approval(request);
+    approval.revalidate.mockResolvedValueOnce(false);
+    await expect(s.starter.run(request, approval)).resolves.toEqual({ kind: 'withdrawn' });
+    expect(approval.revalidate).toHaveBeenCalledTimes(1);
+    expect(s.dispatched).not.toHaveBeenCalled();
+    expect(s.proofPass.proofread).not.toHaveBeenCalled();
+    expect(s.craftPass.flag).not.toHaveBeenCalled();
+  });
+
+  it('uses only a unique match across the verified lines and checks again at Run', async () => {
+    const s = setup();
+    s.live.text = 'Before.\r\nHe ran.\r\nShe waited.\r\nAfter.';
+    const lines = { ...proof, selection: { startLine: 2, endLine: 3, text: 'ran.\r\nShe' } };
+    const approval = await s.approval(lines);
+    s.live.text = 'Extra.\r\n' + s.live.text;
+    await expect(s.starter.run(lines, approval)).resolves.toEqual({ kind: 'selection-changed' });
+    s.live.text = 'Before.\nAlice Alice';
+    await expect(s.starter.estimate({ ...proof, selection: { startLine: 2, endLine: 2, text: 'Alice' } }))
+      .resolves.toEqual({ kind: 'selection-changed' });
+    expect(s.proofPass.proofread).not.toHaveBeenCalled();
+  });
 
   it('never widens a stale selection or takes the selection left in the editor', async () => {
     const s = setup();

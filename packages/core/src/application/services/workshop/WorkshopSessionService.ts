@@ -75,6 +75,8 @@ import {
 } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
 import type { WorkshopLocationsGroupAnswer, WorkshopLocationsProposalCard } from '@messages';
 import * as categorySearchRecords from './categorySearch/WorkshopCategorySearchRecords';
+import type { WorkshopDraftEditResult } from '@shared/types/messages/workshop/draftEditRun';
+import { claimDraftEdit, settleDraftEdit, stampDraftEditDelivery } from './draftEdit/WorkshopDraftEditRecords';
 import * as passageSearchRecords from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import * as todoRows from '@/application/services/workshop/todos/WorkshopTodoStatusRows';
 import { isContextPathGroup, TokenUsage } from '@shared/types';
@@ -1960,7 +1962,8 @@ export class WorkshopSessionService {
     replyPartStarts?: readonly number[],
     categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
     goToTurn?: WorkshopTurn['goToTurn'],
-    goToSavedSession?: WorkshopTurn['goToSavedSession']
+    goToSavedSession?: WorkshopTurn['goToSavedSession'],
+    draftEditRun?: WorkshopTurn['draftEditRun']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2096,6 +2099,9 @@ export class WorkshopSessionService {
       turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
     }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
+    if ((isHost || isGuest) && draftEditRun) {
+      turn.draftEditRun = draftEditRun;
+    }
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
     todoRows.commitWorkshopReplyTodoStatusOnReply(isHost || isGuest, todoStatus, turn, (id, status, closedBy) => this.setTodoStatus(id, status, closedBy));
@@ -2309,6 +2315,42 @@ export class WorkshopSessionService {
   /** Answer a reply's context-paths card (ADR 2026-11-19 D27): the writer's Apply or decline, once. */
   answerLocationsProposal = (turnId: string, answers: readonly WorkshopLocationsGroupAnswer[]): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => answerWorkshopLocationsProposalOnTurn(turn, answers));
+
+  /** Called only for the lines already placed on a committed writer message to this author. */
+  commitDraftEditReports(writerId: string, reports: readonly { turnId: string; claimId: string }[]): void {
+    for (const report of reports) {
+      this.turnLedger.update(report.turnId, turn => {
+        if (turn.draftEditRun?.claim?.id === report.claimId) {
+          stampDraftEditDelivery(turn, writerId);
+        }
+      });
+    }
+  }
+
+  draftEditExcerptVersion(requestId: string): number | undefined {
+    const run = this.activeRun;
+    return run?.requestId === requestId && run.excerptVersion === this.getExcerpt()?.version ? run.excerptVersion : undefined;
+  }
+
+  cancelDraftEditRun(turnId: string): void {
+    this.turnLedger.update(turnId, turn => {
+      if (turn.draftEditRun && !turn.draftEditRun.claim) {
+        turn.draftEditRun = { ...turn.draftEditRun, cancelled: true };
+      }
+    });
+  }
+
+  claimDraftEditRun(turnId: string, claimId: string, scope: 'document' | 'selection'): WorkshopTurn | undefined {
+    let accepted = false;
+    const updated = this.turnLedger.update(turnId, turn => { accepted = claimDraftEdit(turn, claimId, scope); });
+    return accepted ? updated : undefined;
+  }
+
+  settleDraftEditRun(turnId: string, claimId: string, result: WorkshopDraftEditResult | 'unsent'): WorkshopTurn | undefined {
+    let accepted = false;
+    const updated = this.turnLedger.update(turnId, turn => { accepted = settleDraftEdit(turn, claimId, result); });
+    return accepted ? updated : undefined;
+  }
 
   /** A paid search: the writer's cancellation and the mark on a delivery's request turn (ADR 2026-11-20 D18, D20). */
   cancelCategorySearch = (turnId: string): WorkshopTurn | undefined =>

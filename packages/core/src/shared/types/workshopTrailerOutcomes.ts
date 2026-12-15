@@ -121,6 +121,13 @@ export const WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS = [
 ] as const;
 export type WorkshopPassageSearchTrailerDropReason = typeof WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS[number];
 
+/** A frame yields one card or one drop. The writer's later decision belongs to the card. */
+export const WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS = [
+  'malformed', 'misplaced', 'extra-run', 'unknown-group', 'unknown-file', 'ambiguous-file',
+  'no-excerpt', 'pasted-excerpt', 'excerpt-unreadable', 'catalog-unreadable', 'wrong-run'
+] as const;
+export type WorkshopDraftEditRunTrailerDropReason = typeof WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS[number];
+
 /**
  * A go-to link's drops. The saved-session reasons (ADR 2026-12-04 D12) are
  * to-do status's, plus `ambiguous-session`: two saved files claim the id.
@@ -148,6 +155,7 @@ export type WorkshopTrailerDropReason =
   | WorkshopFileEditTrailerDropReason
   | WorkshopTodoTrailerDropReason
   | WorkshopLocationsTrailerDropReason
+  | WorkshopDraftEditRunTrailerDropReason
   | WorkshopPassageSearchTrailerDropReason;
 
 /** How many frames were dropped for one reason; `count` is at least 1. */
@@ -238,4 +246,5 @@ export interface WorkshopTrailerOutcomes {
   locations?: WorkshopLocationsTrailerOutcomes;
   passageSearch?: WorkshopPassageSearchTrailerOutcomes;
   categorySearch?: WorkshopPassageSearchTrailerOutcomes;
+  draftEditRun?: { cards: number; dropped: WorkshopTrailerDrop<WorkshopDraftEditRunTrailerDropReason>[] };
 }

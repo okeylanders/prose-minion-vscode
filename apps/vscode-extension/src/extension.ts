@@ -616,6 +616,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const draftEditRunStarter = new PricedDraftEditRuns({
     ...proofreadCommandHost,
     ...craftFlagsCommandHost,
+    canonicalUri: (uri) => vscode.Uri.parse(uri, true).toString(),
     openBuffer: (uri, beside) => draftEditBuffers.open(uri, beside),
     priceCurrent: (scope, quote) => draftEditPriceCurrent(aiResourceManager, platform.settings, scope, quote)
   }, draftEdit, craftFlags);
