@@ -43,6 +43,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'over-cap': 'it was past the number one reply can carry',
   off: 'that kind of suggestion is turned off',
   oversized: 'it was too long',
+  'provider-limit': 'creating files requires a supported local drive on macOS or Linux. Create is unavailable on Windows',
   'one-folder': 'creating a file requires exactly one trusted local folder open in VS Code desktop',
   exists: 'the file already exists. Suggest an edit instead',
   'not-in-group': 'the path is outside the configured group. Suggest a project location first',

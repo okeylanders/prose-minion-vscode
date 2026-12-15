@@ -65,6 +65,7 @@ export async function actOnWorkshopCreation(action: WorkshopFileEditAction, card
   if (!pending && !(created && ((action === 'reveal' && recovering) ||
     ((action === 'open' || action === 'remove') && !removal)))) { return replay; }
   if (!file || !service || !current()) { return refused(card, 'creation-unavailable'); }
+  if (service.providerLimited()) { return refused(card, 'provider-limit'); }
   if (action === 'open' || action === 'reveal') {
     const ok = receipt && (action === 'open' ? await service.open(file, receipt, current) :
       attempt && await service.reveal(file, receipt, attempt, current));

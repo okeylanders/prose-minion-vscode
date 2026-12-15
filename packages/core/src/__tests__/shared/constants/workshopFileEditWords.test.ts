@@ -44,7 +44,7 @@ const CARD_KINDS = [
   WORKSHOP_FILE_EDIT_NOT_THE_OFFERED_FILE
 ];
 const HANDLER_KINDS: WorkshopFileEditReasonKind[] = [
-  'open-failed', 'reveal-failed', 'creation-save-failed', 'creation-busy', 'creation-unavailable',
+  'open-failed', 'reveal-failed', 'creation-save-failed', 'creation-busy', 'creation-unavailable', 'provider-limit',
   'outcome-unknown', 'file-edits-off', 'run-active', 'room-changed', 'no-card', 'applying', 'session-operation',
   'document-changed', 'refused', 'not-a-rewrite'
 ];

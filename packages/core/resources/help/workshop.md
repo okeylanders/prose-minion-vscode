@@ -302,6 +302,8 @@ When a persona proposes a memory note, file edit, context-path change or paid se
 
 Ask for a new character note, a theme document or a chapter. **Suggested file edits** controls these suggestions too. A new Markdown or plain-text file can go in any configured project group. If the path falls outside that group, ask for a project location first. Open exactly one trusted local folder in VS Code desktop. Workshop cannot create a file with multiple workspace folders open. It refuses links and ambiguous paths.
 
+**Create and Remove are unavailable on Windows**, including on cards from a saved conversation. Workshop needs VS Code desktop on macOS or Linux and a local drive that can safely publish a complete file without replacing another. You can still decline a suggestion, copy its contents into a file you save yourself or request edits to an existing file.
+
 Review the group, path and any new folders. Expand **Proposed contents** to read the whole file, up to 16,000 characters including any front matter. **Decline** leaves the project alone. **Create** makes missing folders and saves the file to disk. Workshop opens it beside the conversation. Use **Open** to return to it. If another file takes that name, Workshop leaves it untouched. Ask for an edit instead.
 
 **Remove** asks you to confirm **Move to Trash**. Workshop checks the file again, including unsaved edits in this window. Changed files stay in place. If Trash is unavailable or Workshop cannot verify its original file, inspect the project folder yourself. Check other windows for unsaved work too.

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { ProjectFileReceipt, StagedProjectFile } from '@prose-minion/core';
 import { VsCodeProjectFileHost } from '@app/platform/vscode/fileCreation/VsCodeProjectFileHost';
-import * as publication from '@app/platform/vscode/linkExclusive';
+import { VsCodeFileSystem } from '@app/platform/vscode/VsCodeFileSystem';
 
 jest.mock('vscode', () => ({
   version: '1.148.0', ['UIKind']: { ['Desktop']: 1 }, ['ViewColumn']: { ['Beside']: -2 },
@@ -16,7 +16,8 @@ jest.mock('vscode', () => ({
   workspace: { isTrusted: true, workspaceFolders: [], textDocuments: [], fs: { isWritableFileSystem: () => true, delete: jest.fn() } }
 }), { virtual: true });
 
-const nativeLink = publication.linkExclusive;
+const nativeLink = new VsCodeFileSystem().publishExclusive;
+const publishExclusive = jest.fn(nativeLink);
 const editor = vscode.workspace as unknown as {
   isTrusted: boolean;
   workspaceFolders: { uri: vscode.Uri }[];
@@ -43,11 +44,37 @@ function create(): ProjectFileReceipt {
   return result.receipt;
 }
 
-// Descriptor traversal and trash are verified on local Linux only.
-describe('VS Code host on the local filesystem', () => {
+it.each(['win32', 'missing publication port'])('refuses an already staged card before touching disk on %s', async limit => {
+  const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'alice-disabled-')));
+  try {
+    const record = { root: folder, path: 'Cast/Alice.md', group: 'characters', text: content, parents: ['1:2:3'], missing: ['Cast'] } as const;
+    const receipt = { id: randomUUID(), identity: '1:4:5', digest: '1'.repeat(64), byteLength: 10, parents: record.parents };
+    editor.workspaceFolders = [{ uri: vscode.Uri.file(folder) }];
+    const publish = jest.fn(nativeLink);
+    const adapter = new VsCodeProjectFileHost(limit === 'win32' ? { publishExclusive: publish } : {});
+    if (limit === 'win32') { Object.defineProperty(process, 'platform', { ...original, value: 'win32' }); }
+    const refused = { kind: 'refused', reason: 'provider-limit' };
+    expect(adapter.available()).toBe(false);
+    expect(adapter.inspect(folder, record.path)).toEqual(refused);
+    expect(adapter.publish(record, randomUUID(), current)).toEqual(refused);
+    expect(adapter.checkRemoval(record, receipt, current)).toBe(refused.reason);
+    expect(await adapter.trash(record, receipt, randomUUID(), current)).toEqual(refused);
+    expect(publish).not.toHaveBeenCalled();
+    expect(trash).not.toHaveBeenCalled();
+    expect(fs.readdirSync(folder)).toEqual([]);
+  } finally {
+    Object.defineProperty(process, 'platform', original);
+    fs.rmdirSync(folder);
+  }
+});
+
+// These tests use the actual supported filesystem with a controlled Trash answer.
+const supported = process.platform === 'darwin' || process.platform === 'linux' ? describe : describe.skip;
+supported('VS Code host on the local filesystem', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    host = new VsCodeProjectFileHost();
+    host = new VsCodeProjectFileHost({ publishExclusive });
     root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'alice-project-')));
     editor.isTrusted = true;
     editor.workspaceFolders = [{ uri: vscode.Uri.file(root) }];
@@ -80,7 +107,7 @@ describe('VS Code host on the local filesystem', () => {
   });
 
   it('preserves a contender arriving at the exclusive link', () => {
-    jest.spyOn(publication, 'linkExclusive').mockImplementationOnce((source, destination) => {
+    publishExclusive.mockImplementationOnce((source, destination) => {
       fs.writeFileSync(target, 'Another Alice.', { flag: 'wx' });
       nativeLink(source, destination);
     });
@@ -206,12 +233,28 @@ describe('VS Code host on the local filesystem', () => {
 
   it('restores exclusively on trash failure without using a permanent deletion fallback', async () => {
     const receipt = create();
+    expect(publishExclusive).toHaveBeenCalledTimes(1);
+    expect(publishExclusive).toHaveBeenCalledWith(expect.stringMatching(/stage\.tmp$/u), expect.stringMatching(/Alice\.md$/u));
     trash.mockRejectedValueOnce(Error('no provider'));
     expect(await host.trash(file, receipt, randomUUID(), current)).toEqual({ kind: 'refused', reason: 'no-trash' });
     expect(fs.readFileSync(target, 'utf8')).toBe(content);
     expect(fs.statSync(target).nlink).toBe(1);
     expect(fs.readdirSync(root)).toEqual(['Cast']);
+    expect(publishExclusive).toHaveBeenCalledTimes(2);
+    expect(publishExclusive.mock.calls[1][0]).toMatch(/Alice\.md$/u);
+    expect(publishExclusive.mock.calls[1][1]).toMatch(/Alice\.md$/u);
     expect(trash).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the detached item if the rollback port refuses the link', async () => {
+    const receipt = create();
+    const attempt = randomUUID();
+    trash.mockRejectedValueOnce(Error('no provider'));
+    publishExclusive.mockImplementationOnce(() => { throw Error('volume refused'); });
+    expect(await host.trash(file, receipt, attempt, current)).toEqual({ kind: 'unknown', attempt });
+    expect(publishExclusive).toHaveBeenCalledTimes(2);
+    expect(fs.existsSync(target)).toBe(false);
+    expect(fs.readFileSync(trash.mock.calls[0][0].fsPath, 'utf8')).toBe(content);
   });
 
   it('reports a leftover private area when Trash refuses and the original has been restored', async () => {

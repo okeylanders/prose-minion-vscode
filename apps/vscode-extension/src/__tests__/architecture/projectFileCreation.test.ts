@@ -10,7 +10,7 @@ describe('Project file creation composition (File Edits D15)', () => {
       expect(source.split(constructor)).toHaveLength(2);
       expect(source.indexOf(constructor)).toBeLessThan(makeRoom);
     }
-    expect(source.slice(0, makeRoom)).toMatch(/new ProjectFileCreateService\(\{\s*resolver: contextResourceResolver,[\s\S]*?host: new VsCodeProjectFileHost\(\),\s*memory: context.workspaceState/);
+    expect(source.slice(0, makeRoom)).toMatch(/new ProjectFileCreateService\(\{\s*resolver: contextResourceResolver,[\s\S]*?host: new VsCodeProjectFileHost\(platform\.fileSystem\),\s*memory: context.workspaceState/);
     expect(source.slice(makeRoom)).toContain('projectFileCreateService,');
   });
 });

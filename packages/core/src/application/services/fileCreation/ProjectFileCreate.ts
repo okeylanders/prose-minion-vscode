@@ -56,6 +56,7 @@ export type ProjectFileAuthority = () => boolean;
 
 /** Only the window service receives this port. All methods recheck at dispatch. */
 export interface ProjectFileHost {
+  providerLimited(): boolean;
   available(): boolean;
   inspect(root: string, path: string): ProjectFileInspection;
   publish(file: StagedProjectFile, id: string, current: ProjectFileAuthority): ProjectFilePublication;

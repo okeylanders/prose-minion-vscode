@@ -154,6 +154,17 @@ describe('WorkshopApp file-edit cards', () => {
     });
   };
 
+  it('explains the provider limit on a saved card, keeps the text and offers only Decline', () => {
+    render(<WorkshopApp />);
+    deliver(session([reply({ ...newFile, reason: 'provider-limit' as const })]));
+    const card = screen.getByRole('group', { name: 'New file ' + PATH });
+    expect(card.textContent).toContain('unavailable on Windows');
+    expect(card.querySelector('pre')?.textContent).toBe(newFile.operations[0].text);
+    expect(screen.queryByRole('button', { name: 'Create, ' + PATH })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline, ' + PATH }));
+    expect(actions().map(action => action.payload.action)).toEqual(['decline']);
+  });
+
   it('reviews a new chapter without exposing a write route in the body', () => {
     const { container } = render(<WorkshopApp />);
     deliver(session([reply(newFile)]));

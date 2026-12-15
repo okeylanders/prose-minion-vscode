@@ -1,6 +1,7 @@
 /** Real room, protocol, route, card claim, creation service and receipt. The OS and checkpoint answers are controlled here. */
 import { createHash } from 'crypto';
 import { MessageType } from '@messages';
+import { workshopTurnForWebview } from '@/application/services/workshop/fileEdits/WorkshopFileEditWebviewView';
 import type { ProjectFileHost } from '@/application/services/fileCreation/ProjectFileCreate';
 import { ProjectFileCreateService } from '@/application/services/fileCreation/ProjectFileCreateService';
 import { createFakeSettings } from '@/__tests__/mocks/platform';
@@ -17,6 +18,7 @@ const settle = async () => {
 async function setup(reply = frame) {
   const proof = new Map<string, string>();
   const host: ProjectFileHost = {
+    providerLimited: jest.fn(() => false),
     available: jest.fn(() => true),
     inspect: jest.fn(() => ({ kind: 'ready' as const, parents: ['1:1:1', '1:2:2'], missing: ['characters/supporting'] })),
     publish: jest.fn((_file, id) => ({
@@ -60,6 +62,25 @@ async function setup(reply = frame) {
 }
 
 describe('New files through Workshop', () => {
+  it('projects the provider refusal without changing a saved pending card or authorizing its delayed press', async () => {
+    const { host, card, act, turn, answers, checkpoint } = await setup();
+    host.providerLimited.mockReturnValue(true);
+    const saved = JSON.parse(JSON.stringify(turn()));
+    const projected = workshopTurnForWebview(saved, { creationLimited: true, fileEditsOpen: true,
+      runActive: false, authorPresent: () => true, ledger: () => [saved] });
+    expect(projected.fileEditProposals?.[0]).toMatchObject({ state: 'pending', reason: 'provider-limit' });
+    expect(projected.fileEditProposals?.[0].creation).not.toHaveProperty('root');
+    expect(saved.fileEditProposals[0].reason).toBeUndefined();
+    await act('create');
+    expect(answers().pop()).toMatchObject({ answer: 'refused', reason: 'provider-limit', message: expect.stringContaining('Windows') });
+    expect(card()?.state).toBe('pending');
+    await act('decline');
+    expect(card()?.state).toBe('declined');
+    expect(checkpoint).not.toHaveBeenCalled();
+    expect(host.publish).not.toHaveBeenCalled();
+    expect(host.trash).not.toHaveBeenCalled();
+  });
+
   it('publishes exactly the stored proposal after a durable marker, saves the receipt before Open and removes once', async () => {
     const { host, card, turn, act, checkpoint, apply, harness, answers, preview } = await setup();
     expect(card()).toMatchObject({ state: 'pending', creation: { missing: ['characters/supporting'] } });

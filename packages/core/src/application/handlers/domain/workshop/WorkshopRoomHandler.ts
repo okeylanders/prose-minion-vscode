@@ -2055,6 +2055,7 @@ export class WorkshopRoomHandler {
   private editOfferRoomView(): WorkshopEditOfferRoomView {
     return {
       fileEditsOpen: this.conversationSettingsService.getFileEditsMode() === 'ask',
+      creationLimited: this.creation?.providerLimited(),
       nextPromptOpen: this.conversationSettingsService.optionalInstructions().nextPrompt,
       runActive: this.activeRun !== undefined,
       pendingSentAttachmentTurnId: this.session.pendingSentAttachmentTurnId(),

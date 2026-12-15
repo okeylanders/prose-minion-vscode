@@ -85,6 +85,7 @@ export const WORKSHOP_FILE_EDIT_REASON_WORDS = Object.freeze({
   'open-failed': 'Workshop couldn’t open the file. Check the project folder.',
   'reveal-failed': 'Workshop couldn’t verify a recovered item. Check the project folder and Trash.',
   'creation-unavailable': 'Check the file edits setting and wait for the current reply to finish.',
+  'provider-limit': 'Create and Remove need a supported local drive on macOS or Linux. These actions are unavailable on Windows.',
   'creation-busy': 'Another file action is in progress.',
   'creation-save-failed': 'Workshop couldn’t save the latest result. Check the project folder before continuing.',
   applying: 'This edit is being applied.'
@@ -195,6 +196,7 @@ export const WORKSHOP_CREATION_FAULT_WORDS: Readonly<Record<import('@messages').
   'folder-is-file': 'A file occupies a folder name. Choose another folder.',
   link: 'The path contains a link. Choose a folder inside the project.',
   empty: 'The file has no contents.',
+  'provider-limit': WORKSHOP_FILE_EDIT_REASON_WORDS['provider-limit'],
   'one-folder': 'Open one trusted local folder by itself in VS Code desktop to work with new files.',
   ambiguous: 'This path matches more than one project location.',
   unavailable: 'Workshop could not check the file. Open one trusted local folder in VS Code desktop.',

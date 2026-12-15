@@ -121,6 +121,7 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
     case 'pinned-budget':
       return 'pinned-budget';
     // A file edit, at staging and at completion.
+    case 'provider-limit':
     case 'one-folder':
     case 'exists':
     case 'not-in-group':

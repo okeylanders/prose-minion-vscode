@@ -1,21 +1,21 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { ProjectFileAuthority, ProjectFileFault, ProjectFileReceipt, ProjectFileRemoval, StagedProjectFile } from '@prose-minion/core';
-import { linkExclusive } from '../linkExclusive';
+import type { FileSystem, ProjectFileAuthority, ProjectFileFault, ProjectFileReceipt, ProjectFileRemoval, StagedProjectFile } from '@prose-minion/core';
 import { checkBytes, checkRegular, digest, editorGuard } from './ProjectFileBytes';
 import { close, type Directory, identity, inspectEntry, PathFailure, ProjectFilePath, refusal, verify } from './ProjectFilePath';
 
+type PublishExclusive = NonNullable<FileSystem['publishExclusive']>;
 const attemptName = (attempt: string) => '.pm-remove-' + attempt;
 
 /** Restore only a detached regular file, and only if its former name remains free. */
-function restore(chain: ProjectFilePath, held: string, current: ProjectFileAuthority): boolean {
+function restore(chain: ProjectFilePath, held: string, publishExclusive: PublishExclusive, current: ProjectFileAuthority): boolean {
   try {
     const stat = inspectEntry(held);
     if (!stat?.isFile() || stat.nlink !== 1n) { return false; }
     const id = identity(stat);
     chain.check(current);
-    linkExclusive(held, chain.target);
+    publishExclusive(held, chain.target);
     verify(chain.target, id);
     verify(held, id);
     chain.check(current);
@@ -33,8 +33,7 @@ function inspectRemoval(chain: ProjectFilePath, file: StagedProjectFile, receipt
   editor();
   const bytes = Buffer.from(file.text, 'utf8');
   if (receipt.byteLength !== bytes.length || receipt.digest !== digest(bytes)) { throw new PathFailure('changed'); }
-  const readFlags = process.platform === 'win32' ? fs.constants.O_RDONLY :
-    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+  const readFlags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   const fd = fs.openSync(chain.target, readFlags);
   try {
     checkRegular(chain.target, receipt);
@@ -55,7 +54,7 @@ export function checkRemoval(file: StagedProjectFile, receipt: ProjectFileReceip
 
 /** Only the private, verified item may reach VS Code. Never submit a public name or a project folder. */
 export async function removeProjectFile(
-  file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority
+  file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, publishExclusive: PublishExclusive, current: ProjectFileAuthority
 ): Promise<ProjectFileRemoval> {
   const chain = new ProjectFilePath();
   let privateDir: Directory | undefined;
@@ -109,7 +108,7 @@ export async function removeProjectFile(
     detached = false;
     result = { kind: 'removed', attempt, ...(receipt.retained && { retained: receipt.retained }) };
   } catch (error) {
-    if (detached && (!held || !restore(chain, held, current))) {
+    if (detached && (!held || !restore(chain, held, publishExclusive, current))) {
       result = { kind: 'unknown', attempt };
     } else {
       result = dispatched ? { kind: 'refused', reason: 'no-trash' } : refusal(error);

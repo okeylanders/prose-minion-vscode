@@ -18,6 +18,7 @@ function setup() {
   const epoch = { current: jest.fn(() => 1) };
   const resolver = { prospective: jest.fn((): { kind: 'matched'; root: string } | { kind: 'ambiguous' } => ({ kind: 'matched', root: '/alice' })) };
   const host: ProjectFileHost = {
+    providerLimited: jest.fn(() => false),
     available: jest.fn(() => true),
     inspect: jest.fn(() => ({ kind: 'ready' as const, ...folders })),
     publish: jest.fn((_target, id) => ({ kind: 'created' as const, receipt: { id, parents: folders.parents, identity: '1:4:5', digest: 'a'.repeat(64), byteLength: 9 } })),
@@ -32,6 +33,26 @@ function setup() {
 }
 
 describe('Project file creation authority', () => {
+  it('blocks a disabled provider before resolving a new path or writing a restored proposal', async () => {
+    const { service, host, memory, press, resolver } = setup();
+    host.providerLimited = () => true;
+    const refused = { kind: 'refused', reason: 'provider-limit' };
+    expect(service.stage(proposal)).toEqual(refused);
+    expect(await service.create(stage, press)).toEqual(refused);
+    expect(resolver.prospective).not.toHaveBeenCalled();
+    expect(host.inspect).not.toHaveBeenCalled();
+    expect(press.checkpoint).not.toHaveBeenCalled();
+    expect(memory.update).not.toHaveBeenCalled();
+    expect(host.publish).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the provider after a durable checkpoint', async () => {
+    const { service, host, press } = setup();
+    press.checkpoint = async ticket => { host.providerLimited = () => true; return ticket; };
+    expect(await service.create(stage, press)).toEqual({ kind: 'refused', reason: 'provider-limit' });
+    expect(host.publish).not.toHaveBeenCalled();
+  });
+
   it('requires one root for staging and an existing card, before any write or checkpoint', async () => {
     const { service, press, host, resolver } = setup();
     resolver.prospective.mockReturnValue({ kind: 'ambiguous' });

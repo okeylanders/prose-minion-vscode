@@ -39,6 +39,8 @@ export class ProjectFileCreateService {
 
   constructor(private readonly deps: ProjectFileCreateDependencies) { }
 
+  providerLimited(): boolean { return this.deps.host.providerLimited(); }
+
   stage(input: ProjectFileRequest): ProjectFileStaging {
     try {
       const result = this.resolve(input);
@@ -135,6 +137,7 @@ export class ProjectFileCreateService {
     if (fault) { return refuse(fault); }
     const { section, key } = WORKSHOP_FILE_EDITS_SETTING;
     if (coerceWorkshopFileEditsMode(this.deps.settings.get(section, key)) !== 'ask') { return refuse('off'); }
+    if (this.providerLimited()) { return refuse('provider-limit'); }
     if (!this.deps.host.available()) { return refuse('unavailable'); }
     const membership = this.deps.resolver.prospective(file.group, file.path);
     if (membership.kind === 'matched') { return membership; }
@@ -184,4 +187,4 @@ export class ProjectFileCreateService {
   }
 }
 
-export type ProjectFileCreation = Pick<ProjectFileCreateService, 'stage' | 'create' | 'remove' | 'open' | 'reveal' | 'checkRemoval'>;
+export type ProjectFileCreation = Pick<ProjectFileCreateService, 'providerLimited' | 'stage' | 'create' | 'remove' | 'open' | 'reveal' | 'checkRemoval'>;

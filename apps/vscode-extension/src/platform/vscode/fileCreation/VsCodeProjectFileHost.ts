@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import type {
-  ProjectFileAuthority, ProjectFileFault, ProjectFileHost, ProjectFileInspection, ProjectFilePublication, ProjectFileReceipt,
+  FileSystem, ProjectFileAuthority, ProjectFileFault, ProjectFileHost, ProjectFileInspection, ProjectFilePublication, ProjectFileReceipt,
   ProjectFileRemoval, StagedProjectFile
 } from '@prose-minion/core';
 import { checkRegular, requireNoEditor } from './ProjectFileBytes';
@@ -10,14 +10,19 @@ import { publishProjectFile } from './publishProjectFile';
 import { checkRemoval, removeProjectFile, revealRecoveredFile } from './removeProjectFile';
 
 export class VsCodeProjectFileHost implements ProjectFileHost {
+  constructor(private readonly files: Pick<FileSystem, 'publishExclusive'>) { }
+
+  providerLimited(): boolean {
+    return (process.platform !== 'darwin' && process.platform !== 'linux') ||
+      typeof this.files.publishExclusive !== 'function' || typeof fs.realpathSync.native !== 'function' ||
+      !fs.constants.O_NOFOLLOW || !fs.constants.O_DIRECTORY;
+  }
+
   available(): boolean {
     const folders = vscode.workspace.workspaceFolders;
     return vscode.workspace.isTrusted && !vscode.env.remoteName && vscode.env.uiKind === vscode.UIKind.Desktop &&
       !!folders?.length && folders.every(({ uri }) => uri.scheme === 'file' && !uri.authority) &&
-      vscode.workspace.fs.isWritableFileSystem('file') === true &&
-      typeof fs.linkSync === 'function' && typeof fs.realpathSync.native === 'function' &&
-      (process.platform === 'win32' || ((process.platform === 'darwin' || process.platform === 'linux') &&
-        !!fs.constants.O_NOFOLLOW && !!fs.constants.O_DIRECTORY));
+      vscode.workspace.fs.isWritableFileSystem('file') === true && !this.providerLimited();
   }
 
   private local(root: string): boolean {
@@ -26,6 +31,7 @@ export class VsCodeProjectFileHost implements ProjectFileHost {
   }
 
   inspect(root: string, relative: string): ProjectFileInspection {
+    if (this.providerLimited()) { return { kind: 'refused', reason: 'provider-limit' }; }
     if (!this.local(root)) { return { kind: 'refused', reason: 'unavailable' }; }
     const chain = new ProjectFilePath();
     try {
@@ -39,15 +45,19 @@ export class VsCodeProjectFileHost implements ProjectFileHost {
   }
 
   publish(file: StagedProjectFile, id: string, current: ProjectFileAuthority): ProjectFilePublication {
+    const { publishExclusive } = this.files;
+    if (!publishExclusive || this.providerLimited()) { return { kind: 'refused', reason: 'provider-limit' }; }
     if (!this.local(file.root) || !current()) { return { kind: 'refused', reason: 'changed' }; }
-    return publishProjectFile(file, id, () => this.local(file.root) && current());
+    return publishProjectFile(file, id, publishExclusive, () => this.local(file.root) && current());
   }
 
   async trash(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<ProjectFileRemoval> {
+    const { publishExclusive } = this.files;
+    if (!publishExclusive || this.providerLimited()) { return { kind: 'refused', reason: 'provider-limit' }; }
     if (!this.local(file.root) || !current()) { return { kind: 'refused', reason: 'changed' }; }
     // Stable VS Code desktop passes useTrash to the main disk provider. Unsupported providers reject.
     if (typeof vscode.workspace.fs.delete !== 'function') { return { kind: 'refused', reason: 'no-trash' }; }
-    return removeProjectFile(file, receipt, attempt, () => this.local(file.root) && current());
+    return removeProjectFile(file, receipt, attempt, publishExclusive, () => this.local(file.root) && current());
   }
 
   async open(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): Promise<boolean> {
@@ -64,6 +74,7 @@ export class VsCodeProjectFileHost implements ProjectFileHost {
   }
 
   checkRemoval(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): ProjectFileFault | undefined {
+    if (this.providerLimited()) { return 'provider-limit'; }
     if (!this.local(file.root)) { return 'unavailable'; }
     if (typeof vscode.workspace.fs.delete !== 'function') { return 'no-trash'; }
     return checkRemoval(file, receipt, () => this.local(file.root) && current());

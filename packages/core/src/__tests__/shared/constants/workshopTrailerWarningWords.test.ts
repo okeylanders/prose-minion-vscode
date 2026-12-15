@@ -55,6 +55,11 @@ describe('the warning\'s sentences', () => {
     expect(text.why).toBe('the whole-note rewrite exceeded the 32,000-character limit.');
   });
 
+  it('explains the platform limit for a fresh request', () => {
+    const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 0, reasons: [{ reason: 'provider-limit', count: 1 }] }]), 'Jill');
+    expect(text.why).toContain('Create is unavailable on Windows');
+  });
+
   it('explains why no creation was staged across multiple roots', () => {
     const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 0, reasons: [{ reason: 'one-folder', count: 1 }] }]), 'Jill');
     expect(text.why).toContain('exactly one trusted local folder');

@@ -47,7 +47,8 @@ export const WorkshopCreateFileCard: React.FC<Props> = ({ turnId, index, proposa
   const created = state === 'created';
   const recovering = removal === 'removed' || removal === 'unknown';
   const recovered = recovering && checked?.recovered;
-  const open = created && !removal && !proofUnavailable;
+  const limited = proposal.reason === 'provider-limit';
+  const open = created && !removal && !proofUnavailable && !limited;
   // A successful check clears any earlier refusal, including one saved in a reopened room.
   const reason = checked ? checked.reason : proposal.reason;
   const remove = open && checked && !reason;
@@ -58,12 +59,12 @@ export const WorkshopCreateFileCard: React.FC<Props> = ({ turnId, index, proposa
 
   // A focus return can follow a buffer change, an external disk edit or Restore in the file manager.
   React.useEffect(() => {
-    if (!created || busy || proofUnavailable) { return; }
+    if (!created || busy || limited || proofUnavailable) { return; }
     const check = () => onRequestPreview(turnId, index);
     check();
     window.addEventListener('focus', check);
     return () => window.removeEventListener('focus', check);
-  }, [created, removal, busy, proofUnavailable, turnId, index, onRequestPreview]);
+  }, [created, removal, busy, limited, proofUnavailable, turnId, index, onRequestPreview]);
   React.useEffect(() => {
     if (!acted.current || busy) { return; }
     acted.current = false;
@@ -76,7 +77,7 @@ export const WorkshopCreateFileCard: React.FC<Props> = ({ turnId, index, proposa
     if (action === 'decline') { controls.onDecline(turnId, index); }
     else { controls.onProjectFile?.(turnId, index, action); }
   };
-  const result = proofUnavailable ? words.proof :
+  const result = limited ? faults['provider-limit'] : proofUnavailable ? words.proof :
     state === 'refused' && proposal.reason ? faults[proposal.reason] :
       open && reason ? faults[reason] :
         state === 'pending' && missing.length ? words.pendingFolders :
@@ -113,7 +114,7 @@ export const WorkshopCreateFileCard: React.FC<Props> = ({ turnId, index, proposa
       </div>
       {created && <div id={hint}><Recovery path={path} recovered={recovered} /></div>}
       {(pending || open || recovered) && <div className="pm-ws-file-edit-foot">
-        {pending && button(state === 'creating' ? 'Creating…' : 'Create', 'apply', () => press('create'), true)}
+        {pending && !limited && button(state === 'creating' ? 'Creating…' : 'Create', 'apply', () => press('create'), true)}
         {pending && button('Decline', 'ghost', () => press('decline'))}
         {open && button('Open', 'apply', () => press('open'))}
         {remove && button('Remove', 'ghost pm-ws-create-danger', () => dialog.current?.showModal())}

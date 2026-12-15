@@ -1,12 +1,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { ProjectFileAuthority, ProjectFilePublication, StagedProjectFile } from '@prose-minion/core';
-import { linkExclusive } from '../linkExclusive';
+import type { FileSystem, ProjectFileAuthority, ProjectFilePublication, StagedProjectFile } from '@prose-minion/core';
 import { checkBytes, digest, requireNoEditor } from './ProjectFileBytes';
 import { checkCase, close, type Directory, hasCode, identity, inspectEntry, ProjectFilePath, refusal, verify } from './ProjectFilePath';
 
 /** A single link publishes the already complete bytes. Never write through the public name. */
-export function publishProjectFile(file: StagedProjectFile, id: string, current: ProjectFileAuthority): ProjectFilePublication {
+export function publishProjectFile(
+  file: StagedProjectFile, id: string, publishExclusive: NonNullable<FileSystem['publishExclusive']>, current: ProjectFileAuthority
+): ProjectFilePublication {
   const chain = new ProjectFilePath();
   let privateDir: Directory | undefined;
   let fd: number | undefined;
@@ -23,9 +24,8 @@ export function publishProjectFile(file: StagedProjectFile, id: string, current:
     stage = path.join(privateDir.anchor, 'stage.tmp');
     const bytes = Buffer.from(file.text, 'utf8');
     chain.check(current);
-    // O_CREAT | O_EXCL also refuses a pre-existing link on Windows.
     const flags = fs.constants.O_RDWR | fs.constants.O_EXCL | fs.constants.O_CREAT;
-    fd = fs.openSync(stage, process.platform === 'win32' ? flags : flags | fs.constants.O_NOFOLLOW, 0o600);
+    fd = fs.openSync(stage, flags | fs.constants.O_NOFOLLOW, 0o600);
     stageId = identity(fs.fstatSync(fd, { bigint: true }));
     chain.check(current);
     fs.writeFileSync(fd, bytes);
@@ -36,7 +36,7 @@ export function publishProjectFile(file: StagedProjectFile, id: string, current:
     verify(stage, stageId);
     chain.check(current);
     try {
-      linkExclusive(stage, chain.target);
+      publishExclusive(stage, chain.target);
       linked = true;
     } catch (error) {
       if (hasCode(error, 'EEXIST')) { throw new PublicationCollision(); }
