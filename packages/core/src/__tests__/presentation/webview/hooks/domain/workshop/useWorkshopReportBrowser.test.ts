@@ -10,7 +10,7 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { MessageType, type WorkshopReportBrowserReply, type WorkshopReportFile, type WorkshopReportRow } from '@messages';
-import { useWorkshopReportBrowser } from '@hooks/domain/workshop/useWorkshopReportBrowser';
+import { WORKSHOP_REPORT_SEARCH_DELAY_MS, useWorkshopReportBrowser } from '@hooks/domain/workshop/useWorkshopReportBrowser';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 
 jest.mock('@hooks/useVSCodeApi');
@@ -127,5 +127,53 @@ describe('useWorkshopReportBrowser', () => {
     const fallback = setup({ reportBrowserShow: 'everything', reportBrowserVersion: 'later' }).hook.result.current;
     expect(fallback).toMatchObject({ show: 'newest', version: 'any' });
     expect(fallback.persistedState).toEqual({ reportBrowserShow: 'newest', reportBrowserVersion: 'any' });
+  });
+
+  describe('report text on the host (addendum R8)', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const searchReply = (requestId: string, ids: string[], continueFrom?: string, files: WorkshopReportFile[] = []) => reply({
+      kind: 'search', requestId, walkKey: WALK, files,
+      matches: ids.map((id) => ({ id, snippets: [{ before: '…the ', hit: 'pepper', after: ' scene…' }] })),
+      coverage: { filesSearched: continueFrom ? 1 : 2, filesListed: 2, reportsSearched: ids.length, changed: 0 },
+      ...(continueFrom && { continueFrom })
+    });
+
+    it('searches after a pause, takes only the newest answer, and continues with Search further', () => {
+      const { hook, last, requests } = setup();
+      act(() => hook.result.current.openBrowser());
+      act(() => hook.result.current.handleReply(page(last().requestId, [file([row('a')])], true)));
+      act(() => hook.result.current.setQuery('pep'));
+      act(() => hook.result.current.setQuery('pepper'));
+      const before = requests().length;
+      act(() => { jest.advanceTimersByTime(WORKSHOP_REPORT_SEARCH_DELAY_MS); });
+      expect(requests().slice(before)).toEqual([expect.objectContaining({ action: 'search', walkKey: WALK, query: 'pepper' })]);
+      const first = last().requestId;
+      act(() => hook.result.current.handleReply(searchReply('stale', ['a'])));
+      expect(hook.result.current.textSearch?.loading).toBe(true);
+      const elsewhere = file([row('z')]);
+      act(() => hook.result.current.handleReply(searchReply(first, ['a'], 'token-1', [{ ...elsewhere, fileKey: 'other', displayPath: 'b.md' }])));
+      expect([...hook.result.current.textSearch!.matches.keys()]).toEqual(['a']);
+      expect(hook.result.current.files.map((entry) => entry.displayPath)).toEqual(['chapters/alice.md', 'b.md']);
+      act(() => hook.result.current.searchFurther());
+      expect(last()).toMatchObject({ action: 'search', query: 'pepper', continueFrom: 'token-1' });
+      act(() => hook.result.current.handleReply(searchReply(last().requestId, ['z'])));
+      expect([...hook.result.current.textSearch!.matches.keys()]).toEqual(['a', 'z']);
+      expect(hook.result.current.textSearch!.continueFrom).toBeUndefined();
+    });
+
+    it('drops the search when the box is cleared, and never persists it', () => {
+      const { hook, last } = setup();
+      act(() => hook.result.current.openBrowser());
+      act(() => hook.result.current.handleReply(page(last().requestId, [file([row('a')])], true)));
+      act(() => hook.result.current.setQuery('pepper'));
+      act(() => { jest.advanceTimersByTime(WORKSHOP_REPORT_SEARCH_DELAY_MS); });
+      const pending = last().requestId;
+      act(() => hook.result.current.setQuery(''));
+      act(() => hook.result.current.handleReply(searchReply(pending, ['a'])));
+      expect(hook.result.current.textSearch).toBeUndefined();
+      expect(JSON.stringify(hook.result.current.persistedState)).not.toContain('pepper');
+    });
   });
 });

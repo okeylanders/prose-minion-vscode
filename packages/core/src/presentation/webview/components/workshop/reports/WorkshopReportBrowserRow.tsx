@@ -101,6 +101,11 @@ export const WorkshopReportBrowserRow: React.FC<WorkshopReportBrowserRowProps> =
               {` ${item.earlier} earlier ${item.earlier === 1 ? 'version' : 'versions'}`}
             </button>
           )}
+          {item.snippets?.map((snippet, index) => (
+            <p className="pm-ws-report-snippet" key={index}>
+              {snippet.before}<mark>{snippet.hit}</mark>{snippet.after}
+            </p>
+          ))}
           {note && <p className="pm-ws-report-row-note" role="status">{note}</p>}
         </>
       }

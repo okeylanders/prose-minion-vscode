@@ -303,3 +303,136 @@ describe('session only (#86 D13)', () => {
     expect(JSON.stringify(posts)).not.toContain('/novel/');
   });
 });
+
+type Search = Extract<WorkshopReportBrowserReply, { kind: 'search' }>;
+
+describe('the host’s text search (addendum R8)', () => {
+  function withBodies(bodies: Record<string, string[]>) {
+    const ctx = setup();
+    const ready = (async () => {
+      for (const [file, texts] of Object.entries(bodies)) {
+        ctx.write(file, 'Alice.');
+        for (const [index, markdown] of texts.entries()) {
+          const address = ctx.store.address(nodePath.join(ROOT, file))!;
+          await ctx.store.save(address, { ...draft('Alice.', `2026-12-1${index}T00:00:00.000Z`), markdown });
+        }
+      }
+    })();
+    const search = async (walkKey: string, query: string, continueFrom?: string, requestId?: string) =>
+      (await ctx.request({ action: 'search', walkKey, query, ...(continueFrom && { continueFrom }) }, requestId)) as Search;
+    return { ...ctx, ready, search };
+  }
+
+  it('folds case and accents, reads regex characters literally, and answers snippets, never a body or the query in a log', async () => {
+    const { ready, page, search, posts, log } = withBodies({
+      'alice.md': ['The CAFÉ scene drifts. ' + 'x'.repeat(2_000) + ' end of Alice-body'], 'other.md': ['A (riddle)* with no answer.']
+    });
+    await ready;
+    const first = await page(null);
+    const cafe = await search(first.walkKey, 'cafe');
+    expect(cafe.matches).toHaveLength(1);
+    expect(cafe.matches[0].snippets[0].hit).toBe('CAFÉ');
+    expect(cafe.coverage).toMatchObject({ filesSearched: 2, filesListed: 2, reportsSearched: 2 });
+    expect(cafe.continueFrom).toBeUndefined();
+    expect((await search(first.walkKey, '(riddle)*')).matches).toHaveLength(1);
+    expect((await search(first.walkKey, '.*')).matches).toHaveLength(0);
+    expect(JSON.stringify(posts)).not.toContain('end of Alice-body');
+    expect(JSON.stringify(log.appendLine.mock.calls)).not.toMatch(/cafe|riddle|\.\*/i);
+  });
+
+  it('clips an over-long query instead of refusing it', async () => {
+    const { ready, page, search } = withBodies({ 'alice.md': ['Alice ' + 'a'.repeat(120)] });
+    await ready;
+    const first = await page(null);
+    const found = await search(first.walkKey, 'a'.repeat(PROMPT_BUDGETS.savedReportsBrowser.queryCharacters + 50));
+    expect(found.kind).toBe('search');
+    expect(found.matches).toHaveLength(1);
+  });
+
+  it('searches the whole listing: a hit in a file no page has read comes with its row, opens, and pages later with the same id', async () => {
+    const { ready, page, search, request } = withBodies({ 'a.md': ['plain'], 'b.md': ['the pepper scene'] });
+    await ready;
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, filesPerPage: 1 });
+    const first = await page(null);
+    // Folders of equal age are read by name: a.md's folder first.
+    expect(first.files[0].displayPath).toBe('a.md');
+    const found = await search(first.walkKey, 'pepper');
+    expect(found.matches).toHaveLength(1);
+    expect(found.files.map((file) => [file.displayPath, file.partial])).toEqual([['b.md', true]]);
+    const [row] = found.files[0].rows;
+    expect(row.id).toBe(found.matches[0].id);
+    expect(await request({ action: 'open', walkKey: first.walkKey, id: row.id, revision: row.revision })).toMatchObject({ kind: 'open' });
+    const second = await page(first.walkKey);
+    expect(second.files[0].fileKey).toBe(found.files[0].fileKey);
+    expect(second.files[0].rows.map((entry) => entry.id)).toEqual([row.id]);
+    jest.restoreAllMocks();
+  });
+
+  it('stops strictly at the report bound and Search further finds every hit once, refusing another query’s token', async () => {
+    const { ready, page, search } = withBodies({ 'alice.md': ['pepper 1', 'pepper 2', 'pepper 3', 'pepper 4', 'pepper 5'] });
+    await ready;
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, searchReports: 2 });
+    const first = await page(null);
+    const ids: string[] = [];
+    let answer = await search(first.walkKey, 'pepper');
+    const counts = [answer.coverage.reportsSearched];
+    ids.push(...answer.matches.map((match) => match.id));
+    expect(answer.coverage.stopped).toBe('reports');
+    expect(await search(first.walkKey, 'other', answer.continueFrom)).toMatchObject({ kind: 'failed' });
+    answer = await search(first.walkKey, 'pepper');
+    ids.length = 0;
+    ids.push(...answer.matches.map((match) => match.id));
+    while (answer.continueFrom) {
+      answer = await search(first.walkKey, 'pepper', answer.continueFrom);
+      counts.push(answer.coverage.reportsSearched);
+      ids.push(...answer.matches.map((match) => match.id));
+    }
+    expect(counts.every((count) => count <= 2)).toBe(true);
+    expect(new Set(ids).size).toBe(5);
+    expect(ids).toHaveLength(5);
+    expect(answer.coverage).toMatchObject({ filesSearched: 1, filesListed: 1 });
+    expect(answer.coverage.stopped).toBeUndefined();
+    jest.restoreAllMocks();
+  });
+
+  it('stops strictly before a report that would cross the byte bound', async () => {
+    const { ready, page, search } = withBodies({ 'alice.md': ['pepper one', 'pepper two'] });
+    await ready;
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, searchBytes: 500 });
+    const first = await page(null);
+    const answer = await search(first.walkKey, 'pepper');
+    expect(answer.coverage).toMatchObject({ reportsSearched: 1, stopped: 'bytes' });
+    const rest = await search(first.walkKey, 'pepper', answer.continueFrom);
+    expect(rest.coverage).toMatchObject({ reportsSearched: 1 });
+    expect(rest.continueFrom).toBeUndefined();
+    jest.restoreAllMocks();
+  });
+
+  it('counts a report changed since the walk sent it, and never answers its text', async () => {
+    const { ready, page, search, fileSystem } = withBodies({ 'alice.md': ['pepper old'] });
+    await ready;
+    const first = await page(null);
+    const [name] = [...fileSystem.files.keys()].filter((entry) => entry.includes('/reports/files/'));
+    const text = new TextDecoder().decode(fileSystem.files.get(name)!).replace('pepper old', 'pepper new');
+    fileSystem.files.set(name, encoder.encode(text));
+    const answer = await search(first.walkKey, 'pepper');
+    expect(answer.matches).toEqual([]);
+    expect(answer.coverage.changed).toBe(1);
+  });
+
+  it('stops an older search when a newer one starts, and the stopped one answers nothing', async () => {
+    const { ready, page, request, reports } = withBodies({ 'alice.md': ['pepper'] });
+    await ready;
+    const first = await page(null);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const read = reports.readTreeRecord.bind(reports);
+    jest.spyOn(reports, 'readTreeRecord').mockImplementationOnce(async (...args) => { await held; return read(...args); });
+    const older = request({ action: 'search', walkKey: first.walkKey, query: 'pepper' }, 'older');
+    const newer = request({ action: 'search', walkKey: first.walkKey, query: 'pepper' }, 'newer');
+    release();
+    expect(await older).toBeUndefined();
+    expect(await newer).toMatchObject({ kind: 'search' });
+    jest.restoreAllMocks();
+  });
+});

@@ -7,7 +7,7 @@
 import type { WorkshopReportFile, WorkshopReportRow } from '@messages';
 import {
   groupReportsByDate, groupReportsByFile, groupReportsByTool, mergeReportFiles, reportCounts, reportCoverageLine,
-  reportEmptyText, reportFileCounts, reportItems, reportSearchCoverageNote, reportUnreadableLine
+  reportEmptyText, reportFileCounts, reportItems, reportSearchCoverageNote, reportTextSearchLine, reportUnreadableLine
 } from '@hooks/domain/workshop/reportBrowser/workshopReportBrowserView';
 
 const row = (id: string, fileKey: string, toolId: WorkshopReportRow['toolId'], createdAt: string, standing: WorkshopReportRow['standing'] = 'current'): WorkshopReportRow =>
@@ -77,7 +77,21 @@ describe('workshopReportBrowserView', () => {
     expect(reportUnreadableLine({ filesRead: 1, filesListed: 1, listingCut: false, unreadable: 2, recoveryNeeded: 0, done: true }))
       .toBe('2 report files couldn’t be read and aren’t listed. They were left as they are.');
     expect(reportSearchCoverageNote('pepper', { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, done: false }))
-      .toBe('This search covers the 40 files read so far.');
+      .toBe('File and tool names are matched in the 40 files read so far.');
     expect(reportEmptyText(false, '', undefined)).toMatch(/No saved reports yet/);
+  });
+
+  it('draws a text hit on an earlier version beneath its newest row, with its snippets', () => {
+    const textMatches = new Map([['t2', [{ before: '', hit: 'spoons', after: '' }]]]);
+    const items = reportItems([tea], { show: 'newest', version: 'any', query: 'spoons', expanded: none, textMatches });
+    expect(items.map((item) => [item.row.id, item.nested, !!item.snippets])).toEqual([['t1', false, false], ['t2', true, true]]);
+    expect(reportItems([tea], { show: 'newest', version: 'any', query: 'spoons', expanded: none })).toEqual([]);
+  });
+
+  it('words the text search’s coverage', () => {
+    expect(reportTextSearchLine({ filesSearched: 64, filesListed: 112, reportsSearched: 500, changed: 1, stopped: 'reports' }, true))
+      .toBe('Searched the reports on 64 of 112 files. 1 report changed since this list was read and wasn’t searched.');
+    expect(reportTextSearchLine({ filesSearched: 12, filesListed: 12, reportsSearched: 40, changed: 0 }, false))
+      .toBe('Searched the reports on all 12 files.');
   });
 });

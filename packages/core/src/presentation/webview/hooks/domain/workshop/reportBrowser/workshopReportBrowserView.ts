@@ -4,14 +4,16 @@
  * grouped by file, date or tool, with each newest row's earlier versions
  * beneath it when opened, and the tab's counts and coverage words.
  *
- * The name search reads file paths and tool names only, folded, plain
- * substring (#86 D9 as the addendum replaced it). It covers only the rows
- * the webview holds (R12).
+ * The search box matches a row by its file's path or its tool's name,
+ * folded, plain substring, over the rows the webview holds (R12), or by
+ * report text, which the host searched (R8): those rows' ids and snippets
+ * come in `textMatches`. A version matched by text draws even when it is an
+ * earlier one under Newest per tool, beneath its newest row.
  *
  * Pure: the clock is the caller's.
  */
 
-import type { WorkshopReportCoverage, WorkshopReportFile, WorkshopReportRow } from '@messages';
+import type { WorkshopReportCoverage, WorkshopReportFile, WorkshopReportRow, WorkshopReportSearchCoverage, WorkshopReportSnippet } from '@messages';
 import { foldSearchText } from '@shared/utils/foldedTextSearch';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import { groupSavedItems, savedItemDateBucket, type SavedItemGroup } from '@utils/savedItemGroups';
@@ -41,6 +43,8 @@ export interface WorkshopReportItem {
   earlier: number;
   /** The newest row this item is drawn under, for grouping: itself unless nested. */
   anchor: WorkshopReportRow;
+  /** Where the host found the search in this report's text. */
+  snippets?: readonly WorkshopReportSnippet[];
 }
 
 const newestFirst = (a: WorkshopReportRow, b: WorkshopReportRow) =>
@@ -102,28 +106,37 @@ export interface WorkshopReportFilters {
   version: WorkshopReportVersion;
   query: string;
   expanded: ReadonlySet<string>;
+  /** The host's text hits for this query, by row id. */
+  textMatches?: ReadonlyMap<string, readonly WorkshopReportSnippet[]>;
 }
 
 /** The rows the list draws, in order: each newest row, then its earlier versions when opened. */
 export function reportItems(files: readonly WorkshopReportFile[], filters: WorkshopReportFilters): WorkshopReportItem[] {
   const items: WorkshopReportItem[] = [];
+  const text = filters.textMatches;
+  const item = (row: WorkshopReportRow, file: WorkshopReportFile, nested: boolean, earlier: number, anchor: WorkshopReportRow): WorkshopReportItem => {
+    const snippets = text?.get(row.id);
+    return { key: row.id, row, file, nested, earlier, anchor, ...(snippets && { snippets }) };
+  };
+  const matches = (file: WorkshopReportFile, row: WorkshopReportRow) =>
+    reportNameMatches(file, row, filters.query) || !!text?.has(row.id);
   for (const file of files) {
     if (filters.show === 'all') {
       for (const row of file.rows) {
-        if (reportVersionMatches(row, filters.version) && reportNameMatches(file, row, filters.query)) {
-          items.push({ key: row.id, row, file, nested: false, earlier: 0, anchor: row });
+        if (reportVersionMatches(row, filters.version) && matches(file, row)) {
+          items.push(item(row, file, false, 0, row));
         }
       }
       continue;
     }
     for (const [newest, ...rest] of byTool(file)) {
-      if (!reportVersionMatches(newest, filters.version) || !reportNameMatches(file, newest, filters.query)) {
+      const found = rest.filter((row) => text?.has(row.id) && reportVersionMatches(row, filters.version));
+      if (!reportVersionMatches(newest, filters.version) || (!matches(file, newest) && found.length === 0)) {
         continue;
       }
-      items.push({ key: newest.id, row: newest, file, nested: false, earlier: rest.length, anchor: newest });
-      if (filters.expanded.has(newest.id)) {
-        items.push(...rest.map((row) => ({ key: row.id, row, file, nested: true, earlier: 0, anchor: newest })));
-      }
+      items.push(item(newest, file, false, rest.length, newest));
+      const beneath = filters.expanded.has(newest.id) ? rest : found;
+      items.push(...beneath.map((row) => item(row, file, true, 0, newest)));
     }
   }
   return items.sort((a, b) => newestFirst(a.anchor, b.anchor) || (a.nested === b.nested ? newestFirst(a.row, b.row) : a.nested ? 1 : -1));
@@ -136,9 +149,10 @@ export interface WorkshopReportCounts {
 
 /** Each chip's count: Show under the Version chosen; Version over every version held (the design's counts). */
 export function reportCounts(files: readonly WorkshopReportFile[], filters: Omit<WorkshopReportFilters, 'expanded'>): WorkshopReportCounts {
+  const top = (list: WorkshopReportItem[]) => list.filter((entry) => !entry.nested).length;
   const none = new Set<string>();
   const count = (show: WorkshopReportShow, version: WorkshopReportVersion) =>
-    reportItems(files, { ...filters, show, version, expanded: none }).length;
+    top(reportItems(files, { ...filters, show, version, expanded: none }));
   return {
     show: { newest: count('newest', filters.version), all: count('all', filters.version) },
     version: { any: count('all', 'any'), current: count('all', 'current'), earlier: count('all', 'earlier') }
@@ -203,10 +217,22 @@ export function reportUnreadableLine(coverage: WorkshopReportCoverage | undefine
   return parts.length ? parts.join(' ') : undefined;
 }
 
-/** While files remain unread, a name search covers only those read (R12). */
+/** While files remain unread, names are matched only in those read (R12). */
 export function reportSearchCoverageNote(query: string, coverage: WorkshopReportCoverage | undefined): string | undefined {
   return query.trim() && coverage && !coverage.done
-    ? `This search covers the ${plural(coverage.filesRead, 'file', 'files')} read so far.` : undefined;
+    ? `File and tool names are matched in the ${plural(coverage.filesRead, 'file', 'files')} read so far.` : undefined;
+}
+
+/** What the host's text search covered (R8). */
+export function reportTextSearchLine(coverage: WorkshopReportSearchCoverage | undefined, stoppedShort: boolean): string | undefined {
+  if (!coverage || coverage.filesListed === 0) {
+    return undefined;
+  }
+  const changed = coverage.changed > 0
+    ? ` ${plural(coverage.changed, 'report', 'reports')} changed since this list was read and ${coverage.changed === 1 ? 'wasn’t' : 'weren’t'} searched.` : '';
+  return (stoppedShort
+    ? `Searched the reports on ${coverage.filesSearched.toLocaleString('en-US')} of ${plural(coverage.filesListed, 'file', 'files')}.`
+    : `Searched the reports on all ${plural(coverage.filesListed, 'file', 'files')}.`) + changed;
 }
 
 export const WORKSHOP_REPORT_FILE_UNAVAILABLE_WORDS = {

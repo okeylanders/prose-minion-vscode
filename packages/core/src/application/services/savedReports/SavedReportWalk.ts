@@ -23,9 +23,11 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import type {
-  WorkshopReportCoverage, WorkshopReportFile, WorkshopReportRow,
-  WorkshopReportSessionReason
+  WorkshopReportCoverage, WorkshopReportFile, WorkshopReportRow, WorkshopReportSearchCoverage,
+  WorkshopReportSessionReason, WorkshopReportSnippet
 } from '@messages';
+import { findFoldedMatches } from '@shared/utils/foldedTextSearch';
+import { foldedSnippet } from '@shared/utils/foldedSnippet';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { ReportSummary } from '@/infrastructure/storage/SavedReportFiles';
 import type { SavedReportAddress, ReportTreeBrowse } from '@/infrastructure/storage/SavedReportStore';
@@ -34,7 +36,8 @@ import type { SavedReports } from './SavedReports';
 
 type Standing = WorkshopReportRow['standing'];
 type Ports = Pick<SavedReports,
-  'snapshotTreeFolder' | 'readTreeRecord' | 'reportFile' | 'sessionLabel' | 'treeAddress' | 'sessionAddress' | 'workspaceVersion'>;
+  | 'snapshotTreeFolder' | 'readTreeRecord' | 'reportFile' | 'sessionLabel' | 'treeAddress' | 'sessionAddress' | 'workspaceVersion'
+  | 'readReportBody'>;
 type Facts = Awaited<ReturnType<SavedReports['reportFile']>>;
 
 interface WalkFile {
@@ -53,6 +56,25 @@ interface FolderState {
   fileKey?: string;
   /** What became of each record read, by page or search; each is counted once. */
   readonly outcomes: Map<string, 'kept' | 'unreadable' | 'gone'>;
+}
+
+export type SavedReportWalkSearch =
+  | {
+    kind: 'search';
+    matches: Array<{ id: string; snippets: WorkshopReportSnippet[] }>;
+    files: WorkshopReportFile[];
+    coverage: WorkshopReportSearchCoverage;
+    continueFrom?: string;
+    bytes: number;
+  }
+  | { kind: 'expired' }
+  /** A `continueFrom` this walk didn't issue for this query. */
+  | { kind: 'refused' };
+
+/** Where a search stands: a folder (or session file) and a record within it. */
+interface SearchPosition {
+  folder: number;
+  record: number;
 }
 
 export type SavedReportWalkPage =
@@ -84,6 +106,10 @@ export class SavedReportWalk {
   private filesRead = 0;
   private unreadable = 0;
   private recoveryNeeded = 0;
+  /** Pages and searches take turns, so a folder is reached and a record issued once. */
+  private turn: Promise<unknown> = Promise.resolve();
+  /** The one search that can be continued, by its token. */
+  private continuation?: { token: string; query: string; position: SearchPosition };
 
   constructor(private readonly reports: Ports, private readonly browse: ReportTreeBrowse) {
     this.generation = reports.workspaceVersion;
@@ -184,8 +210,16 @@ export class SavedReportWalk {
 
   /** The next page; `stopped` is checked between records, and a stopped page answers nothing. */
   async page(stopped: () => boolean): Promise<SavedReportWalkPage | undefined> {
-    if (!this.alive) { return { kind: 'expired' }; }
-    return this.browse.kind === 'session' ? this.sessionPage(stopped) : this.projectPage(stopped);
+    return this.exclusive(async () => {
+      if (!this.alive) { return { kind: 'expired' }; }
+      return this.browse.kind === 'session' ? this.sessionPage(stopped) : this.projectPage(stopped);
+    });
+  }
+
+  private exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.turn.then(operation, operation);
+    this.turn = next.catch(() => undefined);
+    return next;
   }
 
   private async sessionPage(stopped: () => boolean): Promise<SavedReportWalkPage | undefined> {
@@ -239,11 +273,143 @@ export class SavedReportWalk {
         rows++;
       }
     }
-    const files = [...pageFiles].map(([fileKey, list]) => {
-      const state = [...this.folders.values()].find((candidate) => candidate.fileKey === fileKey);
-      return this.fileView(fileKey, list, !!state && state.pageIndex < state.snapshot.ids.length);
-    });
+    const files = [...pageFiles].map(([fileKey, list]) => this.fileView(fileKey, list, this.partialFile(fileKey)));
     return this.alive ? { kind: 'page', files, coverage: this.coverage(), rows, bytes } : { kind: 'expired' };
+  }
+
+  /**
+   * The text search (addendum R8): the walk's whole listing in its order,
+   * from the start or from the position `continueFrom` names, reading each
+   * record whole and stopping strictly before the record that would cross
+   * `searchReports` or `searchBytes`. A hit in a record no page has sent
+   * comes back with its row and file, issued to the walk.
+   */
+  async search(folded: string, continueFrom: string | undefined, stopped: () => boolean): Promise<SavedReportWalkSearch | undefined> {
+    return this.exclusive(async () => {
+      if (!this.alive) { return { kind: 'expired' }; }
+      let position: SearchPosition = { folder: 0, record: 0 };
+      if (continueFrom !== undefined) {
+        const held = this.continuation;
+        if (!held || held.token !== continueFrom || held.query !== folded) { return { kind: 'refused' }; }
+        position = { ...held.position };
+      }
+      this.continuation = undefined;
+      const bounds = PROMPT_BUDGETS.savedReportsBrowser;
+      const third = Math.floor(bounds.snippetCharacters / 3);
+      const snippetBounds = { before: third, hit: third, after: bounds.snippetCharacters - 2 * third };
+      const matches: Array<{ id: string; snippets: WorkshopReportSnippet[] }> = [];
+      const sending = new Map<string, WorkshopReportRow[]>();
+      let reports = 0;
+      let bytes = 0;
+      let changed = 0;
+      let stop: WorkshopReportSearchCoverage['stopped'];
+      while (position.folder < this.listed) {
+        if (stopped()) { return undefined; }
+        if (reports > 0 && reports >= bounds.searchReports) { stop = 'reports'; break; }
+        const next = await this.searchRecord(position, reports > 0 ? bounds.searchBytes - bytes : Infinity);
+        if (next === 'expired' || !this.alive) { return { kind: 'expired' }; }
+        if (next === 'over') { stop = 'bytes'; break; }
+        if (next === 'folder-done') {
+          position.folder++;
+          position.record = 0;
+          continue;
+        }
+        position.record++;
+        bytes += next.bytes;
+        if (next.changed) { changed++; }
+        if (next.body === undefined || !next.row) { continue; }
+        reports++;
+        const hits = findFoldedMatches(next.body, folded, bounds.snippetsPerReport);
+        if (hits.length === 0) { continue; }
+        matches.push({ id: next.row.id, snippets: hits.map((hit) => foldedSnippet(next.body!, hit, snippetBounds)) });
+        if (next.fresh) {
+          const list = sending.get(next.row.fileKey) ?? [];
+          list.push(next.row);
+          sending.set(next.row.fileKey, list);
+        }
+      }
+      const files = [...sending].map(([fileKey, list]) => this.fileView(fileKey, list, this.partialFile(fileKey)));
+      let token: string | undefined;
+      if (position.folder < this.listed) {
+        token = randomUUID();
+        this.continuation = { token, query: folded, position };
+      }
+      return {
+        kind: 'search', matches, files, bytes,
+        coverage: { filesSearched: position.folder, filesListed: this.listed, reportsSearched: reports, changed, ...(stop && { stopped: stop }) },
+        ...(token && { continueFrom: token })
+      };
+    });
+  }
+
+  /** Whether some of a file's records are still for a page to read. */
+  private partialFile(fileKey: string): boolean {
+    if (this.browse.kind === 'session') { return false; }
+    const state = [...this.folders.values()].find((candidate) => candidate.fileKey === fileKey);
+    return !!state && state.pageIndex < state.snapshot.ids.length;
+  }
+
+  /**
+   * The record at a search's position, read whole: its body and issued row,
+   * or that the folder is done, or that it doesn't fit the bytes left.
+   * `fresh` marks a row no page has sent yet.
+   */
+  private async searchRecord(position: SearchPosition, maxBytes: number): Promise<
+    | { body?: string; row?: WorkshopReportRow; bytes: number; changed?: true; fresh?: true }
+    | 'folder-done' | 'over' | 'expired'
+  > {
+    if (this.browse.kind === 'session') {
+      const entry = this.browse.files[position.folder];
+      const summary = entry?.entries[position.record];
+      if (!entry || !summary) { return 'folder-done'; }
+      let fileKey = [...this.files].find(([, owner]) => owner.target.kind === 'session' && owner.target.key === entry.key)?.[0];
+      let fresh: true | undefined;
+      if (!fileKey) {
+        fileKey = await this.issueFile(entry.file, { kind: 'session', key: entry.key }, this.reports.sessionLabel(entry.file) ?? 'A file in this window');
+      }
+      let row = this.rows.get(summary.id);
+      if (!row) {
+        row = this.issueRow(summary, fileKey);
+        fresh = true;
+      }
+      const address = this.reports.sessionAddress(this.browse.workspace, entry.key);
+      const read = address && await this.reports.readReportBody(address, summary.id);
+      if (!read || read.revision !== row.revision) { return { bytes: 0, changed: true }; }
+      const size = new TextEncoder().encode(read.report.markdown).byteLength;
+      if (size > maxBytes) { return 'over'; }
+      return { body: read.report.markdown, row, bytes: size, ...(fresh && { fresh }) };
+    }
+    const { workspace, root, listing } = this.browse;
+    const name = listing.folders[position.folder].name;
+    const state = await this.reach(name);
+    if (!state) { return 'expired'; }
+    const id = state.snapshot.ids[position.record];
+    if (id === undefined) { return 'folder-done'; }
+    const issued = this.rows.get(id);
+    const read = await this.reports.readTreeRecord(workspace, root, name, id, maxBytes);
+    if (!read || !this.alive) { return 'expired'; }
+    if (read.kind === 'over') { return 'over'; }
+    if (read.kind === 'gone') {
+      if (!state.outcomes.has(id)) { state.outcomes.set(id, 'gone'); }
+      return { bytes: 0, ...(issued && { changed: true as const }) };
+    }
+    if (read.kind === 'unreadable') {
+      if (!state.outcomes.has(id)) {
+        state.outcomes.set(id, 'unreadable');
+        this.unreadable++;
+      }
+      return { bytes: read.bytes, ...(issued && { changed: true as const }) };
+    }
+    if (issued) {
+      return issued.revision === read.summary.revision
+        ? { body: read.markdown, row: issued, bytes: read.bytes }
+        : { bytes: read.bytes, changed: true };
+    }
+    state.fileKey ??= await this.issueFile(path.join(root, ...read.relativePath.split('/')),
+      { kind: 'project', relativePath: read.relativePath }, read.relativePath);
+    if (!this.alive) { return 'expired'; }
+    state.outcomes.set(id, 'kept');
+    return { body: read.markdown, row: this.issueRow(read.summary, state.fileKey), bytes: read.bytes, fresh: true };
   }
 
   /** A row this walk issued at that revision: its address and file, or nothing. */

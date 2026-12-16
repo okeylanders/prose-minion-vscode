@@ -401,6 +401,11 @@ export class SavedReports {
     return this.store.current(address) ? { ...read, standing: standing(read.report) } : undefined;
   }
 
+  /** A record's text by an address a tree read named, for the host's text search; never leaves the host. */
+  readReportBody(address: SavedReportAddress, id: string) {
+    return this.store.get(address, id);
+  }
+
   async deleteAt(address: SavedReportAddress, id: string, revision: string, stillViewing: () => boolean, by?: object): Promise<boolean> {
     const deleted = await this.store.delete(address, id, revision, stillViewing);
     if (deleted) { this.notify({ reason: 'deleted', address, ...(by && { by }) }); }

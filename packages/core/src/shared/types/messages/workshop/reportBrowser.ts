@@ -73,7 +73,29 @@ export type WorkshopReportBrowserAction =
   | { action: 'page'; walkKey: string | null }
   | { action: 'open' | 'delete'; walkKey: string; id: string; revision: string }
   | { action: 'open-file'; walkKey: string; fileKey: string }
+  /** Report text, on the host (addendum R8). `continueFrom` carries on from where an earlier search stopped. */
+  | { action: 'search'; walkKey: string; query: string; continueFrom?: string }
+  /** Stops the page and the search in flight. */
   | { action: 'cancel' };
+
+/** Around one hit in a report's text: bounded, whitespace collapsed, cut with an ellipsis. */
+export interface WorkshopReportSnippet {
+  before: string;
+  hit: string;
+  after: string;
+}
+
+export interface WorkshopReportSearchCoverage {
+  /** Files whose reports this search, with the searches it continues, has read through. */
+  filesSearched: number;
+  filesListed: number;
+  /** Reports this answer read. */
+  reportsSearched: number;
+  /** Reports that changed since the walk sent them, or no longer read: counted, never named. */
+  changed: number;
+  /** Why it stopped before the listing's end, when it did. */
+  stopped?: 'reports' | 'bytes';
+}
 
 export type WorkshopReportBrowserRequestPayload = WorkshopReportBrowserAction & { requestId: string };
 
@@ -99,6 +121,17 @@ export type WorkshopReportBrowserResult =
     markdown: string;
     /** The walk's newest current report of the same tool on the same file, for an earlier version's sheet. */
     currentId?: string;
+  }
+  | {
+    kind: 'search';
+    walkKey: string;
+    /** Matching reports, newest first within each file, at most `snippetsPerReport` snippets each. */
+    matches: Array<{ id: string; snippets: WorkshopReportSnippet[] }>;
+    /** Rows (and their files) for matches in files the tab hasn't paged in; merged by key and id. */
+    files: WorkshopReportFile[];
+    coverage: WorkshopReportSearchCoverage;
+    /** Present when it stopped short: Search further sends it back. */
+    continueFrom?: string;
   }
   | { kind: 'deleted'; walkKey: string; id: string }
   | { kind: 'opened'; walkKey: string; fileKey: string }
