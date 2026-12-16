@@ -1,9 +1,10 @@
 /* The saved-item screen (ADR 2026-12-04 D9, D10; #68's and #69's approved
-   designs): the tab row every tab shares, the filter chips the To-dos and
-   Reactions tabs share, and the Reactions tab's own rules. Plain CSS on the
+   designs; #86 phase 1): the tab row every tab shares, the filter chips the
+   To-dos, Reactions and Reports tabs share, and the Reactions and Reports
+   tabs' own rules. Plain CSS on the
    frame's tokens; nothing above the Chromium 114 floor. */
 
-/* The tab row under each tab's description: Bookmarks · To-dos · Reactions. */
+/* The tab row under each tab's description: Bookmarks · To-dos · Reactions · Reports. */
 [data-pm-surface="workshop"] .pm-ws-marks-tabs {
   display: inline-flex;
   padding: 2px;
@@ -173,4 +174,158 @@
   margin-top: 6px;
   color: var(--pm-text-2);
   font-size: 12px;
+}
+
+/* ---- The Reports tab (#86 phase 1; ADR 2026-12-15 addendum) ---- */
+
+[data-pm-surface="workshop"] .pm-ws-reports-filters {
+  display: grid;
+  gap: 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-reports-filters > .pm-ws-marks-filter > span {
+  min-width: 64px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-input);
+  color: var(--pm-accent-hi);
+  background: var(--pm-surface-2);
+}
+
+/* Standing, in #81's words: Current green, earlier and unsaved amber, unchecked quiet. */
+[data-pm-surface="workshop"] .pm-ws-report-badge {
+  flex: none;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-pill);
+  padding: 1px 8px;
+  font: 600 11px var(--pm-sans);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-report-badge-current {
+  border-color: rgba(var(--pm-green-rgb), 0.5);
+  color: var(--pm-green);
+  background: rgba(var(--pm-green-rgb), 0.1);
+}
+[data-pm-surface="workshop"] .pm-ws-report-badge-earlier,
+[data-pm-surface="workshop"] .pm-ws-report-badge-unsaved {
+  border-color: rgba(var(--pm-amber-rgb), 0.5);
+  color: var(--pm-amber);
+  background: rgba(var(--pm-amber-rgb), 0.1);
+}
+
+/* By file: the heading carries the path, its counts and Open file. */
+[data-pm-surface="workshop"] .pm-ws-report-file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 14px 0 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-report-file-title {
+  display: flex;
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-report-file-title strong {
+  overflow: hidden;
+  color: var(--pm-text);
+  font: 600 12.5px var(--pm-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-report-file-title span {
+  color: var(--pm-faint);
+  font: 11px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-report-file-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+/* An "Open file" that can't work stays focusable and reads as off. */
+[data-pm-surface="workshop"] .pm-ws-reports-modal button[aria-disabled="true"],
+[data-pm-surface="workshop"] .pm-ws-report-sheet button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-row-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  color: var(--pm-muted);
+  font: 11.5px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-report-row-file > span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-report-earlier-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-report-row-note {
+  margin: 6px 0 0;
+  color: var(--pm-amber);
+  font-size: 12px;
+}
+
+/* Earlier versions, beneath their newest row. */
+[data-pm-surface="workshop"] .pm-ws-report-nested {
+  margin-left: 28px;
+  padding-left: 12px;
+  border-left: 2px solid var(--pm-border);
+}
+
+/* The opened report. */
+[data-pm-surface="workshop"] .pm-ws-report-sheet-meta {
+  color: var(--pm-faint);
+  font: 11.5px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-report-standing-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  border-left: 3px solid rgba(var(--pm-amber-rgb), 0.8);
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-report-standing-unavailable {
+  border-left-color: var(--pm-border);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-report-sheet-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--pm-red-rgb), 0.5);
+  border-radius: var(--pm-r-input);
+}
+[data-pm-surface="workshop"] .pm-ws-report-sheet-confirm > span {
+  flex: 1 1 240px;
+}
+[data-pm-surface="workshop"] .pm-ws-report-delete {
+  color: var(--pm-red);
 }

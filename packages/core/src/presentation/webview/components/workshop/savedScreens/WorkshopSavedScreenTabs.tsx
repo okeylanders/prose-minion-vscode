@@ -1,6 +1,7 @@
 /**
  * The saved-item screen's tab row (ADR 2026-12-04 D9; #68's design Q6, #69's
- * R1): Bookmarks, To-dos and Reactions, under each tab's description. Each
+ * R1; #86 phase 1): Bookmarks, To-dos, Reactions and Reports, under each
+ * tab's description. Each
  * menu item opens the one screen on its own tab, and a tab here moves to
  * another. A tablist: arrow keys, Home and End move between the tabs and
  * choose, as the design's keyboard note says.
@@ -10,12 +11,13 @@
 
 import * as React from 'react';
 
-export type WorkshopSavedScreenTab = 'bookmarks' | 'todos' | 'reactions';
+export type WorkshopSavedScreenTab = 'bookmarks' | 'todos' | 'reactions' | 'reports';
 
 export const WORKSHOP_SAVED_SCREEN_TABS: ReadonlyArray<{ key: WorkshopSavedScreenTab; label: string }> = [
   { key: 'bookmarks', label: 'Bookmarks' },
   { key: 'todos', label: 'To-dos' },
-  { key: 'reactions', label: 'Reactions' }
+  { key: 'reactions', label: 'Reactions' },
+  { key: 'reports', label: 'Reports' }
 ];
 
 interface WorkshopSavedScreenTabsProps {

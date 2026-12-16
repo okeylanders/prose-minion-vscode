@@ -675,6 +675,13 @@ D1a’s rule that a passive read never probes and never writes holds):
    least one record, or finishes one empty folder, so it always moves.
    The next page resumes at the next record, so a chapter with more
    versions than a page holds is read across pages, every record once.
+   The byte bound binds the read itself: a record that grew between its
+   stat and its read is deferred, never counted past the bound (PR #503
+   P2-2). A folder keeps at most `recordsPerFolder` names; the rest are
+   counted as not listed, never read (P3-4). A folder that can't be listed
+   is counted and passed over; it never ends the walk (P2-1). A file the
+   page finishes gets its terminal update even when its last records were
+   gone, so it never stays partial (P3-3).
 4. Each record is read and decoded exactly as `list` reads it: bounded
    bytes, the production decoder, the id matching the file name. It is
    decoded against the `relativePath` it claims and kept only when
@@ -739,8 +746,9 @@ or a session key. A file’s `displayPath` is the workspace-relative path
 its revision is the one the walk issued, with standing worked out again
 from the file’s text. The Markdown is drawn read-only in the Workshop’s
 text sheet, sanitized as every rendered Markdown is, with **Copy**,
-**Open file** and **Delete** (#86 D6). Copy copies the Markdown the sheet
-holds; nothing is sent back. An earlier version’s answer names the walk’s
+**Open file** and **Delete** (#86 D6). Copy hands the Markdown the sheet
+holds to the Workshop's existing copy route (`COPY_RESULT`), as every other
+Copy in the Workshop does; it names nothing else. An earlier version’s answer names the walk’s
 newest `current` row of the same tool on the same file when the walk holds
 one, so the sheet can offer it; otherwise it offers nothing.
 
@@ -839,6 +847,7 @@ search and the tab’s words:
 | --- | --- | --- |
 | `listedFiles` | 5 000 | file folders a walk lists |
 | `filesPerPage` | 40 | files a page reads |
+| `recordsPerFolder` | 5 000 | record names a walk keeps of one file's folder |
 | `pageRows` | 2 000 | rows a page carries |
 | `pageBytes` | 32 MiB | report bytes a page reads |
 | `queryCharacters` | 100 | folded query characters searched |
@@ -867,9 +876,10 @@ starts empty (D1a).
   outcomes. Never a query or its length beyond a count, a snippet, Markdown,
   a path, a display path, a file name, a label, or a cost tied to a report.
   A thrown error is not logged.
-- **Persistence:** the tab persists its UI choices per window (group by,
-  Show, Version), as the other tabs persist theirs. Never a query, a row,
-  a snippet, a key or a walk.
+- **Persistence:** the tab persists Show and Version per window, as the
+  other tabs persist their filters. Group by starts on File each time the
+  screen opens, as every saved-item tab's grouping does (the shared
+  browser owns it). Never a query, a row, a snippet, a key or a walk.
 - **The cost line** is drawn by one function both the sidebar’s row and the
   tab’s row call, today’s words (“Cost unavailable”, “<$0.0001”, the
   price). Lane B’s cost-words helper replaces that one function.
@@ -894,6 +904,11 @@ starts empty (D1a).
 - Renames are not followed (D1).
 - A walk past `listedFiles` folders never reads the rest; the tab says how
   many were listed.
+- The host's directory read returns every name of the tree or of a folder
+  before `listedFiles` or `recordsPerFolder` applies; the bounds limit what
+  a walk keeps and reads, not that one listing.
+- The webview starts a fresh walk once when an answer says the walk
+  expired; a second in a row stops with words and waits for Refresh.
 
 **Witnesses**, beside D13’s:
 

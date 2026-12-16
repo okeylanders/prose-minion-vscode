@@ -13,6 +13,10 @@
  * `readOnly` (the Workshop's Bookmarks screen, ADR 2026-11-05 D8): no
  * Rename, Delete or utility actions at all; the row still opens and keeps
  * its primary action. Without it, the markup is as it was.
+ *
+ * `noRename` (the Workshop's Reports tab, ADR 2026-12-15 addendum R6): the
+ * utility actions and Delete's confirm as ever, without Rename. Without it,
+ * the markup is as it was.
  */
 
 import * as React from 'react';
@@ -81,6 +85,8 @@ export interface SavedItemRowProps {
   onOpen?: () => void;
   /** No Rename, Delete or utility actions: a row the writer can open but not change. */
   readOnly?: boolean;
+  /** Delete without Rename: a row the writer can delete but not rename. */
+  noRename?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
@@ -100,7 +106,8 @@ export const SavedItemRow: React.FC<SavedItemRowProps> = ({
   primary,
   controls,
   onOpen,
-  readOnly = false
+  readOnly = false,
+  noRename = false
 }) => {
   const openFromRow = (event: React.MouseEvent<HTMLElement>) => {
     if (
@@ -202,16 +209,18 @@ export const SavedItemRow: React.FC<SavedItemRowProps> = ({
             </>
           ) : (
             <>
-              <button
-                ref={controls.renameButton}
-                className="pm-ws-session-icon"
-                type="button"
-                disabled={disabled}
-                aria-label={`Rename ${title}`}
-                onClick={controls.beginRename}
-              >
-                <Icon name="pen" size={13} />
-              </button>
+              {!noRename && (
+                <button
+                  ref={controls.renameButton}
+                  className="pm-ws-session-icon"
+                  type="button"
+                  disabled={disabled}
+                  aria-label={`Rename ${title}`}
+                  onClick={controls.beginRename}
+                >
+                  <Icon name="pen" size={13} />
+                </button>
+              )}
               {utilities}
               <button
                 ref={controls.deleteButton}

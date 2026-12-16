@@ -108,6 +108,12 @@ export interface SavedItemBrowserModalProps<T> {
    * empty text. The leading section and the rows already read stay.
    */
   sectionLoading?: React.ReactNode;
+  /**
+   * Opt-in (the Workshop's Reports tab, ADR 2026-12-15 addendum; #86 D2): a
+   * group's heading drawn by the tab (its counts and Open file) in place of
+   * the label and count. Without it the markup is as it was.
+   */
+  renderGroupLabel?: (group: SavedItemGroup<T>) => React.ReactNode;
 }
 
 /** The Assistant supplies its own report version controls in status. */
@@ -146,7 +152,8 @@ export function SavedItemBrowserModal<T>({
   returnFocus = false,
   readOnly = false,
   loading,
-  sectionLoading
+  sectionLoading,
+  renderGroupLabel
 }: SavedItemBrowserModalProps<T> | WithoutToolbar<T>): React.ReactElement {
   const [groupBy, setGroupBy] = React.useState(groupings[0]?.key ?? '');
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -422,9 +429,11 @@ export function SavedItemBrowserModal<T>({
             </div>
             {items.length > 0 ? groups.map((group) => (
               <div className="pm-ws-session-browser-group" key={group.key}>
-                <div className="pm-ws-sessions-group-label">
-                  {group.label} <span>{group.items.length}</span>
-                </div>
+                {renderGroupLabel ? renderGroupLabel(group) : (
+                  <div className="pm-ws-sessions-group-label">
+                    {group.label} <span>{group.items.length}</span>
+                  </div>
+                )}
                 {group.items.map((item) => (
                   <React.Fragment key={itemKey(item)}>{renderRow(item, controlsFor(item))}</React.Fragment>
                 ))}
