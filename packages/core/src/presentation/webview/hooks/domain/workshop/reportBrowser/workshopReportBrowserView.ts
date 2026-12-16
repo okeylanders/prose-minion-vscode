@@ -241,10 +241,12 @@ export function reportTextSearchLine(coverage: WorkshopReportSearchCoverage | un
     : `Searched the reports on all ${plural(coverage.filesListed, 'file', 'files')}.`) + changed;
 }
 
+/* eslint-disable @typescript-eslint/naming-convention -- keyed by the reasons' kebab-case words. */
 export const WORKSHOP_REPORT_FILE_UNAVAILABLE_WORDS = {
   missing: 'No file at this path now. Its reports are kept. Renames aren’t followed.',
   'not-openable': 'This file can’t be opened from here.'
 } as const;
+/* eslint-enable @typescript-eslint/naming-convention */
 
 /** The empty list's words. */
 export function reportEmptyText(filtered: boolean, query: string, coverage: WorkshopReportCoverage | undefined): string {
