@@ -149,7 +149,7 @@ The client also records `cacheWriteTtl` (`5m` or `1h`): the lifetime its own cac
 
 ### D6c. What a call cost, in words
 
-One helper owns the words and the arithmetic; every surface that shows a cost renders through it (lane B slice 02). Per call:
+One helper owns the words and the arithmetic; every surface that shows a cost renders through it (lane B slice 02), reading a summary (D6e). Per call:
 
 1. **`byok` is not `true`** (OpenRouter billed it, or the row predates the field): `billedCostUsd` as D6 says, unchanged. An old row with `billedCostUsd: 0` may have been BYOK, and nothing can tell. It keeps today's words rather than gaining a guess.
 2. **`byok: true` with `upstreamCostUsd`:** the provider's charge, plainly, labelled as billed to the writer's key and naming `servedProvider` ("$0.04, billed to your OpenAI key"; "your provider key" when the name is absent).
@@ -171,6 +171,31 @@ D6 showed a whole-turn cost only when every call reported `usage.cost`. With BYO
 - **Any part unavailable or unknown** (a call with no cost evidence, an unavailable estimate, a BYOK call with no fee reported): no total. The words say which part is missing, as D6 did.
 
 Zero stays a figure; it's never hidden. A BYOK call is never shown as "$0.00" for the provider's part.
+
+### D6e. Charges stored outside a turn (Astra review of #501, P2)
+
+A turn keeps its per-call rows (D6b). Four other records store a cost today as one number, and one number can't say what part a writer's key paid or price what wasn't reported:
+
+- a saved report (`SavedReportCodec`, `costUsd`);
+- a report batch's receipt on its turn (`knownCostUsd`, `unknownCosts`);
+- a saved Lightbox board's reading groups (`usage.costUsd`);
+- a Workshop Draft Edit run's record.
+
+Each gains one optional, exact field beside its number: **`charges`, an `InferenceCharges` summary**. It's built by one pure function from per-call rows (`summarizeInferenceCharges`), and summaries add (`addInferenceCharges`), so an aggregate over many calls stays bounded. The words helper (D6c) reads only a summary. A turn's rows are summarized when shown.
+
+| Part | Holds |
+|---|---|
+| `calls` | Calls counted. |
+| `openRouter` | `usd`: the sum of reported `billedCostUsd`. `unknownCalls`: calls that reported none. |
+| `byok`, when any call was BYOK | `providers`: distinct `servedProvider` names, sorted, at most 4; `otherProviders: true` past that. `reportedUsd`, `reportedCalls`: the provider charges reported. `unpriced`: calls with no reported charge but complete counts, grouped by model and cache lifetime (`modelId`, `cacheWriteTtl?`, `calls`, `promptTokens`, `cachedPromptTokens`, `cacheWriteTokens`, `outputTokens`), at most 8 groups. `unknownCalls`: BYOK calls with neither (counts incomplete, or past the group bound). |
+
+The helper prices `unpriced` groups at the catalog's rates when shown, so no estimate is stored (B6). An unknown part is counted, never folded into zero.
+
+**Reading old records.** A record without `charges` keeps its number and today's words: a stored 0 from before the field may have been BYOK, and nothing can tell. A record with `charges` is forward-only: an older build's exact reader refuses it, as it would any new key. A saved report an older build can't read stays on disk untouched (ADR 2026-12-15: a newer version stays in place). The number is still written beside `charges` as OpenRouter's part, so its meaning doesn't change.
+
+**Ownership.** Lane B builds the summary, the codecs' `charges` decoders and the helper. Saved reports and their store are shared with lanes A and C, so those edits are reserved with the 2.21 orchestrator first.
+
+**Tests.** Save and reopen a saved report, and save and reopen a batch receipt, each mixing a reported provider charge, an estimate and an unknown charge. The unknown part never reads as zero.
 
 ### Failure paths
 
