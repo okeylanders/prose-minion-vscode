@@ -815,7 +815,7 @@ describe.each([
       expect(turnReceipts(a)).toEqual([]);
       expect(turnReceipts(b)).toMatchObject([{ content: 'A slow watch.', usage: usageB }]);
       for (const panel of [a, b]) {
-        expect(windowUsage(panel)).toMatchObject({ totals: usageB, lastRequestCostUsd: usageB.costUsd });
+        expect(windowUsage(panel)).toMatchObject({ totals: usageB, lastRequestCost: { totalUsd: usageB.costUsd } });
       }
 
       finishA.resolve();
@@ -828,7 +828,7 @@ describe.each([
       for (const panel of [a, b, late]) {
         expect(windowUsage(panel)).toMatchObject({
           totals: { promptTokens: 27, completionTokens: 8, totalTokens: 35, costUsd: 0.75 },
-          lastRequestCostUsd: usageA.costUsd
+          lastRequestCost: { totalUsd: usageA.costUsd }
         });
       }
 
@@ -936,7 +936,7 @@ describe.each([
         expect(requestsB[0]).not.toEqual(requestsA[0]);
         for (const panel of [a, b]) {
           const last = panel.posted.filter(message => message.type === MessageType.TOKEN_USAGE_UPDATE).at(-1);
-          expect(last?.payload).toMatchObject({ totals: { totalTokens: 315, costUsd: 0.875 }, lastRequestCostUsd: 0.25 });
+          expect(last?.payload).toMatchObject({ totals: { totalTokens: 315, costUsd: 0.875 }, lastRequestCost: { totalUsd: 0.25 } });
         }
         await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionFree });
         await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionUnreported });
