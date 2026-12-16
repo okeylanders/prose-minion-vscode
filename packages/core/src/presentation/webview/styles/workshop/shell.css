@@ -1815,6 +1815,13 @@
   text-align: left;
   white-space: normal;
 }
+/* A call's row keeps its name readable beside a cost that names whose key paid (#88). */
+[data-pm-surface="workshop"] .pm-ws-usage-tip th:first-child {
+  min-width: 9ch;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip .pm-ws-usage-cost small {
+  white-space: normal;
+}
 [data-pm-surface="workshop"] .pm-ws-usage-tip th,
 [data-pm-surface="workshop"] .pm-ws-usage-tip p {
   color: var(--pm-muted);

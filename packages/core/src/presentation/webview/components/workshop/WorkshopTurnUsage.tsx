@@ -33,6 +33,16 @@ function shownCost(view: InferenceCostView | undefined): string | undefined {
   return view && (view.complete || view.byok) ? view.text : undefined;
 }
 
+/** A table cell: the figure, and for a call on the writer's key, who paid beneath it; the whole sentence names it. */
+function costCell(view: InferenceCostView | undefined): React.ReactNode {
+  if (!shownCost(view) || !view) {
+    return unreported;
+  }
+  return view.byok
+    ? <span className="pm-ws-usage-cost" aria-label={view.text}><span aria-hidden="true">{view.figure}<small>{view.payer}</small></span></span>
+    : view.figure;
+}
+
 function count(value: number | undefined): string {
   return value === undefined ? '—' : value.toLocaleString();
 }
@@ -79,7 +89,7 @@ function usageTable(summary: UsageSummary, cost: NonNullable<WorkshopTurn['costV
                     <small>{count(row.reasoning)} reasoning</small>
                   )}
                 </td>
-                <td>{unavailableCell(shownCost(cost.calls[index]), String)}</td>
+                <td>{costCell(cost.calls[index])}</td>
               </tr>
             ))}
           </tbody>
@@ -89,11 +99,12 @@ function usageTable(summary: UsageSummary, cost: NonNullable<WorkshopTurn['costV
               <td>{unavailableCell(summary.fresh, count)}</td>
               <td>{unavailableCell(summary.cached, count)}</td>
               <td>{unavailableCell(summary.output, count)}</td>
-              <td>{unavailableCell(shownCost(cost.total), String)}</td>
+              <td>{costCell(cost.total)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
+      {cost.total.byok && <p className="pm-ws-usage-cost-whole">{cost.total.text}</p>}
       <p>
         {summary.reasoning !== undefined && <>Out includes {count(summary.reasoning)} reasoning tokens. </>}
         {INFERENCE_COST_WORDS.explainer}
@@ -168,7 +179,7 @@ export function WorkshopTurnUsage({ turn }: WorkshopTurnUsageProps): React.React
     </span>);
   }
   if (costText) {
-    items.push(<span key="cost">{costText}</span>);
+    items.push(<span key="cost">{cost.total.byok ? `${cost.total.figure} · ${cost.total.payer}` : costText}</span>);
   }
   if (calls > 1) {
     items.push(<span key="calls">{count(calls)} calls</span>);

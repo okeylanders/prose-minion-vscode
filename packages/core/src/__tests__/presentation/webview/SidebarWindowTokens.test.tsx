@@ -23,7 +23,7 @@ it('shows the latest window total and follows the sidebar token widget setting',
 
   post(MessageType.TOKEN_USAGE_UPDATE, {
     totals: { promptTokens: 1_200, completionTokens: 345, totalTokens: 1_545 },
-    lastRequestCost: { text: '$0.0123', totalUsd: 0.0123, approximate: false, complete: true, byok: false, parts: [], estimatedCalls: 0, unavailableCalls: 0 }
+    lastRequestCost: { text: '$0.0123', figure: '$0.0123', payer: 'OpenRouter', totalUsd: 0.0123, approximate: false, complete: true, byok: false, parts: [], estimatedCalls: 0, unavailableCalls: 0 }
   });
   expect(counter()?.querySelector('strong')?.textContent).toBe('1,545');
   expect(counter().getAttribute('aria-label')).toBe('Tokens Processed: 1,545');

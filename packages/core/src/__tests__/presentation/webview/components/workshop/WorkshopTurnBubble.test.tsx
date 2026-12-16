@@ -824,7 +824,7 @@ describe('WorkshopTurnBubble variation cards', () => {
     it('says whose key a BYOK reply billed, never $0.00, with the host’s estimate marked (#88)', () => {
       const call = { purpose: 'reply' as const, calledServiceTier: 'standard' as const, billedCostUsd: 0, promptTokens: 4414,
         cachedPromptTokens: 0, cacheWriteTokens: 4401, outputTokens: 4, byok: true, servedProvider: 'Anthropic' };
-      const view = (text: string) => ({ text, approximate: true, complete: true, byok: true, parts: [], estimatedCalls: 1, unavailableCalls: 0 });
+      const view = (text: string) => ({ text, figure: '≈ $0.0055', payer: 'your Anthropic key', approximate: true, complete: true, byok: true, parts: [], estimatedCalls: 1, unavailableCalls: 0 });
       renderUsage({
         inferenceCalls: [call],
         costView: { total: view('≈ $0.0055, estimated, billed to your Anthropic key'), calls: [view('≈ $0.0055, estimated, billed to your Anthropic key')] }
@@ -832,7 +832,9 @@ describe('WorkshopTurnBubble variation cards', () => {
       expect(trigger().getAttribute('aria-label')).toBe('Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.');
       expect(trigger().textContent).not.toContain('$0.00 ');
       fireEvent.focus(trigger());
-      expect(totalRow()).toEqual(['4,414', '0', '4', '≈ $0.0055, estimated, billed to your Anthropic key']);
+      expect(totalRow()).toEqual(['4,414', '0', '4', '≈ $0.0055your Anthropic key']);
+      expect(details().getAllByLabelText('≈ $0.0055, estimated, billed to your Anthropic key')).toHaveLength(2);
+      expect(trigger().textContent).toContain('≈ $0.0055 · your Anthropic key');
       expect(details().getByText(/or to your own provider key when you bring one/)).toBeTruthy();
     });
 

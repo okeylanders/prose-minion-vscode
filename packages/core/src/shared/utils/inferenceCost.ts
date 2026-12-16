@@ -29,6 +29,10 @@ export interface InferenceCostPart {
 export interface InferenceCostView {
   /** One line for a summary, a receipt, a row or a label. */
   text: string;
+  /** The figure alone, where room is tight: "$0.0055", "≈ $0.0056", "unavailable". */
+  figure: string;
+  /** Who paid, short: "OpenRouter", "your Anthropic key", "your keys + OpenRouter". */
+  payer: string;
   /** Present only when every part has a figure. */
   totalUsd?: number;
   approximate: boolean;
@@ -53,9 +57,9 @@ export function formatUsd(usd: number): string {
   return `$${fixed}`;
 }
 
-/** An estimate's figure: "≈ $0.0055". */
+/** An estimate's figure: "≈ $0.0055"; one below the smallest figure is "< $0.0001", already a bound. */
 function formatEstimate(usd: number): string {
-  return `≈ ${formatUsd(usd)}`;
+  return usd > 0 && usd < 0.0001 ? formatUsd(usd) : `≈ ${formatUsd(usd)}`;
 }
 
 /**
@@ -120,6 +124,8 @@ export function describeInferenceCharges(charges: InferenceCharges, ratesOf: Inf
   if (!charges.byok) {
     return {
       text: openRouterKnown ? formatUsd(charges.openRouter.usd) : WORDS.costUnavailable,
+      figure: openRouterKnown ? formatUsd(charges.openRouter.usd) : WORDS.unavailableFigure,
+      payer: WORDS.openRouter,
       ...(openRouterKnown && { totalUsd: charges.openRouter.usd }),
       approximate: false,
       complete: openRouterKnown,
@@ -171,8 +177,11 @@ export function describeInferenceCharges(charges: InferenceCharges, ratesOf: Inf
   } else {
     text = `${WORDS.costUnavailable}: ${parts.map(part => part.text).join('; ')}`;
   }
+  const figure = totalUsd === undefined ? WORDS.unavailableFigure
+    : approximate ? formatEstimate(totalUsd) : formatUsd(totalUsd);
+  const payer = WORDS.payerShort(byok.providers, Boolean(byok.otherProviders), !fee);
   return {
-    text, ...(totalUsd !== undefined && { totalUsd }), approximate, complete, byok: true, parts,
+    text, figure, payer, ...(totalUsd !== undefined && { totalUsd }), approximate, complete, byok: true, parts,
     estimatedCalls: provider.estimatedCalls, unavailableCalls: provider.unavailableCalls
   };
 }

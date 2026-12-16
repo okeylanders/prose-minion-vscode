@@ -67,7 +67,8 @@ describe('the estimate from tokens (B4)', () => {
 describe('describeInferenceCharges: the words (B2–B8)', () => {
   it('shows a BYOK call’s reported charge, labelled with the writer’s key, never $0.00', () => {
     const view = describeInferenceCharges(summarizeInferenceCharges([haikuWrite()]), rates);
-    expect(view).toMatchObject({ text: '$0.0055, billed to your Anthropic key', complete: true, approximate: false, byok: true });
+    expect(view).toMatchObject({ text: '$0.0055, billed to your Anthropic key', figure: '$0.0055', payer: 'your Anthropic key',
+      complete: true, approximate: false, byok: true });
     expect(view.totalUsd).toBeCloseTo(0.00553425, 10);
   });
 
@@ -100,6 +101,7 @@ describe('describeInferenceCharges: the words (B2–B8)', () => {
     const turn = summarizeInferenceCharges([haikuWrite(), gptRead, openRouterBilled]);
     const view = describeInferenceCharges(turn, rates);
     expect(view.approximate).toBe(true);
+    expect([view.figure, view.payer]).toEqual(['≈ $0.0056', 'your keys + OpenRouter']);
     expect(view.text).toBe('≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter');
   });
 

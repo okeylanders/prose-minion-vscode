@@ -72,7 +72,7 @@ describe('the root bubble as drawn', () => {
 
   it('totals every merged call’s cost and keeps each call’s own words in row order (#88)', () => {
     const call = (upstreamCostUsd: number) => ({ purpose: 'reply' as const, billedCostUsd: 0, byok: true, upstreamCostUsd, servedProvider: 'Anthropic' });
-    const view = (text: string) => ({ text, complete: true, approximate: false, byok: true, parts: [], estimatedCalls: 0, unavailableCalls: 0 });
+    const view = (text: string) => ({ text, figure: text, payer: 'your Anthropic key', complete: true, approximate: false, byok: true, parts: [], estimatedCalls: 0, unavailableCalls: 0 });
     const shown = workshopTrailerRetryDisplayTurn(
       reply('t-1', { inferenceCalls: [call(0.004)], costView: { total: view('root only'), calls: [view('first')] } }),
       [answer('t-3', 't-1', true, { inferenceCalls: [call(0.002)], costView: { total: view('answer only'), calls: [view('second')] } })]);

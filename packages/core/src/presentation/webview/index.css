@@ -628,6 +628,9 @@ body {
   font-size: 11px;
   color: var(--pm-dim);
   text-align: right;
+  /* A cost on the writer's own key names it ("billed to your Anthropic key", #88): wrap rather than widen the pill. */
+  max-width: 160px;
+  overflow-wrap: break-word;
 }
 .pm-balance-sub b {
   color: var(--pm-muted);
