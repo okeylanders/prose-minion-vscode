@@ -344,3 +344,13 @@
   color: var(--pm-text);
   background: rgba(var(--pm-amber-rgb), 0.3);
 }
+
+/* A report reads as prose: the sheet's sans face, not the sidebar's mono Markdown (#86 frame 09). */
+[data-pm-surface="workshop"] .pm-ws-report-sheet .markdown-content {
+  font-family: var(--pm-sans);
+  font-size: 14px;
+  line-height: 1.65;
+}
+[data-pm-surface="workshop"] .pm-ws-report-sheet .pm-ws-report-standing-note {
+  margin: 18px 26px 0;
+}
