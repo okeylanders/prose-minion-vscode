@@ -18,3 +18,5 @@ Every saved report across the project, as a fourth tab (**Reports**) in the Work
 
 | Implementation choice | Reason |
 |---|---|
+| The Reports tab's rules live in `savedScreens.css`, not a new stylesheet | A new file would need changes to jest's style stub list and to the Workshop cascade's ordered import list. |
+| A file no longer at its path shows its rows as "Saved source unavailable" | ADR D3: no comparison is possible, so no standing is claimed. Design frame 06 drew "From an earlier version" there. |
