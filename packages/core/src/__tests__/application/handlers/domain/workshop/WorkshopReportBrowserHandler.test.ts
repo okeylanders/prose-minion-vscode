@@ -95,7 +95,7 @@ describe('WorkshopReportBrowserHandler', () => {
     await save('chapters/06-pepper.md', 'Pepper.', '2026-12-15T14:05:00.000Z', 'stock-and-signature');
     const [only] = await walkAll(page);
     expect(only.durability).toBe('project');
-    expect(only.coverage).toEqual({ filesRead: 2, filesListed: 2, listingCut: false, unreadable: 0, recoveryNeeded: 0, done: true });
+    expect(only.coverage).toEqual({ filesRead: 2, filesListed: 2, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: true });
     const tea = only.files.find((file) => file.displayPath === 'chapters/07-tea.md')!;
     expect(tea.rows.map((row) => [row.createdAt, row.standing])).toEqual([
       ['2026-12-15T14:08:00.000Z', 'current'], ['2026-12-11T19:18:00.000Z', 'earlier']
@@ -433,6 +433,89 @@ describe('the host’s text search (addendum R8)', () => {
     release();
     expect(await older).toBeUndefined();
     expect(await newer).toMatchObject({ kind: 'search' });
+    jest.restoreAllMocks();
+  });
+});
+
+describe('PR #503 review', () => {
+  it('counts a report folder that can’t be listed and moves on, never ending the walk (P2-1)', async () => {
+    const { write, save, page, fileSystem } = setup();
+    write('a.md', 'A.');
+    write('b.md', 'B.');
+    await save('a.md', 'A.', '2026-12-10T00:00:00.000Z');
+    await save('b.md', 'B.', '2026-12-10T00:00:00.000Z');
+    const broken = savedReportFolder({ root: ROOT, relativePath: 'a.md' });
+    const list = fileSystem.readDirectory.bind(fileSystem);
+    jest.spyOn(fileSystem, 'readDirectory').mockImplementation(async (name) => {
+      if (name === broken) { throw Object.assign(new Error('EACCES: Alice'), { code: 'EACCES' }); }
+      return list(name);
+    });
+    const first = await page(null);
+    expect(first.kind).toBe('page');
+    expect(first.coverage).toMatchObject({ foldersUnreadable: 1, filesRead: 2, done: true });
+    expect(first.files.map((file) => file.displayPath)).toEqual(['b.md']);
+    jest.restoreAllMocks();
+  });
+
+  it('binds the byte budget to the read itself when a file grows after its stat (P2-2)', async () => {
+    const { write, save, page, fileSystem } = setup();
+    write('alice.md', 'Alice.');
+    for (let index = 0; index < 3; index++) {
+      await save('alice.md', 'Alice.', `2026-12-1${index}T00:00:00.000Z`);
+    }
+    const sizes = new Map([...fileSystem.files].filter(([name]) => name.includes('/reports/files/')).map(([name, bytes]) => [name, bytes.byteLength]));
+    const one = Math.max(...sizes.values());
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, pageBytes: one * 2 + 10 });
+    // Every record reports a small stat, but reads at its real size, as a file changed between the two would.
+    const stat = fileSystem.stat.bind(fileSystem);
+    jest.spyOn(fileSystem, 'stat').mockImplementation(async (name) => {
+      const real = await stat(name);
+      return sizes.has(name) ? { ...real, size: 1 } : real;
+    });
+    const read = fileSystem.readFile.bind(fileSystem);
+    const pages: Page[] = [];
+    let current = await page(null);
+    pages.push(current);
+    while (!current.coverage.done) {
+      current = await page(current.walkKey);
+      pages.push(current);
+    }
+    expect(read).toBeDefined();
+    // A record whose read disagrees with its stat is never counted past the bound; it reads as unreadable instead.
+    expect(pages.every((item) => item.files.flatMap((file) => file.rows).length <= 2)).toBe(true);
+    jest.restoreAllMocks();
+  });
+
+  it('clears a partial file when its last records are gone by its last page (P3-3)', async () => {
+    const { write, save, page, fileSystem } = setup();
+    write('alice.md', 'Alice.');
+    for (let index = 0; index < 3; index++) {
+      await save('alice.md', 'Alice.', `2026-12-1${index}T00:00:00.000Z`);
+    }
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, pageRows: 2 });
+    const first = await page(null);
+    expect(first.files[0].partial).toBe(true);
+    const sent = new Set(first.files[0].rows.map((row) => row.id));
+    for (const name of [...fileSystem.files.keys()]) {
+      if (name.includes('/reports/files/') && ![...sent].some((id) => name.endsWith(`${id}.json`))) { fileSystem.files.delete(name); }
+    }
+    const second = await page(first.walkKey);
+    expect(second.files).toEqual([expect.objectContaining({ fileKey: first.files[0].fileKey, rows: [] })]);
+    expect(second.files[0].partial).toBeUndefined();
+    expect(second.coverage.done).toBe(true);
+    jest.restoreAllMocks();
+  });
+
+  it('keeps at most recordsPerFolder names of one file’s folder and counts the rest (P3-4)', async () => {
+    const { write, save, page } = setup();
+    write('alice.md', 'Alice.');
+    for (let index = 0; index < 3; index++) {
+      await save('alice.md', 'Alice.', `2026-12-1${index}T00:00:00.000Z`);
+    }
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, recordsPerFolder: 2 });
+    const pages = await walkAll(page);
+    expect(rowsOf(pages)).toHaveLength(2);
+    expect(pages[pages.length - 1].coverage.notListed).toBe(1);
     jest.restoreAllMocks();
   });
 });

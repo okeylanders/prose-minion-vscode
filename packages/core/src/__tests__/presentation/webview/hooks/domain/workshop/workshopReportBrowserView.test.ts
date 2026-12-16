@@ -70,13 +70,13 @@ describe('workshopReportBrowserView', () => {
 
   it('words a file’s counts, coverage, files that didn’t read, and the empty list', () => {
     expect(reportFileCounts(tea)).toBe('3 reports · 1 current');
-    expect(reportCoverageLine({ filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, done: false }))
+    expect(reportCoverageLine({ filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: false }))
       .toBe('Read 40 of 112 files with reports.');
-    expect(reportCoverageLine({ filesRead: 12, filesListed: 12, listingCut: false, unreadable: 0, recoveryNeeded: 0, done: true }))
+    expect(reportCoverageLine({ filesRead: 12, filesListed: 12, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: true }))
       .toBe('Read all 12 files with reports.');
-    expect(reportUnreadableLine({ filesRead: 1, filesListed: 1, listingCut: false, unreadable: 2, recoveryNeeded: 0, done: true }))
+    expect(reportUnreadableLine({ filesRead: 1, filesListed: 1, listingCut: false, unreadable: 2, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: true }))
       .toBe('2 report files couldn’t be read and aren’t listed. They were left as they are.');
-    expect(reportSearchCoverageNote('pepper', { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, done: false }))
+    expect(reportSearchCoverageNote('pepper', { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: false }))
       .toBe('File and tool names are matched in the 40 files read so far.');
     expect(reportEmptyText(false, '', undefined)).toMatch(/No saved reports yet/);
   });

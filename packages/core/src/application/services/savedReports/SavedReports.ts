@@ -346,7 +346,7 @@ export class SavedReports {
   }
 
   snapshotTreeFolder(workspace: string, root: string, name: string) {
-    return this.store.snapshotTreeFolder(workspace, root, name);
+    return this.store.snapshotTreeFolder(workspace, root, name, PROMPT_BUDGETS.savedReportsBrowser.recordsPerFolder);
   }
 
   readTreeRecord(workspace: string, root: string, name: string, id: string, maxBytes: number) {

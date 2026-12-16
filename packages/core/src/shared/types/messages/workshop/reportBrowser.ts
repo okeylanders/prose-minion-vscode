@@ -65,6 +65,10 @@ export interface WorkshopReportCoverage {
   unreadable: number;
   /** Interrupted deletes awaiting recovery. */
   recoveryNeeded: number;
+  /** Reports past one file's listing bound: counted, never read. */
+  notListed: number;
+  /** Files whose report folder couldn't be listed: counted, never named. */
+  foldersUnreadable: number;
   /** Every listed file has been read. */
   done: boolean;
 }

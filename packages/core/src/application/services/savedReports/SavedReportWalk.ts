@@ -110,6 +110,8 @@ export class SavedReportWalk {
   private turn: Promise<unknown> = Promise.resolve();
   /** The one search that can be continued, by its token. */
   private continuation?: { token: string; query: string; position: SearchPosition };
+  private notListed = 0;
+  private foldersUnreadable = 0;
 
   constructor(private readonly reports: Ports, private readonly browse: ReportTreeBrowse) {
     this.generation = reports.workspaceVersion;
@@ -135,6 +137,8 @@ export class SavedReportWalk {
       listingCut: this.browse.kind === 'project' && this.browse.listing.cut,
       unreadable: this.unreadable,
       recoveryNeeded: this.recoveryNeeded,
+      notListed: this.notListed,
+      foldersUnreadable: this.foldersUnreadable,
       done: this.pageFolder >= this.listed
     };
   }
@@ -167,12 +171,16 @@ export class SavedReportWalk {
   private async reach(name: string): Promise<FolderState | undefined> {
     const known = this.folders.get(name);
     if (known || this.browse.kind !== 'project') { return known; }
-    const snapshot = await this.reports.snapshotTreeFolder(this.browse.workspace, this.browse.root, name);
-    if (!snapshot || !this.alive) { return undefined; }
+    const listed = await this.reports.snapshotTreeFolder(this.browse.workspace, this.browse.root, name);
+    if (!listed || !this.alive) { return undefined; }
+    // A folder that couldn't be listed is counted and passed over, never an ended walk (PR #503 P2-1).
+    const snapshot = listed === 'failed' ? { ids: [], strays: 0, recoveryNeeded: 0, notListed: 0 } : listed;
     const state: FolderState = { snapshot, pageIndex: 0, outcomes: new Map() };
     this.folders.set(name, state);
+    if (listed === 'failed') { this.foldersUnreadable++; }
     this.unreadable += snapshot.strays;
     this.recoveryNeeded += snapshot.recoveryNeeded;
+    this.notListed += snapshot.notListed;
     return state;
   }
 
@@ -272,6 +280,11 @@ export class SavedReportWalk {
         pageFiles.set(read.row.fileKey, list);
         rows++;
       }
+    }
+    // A file this page finished, though its last records sent nothing, still gets its terminal update (PR #503 P3-3).
+    for (const name of touched) {
+      const fileKey = this.folders.get(name)?.fileKey;
+      if (fileKey && !pageFiles.has(fileKey)) { pageFiles.set(fileKey, []); }
     }
     const files = [...pageFiles].map(([fileKey, list]) => this.fileView(fileKey, list, this.partialFile(fileKey)));
     return this.alive ? { kind: 'page', files, coverage: this.coverage(), rows, bytes } : { kind: 'expired' };
