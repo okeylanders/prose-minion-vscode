@@ -1,6 +1,6 @@
 # Show what a call through your own provider key cost, not "$0.00"
 
-**Status:** New idea (Okey, 2026-12-16). Filed with leans B1–B8 and question Q1. Not bundled.
+**Status:** **Planned for 2.21** (Okey, 2026-12-16: "yes, put #88 in 2.21"). Leans B1–B8 stand as written.
 **Priority:** Medium (every cost Prose Minion shows is wrong for a BYOK writer)
 **Size:** Small to medium. One usage reader, the shared cost words, and a pricing helper over the existing catalog. No ADR, unless the session codec gains a field (B6).
 **Index row:** 88
@@ -59,7 +59,7 @@ Logs carry flags and counts, never amounts tied to text.
 
 ## Question for Okey
 
-- **Q1. Which release?** Lean: 2.21, beside #86's phase 1 and the file-permissions fix. It's small, and it fixes what every BYOK writer sees today.
+- **Q1. Which release?** **Settled: 2.21** (Okey, 2026-12-16).
 
 ## Related
 
