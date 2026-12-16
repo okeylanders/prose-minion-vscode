@@ -1,6 +1,7 @@
 import React from 'react';
 import { MessageType, TokenUsage } from '@shared/types';
 import { TokenUsageUpdateMessage } from '@messages';
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import { useVSCodeApi } from '../useVSCodeApi';
 import { usePersistedState } from '../usePersistence';
 
@@ -15,11 +16,12 @@ import { usePersistedState } from '../usePersistence';
 export interface TokenTrackingState {
   usage: TokenUsage;
   /**
-   * Cost of the single most-recent AI request in USD, or `undefined` when none
-   * has completed this session / after a reset / when the provider returned no
-   * cost. Surfaced as "Last request $X" beneath the account balance.
+   * The single most-recent AI request's cost in the one cost helper's words
+   * (#88), or `undefined` when none has completed this session, after a
+   * reset, or when a call OpenRouter billed reported no cost. Surfaced as
+   * "Last request …" beneath the account balance.
    */
-  lastRequestCostUsd?: number;
+  lastRequestCost?: InferenceCostView;
 }
 
 export interface TokenTrackingActions {
@@ -94,7 +96,7 @@ export const useTokenTracking = (): UseTokenTrackingReturn => {
   });
 
   // The host supplies its window snapshot, including the latest reported request cost.
-  const [lastRequestCostUsd, setLastRequestCostUsd] = React.useState<number | undefined>(undefined);
+  const [lastRequestCost, setLastRequestCost] = React.useState<InferenceCostView | undefined>(undefined);
 
   // An eager initial post can occur before React listens, especially on a restored tab.
   React.useEffect(() => {
@@ -109,16 +111,16 @@ export const useTokenTracking = (): UseTokenTrackingReturn => {
   // Handle TOKEN_USAGE_UPDATE messages
   const handleTokenUsageUpdate = React.useCallback((message: TokenUsageUpdateMessage) => {
     if (message.type === MessageType.TOKEN_USAGE_UPDATE) {
-      const { totals, lastRequestCostUsd: lastCost } = message.payload;
+      const { totals, lastRequestCost: lastCost } = message.payload;
       setUsage(totals);
-      setLastRequestCostUsd(lastCost);
+      setLastRequestCost(lastCost);
     }
   }, []);
 
   // Reset token usage to zero
   const resetTokens = React.useCallback(() => {
     setUsage(defaults);
-    setLastRequestCostUsd(undefined);
+    setLastRequestCost(undefined);
     vscode.postMessage({
       type: MessageType.RESET_TOKEN_USAGE,
       source: 'webview.hooks.useTokenTracking',
@@ -129,7 +131,7 @@ export const useTokenTracking = (): UseTokenTrackingReturn => {
 
   return {
     usage,
-    lastRequestCostUsd,
+    lastRequestCost,
     handleTokenUsageUpdate,
     resetTokens,
     persistedState: { tokenTracking: usage }

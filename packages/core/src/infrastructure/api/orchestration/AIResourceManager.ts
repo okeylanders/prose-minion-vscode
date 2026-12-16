@@ -16,6 +16,9 @@
  * CRITICAL: This service must preserve exact behavior from ProseAnalysisService
  */
 
+import type { InferenceCallEvidence, InferenceCharges } from '@messages';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
+import { describeInferenceCharges, type InferenceCostView } from '@shared/utils/inferenceCost';
 import { LogSink, SettingsStore } from '@/platform';
 import { ListenerSet } from '@/utils/ListenerSet';
 import { TokenUsage } from '@shared/types';
@@ -79,26 +82,38 @@ export class AIResourceManager {
   /** The fingerprint of the key the current resources were built with, never the key (PR #171 F-01). */
   private adoptedKey?: string;
   private statusCallback?: StatusCallback;
-  private readonly tokenUsageListeners: ListenerSet<[TokenUsage | undefined]>;
+  private readonly tokenUsageListeners: ListenerSet<[TokenUsage | undefined, InferenceCallEvidence | undefined]>;
   private readonly tokenUsageResetListeners: ListenerSet<[]>;
 
   private windowUsage = { ...EMPTY_WINDOW_USAGE };
-  private lastRequestCostUsd?: number;
+  /** The last request's charges, and who billed them (#88); undefined when nothing priced it. */
+  private lastRequestCharges?: InferenceCharges;
 
   /** Every engine in this window reports here once per completed provider request. */
-  readonly recordTokenUsage: TokenUsageCallback = usage => {
+  readonly recordTokenUsage: TokenUsageCallback = (usage, call) => {
     if (usage) {
       this.windowUsage.promptTokens += usage.promptTokens;
       this.windowUsage.completionTokens += usage.completionTokens;
       this.windowUsage.totalTokens += usage.totalTokens;
       this.windowUsage.costUsd += usage.costUsd ?? 0;
     }
-    this.lastRequestCostUsd = usage?.costUsd;
-    this.tokenUsageListeners.emit(usage);
+    this.lastRequestCharges = call ? summarizeInferenceCharges([call])
+      : usage?.costUsd !== undefined ? { calls: 1, openRouter: { usd: usage.costUsd, unknownCalls: 0 } } : undefined;
+    this.tokenUsageListeners.emit(usage, call);
   };
 
-  windowTokenUsage() {
-    return { totals: { ...this.windowUsage }, lastRequestCostUsd: this.lastRequestCostUsd };
+  /**
+   * The window's counters, and the last request's cost in the one helper's
+   * words: a BYOK call names the writer's key; a call OpenRouter billed with
+   * no reported cost shows nothing, as before.
+   */
+  windowTokenUsage(): { totals: typeof EMPTY_WINDOW_USAGE; lastRequestCost?: InferenceCostView } {
+    const view = this.lastRequestCharges
+      && describeInferenceCharges(this.lastRequestCharges, modelId => OpenRouterModels.getCachedTokenRates(modelId));
+    return {
+      totals: { ...this.windowUsage },
+      ...(view && (view.complete || view.byok) && { lastRequestCost: view })
+    };
   }
 
   constructor(
@@ -435,7 +450,7 @@ export class AIResourceManager {
   /** Reset every live webview's cumulative processed-usage meter together. */
   resetTokenUsage(): void {
     this.windowUsage = { ...EMPTY_WINDOW_USAGE };
-    this.lastRequestCostUsd = undefined;
+    this.lastRequestCharges = undefined;
     this.tokenUsageResetListeners.emit();
   }
 

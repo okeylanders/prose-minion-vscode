@@ -44,7 +44,7 @@ const makeProps = (
   },
   tokens: {
     usage: { promptTokens: 1200, completionTokens: 345, totalTokens: 1545 },
-    lastRequestCostUsd: 0.0123
+    lastRequestCost: { text: '$0.0123', totalUsd: 0.0123, approximate: false, complete: true, byok: false, parts: [], estimatedCalls: 0, unavailableCalls: 0 }
   },
   balance: { openrouter: okBalance },
   ...overrides

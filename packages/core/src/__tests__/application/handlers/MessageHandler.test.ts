@@ -1,3 +1,4 @@
+import type { InferenceCallEvidence } from '@messages';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { MessageHandler } from '@/application/handlers/MessageHandler';
@@ -60,7 +61,7 @@ interface TestAssembly {
   lightboxAddOutcomeListener: jest.Mock;
   disposeLightboxOutcomeListener: jest.Mock;
   /** Fan a token-usage event out to every LIVE registration (real Set). */
-  emitTokenUsage: (usage: TokenUsageTotals) => void;
+  emitTokenUsage: (usage: TokenUsageTotals, call?: InferenceCallEvidence) => void;
   tokenUsageListenerCount: () => number;
 }
 
@@ -510,7 +511,7 @@ describe('MessageHandler assembly', () => {
       const usage = post.mock.calls.map(([message]) => message)
         .filter(message => message.type === MessageType.TOKEN_USAGE_UPDATE).pop();
       expect(usage.payload.totals).toMatchObject({ totalTokens: total, costUsd: cost });
-      expect(usage.payload.lastRequestCostUsd).toBe(last);
+      expect(usage.payload.lastRequestCost?.totalUsd).toBe(last);
     };
     for (const post of [first, second, late]) {
       expectLatest(post, 35, 0.75, 0.25);
@@ -523,6 +524,19 @@ describe('MessageHandler assembly', () => {
     for (const post of [first, second, late]) {
       expectLatest(post, 0, 0);
     }
+  });
+
+  it('names the writer\'s key for a BYOK last request, never $0.00 (#88)', async () => {
+    const assembly = createTestAssembly();
+    const post = jest.fn();
+    createHandler(assembly, post);
+    assembly.emitTokenUsage({ promptTokens: 14, completionTokens: 2, totalTokens: 16, costUsd: 0 }, {
+      purpose: 'reply', requestedModelId: 'openai/gpt-4.1-mini', billedCostUsd: 0, byok: true,
+      upstreamCostUsd: 0.0000088, servedProvider: 'OpenAI'
+    });
+    const usage = post.mock.calls.map(([message]) => message)
+      .filter(message => message.type === MessageType.TOKEN_USAGE_UPDATE).pop();
+    expect(usage.payload.lastRequestCost).toMatchObject({ text: '< $0.0001, billed to your OpenAI key', byok: true });
   });
 
   it('keeps replay caches isolated between handler instances', async () => {

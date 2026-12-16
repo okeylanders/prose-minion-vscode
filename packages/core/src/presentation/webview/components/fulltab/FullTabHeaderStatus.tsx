@@ -1,3 +1,4 @@
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import * as React from 'react';
 import { MODEL_SCOPE_FOLLOWS, type OpenRouterBalance } from '@messages';
 import { ModelSelector } from '@components/shared/ModelSelector';
@@ -31,14 +32,14 @@ export interface FullTabModelChipProps {
 }
 
 export interface FullTabHeaderStatusProps extends Omit<FullTabModelChipProps, 'selectorOverrides'> {
-  tokens: Pick<UseTokenTrackingReturn, 'usage' | 'lastRequestCostUsd'>;
+  tokens: Pick<UseTokenTrackingReturn, 'usage' | 'lastRequestCost'>;
   balance: Pick<UseAccountBalanceReturn, 'openrouter'>;
 }
 
 /** The balance chip's tooltip: what is known about the account, or why not. */
 export function fullTabBalanceTitle(
   openrouter: OpenRouterBalance | null,
-  lastRequestCostUsd: number | undefined
+  lastRequestCost: InferenceCostView | undefined
 ): string {
   if (!openrouter || openrouter.status === 'no_key') {
     return 'OpenRouter balance — no API key configured';
@@ -48,8 +49,8 @@ export function fullTabBalanceTitle(
   if (typeof remaining === 'number') {
     parts.push(`Credits remaining: $${remaining.toFixed(2)}`);
   }
-  if (typeof lastRequestCostUsd === 'number') {
-    parts.push(`Last request in this window: $${lastRequestCostUsd.toFixed(4)}`);
+  if (lastRequestCost) {
+    parts.push(`Last request in this window: ${lastRequestCost.text}`);
   }
   if (openrouter.creditsStatus !== 'ok') {
     parts.push('Account balance unavailable');
@@ -106,7 +107,7 @@ export const FullTabHeaderStatus: React.FC<FullTabHeaderStatusProps> = ({
           {tokens.usage.totalTokens.toLocaleString()}
         </span>
       </div>
-      <div className="pm-ws-balance" title={fullTabBalanceTitle(openrouter, tokens.lastRequestCostUsd)}>
+      <div className="pm-ws-balance" title={fullTabBalanceTitle(openrouter, tokens.lastRequestCost)}>
         <span
           className={`pm-ws-balance-dot ${
             openrouter?.status === 'ok' ? 'pm-ws-balance-dot-ok' : 'pm-ws-balance-dot-off'
