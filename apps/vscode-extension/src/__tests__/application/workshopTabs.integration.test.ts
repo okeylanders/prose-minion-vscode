@@ -841,7 +841,7 @@ describe.each([
         expect(windowUsage(panel)?.totals).toMatchObject({
           promptTokens: 27, completionTokens: 8, totalTokens: 35, costUsd: 0.75
         });
-        expect(windowUsage(panel)?.lastRequestCostUsd).toBeUndefined();
+        expect(windowUsage(panel)?.lastRequestCost).toBeUndefined();
       }
     } finally {
       finishA.resolve();
