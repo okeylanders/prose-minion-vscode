@@ -1,3 +1,5 @@
+import type { InferenceCharges } from '@messages';
+import { executionCharges } from '@orchestration/ExecutionCharges';
 /**
  * CraftFlagsService — the Craft Flags pass's model calls (ADR 2026-10-21,
  * Amendment 2026-10-26: Slice 3c).
@@ -145,13 +147,15 @@ export type CraftFlagsRunResult =
   | { readonly kind: 'unconfigured' }
   /** The gesture's document closed, reopened or changed language before anything was sent. */
   | { readonly kind: 'ended' }
-  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage }
+  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   | {
       readonly kind: 'completed';
       /** One per requested category, in order. */
       readonly calls: readonly CraftFlagsCallResult[];
       readonly interrupted?: DraftEditInterruption;
       readonly usage?: TokenUsage;
+      /** Who billed the calls, from their evidence (#88). */
+      readonly charges?: InferenceCharges;
     };
 
 export class CraftFlagsService {
@@ -219,6 +223,7 @@ export class CraftFlagsService {
     const presenter = presentOnce(this.recoveryPresenter);
     const usages: Array<TokenUsage | undefined> = [];
     const answered: ExecutionResult[] = [];
+    const failures: unknown[] = [];
     let interrupted: DraftEditInterruption | undefined;
 
     const calls = await Promise.all(request.categories.map(async (category, index): Promise<CraftFlagsCallResult> => {
@@ -229,6 +234,7 @@ export class CraftFlagsService {
       try {
         result = await this.call(engine, request, speed, ask, systemMessages[index], buildCraftFlagsMessage(category, request.passage, request.breaks));
       } catch (error) {
+        failures.push(error);
         interrupted ??= draftEditInterruptionOf(error, 'categories');
         this.log.appendLine(`[CraftFlags] ${request.label}: ${category} not sent: ${interrupted.message}`);
         return { kind: 'unsent' };
@@ -246,10 +252,14 @@ export class CraftFlagsService {
       this.log.appendLine(`[CraftFlags] ${request.label}: the model reported ${thinking.toLocaleString('en-US')} tokens of thinking across ${answered.length} call${answered.length === 1 ? '' : 's'}`);
     }
     const usage = sumTokenUsage(usages);
+    const charges = executionCharges(answered, failures);
     if (request.signal?.aborted) {
-      return { kind: 'cancelled', ...(usage ? { usage } : {}) };
+      return { kind: 'cancelled', ...(usage ? { usage } : {}), ...(charges ? { charges } : {}) };
     }
-    return { kind: 'completed', calls, ...(interrupted ? { interrupted } : {}), ...(usage ? { usage } : {}) };
+    return {
+      kind: 'completed', calls, ...(interrupted ? { interrupted } : {}), ...(usage ? { usage } : {}),
+      ...(charges ? { charges } : {})
+    };
   }
 
   private async shouldBudgetReasoning(model: string): Promise<boolean> {

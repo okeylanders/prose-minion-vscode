@@ -1,10 +1,7 @@
 import type { InferenceCallEvidence, WorkshopTurnCostView } from '@messages';
-import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
 import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
 import { describeInferenceCharges, type InferenceRatesOf } from '@shared/utils/inferenceCost';
-
-/** Today's live catalog rates: an estimate moves when a price does, the stated limit (B6). */
-export const catalogInferenceRates: InferenceRatesOf = (modelId) => OpenRouterModels.getCachedTokenRates(modelId);
 
 /**
  * A reply's charges in words, derived when the turn is sent to the webview

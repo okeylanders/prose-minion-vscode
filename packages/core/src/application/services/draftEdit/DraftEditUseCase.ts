@@ -403,7 +403,7 @@ export class DraftEditUseCase {
       return { kind: 'reasoning-required', model: result.model };
     }
     if (result.kind === 'cancelled') {
-      return { kind: 'cancelled', ...(result.usage ? { usage: result.usage } : {}) };
+      return { kind: 'cancelled', ...(result.usage ? { usage: result.usage } : {}), ...(result.charges ? { charges: result.charges } : {}) };
     }
 
     const rejectedChunks: DraftEditRejectedChunks = {
@@ -412,7 +412,7 @@ export class DraftEditUseCase {
     };
     const closed = (): DraftEditOutcome => {
       this.log.appendLine(`[DraftEdit] Proofread ${label}: the document closed during the run; nothing shown`);
-      return { kind: 'closed', rejectedChunks, ...(result.usage ? { usage: result.usage } : {}) };
+      return { kind: 'closed', rejectedChunks, ...(result.usage ? { usage: result.usage } : {}), ...(result.charges ? { charges: result.charges } : {}) };
     };
     const dropped = noDrops();
     const placed = placeFindings(target, DRAFT_EDIT_PASS_POLICIES[pass.kind], prepared, result, host, dropped, () => `proofread-${++this.sequence}`);
@@ -462,7 +462,7 @@ export class DraftEditUseCase {
       ...(kept.length > 0 ? { kept: kept.length } : {}),
       ...(result.interrupted ? { interrupted: result.interrupted } : {}),
       ...(fix ? { fix } : {}),
-      ...(result.usage ? { usage: result.usage } : {})
+      ...(result.usage ? { usage: result.usage } : {}), ...(result.charges ? { charges: result.charges } : {})
     };
   }
 }

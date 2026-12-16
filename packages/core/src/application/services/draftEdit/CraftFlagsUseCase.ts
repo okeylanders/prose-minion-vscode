@@ -243,7 +243,7 @@ export class CraftFlagsUseCase {
       return { kind: 'changed' };
     }
     if (result.kind === 'cancelled') {
-      return { kind: 'cancelled', ...(result.usage ? { usage: result.usage } : {}) };
+      return { kind: 'cancelled', ...(result.usage ? { usage: result.usage } : {}), ...(result.charges ? { charges: result.charges } : {}) };
     }
 
     const rejectedCalls: DraftEditRejectedChunks = {
@@ -257,7 +257,7 @@ export class CraftFlagsUseCase {
     const settled = watch.settle();
     if (settled.kind === 'closed') {
       this.log.appendLine(`[DraftEdit] Craft Flags ${label}: the document closed during the run; nothing shown`);
-      return { kind: 'closed', rejectedCalls, ...(result.usage ? { usage: result.usage } : {}) };
+      return { kind: 'closed', rejectedCalls, ...(result.usage ? { usage: result.usage } : {}), ...(result.charges ? { charges: result.charges } : {}) };
     }
     const live = settled.snapshot;
     const moved = moveIssues(placed.issues, settled.edits, live.text);
@@ -304,7 +304,7 @@ export class CraftFlagsUseCase {
       calls: { total: result.calls.length, completed: answered },
       ...(kept.length > 0 ? { kept: kept.length } : {}),
       ...(result.interrupted ? { interrupted: result.interrupted } : {}),
-      ...(result.usage ? { usage: result.usage } : {})
+      ...(result.usage ? { usage: result.usage } : {}), ...(result.charges ? { charges: result.charges } : {})
     };
   }
 

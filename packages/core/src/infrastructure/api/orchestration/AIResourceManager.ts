@@ -34,6 +34,7 @@ import type { AgentRunOptions } from './AgentRunContracts';
 import { effectiveScopedModelRunPreferences, readModelRunPreferences } from './ModelRunPreferences';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
 import { apiKeyFingerprint } from './apiKeyFingerprint';
 import { GuideCapability } from './capabilities/GuideCapability';
 import { ContextFileCapability } from './capabilities/ContextFileCapability';
@@ -109,7 +110,7 @@ export class AIResourceManager {
    */
   windowTokenUsage(): { totals: typeof EMPTY_WINDOW_USAGE; lastRequestCost?: InferenceCostView } {
     const view = this.lastRequestCharges
-      && describeInferenceCharges(this.lastRequestCharges, modelId => OpenRouterModels.getCachedTokenRates(modelId));
+      && describeInferenceCharges(this.lastRequestCharges, catalogInferenceRates);
     return {
       totals: { ...this.windowUsage },
       ...(view && (view.complete || view.byok) && { lastRequestCost: view })

@@ -48,13 +48,13 @@ export function describeCraftFlagsOutcome(outcome: CraftFlagsOutcome, documentLa
     case 'changed':
       return { level: 'warning', message: `${documentLabel} changed before Craft Flags could start, so nothing was sent. Run it again.`, hasFlags: false };
     case 'cancelled': {
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       return { level: 'info', message: `Craft Flags cancelled. No flags changed${cost ? ` (spent ${cost})` : ''}.`, hasFlags: false };
     }
     case 'closed': {
       const parts = [`${documentLabel} was closed or changed language before Craft Flags finished, so no flags were shown`];
       const rejected = rejectedPart(outcome.rejectedCalls);
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       return { level: 'warning', message: `${[...parts, rejected, cost].filter(Boolean).join(' · ')}.`, hasFlags: false };
     }
     case 'completed': {
@@ -70,7 +70,7 @@ export function describeCraftFlagsOutcome(outcome: CraftFlagsOutcome, documentLa
         unplaced > 0 ? `${unplaced} not placed` : '',
         outcome.notesWithheld > 0 ? `${plural(outcome.notesWithheld, 'note')} not shown as written` : '',
         rejectedPart(outcome.rejectedCalls),
-        costOf(outcome.usage?.costUsd)
+        costOf(outcome)
       ];
       let message = parts.filter(Boolean).join(' · ');
       if (outcome.interrupted) {

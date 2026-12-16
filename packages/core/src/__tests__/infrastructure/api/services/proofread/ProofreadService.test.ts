@@ -316,7 +316,8 @@ describe('ProofreadService', () => {
     });
     const result = await service.proofread({ chunks, label: 'chapter-01.md', signal: controller.signal });
 
-    expect(result).toEqual({ kind: 'cancelled', usage: expect.objectContaining({ totalTokens: 120 }) });
+    expect(result).toEqual({ kind: 'cancelled', usage: expect.objectContaining({ totalTokens: 120 }),
+      charges: { calls: 1, openRouter: { usd: 0.001, unknownCalls: 0 } } });
     expect(runInitial).toHaveBeenCalledTimes(1);
   });
 });
