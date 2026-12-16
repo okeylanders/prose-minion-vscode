@@ -30,7 +30,7 @@
 
 ### Saved reports, and a batch of them
 
-Prose Minion now keeps a copy of each finished analysis of a file or a verified selection. In the Assistant, select **Saved reports** beside the file name: **Newest per tool** or **All versions**, **Open** to read a report without running the tool again, and **Delete** to remove one. A report says whether the file, or the lines it read, still match. In a single local project folder each report is its own Markdown file under `prose-minion/reports/files/`, so reports can travel with the project. Turn off **Reports: Save Automatically** to stop new copies.
+Prose Minion now keeps a copy of each finished analysis of a file or a verified selection. In the Assistant, select **Saved reports** beside the file name: **Newest per tool** or **All versions**, **Open** to read a report without running the tool again, and **Delete** to remove one. A report says whether the file, or the lines it read, still match. In a single local project folder each report is its own file under `prose-minion/reports/files/`, so reports can travel with the project. Turn off **Reports: Save Automatically** to stop new copies.
 
 In the Workshop, ask a persona to check saved reports, or an earlier dictionary entry, before it runs anything. Or ask for a batch, such as Fresh on each chapter: the card shows the files, tools, what it skips and an estimated price, and **Run** approves the calls and saves each result. **Stop** keeps what is already saved.
 
