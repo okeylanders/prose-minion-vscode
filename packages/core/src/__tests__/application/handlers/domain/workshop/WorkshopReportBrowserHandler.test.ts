@@ -280,6 +280,16 @@ describe('WorkshopReportBrowserHandler', () => {
 });
 
 describe('session only (#86 D13)', () => {
+  it('says a folderless window’s file can be opened only from its editor, never that it has gone', async () => {
+    const { write, save, page, request } = setup([]);
+    write('alice.md', 'Alice.');
+    await save('alice.md', 'Alice.', '2026-12-10T00:00:00.000Z');
+    const first = await page(null);
+    expect(first.files[0]).toMatchObject({ displayPath: 'alice.md', unavailable: 'not-openable' });
+    expect(await request({ action: 'open-file', walkKey: first.walkKey, fileKey: first.files[0].fileKey }))
+      .toMatchObject({ kind: 'file-unavailable', reason: 'not-openable' });
+  });
+
   it('lists this window’s reports by label, with the reason, and writes nothing to disk', async () => {
     const { write, save, page, fileSystem, posts } = setup(['/novel', '/other']);
     write('alice.md', 'Alice.');

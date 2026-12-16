@@ -374,18 +374,23 @@ export class SavedReports {
     return assistantSourceDisplayPath((roots.length > 1 && folder ? folder.name + '/' : '') + relative);
   }
 
+  /** Why a file can't be opened now: nothing at its path, or a file this window can only reach through its editor. */
+  private unopenable(file: string): 'missing' | 'not-openable' {
+    return path.isAbsolute(file) && this.ports.workspace.workspaceFolders().length > 0 ? 'missing' : 'not-openable';
+  }
+
   /** Whether the file can be opened now (a local file at its path, no link) and each version's standing against it. */
   async reportFile(file: string) {
     const openable = path.isAbsolute(file) && !!(await this.inspect(file).catch(() => undefined));
     const standing = reportStanding(openable ? await this.savedText(file).catch(() => undefined) : undefined);
-    return { openable, standing };
+    return { ...(!openable && { unavailable: this.unopenable(file) }), standing };
   }
 
-  /** Re-proves the file at the press, then opens it. False when nothing stands there to open. */
-  async openReportFile(file: string): Promise<boolean> {
-    if (!path.isAbsolute(file) || !(await this.inspect(file).catch(() => undefined))) { return false; }
+  /** Re-proves the file at the press, then opens it; otherwise why it can't. */
+  async openReportFile(file: string): Promise<'opened' | 'missing' | 'not-openable'> {
+    if (!path.isAbsolute(file) || !(await this.inspect(file).catch(() => undefined))) { return this.unopenable(file); }
     await this.ports.shell.openFileInEditor(file);
-    return true;
+    return 'opened';
   }
 
   /** A record by an address a tree read named; standing from the file when one stands there. */

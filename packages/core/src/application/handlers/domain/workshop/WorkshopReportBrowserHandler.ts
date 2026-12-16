@@ -32,7 +32,7 @@ import {
   type WorkshopReportBrowserResult
 } from '@messages';
 import type { SavedReports } from '@/application/services/savedReports/SavedReports';
-import { SavedReportWalk, savedReportUnavailable } from '@/application/services/savedReports/SavedReportWalk';
+import { SavedReportWalk } from '@/application/services/savedReports/SavedReportWalk';
 
 /** What the tab needs of the window's `SavedReports`. */
 export type WorkshopReportBrowserPorts = Pick<SavedReports,
@@ -196,11 +196,11 @@ export class WorkshopReportBrowserHandler {
     const fileKey = payload?.fileKey;
     const file = isKey(fileKey) ? walk.file(fileKey) : undefined;
     if (!file || !isKey(fileKey)) { return { kind: 'failed' }; }
-    if (await reports.openReportFile(file)) {
+    const reason = await reports.openReportFile(file);
+    if (reason === 'opened') {
       this.log('open-file outcome=opened');
       return { kind: 'opened', walkKey: walk.key, fileKey };
     }
-    const reason = savedReportUnavailable(file);
     this.log(`open-file outcome=unavailable reason=${reason}`);
     return { kind: 'file-unavailable', walkKey: walk.key, fileKey, reason };
   }

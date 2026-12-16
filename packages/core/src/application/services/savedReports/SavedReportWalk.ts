@@ -23,7 +23,7 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import type {
-  WorkshopReportCoverage, WorkshopReportFile, WorkshopReportFileUnavailable, WorkshopReportRow,
+  WorkshopReportCoverage, WorkshopReportFile, WorkshopReportRow,
   WorkshopReportSessionReason
 } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -68,11 +68,6 @@ export function savedReportWalkRow(summary: ReportSummary, fileKey: string, stan
     ...(selection && { selection: { startLine: selection.startLine, endLine: selection.endLine } }),
     ...(costUsd !== undefined && { costUsd })
   };
-}
-
-/** Open file's reason: a local file gone from its path, or a file this window can't open as a path. */
-export function savedReportUnavailable(file: string): WorkshopReportFileUnavailable {
-  return path.isAbsolute(file) ? 'missing' : 'not-openable';
 }
 
 const newestFirst = (a: WorkshopReportRow, b: WorkshopReportRow) =>
@@ -136,7 +131,7 @@ export class SavedReportWalk {
     const displayPath = owner?.displayPath ?? '';
     return {
       fileKey, displayPath,
-      ...(owner && !owner.facts.openable && { unavailable: savedReportUnavailable(owner.file) }),
+      ...(owner?.facts.unavailable && { unavailable: owner.facts.unavailable }),
       rows: [...rows].sort(newestFirst),
       ...(partial && { partial: true as const })
     };
