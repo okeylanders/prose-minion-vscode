@@ -125,6 +125,33 @@ describe('describeInferenceCharges: the words (B2–B8)', () => {
 });
 
 describe('the summary stays bounded and additive (D6e)', () => {
+  it('combines batches past both bounds without losing a dollar or a call, or moving one to another key (Astra re-review)', () => {
+    const providers = ['Anthropic', 'Google', 'Mistral', 'OpenAI', 'xAI', 'Zeta'];
+    // Each batch: every provider once reported, once unpriced on a model of its own, and once with no counts.
+    const batch = (round: number) => summarizeInferenceCharges(providers.flatMap((servedProvider, index) => [
+      haikuWrite({ servedProvider, upstreamCostUsd: 0.001 * (index + 1) }),
+      { ...haikuWriteUnreported, servedProvider, servedModelId: `anthropic/model-${round}-${index}` } as InferenceCallEvidence,
+      { ...haikuWriteUnreported, servedProvider, outputTokens: undefined } as InferenceCallEvidence
+    ]));
+    const combined = addInferenceCharges(addInferenceCharges(batch(1), batch(2)), batch(3));
+    expect(inferenceChargesFault(combined)).toBeUndefined();
+    const keys = combined.byok!.keys;
+    expect(keys.map(key => key.provider)).toEqual(['Anthropic', 'Google', 'Mistral', 'OpenAI', undefined]);
+    const callsOf = (key: (typeof keys)[number]) => key.reportedCalls + key.unknownCalls + key.unpriced.reduce((sum, group) => sum + group.calls, 0);
+    // Calls: 6 providers × 3 calls × 3 batches, every one still counted; reported money, every cent of it.
+    expect(combined.calls).toBe(54);
+    expect(keys.reduce((sum, key) => sum + callsOf(key), 0)).toBe(54);
+    expect(keys.reduce((sum, key) => sum + key.reportedUsd, 0)).toBeCloseTo(3 * 0.021, 9);
+    expect(keys.reduce((sum, key) => sum + key.unpriced.length, 0)).toBe(INFERENCE_CHARGE_LIMITS.unpricedGroups);
+    // A named key keeps only its own provider's calls: 3 batches × 3 calls, its reported money its own.
+    expect(keys.slice(0, 4).map(callsOf)).toEqual([9, 9, 9, 9]);
+    expect(keys[0].reportedUsd).toBeCloseTo(3 * 0.001, 9);
+    expect(keys[3].reportedUsd).toBeCloseTo(3 * 0.004, 9);
+    // The two providers past the bound share the neutral key, and nothing of theirs reached a named one.
+    expect(callsOf(keys[4])).toBe(18);
+    expect(keys[4].reportedUsd).toBeCloseTo(3 * (0.005 + 0.006), 9);
+  });
+
   it('adds groups by model and lifetime, and counts groups past the bound as unknown', () => {
     const calls = Array.from({ length: INFERENCE_CHARGE_LIMITS.unpricedGroups + 2 }, (_, index) =>
       ({ ...haikuWriteUnreported, servedModelId: `anthropic/model-${index}` }) as InferenceCallEvidence);
