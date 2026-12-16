@@ -211,3 +211,8 @@ export function sumUsage(usages: ReadonlyArray<TokenUsage | undefined>): TokenUs
     ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {})
   };
 }
+
+/** An outcome with its call's charges (#88); none when nothing was sent. */
+export function withCharges(outcome: LightboxGroupOutcome, charges: LightboxGroupOutcome['charges']): LightboxGroupOutcome {
+  return charges ? { ...outcome, charges } : outcome;
+}

@@ -1230,7 +1230,13 @@ call cost, who billed it, or any surface that shows a spent amount:
   merges its calls' views in the webview with no rates.
 - **A stored scalar cost gains `charges`, never a second meaning** (D6e):
   saved reports, the batch receipt, Lightbox board groups and Draft Edit
-  records. A record without it keeps today's words.
+  records. A record without it keeps today's words. Each is held by a fixture
+  from before the field (`saved-report-v1-before-charges.json`,
+  `workshop-session-v2-before-{batch,draft-edit}-charges{,-rolling}.json`,
+  `board-v1.json`), and a webview's words (`cost` on a receipt, a Draft Edit
+  result, a saved-report row or a board row) are derived on the host and
+  refused by every codec. A Lightbox `sumUsage` leaves a cost unknown when a
+  call reported none, never zero.
 - **Logs** carry flags and counts (BYOK or not, estimates unavailable), never
   an amount beside a turn id, report or text.
 

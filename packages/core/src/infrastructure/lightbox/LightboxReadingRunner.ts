@@ -80,6 +80,7 @@ import {
   OPENROUTER_LIGHTBOX_CATALOG,
   readLightboxModelFacts,
   sumUsage,
+  withCharges,
   type LightboxGroupOutcome,
   type LightboxModelCatalog,
   type LightboxPricedSnapshot,
@@ -494,9 +495,4 @@ export class LightboxReadingRunner {
     state.lastReportedCharacters = state.outputCharacters;
     listener.onProgress(state.outputCharacters);
   }
-}
-
-/** An outcome with its call's charges; none when nothing was sent. */
-function withCharges(outcome: LightboxGroupOutcome, charges: LightboxGroupOutcome['charges']): LightboxGroupOutcome {
-  return charges ? { ...outcome, charges } : outcome;
 }
