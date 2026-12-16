@@ -251,7 +251,6 @@ import './styles/workshop/contextBreakdown.css';
 import './styles/workshop/session.css';
 import './styles/workshop/todoBrowser.css';
 import './styles/workshop/savedScreens.css';
-import './styles/workshop/reports.css';
 import './styles/workshop/memory.css';
 import './styles/workshop/fileEdits.css';
 import './styles/workshop/todoReceipt.css';

@@ -739,8 +739,9 @@ or a session key. A file’s `displayPath` is the workspace-relative path
 its revision is the one the walk issued, with standing worked out again
 from the file’s text. The Markdown is drawn read-only in the Workshop’s
 text sheet, sanitized as every rendered Markdown is, with **Copy**,
-**Open file** and **Delete** (#86 D6). Copy copies the Markdown the sheet
-holds; nothing is sent back. An earlier version’s answer names the walk’s
+**Open file** and **Delete** (#86 D6). Copy hands the Markdown the sheet
+holds to the Workshop's existing copy route (`COPY_RESULT`), as every other
+Copy in the Workshop does; it names nothing else. An earlier version’s answer names the walk’s
 newest `current` row of the same tool on the same file when the walk holds
 one, so the sheet can offer it; otherwise it offers nothing.
 
@@ -867,9 +868,10 @@ starts empty (D1a).
   outcomes. Never a query or its length beyond a count, a snippet, Markdown,
   a path, a display path, a file name, a label, or a cost tied to a report.
   A thrown error is not logged.
-- **Persistence:** the tab persists its UI choices per window (group by,
-  Show, Version), as the other tabs persist theirs. Never a query, a row,
-  a snippet, a key or a walk.
+- **Persistence:** the tab persists Show and Version per window, as the
+  other tabs persist their filters. Group by starts on File each time the
+  screen opens, as every saved-item tab's grouping does (the shared
+  browser owns it). Never a query, a row, a snippet, a key or a walk.
 - **The cost line** is drawn by one function both the sidebar’s row and the
   tab’s row call, today’s words (“Cost unavailable”, “<$0.0001”, the
   price). Lane B’s cost-words helper replaces that one function.

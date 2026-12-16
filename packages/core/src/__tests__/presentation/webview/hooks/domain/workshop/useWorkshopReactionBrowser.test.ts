@@ -196,7 +196,7 @@ describe('the saved-item screen’s reveal and tabs', () => {
 
   it('opens one tab at a time, noting a tab chosen from the row', () => {
     const port = (open: boolean) => ({ browserOpen: open, openBrowser: jest.fn(), closeBrowser: jest.fn() });
-    const tabs = { bookmarks: port(true), todos: port(false), reactions: port(false) };
+    const tabs = { bookmarks: port(true), todos: port(false), reactions: port(false), reports: port(false) };
     const hook = renderHook(() => useWorkshopSavedScreen(tabs));
     expect(hook.result.current.active).toBe('bookmarks');
     act(() => hook.result.current.openTab('reactions', true));
