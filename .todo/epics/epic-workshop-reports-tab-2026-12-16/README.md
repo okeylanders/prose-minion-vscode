@@ -1,6 +1,6 @@
 # A · Reports tab
 
-**2.21 · Medium · Planned** · `epic/workshop-reports-tab` → `release/v2.21.0`
+**2.21 · Medium · Slices 00–01 merged; 02 in review (#504)** · `epic/workshop-reports-tab` → `release/v2.21.0`
 
 Every saved report across the project, as a fourth tab (**Reports**) in the Workshop's saved-items screen, opened from a **Saved reports…** item in the sessions menu. Search covers report names and report text; the text search runs on the host.
 
@@ -18,3 +18,5 @@ Every saved report across the project, as a fourth tab (**Reports**) in the Work
 
 | Implementation choice | Reason |
 |---|---|
+| The Reports tab's rules live in `savedScreens.css`, not a new stylesheet | A new file would need changes to jest's style stub list and to the Workshop cascade's ordered import list. |
+| A file no longer at its path shows its rows as "Saved source unavailable" | ADR D3: no comparison is possible, so no standing is claimed. Design frame 06 drew "From an earlier version" there. |
