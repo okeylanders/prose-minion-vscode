@@ -157,7 +157,7 @@ Several of these notes still carry their build-time status line (for example
 
 ### In 2.21 (Okey, 2026-12-15 and 2026-12-16; more may be added)
 
-`release/v2.21.0` was cut from `release/v2.20.0` at `f01ba45` on 2026-12-16, while 2.20.0 was in release prep (Okey, 2026-12-16); its first commit (`5dddfe8`) points AGENTS.md at it. Review queue: [`v2.21.0-review-queue.md`](../releases/v2.21.0-review-queue.md); orchestrator kickoff: [`v2.21.0-bundle-orchestrator-kickoff.md`](../releases/v2.21.0-bundle-orchestrator-kickoff.md).
+`release/v2.21.0` was cut from `release/v2.20.0` at `f01ba45` on 2026-12-16, while 2.20.0 was in release prep (Okey, 2026-12-16); its first commit (`5dddfe8`) points AGENTS.md at it. Review queue: [`v2.21.0-review-queue.md`](../releases/v2.21.0-review-queue.md); orchestrator kickoff: [`v2.21.0-bundle-orchestrator-kickoff.md`](../releases/v2.21.0-bundle-orchestrator-kickoff.md), orchestrator `session_01Urwcesj9p5w7ZmMM8jsx6Q`.
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
