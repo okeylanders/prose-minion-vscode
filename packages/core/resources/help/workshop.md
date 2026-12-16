@@ -46,13 +46,13 @@ If two VS Code windows write to the same room checkpoint, the first successful s
 
 If an interrupted write left a closed room locked, run **Reopen Closed Workshop Room…**. When the picker offers **Open a recovery copy**, choose it to continue from the last saved checkpoint in a separate room.
 
-Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available.
+Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available, including whose key it was billed to.
 
 When the selected participant has a cache estimate, the footer shows the estimated time remaining. Focus the clock to read how the estimate was made. Press a footer item to keep its explanation open, and press Escape to dismiss it. **Include selected text** sits beside **+** above the footer.
 
 ## Reply cost and cache usage
 
-A reply’s usage line shows the cost OpenRouter billed for the turn when every call reported a cost. A turn can make several calls to read material and write the reply. The line shows the call count when there is more than one. **Fresh** means prompt tokens read at full input price. **Cached** means prompt tokens that OpenRouter reported reading from cache. Missing cache data leaves those totals unknown.
+A reply’s usage line shows what the turn cost when every call has a figure. A call OpenRouter billed shows its reported cost. A call on your own provider key says so: **$0.04, billed to your Anthropic key**, or an estimate marked ≈ when the provider's charge wasn't reported (see [Using your OpenAI or Claude account](overview.md#using-your-openai-or-claude-account)). A turn with calls on both names each part. A turn with a call that has no figure shows no total and says which part is unavailable. A turn can make several calls to read material and write the reply. The line shows the call count when there is more than one. **Fresh** means prompt tokens read at full input price. **Cached** means prompt tokens that OpenRouter reported reading from cache. Missing cache data leaves those totals unknown.
 
 Focus or hover over the usage line for the calls and their totals, including processed tokens, output, and any reported reasoning tokens. Press to hold the explanation open, or press Escape to dismiss it.
 

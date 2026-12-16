@@ -1182,9 +1182,55 @@ while Workshop features are under active development. Follow [ADR
   through `AgentRunOptions.model` and the tier and reasoning through run
   completion options for every round. Keep the engine feature-neutral.
 - `inferenceCalls` records each physical call once. Preserve provider-reported
-  zeroes and any usage observed before interruption or cancellation. Show a
-  whole-turn bill only when every call reports OpenRouter's billed `usage.cost`.
+  zeroes and any usage observed before interruption or cancellation. A turn's
+  bill follows the cost rules below (**Costs and your own provider key**).
   Composer prices and the cache clock are estimates.
+
+### Costs and your own provider key
+
+Follow [ADR 2026-11-29](docs/adr/2026-11-29-workshop-room-controls.md)'s
+addendum of 2026-12-16 (D6a–D6e; #88, lane B of 2.21) when touching what a
+call cost, who billed it, or any surface that shows a spent amount:
+
+- **One reader.** `readInferenceUsage` (`providers/OpenRouterInferenceUsage.ts`)
+  reads `usage` and the response's `provider` strictly; absent means unknown.
+  `upstreamCostUsd` is read **only beside `is_byok: true`**: on a call OpenRouter
+  billed itself the response repeats `cost` there. A stream folds its frames
+  through `mergeInferenceUsage`. `cacheWriteTtl` is the request's own cache
+  mark, kept only beside a reported cache write.
+- **The record.** `inferenceCalls` rows gain `byok`, `upstreamCostUsd`,
+  `cacheWriteTokens`, `servedProvider` and `cacheWriteTtl`: optional, exact,
+  forward-only, no `schemaVersion` bump. `workshop-session-v2-before-byok-cost{,-rolling}.json`
+  must keep reading. `billedCostUsd` stays OpenRouter's own charge (its fee, on
+  a BYOK call).
+- **One summary, one helper, one table of words.** Rows become an
+  `InferenceCharges` summary only through `summarizeInferenceCharges`
+  (`shared/utils/inferenceCharges.ts`), bounded and additive
+  (`addInferenceCharges`); a run's results through `executionCharges`
+  (`orchestration/ExecutionCharges.ts`). Every spent amount is shown through
+  `describeInferenceCharges` (`shared/utils/inferenceCost.ts`), whose words live
+  only in `shared/constants/inferenceCostWords.ts`, and every exact figure
+  through `formatUsd`. A pre-run estimate is not a bill and keeps
+  `formatApproximateUsd`.
+- **Never "$0.00" for a BYOK call.** Its provider part is reported ("$0.04,
+  billed to your OpenAI key"), estimated from its tokens at the catalog's rates
+  (`catalogInferenceRates`, `OpenRouterModels.getCachedTokenRates`: prompt,
+  completion, cache read, cache write by lifetime; reasoning is inside output
+  and never added again), marked "≈ … estimated", or unavailable when a rate,
+  count or lifetime is missing. Never a guess, and an unknown part is never
+  folded into zero.
+- **A total only when every part has a figure** (D6d). A mixed turn names each
+  payer; OpenRouter's BYOK fee shows when above zero. A call not marked BYOK
+  reads exactly as D6 read it.
+- **Estimates are never stored** (B6). A Workshop turn's words are the host's
+  `costView`, derived in `workshopTurnForWebview` and refused by the session
+  codec; the window's last request is `lastRequestCost`. A Try again chain
+  merges its calls' views in the webview with no rates.
+- **A stored scalar cost gains `charges`, never a second meaning** (D6e):
+  saved reports, the batch receipt, Lightbox board groups and Draft Edit
+  records. A record without it keeps today's words.
+- **Logs** carry flags and counts (BYOK or not, estimates unavailable), never
+  an amount beside a turn id, report or text.
 
 ### Workshop tab ownership
 
