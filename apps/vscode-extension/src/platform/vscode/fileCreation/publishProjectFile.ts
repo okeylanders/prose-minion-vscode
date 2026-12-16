@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { FileSystem, ProjectFileAuthority, ProjectFilePublication, StagedProjectFile } from '@prose-minion/core';
 import { checkBytes, digest, requireNoEditor } from './ProjectFileBytes';
 import { checkCase, close, type Directory, hasCode, identity, inspectEntry, ProjectFilePath, refusal, verify } from './ProjectFilePath';
+import { holdPrivate, restoreForPublication, STAGE_CREATION_MODE } from '../stageMode';
 
 /** A single link publishes the already complete bytes. Never write through the public name. */
 export function publishProjectFile(
@@ -25,7 +26,8 @@ export function publishProjectFile(
     const bytes = Buffer.from(file.text, 'utf8');
     chain.check(current);
     const flags = fs.constants.O_RDWR | fs.constants.O_EXCL | fs.constants.O_CREAT;
-    fd = fs.openSync(stage, flags | fs.constants.O_NOFOLLOW, 0o600);
+    fd = fs.openSync(stage, flags | fs.constants.O_NOFOLLOW, STAGE_CREATION_MODE);
+    const published = holdPrivate(fd);
     stageId = identity(fs.fstatSync(fd, { bigint: true }));
     chain.check(current);
     fs.writeFileSync(fd, bytes);
@@ -33,6 +35,8 @@ export function publishProjectFile(
     checkBytes(fd, bytes, stageId);
     checkCase(chain.folder, chain.basename);
     requireNoEditor(chain.absolute);
+    // The private folder still hides the bytes; the link must carry the folder's ordinary file mode.
+    restoreForPublication(fd, published);
     verify(stage, stageId);
     chain.check(current);
     try {
