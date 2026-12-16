@@ -162,6 +162,7 @@ Several of these notes still carry their build-time status line (for example
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
 | 86 | A screen for everything Prose Minion has kept: phase 1, a "Reports" tab in the saved-items screen (all saved reports across the project); phase 2, a curated, narrated "Library" of the project folder, with a per-file dossier | Medium | Phase 1 small to medium; phase 2 medium to large, ADR first. New (Okey, 2026-12-15). **Designed** (Fable, `04c8596`) **and decided** (Okey, 2026-12-15): phase 1 a Reports tab in the saved-items screen, **in 2.21**, with search over report text and names; phase 2 the Library as a full tab, with "Everything on this file" pages and Narrate (the helper by default or a chosen persona; the chapter's text as an option); narrating the whole project comes later. | [library screen](feature-workshop-library-screen/README.md) |
+| — | New project files and saved reports get normal permissions instead of owner-only (0600; folders 0700) | Low–medium | Small. Found by the 2.20.0 installed smoke; Okey (2026-12-16): file it as tech debt. Set the private stage to the default mode before publishing; create public folders with the default mode. | [tech debt](../tech-debt/2026-12-16-new-files-and-reports-owner-only.md) |
 
 ### Proposed bundles, waiting on Okey's go-ahead
 
