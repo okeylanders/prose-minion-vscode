@@ -1,7 +1,7 @@
 # New project files and saved reports are created owner-only (0600, folders 0700)
 
 **Date:** 2026-12-16
-**Status:** Fixed in [PR #502](https://github.com/okeylanders/prose-minion-vscode/pull/502) (`fix/file-permissions` → `release/v2.21.0`), awaiting release review. Linux tested in CI; macOS in the [live pass](../epics/epic-file-permissions-2026-12-16/live-pass.md). Planned for 2.21 (Okey, 2026-12-16: "File 1 as tech debt").
+**Status:** Resolved. Fixed in [PR #502](https://github.com/okeylanders/prose-minion-vscode/pull/502), merged into `release/v2.21.0` as `fea1fbc` on 2026-12-16 after release review. Ships in 2.21.0. Linux is tested in CI; macOS is checked in the [live pass](../../epics/epic-file-permissions-2026-12-16/live-pass.md). Archived 2026-12-16.
 **Priority:** Low to medium
 **Found in:** the 2.20.0 installed smoke test (`.memory-bank/20261216-0030-release-v2.20.0-installed-smoke.md` on `release/v2.20.0`), finding 1
 
