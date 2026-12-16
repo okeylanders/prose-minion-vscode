@@ -14,7 +14,7 @@ describe('a run’s charges from its calls (#88)', () => {
     const failure = new Error('stopped after billing');
     recordInferenceCallsOnError(failure, [{ ...byok, upstreamCostUsd: undefined }]);
     const charges = executionCharges([{ inferenceCalls: [byok] }, { inferenceCalls: [byok] }], [failure, new Error('never sent')])!;
-    expect(charges).toMatchObject({ calls: 3, byok: { reportedCalls: 2, unpriced: [expect.objectContaining({ calls: 1 })] } });
+    expect(charges).toMatchObject({ calls: 3, byok: { keys: [{ provider: 'Anthropic', reportedCalls: 2, unpriced: [expect.objectContaining({ calls: 1 })] }] } });
     expect(costOf({ charges }, () => HAIKU)).toBe('≈ $0.0001, estimated, billed to your Anthropic key');
   });
 

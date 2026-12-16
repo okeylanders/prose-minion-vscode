@@ -1206,7 +1206,9 @@ call cost, who billed it, or any surface that shows a spent amount:
 - **One summary, one helper, one table of words.** Rows become an
   `InferenceCharges` summary only through `summarizeInferenceCharges`
   (`shared/utils/inferenceCharges.ts`), bounded and additive
-  (`addInferenceCharges`); a run's results through `executionCharges`
+  (`addInferenceCharges`), one key per serving provider (at most 4 named,
+  then one neutral key that names no provider), each call's counts checked
+  before it joins a group; a run's results through `executionCharges`
   (`orchestration/ExecutionCharges.ts`). Every spent amount is shown through
   `describeInferenceCharges` (`shared/utils/inferenceCost.ts`), whose words live
   only in `shared/constants/inferenceCostWords.ts`, and every exact figure
@@ -1215,8 +1217,8 @@ call cost, who billed it, or any surface that shows a spent amount:
 - **Never "$0.00" for a BYOK call.** Its provider part is reported ("$0.04,
   billed to your OpenAI key"), estimated from its tokens at the catalog's rates
   (`catalogInferenceRates`, `OpenRouterModels.getCachedTokenRates`: prompt,
-  completion, cache read, cache write by lifetime; reasoning is inside output
-  and never added again), marked "≈ … estimated", or unavailable when a rate,
+  completion, cache read, cache write by lifetime; output is `completion_tokens`
+  as the provider bills it, never plus reasoning), marked "≈ … estimated", or unavailable when a rate,
   count or lifetime is missing. Never a guess, and an unknown part is never
   folded into zero.
 - **A total only when every part has a figure** (D6d). A mixed turn names each

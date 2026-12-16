@@ -1,4 +1,5 @@
-import type { InferenceChargeGroup, InferenceCharges } from '@messages';
+import type { InferenceChargeGroup, InferenceChargeKey, InferenceCharges } from '@messages';
+import { inferenceChargeKeyCalls } from '@shared/utils/inferenceCharges';
 import { INFERENCE_COST_WORDS as WORDS } from '@shared/constants/inferenceCostWords';
 
 /** A model's catalog rates, in US dollars per token. A rate the catalog doesn't list is absent, never zero. */
@@ -22,6 +23,8 @@ export interface InferenceCostPart {
   approximate: boolean;
   /** OpenRouter's part of a set of BYOK calls only: its fee. */
   fee?: true;
+  /** A key's part: the provider it names; absent for OpenRouter's part and the neutral key. */
+  provider?: string;
   text: string;
 }
 
@@ -95,11 +98,20 @@ export function estimateInferenceGroup(group: InferenceChargeGroup, rates: Infer
   return Number.isFinite(usd) && usd >= 0 ? usd : undefined;
 }
 
-function byokPart(byok: NonNullable<InferenceCharges['byok']>, ratesOf: InferenceRatesOf) {
+interface KeyFigure {
+  readonly provider?: string;
+  readonly usd?: number;
+  readonly approximate: boolean;
+  readonly estimatedCalls: number;
+  readonly unavailableCalls: number;
+}
+
+/** One key's figure: its reported charges plus its unpriced groups' estimates, or none when any part has none. */
+function keyFigure(key: InferenceChargeKey, ratesOf: InferenceRatesOf): KeyFigure {
   let estimate = 0;
   let estimatedCalls = 0;
-  let unavailableCalls = byok.unknownCalls;
-  for (const group of byok.unpriced) {
+  let unavailableCalls = key.unknownCalls;
+  for (const group of key.unpriced) {
     const usd = estimateInferenceGroup(group, ratesOf(group.modelId));
     if (usd === undefined) {
       unavailableCalls += group.calls;
@@ -108,16 +120,21 @@ function byokPart(byok: NonNullable<InferenceCharges['byok']>, ratesOf: Inferenc
       estimatedCalls += group.calls;
     }
   }
-  const usd = unavailableCalls > 0 ? undefined : byok.reportedUsd + estimate;
-  return { usd, approximate: estimatedCalls > 0, estimatedCalls, unavailableCalls };
+  return {
+    ...(key.provider !== undefined && { provider: key.provider }),
+    ...(unavailableCalls === 0 && { usd: key.reportedUsd + estimate }),
+    approximate: estimatedCalls > 0,
+    estimatedCalls,
+    unavailableCalls
+  };
 }
 
 /**
  * A set of calls' charges in words. With no BYOK call this is D6's reading,
  * unchanged: OpenRouter's reported total, or unavailable when a call
- * reported none. With one, each payer is a part, the provider's figure is
- * reported, estimated (≈) or unavailable, and a total is given only when
- * every part has a figure (D6d).
+ * reported none. With one, each of the writer's keys is a part of its own,
+ * its figure reported, estimated (≈) or unavailable, and OpenRouter's part
+ * follows; a total is given only when every part has a figure (D6d).
  */
 export function describeInferenceCharges(charges: InferenceCharges, ratesOf: InferenceRatesOf): InferenceCostView {
   const openRouterKnown = charges.openRouter.unknownCalls === 0;
@@ -141,18 +158,22 @@ export function describeInferenceCharges(charges: InferenceCharges, ratesOf: Inf
     };
   }
 
-  const byok = charges.byok;
-  const keys = WORDS.billedToKeys(byok.providers, Boolean(byok.otherProviders));
-  const provider = byokPart(byok, ratesOf);
-  const byokCalls = byok.reportedCalls + byok.unpriced.reduce((sum, group) => sum + group.calls, 0) + byok.unknownCalls;
+  const keys = charges.byok.keys;
+  const besideNamed = keys.some(key => key.provider !== undefined);
+  const figures = keys.map(key => keyFigure(key, ratesOf));
+  const parts: InferenceCostPart[] = figures.map(figure => {
+    const who = WORDS.billedToKey(figure.provider, besideNamed);
+    return {
+      payer: 'byok', approximate: figure.approximate,
+      ...(figure.provider !== undefined && { provider: figure.provider }),
+      ...(figure.usd !== undefined && { usd: figure.usd }),
+      text: figure.usd === undefined ? `${who}: ${WORDS.unavailable}`
+        : figure.approximate ? `${formatEstimate(figure.usd)} ${WORDS.estimated}, ${who}`
+          : `${formatUsd(figure.usd)} ${who}`
+    };
+  });
+  const byokCalls = keys.reduce((sum, key) => sum + inferenceChargeKeyCalls(key), 0);
   const fee = byokCalls === charges.calls;
-  const parts: InferenceCostPart[] = [{
-    payer: 'byok', approximate: provider.approximate,
-    ...(provider.usd !== undefined && { usd: provider.usd }),
-    text: provider.usd === undefined ? `${keys}: ${WORDS.unavailable}`
-      : provider.approximate ? `${formatEstimate(provider.usd)} ${WORDS.estimated}, ${keys}`
-        : `${formatUsd(provider.usd)} ${keys}`
-  }];
   // A BYOK call's own fee shows only when OpenRouter charged one (B5); a
   // call OpenRouter billed itself always shows its part.
   if (!fee || !openRouterKnown || charges.openRouter.usd > 0) {
@@ -166,12 +187,14 @@ export function describeInferenceCharges(charges: InferenceCharges, ratesOf: Inf
 
   const complete = parts.every(part => part.usd !== undefined);
   const totalUsd = complete ? parts.reduce((sum, part) => sum + (part.usd ?? 0), 0) : undefined;
-  const approximate = provider.approximate;
+  const approximate = figures.some(figure => figure.approximate);
   let text: string;
   if (parts.length === 1) {
-    text = provider.usd === undefined ? `${WORDS.costUnavailable}, ${keys}`
-      : provider.approximate ? `${formatEstimate(provider.usd)}, ${WORDS.estimated}, ${keys}`
-        : `${formatUsd(provider.usd)}, ${keys}`;
+    const [only] = figures;
+    const who = WORDS.billedToKey(only.provider, besideNamed);
+    text = only.usd === undefined ? `${WORDS.costUnavailable}, ${who}`
+      : only.approximate ? `${formatEstimate(only.usd)}, ${WORDS.estimated}, ${who}`
+        : `${formatUsd(only.usd)}, ${who}`;
   } else if (totalUsd !== undefined) {
     text = `${approximate ? formatEstimate(totalUsd) : formatUsd(totalUsd)}: ${parts.map(part => part.text).join('; ')}`;
   } else {
@@ -179,9 +202,10 @@ export function describeInferenceCharges(charges: InferenceCharges, ratesOf: Inf
   }
   const figure = totalUsd === undefined ? WORDS.unavailableFigure
     : approximate ? formatEstimate(totalUsd) : formatUsd(totalUsd);
-  const payer = WORDS.payerShort(byok.providers, Boolean(byok.otherProviders), !fee);
+  const payer = WORDS.payerShort(keys.map(key => key.provider), !fee);
   return {
     text, figure, payer, ...(totalUsd !== undefined && { totalUsd }), approximate, complete, byok: true, parts,
-    estimatedCalls: provider.estimatedCalls, unavailableCalls: provider.unavailableCalls
+    estimatedCalls: figures.reduce((sum, key) => sum + key.estimatedCalls, 0),
+    unavailableCalls: figures.reduce((sum, key) => sum + key.unavailableCalls, 0)
   };
 }

@@ -4,22 +4,23 @@
  * turn summary, receipts, reports and the token widget say a charge alike.
  */
 export const INFERENCE_COST_WORDS = {
-  /** "billed to your Anthropic key", "… your Anthropic and OpenAI keys", "… your provider key". */
-  billedToKeys(providers: readonly string[], otherProviders: boolean): string {
-    if (providers.length === 0) {
-      return 'billed to your provider key';
+  /**
+   * Whose key a part was billed to: "billed to your Anthropic key". The neutral
+   * key, which names no provider, is "your provider key" alone and "your other
+   * provider keys" beside named ones: never a provider it may not have used.
+   */
+  billedToKey(provider: string | undefined, besideNamed: boolean): string {
+    if (provider !== undefined) {
+      return `billed to your ${provider} key`;
     }
-    const named = otherProviders ? [...providers, 'other provider'] : [...providers];
-    const list = named.length === 1 ? named[0]
-      : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
-    return `billed to your ${list} ${named.length === 1 ? 'key' : 'keys'}`;
+    return besideNamed ? 'billed to your other provider keys' : 'billed to your provider key';
   },
   billedByOpenRouter: 'billed by OpenRouter',
   /** Who paid, short, beside a figure where room is tight: "your Anthropic key", "your keys + OpenRouter". */
-  payerShort(providers: readonly string[], otherProviders: boolean, openRouterToo: boolean): string {
-    const keys = providers.length === 1 && !otherProviders ? `your ${providers[0]} key`
-      : providers.length === 0 && !otherProviders ? 'your provider key' : 'your keys';
-    return openRouterToo ? `${keys} + OpenRouter` : keys;
+  payerShort(keys: ReadonlyArray<string | undefined>, openRouterToo: boolean): string {
+    const mine = keys.length > 1 ? 'your keys'
+      : keys[0] !== undefined ? `your ${keys[0]} key` : 'your provider key';
+    return openRouterToo ? `${mine} + OpenRouter` : mine;
   },
   openRouter: 'OpenRouter',
   openRouterFee: 'OpenRouter fee',

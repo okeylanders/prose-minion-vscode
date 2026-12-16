@@ -158,25 +158,38 @@ export interface InferenceChargeGroup {
 }
 
 /**
+ * One of the writer's own provider keys, and what its calls cost: a key per
+ * serving provider, so a turn on two keys says what each one was billed
+ * (ADR 2026-11-29 addendum D6d, D6e, as amended after Astra's re-review).
+ */
+export interface InferenceChargeKey {
+  /**
+   * The serving provider ("Anthropic"). Absent for the one neutral key that
+   * holds calls naming no provider, and calls past the bound of named keys:
+   * those are never attributed to a key they may not have used.
+   */
+  provider?: string;
+  reportedUsd: number;
+  reportedCalls: number;
+  unpriced: InferenceChargeGroup[];
+  unknownCalls: number;
+}
+
+/**
  * What a set of calls cost and who billed it, bounded and additive: the one
- * input to the cost words (ADR 2026-11-29 addendum D6c, D6e). Never holds an
+ * input to the cost words (ADR 2026-11-29 addendum D6c–D6e). Never holds an
  * estimate; an unknown part is counted, never zero.
  */
 export interface InferenceCharges {
   calls: number;
   /** OpenRouter's own charges: the reported sum, and calls that reported none. */
   openRouter: { usd: number; unknownCalls: number };
-  /** Present when any call ran on the writer's own provider key. */
-  byok?: {
-    /** Distinct serving providers, sorted, at most `INFERENCE_CHARGE_LIMITS.providers`. */
-    providers: string[];
-    /** More providers than the bound, or a BYOK call that named none. */
-    otherProviders?: true;
-    reportedUsd: number;
-    reportedCalls: number;
-    unpriced: InferenceChargeGroup[];
-    unknownCalls: number;
-  };
+  /**
+   * Present when any call ran on the writer's own provider key: named keys
+   * sorted by provider, at most `INFERENCE_CHARGE_LIMITS.providers`, then at
+   * most one neutral key (no `provider`) last.
+   */
+  byok?: { keys: InferenceChargeKey[] };
 }
 
 /** A cache mark's lifetime; a 1-hour write has its own catalog rate. */
