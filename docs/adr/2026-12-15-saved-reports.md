@@ -629,7 +629,7 @@ the webview takes only the answer it still waits for.
 | `open` | `walkKey`, `id`, `revision` | the report’s Markdown and fresh standing (R5), or `record-changed` |
 | `delete` | `walkKey`, `id`, `revision` | `deleted`, or `record-changed` (R6) |
 | `open-file` | `walkKey`, `fileKey` | `opened`, or `file-unavailable` (R7) |
-| `search` | `walkKey`, `query` | ids, snippets and coverage (R8) |
+| `search` | `walkKey`, `query`, optional `continueFrom` | ids, snippets, rows for files not yet paged in, and coverage (R8) |
 | `cancel` | — | nothing; it aborts the page or search in flight |
 
 `walkKey`, `fileKey` and every row’s `id` and `revision` are host-minted or
@@ -762,22 +762,39 @@ holds by file path and tool name, folded with
   matches without reading;
 - never builds a pattern from the query: folded substring search,
   `findFoldedMatches`, as the dictionary history’s definitions search;
-- scans the reports this walk has read, every version, newest first,
-  reading each body through the store’s queue, until it has read
-  `searchReports` reports or `searchBytes` bytes;
-- takes a body only when its revision is the walk’s; a record that changed
-  or no longer reads is counted, never named;
+- searches the walk's **whole listing**, not only the files paged in so
+  far: the listed folders in the walk's order (R3), each decoded exactly
+  as a page decodes it, every version of each file newest first. A folder
+  already paged in is searched from the records the walk issued, re-read
+  through the store's queue; one not yet paged in is read now. It stops
+  when it has read `searchReports` reports or `searchBytes` bytes,
+  always after at least one folder;
+- takes a body only when its revision is the walk's, or, for a folder read
+  by the search, the one it just decoded; a record that changed or no
+  longer reads is counted, never named;
 - answers each matching report’s `id` with at most `snippetsPerReport`
   snippets (before, hit, after), each at most `snippetCharacters`, cut on
   whole code points with an ellipsis, by the dictionary history’s snippet
   rule, moved into a shared helper both call;
-- answers coverage: `scanned`, `searchable` (reports the walk holds),
-  `changed`, and `stopped` (`reports` or `bytes`) when it stopped short.
+- answers a match from a folder the tab hasn't paged in **with its row and
+  its file** (R4: `fileKey`, `displayPath`, `available`), and issues them
+  to the walk, so the hit can be drawn and Open, Delete and Open file work
+  on it. Standing is worked out for that file as a page would (R3 step 5),
+  once per file and only for a file with a match. When the tab later pages
+  that folder in, the page issues the same ids and revisions, and the
+  webview merges rows by id;
+- answers coverage: `filesSearched` of `filesListed`, `reportsSearched`,
+  `changed`, `unreadable`, and `stopped` (`reports` or `bytes`) when it
+  stopped short of the listing's end. A search that stopped short also
+  answers a `continueFrom` token, host-held and bound to the walk and the
+  folded query; the tab's **Search further** posts `search` with it and
+  the host carries on from the next folder under fresh bounds.
 
 The tab shows a row matched by name, by text, or both. Its coverage line
-says what was searched: the files read so far (“This search covers the 40
-files read so far.”) and, when the host stopped short, how many reports’
-text it read. Load more reads more files; the search runs again over them.
+says what the text search covered: every listed file (“Searched the
+reports on all 112 files.”), or, when it stopped short, how many and why
+(“Searched the reports on 64 of 112 files. Search further”). A listing cut
+at `listedFiles` says so too.
 
 Only the pending answer is taken: a newer query, clearing the box, closing
 the tab or a new walk drops the wait, and the host aborts the older scan.
@@ -833,7 +850,11 @@ starts empty (D1a).
 - Files are read in the order of their folders’ modification time, so a
   file whose newest report is older can be read before one whose newest is
   newer. Rows are newest first within what has been read.
-- Search and filters cover the files read so far, and say so.
+- The text search covers the walk's whole listing within its bounds
+  (R8). The name filter and the Show and Version chips cover only the
+  rows the webview holds: the files paged in, plus files a text search
+  answered with a hit. The coverage line says how many files are paged
+  in.
 - A report saved after a walk starts is not in it until Refresh.
 - Renames are not followed (D1).
 - A walk past `listedFiles` folders never reads the rest; the tab says how
@@ -852,9 +873,13 @@ starts empty (D1a).
 - Delete: D5’s races through the tab’s route; other tabs’ row markup and
   tests unchanged.
 - Search: folding of case and accents, a query of regular-expression
-  characters read literally, clipping, a stale answer dropped, stopping at
-  each bound with its coverage, a changed record skipped, no body in any
-  answer, no query or snippet in any log.
+  characters read literally, clipping, a stale answer dropped, a hit in a
+  folder not yet paged in answered with its row and then opened and
+  deleted, the same ids when that folder is paged in later, stopping at
+  each bound with its coverage, Search further resuming without skipping
+  or repeating a folder, a token from another walk or query refused, a
+  changed record skipped, no body in any answer, no query or snippet in
+  any log.
 - Session only: two files, the reason words, nothing on disk.
 - Boundaries: new modules join the closed lists, under 500 lines, no
   `vscode` in core.
