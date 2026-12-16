@@ -130,7 +130,13 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
         ...reportBatch.receipt, cost: describeInferenceCharges(reportBatch.receipt.charges, room?.ratesOf ?? catalogInferenceRates)
       } })
     } } : {}),
-    ...(draftEditRun ? { draftEditRun: { ...draftEditRun, ...(running && { running }) } } : {}),
+    ...(draftEditRun ? { draftEditRun: {
+      ...draftEditRun, ...(running && { running }),
+      ...(draftEditRun.claim?.result?.charges && { claim: { ...draftEditRun.claim, result: {
+        ...draftEditRun.claim.result,
+        cost: describeInferenceCharges(draftEditRun.claim.result.charges, room?.ratesOf ?? catalogInferenceRates)
+      } } })
+    } } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(card => {

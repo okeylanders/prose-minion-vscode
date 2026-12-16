@@ -1,4 +1,5 @@
 /** The only durable Draft Edit state is a request, an optional claim, and a closed report (D31). */
+import { inferenceChargesFault } from '@shared/utils/inferenceCharges';
 import type { WorkshopTurn } from '@messages';
 import type { WorkshopDraftEditResult } from '@shared/types/messages/workshop/draftEditRun';
 import { CONTEXT_PATH_GROUPS } from '@shared/types/context';
@@ -79,10 +80,15 @@ export function assertWorkshopDraftEditShape(turn: Record<string, unknown>, path
 function assertResult(value: unknown, at: string, craft: boolean, requested?: string[]): void {
   const completed = isRecord(value) && value.kind === 'completed';
   const counts = ['flagged', 'dropped', 'rejected', 'excluded', 'byCategory'];
-  const result = exactObject(value, at, ['kind', ...(completed ? counts : [])], ['costUsd', 'deliveredWith', ...(completed ? ['interrupted'] : [])]);
+  const result = exactObject(value, at, ['kind', ...(completed ? counts : [])],
+    ['costUsd', 'charges', 'deliveredWith', ...(completed ? ['interrupted'] : [])]);
   enumAt(result.kind, at + '.kind', ['completed', 'cancelled', 'closed', 'failed']);
   if (result.costUsd !== undefined && (typeof result.costUsd !== 'number' || !Number.isFinite(result.costUsd) || result.costUsd < 0)) {
     shapeError(at + '.costUsd', 'a nonnegative amount');
+  }
+  // Who billed the run's calls (ADR 2026-11-29 addendum D6e): optional, exact, forward-only.
+  if (result.charges !== undefined && inferenceChargesFault(result.charges) !== undefined) {
+    shapeError(at + '.charges', 'a sound charge summary');
   }
   if (result.deliveredWith !== undefined) {
     boundedStringAt(result.deliveredWith, at + '.deliveredWith', 256, false);
