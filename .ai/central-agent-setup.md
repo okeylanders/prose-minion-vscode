@@ -180,6 +180,7 @@ packages/core/src/
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
                 ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
+                ├── reportBrowser.ts        # The Reports tab: every saved report a page of files at a time, open, delete, open file (ADR 2026-12-15 addendum)
                 ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts

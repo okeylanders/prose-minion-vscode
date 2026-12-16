@@ -1,7 +1,8 @@
 /**
  * The whole report tree, as the Workshop's Reports tab reads it (ADR
  * 2026-12-15, addendum R3): the file folders under
- * `prose-minion/reports/files/`, then one folder at a time.
+ * `prose-minion/reports/files/`, then a folder's record names once, and its
+ * records one at a time.
  *
  * - **A folder is a file's only by its name's shape** (slug, `-`, 64 hex
  *   digits) and its kind: a real directory, never a link.
@@ -21,7 +22,7 @@ import * as path from 'node:path';
 import { FileType, type FileSystem } from '@/platform';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 import { fileSystemErrorCategory } from './fileSystemErrors';
-import { decodeSavedReport, isReportId, reportDigest } from './SavedReportCodec';
+import { decodeSavedReport, isReportId, MAX_REPORT_BYTES, reportDigest } from './SavedReportCodec';
 import { checkReportRoot, readBoundedReport, reportSummary, savedReportFolder, type ReportSummary } from './SavedReportFiles';
 
 /** A file folder's name: the slug `savedReportFolder` writes, `-`, and the path's SHA-256. */
@@ -43,16 +44,22 @@ export interface ReportTreeListing {
   readonly cut: boolean;
 }
 
-export interface ReportTreeFolderRead {
-  /** The file every kept record names; absent when none was kept. */
-  readonly relativePath?: string;
-  /** Newest first, id as the tie-break. */
-  readonly entries: ReportSummary[];
-  readonly unreadable: number;
+/** A folder's record names, fixed when a walk first reaches it (addendum R3, What stays fixed). */
+export interface ReportFolderSnapshot {
+  /** Record ids, sorted. */
+  readonly ids: string[];
+  /** Files named like records that can't be one (a bad id, not a regular file): counted, never named. */
+  readonly strays: number;
   readonly recoveryNeeded: number;
-  /** Record bytes read, kept or not. */
-  readonly bytes: number;
 }
+
+export type ReportRecordRead =
+  | { kind: 'kept'; relativePath: string; summary: ReportSummary; bytes: number }
+  | { kind: 'unreadable'; bytes: number }
+  /** Deleted since the snapshot. */
+  | { kind: 'gone' }
+  /** Its size would take the reader past the bytes it has left; nothing was read. */
+  | { kind: 'over'; size: number };
 
 /** The tree's directory when every segment is a real directory; undefined when it isn't there yet. */
 async function treeDirectory(fs: FileSystem, root: string): Promise<string | undefined> {
@@ -104,44 +111,66 @@ function claimedPath(bytes: Uint8Array): string | undefined {
   }
 }
 
-/** One folder's records, each decoded against the path it claims and kept only in that path's folder. */
-export async function readReportFolder(fs: FileSystem, root: string, name: string): Promise<ReportTreeFolderRead> {
-  const empty = { entries: [], unreadable: 0, recoveryNeeded: 0, bytes: 0 };
-  if (!REPORT_FOLDER_NAME.test(name)) { return empty; }
+/** A file folder's directory, when the tree and the folder are real directories. */
+async function folderDirectory(fs: FileSystem, root: string, name: string): Promise<string | undefined> {
+  if (!REPORT_FOLDER_NAME.test(name)) { return undefined; }
   const directory = await treeDirectory(fs, root);
-  if (!directory) { return empty; }
+  if (!directory) { return undefined; }
   const folder = path.join(directory, name);
   const stat = await fs.stat(folder).catch(() => undefined);
-  if (stat?.type !== FileType.Directory) { return empty; }
-  const entries: ReportSummary[] = [];
-  let relativePath: string | undefined;
-  let unreadable = 0;
+  return stat?.type === FileType.Directory ? folder : undefined;
+}
+
+/** List one folder's record names once. A folder gone since the listing is empty. */
+export async function snapshotReportFolder(fs: FileSystem, root: string, name: string): Promise<ReportFolderSnapshot> {
+  const folder = await folderDirectory(fs, root, name);
+  if (!folder) { return { ids: [], strays: 0, recoveryNeeded: 0 }; }
+  const ids: string[] = [];
+  let strays = 0;
   let recoveryNeeded = 0;
-  let bytesRead = 0;
   for (const [entry, kind] of await fs.readDirectory(folder)) {
     if (entry.startsWith('.claim-') && kind === FileType.Directory) {
-      const ids = entry.slice('.claim-'.length).split('.json-');
-      if (ids.length === 2 && ids.every(isReportId)) { recoveryNeeded++; }
+      const claim = entry.slice('.claim-'.length).split('.json-');
+      if (claim.length === 2 && claim.every(isReportId)) { recoveryNeeded++; }
       continue;
     }
     if (!entry.endsWith('.json')) { continue; }
     const id = entry.slice(0, -5);
-    if (kind === FileType.File && isReportId(id)) {
-      const bytes = await readBoundedReport(fs, path.join(folder, entry)).catch(() => undefined);
-      if (bytes) {
-        bytesRead += bytes.byteLength;
-        const claimed = claimedPath(bytes);
-        const report = claimed !== undefined && savedReportFolder({ root, relativePath: claimed }) === folder
-          ? decodeSavedReport(bytes, claimed, id) : undefined;
-        if (report && claimed !== undefined) {
-          relativePath = claimed;
-          entries.push(reportSummary({ report, revision: reportDigest(bytes) }));
-          continue;
-        }
-      }
-    }
-    unreadable++;
+    if (kind === FileType.File && isReportId(id)) { ids.push(id); } else { strays++; }
   }
-  entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-  return { ...(relativePath !== undefined && { relativePath }), entries, unreadable, recoveryNeeded, bytes: bytesRead };
+  ids.sort();
+  return { ids, strays, recoveryNeeded };
+}
+
+/**
+ * One record of a snapshot, decoded against the path it claims and kept only
+ * in that path's folder. Its size is checked against `maxBytes` before any
+ * byte is read, so a reader never passes its bound.
+ */
+export async function readReportRecord(
+  fs: FileSystem, root: string, name: string, id: string, maxBytes: number
+): Promise<ReportRecordRead> {
+  const folder = await folderDirectory(fs, root, name);
+  if (!folder || !isReportId(id)) { return { kind: 'gone' }; }
+  const file = path.join(folder, id + '.json');
+  let stat;
+  try {
+    stat = await fs.stat(file);
+  } catch (error) {
+    const code = fileSystemErrorCategory(error);
+    if (code === 'ENOENT' || code === 'FileNotFound') { return { kind: 'gone' }; }
+    return { kind: 'unreadable', bytes: 0 };
+  }
+  // A record past the format's bound never reads; one within it but past what the reader has left waits.
+  if (stat.type === FileType.File && Number.isSafeInteger(stat.size) && stat.size <= MAX_REPORT_BYTES && stat.size > maxBytes) {
+    return { kind: 'over', size: stat.size };
+  }
+  const bytes = await readBoundedReport(fs, file).catch(() => undefined);
+  if (!bytes) { return { kind: 'unreadable', bytes: 0 }; }
+  const claimed = claimedPath(bytes);
+  const report = claimed !== undefined && savedReportFolder({ root, relativePath: claimed }) === folder
+    ? decodeSavedReport(bytes, claimed, id) : undefined;
+  return report && claimed !== undefined
+    ? { kind: 'kept', relativePath: claimed, summary: reportSummary({ report, revision: reportDigest(bytes) }), bytes: bytes.byteLength }
+    : { kind: 'unreadable', bytes: bytes.byteLength };
 }

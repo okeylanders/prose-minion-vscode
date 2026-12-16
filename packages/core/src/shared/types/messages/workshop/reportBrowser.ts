@@ -48,8 +48,10 @@ export interface WorkshopReportFile {
   displayPath: string;
   /** Absent when Open file can work; otherwise why it can't. */
   unavailable?: WorkshopReportFileUnavailable;
-  /** Newest first, every version. */
+  /** Newest first: this answer's rows of the file. A file read across pages comes again with the same key. */
   rows: WorkshopReportRow[];
+  /** Some of this file's reports are still to be read (addendum R3). */
+  partial?: true;
 }
 
 export interface WorkshopReportCoverage {

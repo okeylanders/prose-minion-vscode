@@ -345,8 +345,12 @@ export class SavedReports {
     return this.store.browse(this.enabled(), PROMPT_BUDGETS.savedReportsBrowser.listedFiles);
   }
 
-  readTreeFolder(workspace: string, root: string, name: string) {
-    return this.store.readTreeFolder(workspace, root, name);
+  snapshotTreeFolder(workspace: string, root: string, name: string) {
+    return this.store.snapshotTreeFolder(workspace, root, name);
+  }
+
+  readTreeRecord(workspace: string, root: string, name: string, id: string, maxBytes: number) {
+    return this.store.readTreeRecord(workspace, root, name, id, maxBytes);
   }
 
   treeAddress(workspace: string, root: string, relativePath: string) {

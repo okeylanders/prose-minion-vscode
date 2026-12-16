@@ -6,7 +6,9 @@ import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 import { isPathWithinRoot } from './pathContainment';
 import { isSavedReport, reportDigest, type SavedReportDraft } from './SavedReportCodec';
 import { SavedReportFiles, reportSummary, type ProjectReportFile, type ReportListing, type ReportSummary, type ReportVersion } from './SavedReportFiles';
-import { listReportTree, readReportFolder, type ReportTreeFolderRead, type ReportTreeListing } from './SavedReportTree';
+import {
+  listReportTree, readReportRecord, snapshotReportFolder, type ReportFolderSnapshot, type ReportRecordRead, type ReportTreeListing
+} from './SavedReportTree';
 
 type Availability = ReportStorage | 'folders';
 export type SavedReportAddress = { readonly workspace: string } & (
@@ -207,11 +209,20 @@ export class SavedReportStore {
     return this.current({ kind: 'project', workspace, root, relativePath: 'x' });
   }
 
-  /** One file folder of a project browse. */
-  readTreeFolder(workspace: string, root: string, name: string): Promise<ReportTreeFolderRead | undefined> {
+  /** One file folder's record names, for a project browse. */
+  snapshotTreeFolder(workspace: string, root: string, name: string): Promise<ReportFolderSnapshot | undefined> {
     return this.enqueue(undefined, async () => {
       if (!this.treeCurrent(workspace, root)) { return undefined; }
-      const read = await readReportFolder(this.fs, root, name);
+      const snapshot = await snapshotReportFolder(this.fs, root, name);
+      return this.treeCurrent(workspace, root) ? snapshot : undefined;
+    });
+  }
+
+  /** One record of a snapshot, read only if it fits `maxBytes`. */
+  readTreeRecord(workspace: string, root: string, name: string, id: string, maxBytes: number): Promise<ReportRecordRead | undefined> {
+    return this.enqueue(undefined, async () => {
+      if (!this.treeCurrent(workspace, root)) { return undefined; }
+      const read = await readReportRecord(this.fs, root, name, id, maxBytes);
       return this.treeCurrent(workspace, root) ? read : undefined;
     });
   }
