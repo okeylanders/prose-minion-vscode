@@ -1,6 +1,6 @@
 import {
   INFERENCE_CACHE_WRITE_TTLS,
-  type InferenceCallEvidence, type InferenceChargeGroup, type InferenceChargeKey, type InferenceCharges
+  type InferenceCallEvidence, type InferenceChargeGroup, type InferenceChargeKey, type InferenceCharges, type TokenUsage
 } from '@messages';
 import { servedProviderName } from '@shared/utils/servedProviderName';
 
@@ -137,6 +137,17 @@ export function addInferenceCharges(a: InferenceCharges, b: InferenceCharges): I
 /** The one way per-call rows become a summary. */
 export function summarizeInferenceCharges(calls: readonly InferenceCallEvidence[]): InferenceCharges {
   return calls.reduce((sum, call) => addInferenceCharges(sum, chargesOfCall(call)), EMPTY);
+}
+
+/**
+ * What a usage with no per-call evidence says, as D6 read it: OpenRouter's
+ * reported cost over its calls, or that many calls of unknown charge. An
+ * estimate is not a bill.
+ */
+export function inferenceChargesOfUsage(usage: TokenUsage): InferenceCharges {
+  const calls = usage.requestCount ?? 1;
+  return !usage.isEstimate && isUsd(usage.costUsd)
+    ? { calls, openRouter: { usd: usage.costUsd, unknownCalls: 0 } } : unknownInferenceCharges(calls);
 }
 
 /** The charges an unmeasured call adds: it may have been billed, and nothing says by whom. */

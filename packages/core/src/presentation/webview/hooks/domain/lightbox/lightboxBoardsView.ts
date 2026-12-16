@@ -26,10 +26,10 @@
  *   here, says so (PR #167 N-02).
  */
 
+import { formatUsd } from '@shared/utils/inferenceCost';
 import type { LightboxBoardShelf, LightboxSavedBoardSource, LightboxSavedBoardSummary, LightboxSnapshotState } from '@messages';
 import { LIGHTBOX_LENSES } from '@shared/constants/lightbox';
 import { lightboxBoardSourceLabel } from '@shared/constants/lightboxBoardName';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 import { groupSavedItemsByDate, type SavedItemGroup } from '@utils/savedItemGroups';
 
 export interface LightboxBoardRow {
@@ -296,7 +296,7 @@ function rowOf(board: LightboxSavedBoardSummary, when: Intl.DateTimeFormat): Lig
     dateTime: new Date(board.savedAt).toISOString(),
     lenses: lensesNote(board.lenses.length),
     ...(board.staleLenses.length > 0 ? { stale: `${board.staleLenses.length} stale` } : {}),
-    ...(board.costUsd !== undefined ? { cost: costNote(board.costUsd) } : {}),
+    ...(board.cost ? { cost: board.cost.text } : board.costUsd !== undefined ? { cost: formatUsd(board.costUsd) } : {}),
     ...(models ? { models, modelIds: (board.models ?? []).join(', ') } : {}),
     onScreen: board.onScreen
   };
@@ -337,11 +337,6 @@ function lensesNote(count: number): string {
     return 'Every lens read';
   }
   return count === 1 ? '1 lens read' : `${count} lenses read`;
-}
-
-function costNote(costUsd: number): string {
-  // Its own words for a cost that rounds to nothing; the amount is the shared formatter's.
-  return costUsd < 0.005 ? 'under $0.01' : formatApproximateUsd(costUsd);
 }
 
 /** How the board's surfaces tell a time: "Oct 23, 2026, 9:08 AM", in `timeZone` (the viewer's own when absent). */

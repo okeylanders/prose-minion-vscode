@@ -5,6 +5,7 @@
  * the runner, the reading-state transitions and the handler.
  */
 
+import type { InferenceCharges } from '@messages';
 import type {
   LightboxActiveRun,
   LightboxReadingGroupId,
@@ -93,6 +94,8 @@ export interface LightboxGroupOutcome {
   error?: string;
   model?: string;
   usage?: TokenUsage;
+  /** Who billed the call (#88), from its evidence; attached by the runner. */
+  charges?: InferenceCharges;
   /** Per lens; empty for a failed call. */
   quoteChecks: LightboxLensQuoteChecks[];
   /**
@@ -195,12 +198,14 @@ export function sumUsage(usages: ReadonlyArray<TokenUsage | undefined>): TokenUs
       ? reported.reduce((sum, usage) => sum + (pick(usage) as number), 0)
       : undefined;
   const cachedTokens = optionalSum((usage) => usage.cachedTokens);
+  // A call that reported no cost leaves the sum unknown, never zero (#88).
+  const costUsd = optionalSum((usage) => usage.costUsd);
   const cacheWriteTokens = optionalSum((usage) => usage.cacheWriteTokens);
   return {
     promptTokens: reported.reduce((sum, usage) => sum + usage.promptTokens, 0),
     completionTokens: reported.reduce((sum, usage) => sum + usage.completionTokens, 0),
     totalTokens: reported.reduce((sum, usage) => sum + usage.totalTokens, 0),
-    costUsd: reported.reduce((sum, usage) => sum + (usage.costUsd ?? 0), 0),
+    ...(costUsd !== undefined ? { costUsd } : {}),
     requestCount: reported.reduce((sum, usage) => sum + (usage.requestCount ?? 1), 0),
     ...(cachedTokens !== undefined ? { cachedTokens } : {}),
     ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {})

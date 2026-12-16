@@ -70,6 +70,8 @@ import type {
   TokenUsage
 } from '@messages';
 import { LIGHTBOX_READING_GROUPS } from '@shared/constants/lightbox';
+import type { InferenceCharges } from '@messages';
+import { inferenceChargesFault } from '@shared/utils/inferenceCharges';
 import { isSavedLightboxBoardName } from '@shared/constants/lightboxBoardName';
 import { lightboxContentHash } from '@/infrastructure/lightbox/LightboxParagraphs';
 import {
@@ -193,6 +195,18 @@ const boardName: Decoder<string> = (value, at, context) => {
 const lens = oneOf(LIGHTBOX_BOARD_LENSES);
 const tileKind = oneOf(LIGHTBOX_BOARD_TILE_KINDS);
 
+/**
+ * Who billed a group's calls (#88; ADR 2026-11-29 addendum D6e): the one
+ * summary rule decides, whole or not at all, like the group's own fields.
+ */
+const charges: Decoder<InferenceCharges> = (value, at) => {
+  const fault = inferenceChargesFault(value);
+  if (fault !== undefined) {
+    throw new LightboxBoardShapeError(at, fault);
+  }
+  return structuredClone(value as InferenceCharges);
+};
+
 /** An ISO 8601 time, as a reading's landing is recorded (Slice 4J). */
 const instant: Decoder<string> = (value, at, context) => {
   const read = bounded(40)(value, at, context);
@@ -234,6 +248,7 @@ const group = object<LightboxReadingGroup>({
   pending: optional(never('absent: a saved board holds no reading in flight')),
   model: optional(text),
   usage: optional(usage),
+  charges: optional(charges),
   tiles: droppable(lightboxTileDecoder),
   withheldBlocks: droppable(object<LightboxWithheldBlock>({ kind: tileKind, lens, reason: text })),
   withheldClaims: droppable(object<LightboxWithheldClaim>({

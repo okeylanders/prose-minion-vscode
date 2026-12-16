@@ -39,6 +39,7 @@
  * board from before Slice 4J.
  */
 
+import { addInferenceCharges, inferenceChargesOfUsage } from '@shared/utils/inferenceCharges';
 import type {
   LightboxEarlierLens,
   LightboxLensId,
@@ -131,6 +132,7 @@ export function settleLightboxGroup(
     ...kept
   ];
   const usage = sumUsage([group.usage, outcome.usage]);
+  const charges = settledCharges(group, outcome);
   const model = outcome.model ?? group.model;
   return {
     group: group.group,
@@ -138,6 +140,7 @@ export function settleLightboxGroup(
     lenses: inRailOrder([...base.lenses.filter((lens) => fromGroup(lens)), ...taken]),
     ...(model ? { model } : {}),
     ...(usage ? { usage } : {}),
+    ...(charges ? { charges } : {}),
     tiles: merged(base.tiles, outcome.tiles),
     withheldBlocks: merged(base.withheldBlocks, outcome.withheldBlocks),
     withheldClaims: merged(base.withheldClaims, outcome.withheldClaims),
@@ -296,4 +299,15 @@ function inLensOrder<T extends { lens: LightboxLensId }>(entries: T[]): T[] {
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => RAIL_ORDER.indexOf(a.entry.lens) - RAIL_ORDER.indexOf(b.entry.lens) || a.index - b.index)
     .map(({ entry }) => entry);
+}
+
+/**
+ * Who billed every call a group has made (#88): its earlier charges, or what
+ * its earlier usage says when it has none (a board read before them), plus
+ * this call's. A call with no evidence is unknown, never zero.
+ */
+function settledCharges(group: LightboxReadingGroup, outcome: LightboxGroupOutcome): LightboxReadingGroup['charges'] {
+  const earlier = group.charges ?? (group.usage ? inferenceChargesOfUsage(group.usage) : undefined);
+  const now = outcome.charges ?? (outcome.usage ? inferenceChargesOfUsage(outcome.usage) : undefined);
+  return earlier && now ? addInferenceCharges(earlier, now) : earlier ?? now;
 }

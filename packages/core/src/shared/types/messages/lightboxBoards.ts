@@ -42,6 +42,7 @@
  * rail, and nothing logs or persists it.
  */
 
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import { MessageEnvelope, MessageType } from './base';
 import type { LightboxSourceKind } from './lightbox';
 import type { LightboxLensId } from './lightboxReadings';
@@ -86,6 +87,8 @@ export interface LightboxSavedBoardSummary {
   staleLenses: LightboxLensId[];
   /** Every call's recorded cost, summed, in US dollars; absent when no call recorded one. */
   costUsd?: number;
+  /** What its calls cost in the one cost helper's words (#88): derived on the host from its charges, never stored. */
+  cost?: InferenceCostView;
   /**
    * The models that read it, as each group's provider reported them, once
    * each, in group order (Slice 5A.1); absent for a board no model read.

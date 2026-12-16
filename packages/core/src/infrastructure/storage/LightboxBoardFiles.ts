@@ -27,6 +27,8 @@
  * - **Logs** carry file ids, counts and reasons, never the writer's text.
  */
 
+import type { InferenceCharges } from '@messages';
+import { addInferenceCharges, inferenceChargesOfUsage } from '@shared/utils/inferenceCharges';
 import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import type { LightboxLensId, LightboxSource } from '@messages';
@@ -71,6 +73,8 @@ export interface LightboxSavedBoardEntry {
   lenses: LightboxLensId[];
   staleLenses: LightboxLensId[];
   costUsd?: number;
+  /** Who billed every group's calls (#88): a group read before charges counts by its usage, as D6 read it. */
+  charges?: InferenceCharges;
   /** The models its groups' calls reported, once each, in group order; empty for a board no model read. */
   models: string[];
 }
@@ -332,6 +336,9 @@ function summarise(fileId: string, file: LightboxBoardFile): LightboxSavedBoardE
   const lenses = LIGHTBOX_LENSES.map((lens) => lens.id).filter((lens) => board.readings.some((group) => lightboxLensWasRead(group, lens)));
   const stale = new Set(board.readings.flatMap((group) => group.staleLenses?.map((mark) => mark.lens) ?? []));
   const costs = board.readings.flatMap((group) => (group.usage?.costUsd !== undefined ? [group.usage.costUsd] : []));
+  const charges = board.readings
+    .map((group) => group.charges ?? (group.usage ? inferenceChargesOfUsage(group.usage) : undefined))
+    .reduce<InferenceCharges | undefined>((sum, part) => (part && sum ? addInferenceCharges(sum, part) : sum ?? part), undefined);
   return {
     fileId,
     ...(board.name !== undefined ? { name: board.name } : {}),
@@ -349,6 +356,7 @@ function summarise(fileId: string, file: LightboxBoardFile): LightboxSavedBoardE
     staleLenses: lenses.filter((lens) => stale.has(lens)),
     // Summed to the micro-dollar: the rail shows an approximate cost.
     ...(costs.length > 0 ? { costUsd: Math.round(costs.reduce((sum, cost) => sum + cost, 0) * 1e6) / 1e6 } : {}),
+    ...(charges ? { charges } : {}),
     // The provider-reported model of each reading on the board, once each (Slice 4J: a kept reading names its own run's).
     models: lightboxBoardModels(board.readings)
   };
