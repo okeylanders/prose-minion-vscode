@@ -1,0 +1,149 @@
+import type { InferenceCallEvidence, InferenceCharges } from '@messages';
+import {
+  addInferenceCharges, INFERENCE_CHARGE_LIMITS, inferenceChargesFault, summarizeInferenceCharges, unknownInferenceCharges
+} from '@shared/utils/inferenceCharges';
+import {
+  describeInferenceCharges, estimateInferenceGroup, formatUsd, type InferenceTokenRates
+} from '@shared/utils/inferenceCost';
+
+// Catalog rates and live usage recorded on 2026-12-16 (lane B slice 00).
+const HAIKU: InferenceTokenRates = { prompt: 1e-6, completion: 5e-6, cacheRead: 1e-7, cacheWrite: 1.25e-6, cacheWrite1h: 2e-6 };
+const GPT41_MINI: InferenceTokenRates = { prompt: 4e-7, completion: 1.6e-6, cacheRead: 1e-7 };
+const rates = (modelId: string) => ({ 'anthropic/claude-haiku-4.5': HAIKU, 'openai/gpt-4.1-mini': GPT41_MINI } as Record<string, InferenceTokenRates>)[modelId];
+const noRates = () => undefined;
+
+const haikuWrite = (fields: Partial<InferenceCallEvidence> = {}): InferenceCallEvidence => ({
+  purpose: 'reply', requestedModelId: 'anthropic/claude-haiku-4.5', servedModelId: 'anthropic/claude-haiku-4.5',
+  billedCostUsd: 0, promptTokens: 4414, cachedPromptTokens: 0, cacheWriteTokens: 4401, outputTokens: 4,
+  reasoningTokens: 0, byok: true, upstreamCostUsd: 0.00553425, servedProvider: 'Anthropic', cacheWriteTtl: '5m',
+  ...fields
+});
+const { upstreamCostUsd: _reported, ...haikuWriteUnreported } = haikuWrite();
+const gptRead: InferenceCallEvidence = {
+  purpose: 'reply', requestedModelId: 'openai/gpt-4.1-mini', billedCostUsd: 0, promptTokens: 14, cachedPromptTokens: 0,
+  cacheWriteTokens: 0, outputTokens: 2, byok: true, servedProvider: 'OpenAI'
+};
+const openRouterBilled: InferenceCallEvidence = {
+  purpose: 'capability-follow-up', requestedModelId: 'openai/gpt-5-mini', billedCostUsd: 0.00008525,
+  promptTokens: 13, outputTokens: 41, reasoningTokens: 99, byok: false, servedProvider: 'Azure'
+};
+
+describe('formatUsd: the one exact figure', () => {
+  it.each([[0, '$0.00'], [0.00553425, '$0.0055'], [0.04, '$0.04'], [0.1, '$0.10'], [0.1234, '$0.1234'],
+    [1.2, '$1.20'], [0.00004, '< $0.0001']])('writes %d as %s', (usd, text) => {
+    expect(formatUsd(usd)).toBe(text);
+  });
+});
+
+describe('the estimate from tokens (B4)', () => {
+  it('matches the provider’s reported charge to the digit, for a cache write and a cache read', () => {
+    const [write] = summarizeInferenceCharges([haikuWriteUnreported]).byok!.unpriced;
+    expect(estimateInferenceGroup(write, HAIKU)).toBeCloseTo(0.00553425, 10);
+    const read = { ...write, cachedPromptTokens: 4401, cacheWriteTokens: 0, cacheWriteTtl: undefined };
+    expect(estimateInferenceGroup(read, HAIKU)).toBeCloseTo(0.0004731, 10);
+  });
+
+  it('prices a 1-hour write at its own rate', () => {
+    const [write] = summarizeInferenceCharges([{ ...haikuWriteUnreported, cacheWriteTtl: '1h' }]).byok!.unpriced;
+    expect(estimateInferenceGroup(write, HAIKU)).toBeCloseTo(13e-6 + 4401 * 2e-6 + 4 * 5e-6, 10);
+  });
+
+  it('counts reasoning inside output, never twice', () => {
+    const [group] = summarizeInferenceCharges([{ ...gptRead, outputTokens: 41, reasoningTokens: 99 }]).byok!.unpriced;
+    expect(estimateInferenceGroup(group, GPT41_MINI)).toBeCloseTo(14 * 4e-7 + 41 * 1.6e-6, 12);
+  });
+
+  it.each([
+    ['no rates at all', undefined, {}],
+    ['no cache-write rate', { prompt: 1e-6, completion: 5e-6, cacheRead: 1e-7 }, {}],
+    ['an unknown cache lifetime', HAIKU, { cacheWriteTtl: undefined }],
+    ['no cache-read rate beside cache reads', { prompt: 1e-6, completion: 5e-6 }, { cachedPromptTokens: 10, cacheWriteTokens: 0 }]
+  ])('is unavailable with %s, never a guess', (_label, modelRates, fields) => {
+    const [group] = summarizeInferenceCharges([{ ...haikuWriteUnreported, ...fields } as InferenceCallEvidence]).byok!.unpriced;
+    expect(estimateInferenceGroup(group, modelRates as InferenceTokenRates | undefined)).toBeUndefined();
+  });
+});
+
+describe('describeInferenceCharges: the words (B2–B8)', () => {
+  it('shows a BYOK call’s reported charge, labelled with the writer’s key, never $0.00', () => {
+    const view = describeInferenceCharges(summarizeInferenceCharges([haikuWrite()]), rates);
+    expect(view).toMatchObject({ text: '$0.0055, billed to your Anthropic key', complete: true, approximate: false, byok: true });
+    expect(view.totalUsd).toBeCloseTo(0.00553425, 10);
+  });
+
+  it('estimates a BYOK call with no reported charge, marked ≈ and estimated', () => {
+    const view = describeInferenceCharges(summarizeInferenceCharges([haikuWriteUnreported as InferenceCallEvidence]), rates);
+    expect(view).toMatchObject({ text: '≈ $0.0055, estimated, billed to your Anthropic key', approximate: true, estimatedCalls: 1 });
+  });
+
+  it('says unavailable when a rate is missing', () => {
+    const view = describeInferenceCharges(summarizeInferenceCharges([haikuWriteUnreported as InferenceCallEvidence]), noRates);
+    expect(view).toMatchObject({ text: 'Cost unavailable, billed to your Anthropic key', complete: false, unavailableCalls: 1 });
+    expect(view).not.toHaveProperty('totalUsd');
+  });
+
+  it('keeps OpenRouter’s BYOK fee visible beside the provider’s charge (B5)', () => {
+    const view = describeInferenceCharges(summarizeInferenceCharges([haikuWrite({ billedCostUsd: 0.0003 })]), rates);
+    expect(view.text).toBe('$0.0058: $0.0055 billed to your Anthropic key; $0.0003 OpenRouter fee');
+  });
+
+  it('reads a call OpenRouter billed exactly as before (B8)', () => {
+    expect(describeInferenceCharges(summarizeInferenceCharges([openRouterBilled]), rates))
+      .toMatchObject({ text: '< $0.0001', totalUsd: 0.00008525, byok: false, complete: true });
+    const legacy: InferenceCallEvidence = { purpose: 'reply', requestedModelId: 'x/y', billedCostUsd: 0.0123 };
+    expect(describeInferenceCharges(summarizeInferenceCharges([legacy]), rates).text).toBe('$0.0123');
+    expect(describeInferenceCharges(summarizeInferenceCharges([{ purpose: 'capability' }]), rates))
+      .toMatchObject({ text: 'Cost unavailable', complete: false });
+  });
+
+  it('totals a mixed turn by payer, naming each key, and marks an estimated part (B7)', () => {
+    const turn = summarizeInferenceCharges([haikuWrite(), gptRead, openRouterBilled]);
+    const view = describeInferenceCharges(turn, rates);
+    expect(view.approximate).toBe(true);
+    expect(view.text).toBe('≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter');
+  });
+
+  it('gives a mixed turn no total when one part is unavailable, and says which', () => {
+    const turn = summarizeInferenceCharges([haikuWrite(), { ...gptRead, outputTokens: undefined }, openRouterBilled]);
+    expect(describeInferenceCharges(turn, rates)).toMatchObject({
+      complete: false,
+      text: 'Cost unavailable: billed to your Anthropic and OpenAI keys: unavailable; < $0.0001 billed by OpenRouter'
+    });
+  });
+
+  it('never folds an unmeasured call into zero', () => {
+    const turn = addInferenceCharges(summarizeInferenceCharges([haikuWrite()]), unknownInferenceCharges());
+    expect(describeInferenceCharges(turn, rates)).toMatchObject({ complete: false });
+  });
+});
+
+describe('the summary stays bounded and additive (D6e)', () => {
+  it('adds groups by model and lifetime, and counts groups past the bound as unknown', () => {
+    const calls = Array.from({ length: INFERENCE_CHARGE_LIMITS.unpricedGroups + 2 }, (_, index) =>
+      ({ ...haikuWriteUnreported, servedModelId: `anthropic/model-${index}` }) as InferenceCallEvidence);
+    const summary = summarizeInferenceCharges([...calls, haikuWriteUnreported as InferenceCallEvidence, haikuWriteUnreported as InferenceCallEvidence]);
+    expect(summary.byok!.unpriced).toHaveLength(INFERENCE_CHARGE_LIMITS.unpricedGroups);
+    expect(summary.byok!.unknownCalls).toBe(4);
+    expect(inferenceChargesFault(summary)).toBeUndefined();
+  });
+
+  it('keeps at most the bound of provider names and marks the rest', () => {
+    const names = ['Anthropic', 'OpenAI', 'Google', 'Mistral', 'xAI'];
+    const summary = summarizeInferenceCharges(names.map(servedProvider => haikuWrite({ servedProvider })));
+    expect(summary.byok).toMatchObject({ providers: ['Anthropic', 'Google', 'Mistral', 'OpenAI'], otherProviders: true });
+    expect(describeInferenceCharges(summary, rates).text).toContain('Anthropic, Google, Mistral, OpenAI and other provider keys');
+  });
+
+  it.each([
+    ['extra key', (s: InferenceCharges) => ({ ...s, note: 1 })],
+    ['negative OpenRouter sum', (s: InferenceCharges) => ({ ...s, openRouter: { usd: -1, unknownCalls: 0 } })],
+    ['unsorted providers', (s: InferenceCharges) => ({ ...s, byok: { ...s.byok!, providers: ['OpenAI', 'Anthropic'] } })],
+    ['more BYOK calls than calls', (s: InferenceCharges) => ({ ...s, byok: { ...s.byok!, unknownCalls: 9 } })],
+    ['a lifetime with no writes', (s: InferenceCharges) => ({
+      ...s, byok: { ...s.byok!, unpriced: [{ ...s.byok!.unpriced[0], cacheWriteTokens: 0 }] } })]
+  ])('refuses a stored summary with %s', (_label, mutate) => {
+    const summary = summarizeInferenceCharges([haikuWriteUnreported as InferenceCallEvidence, haikuWrite({ servedProvider: 'OpenAI' })]);
+    expect(inferenceChargesFault(summary)).toBeUndefined();
+    expect(inferenceChargesFault(mutate(summary))).toBeDefined();
+  });
+});

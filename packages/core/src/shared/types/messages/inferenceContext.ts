@@ -143,6 +143,42 @@ export interface InferenceCallEvidence {
   cacheWriteTtl?: InferenceCacheWriteTtl;
 }
 
+/**
+ * Unpriced BYOK calls with complete counts, grouped by model and cache
+ * lifetime so an estimate can be made when shown (ADR 2026-11-29 addendum D6e).
+ */
+export interface InferenceChargeGroup {
+  modelId: string;
+  cacheWriteTtl?: InferenceCacheWriteTtl;
+  calls: number;
+  promptTokens: number;
+  cachedPromptTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * What a set of calls cost and who billed it, bounded and additive: the one
+ * input to the cost words (ADR 2026-11-29 addendum D6c, D6e). Never holds an
+ * estimate; an unknown part is counted, never zero.
+ */
+export interface InferenceCharges {
+  calls: number;
+  /** OpenRouter's own charges: the reported sum, and calls that reported none. */
+  openRouter: { usd: number; unknownCalls: number };
+  /** Present when any call ran on the writer's own provider key. */
+  byok?: {
+    /** Distinct serving providers, sorted, at most `INFERENCE_CHARGE_LIMITS.providers`. */
+    providers: string[];
+    /** More providers than the bound, or a BYOK call that named none. */
+    otherProviders?: true;
+    reportedUsd: number;
+    reportedCalls: number;
+    unpriced: InferenceChargeGroup[];
+    unknownCalls: number;
+  };
+}
+
 /** A cache mark's lifetime; a 1-hour write has its own catalog rate. */
 export const INFERENCE_CACHE_WRITE_TTLS = ['5m', '1h'] as const;
 export type InferenceCacheWriteTtl = typeof INFERENCE_CACHE_WRITE_TTLS[number];
