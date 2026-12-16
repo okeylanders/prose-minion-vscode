@@ -13,6 +13,7 @@ at most twenty analysis calls and leaves one receipt in the room.
 | 02 · Discover | F6–F8 · D6–D8 | Give hosts and guests four private reads. Record successful paid Workshop lookups in the existing history. |
 | 03 · Batch | F5 · D9–D11 | Reuse the run controls from feature 82 after they land in `release/v2.20.0`. The writer authorizes the priced plan. |
 | All three | F11 · D12–D13 | Protect writer data, preserve older saves and test failures at each boundary. |
+| [Addendum 2026-12-16](#addendum-2026-12-16--the-reports-tab-86-phase-1) · Reports tab | #86 phase 1 · R1–R12 | Every saved report in the project in the Workshop’s saved-items screen: paged by file, searched by name and text, opened and deleted by the writer. |
 
 The sixteen ids in `WORKSHOP_TOOL_CATALOG` define the reports, including
 Scansion as an Assistant tool. F9’s other kinds, measures, Proofread, Craft
@@ -554,3 +555,306 @@ Use invented Alice fixtures and assert absence of sentinels in every log.
 Okey reviews the list and batch HTML before their respective UI work.
 Update help, generated setting tables and agent guidance with implementation.
 This record precedes those changes.
+
+## Addendum 2026-12-16 · The Reports tab (#86 phase 1)
+
+**Proposed for 2.21** · [Feature 86](../../.todo/features/feature-workshop-library-screen/README.md) (phase 1: D1–D13 and Okey’s decisions of 2026-12-15) · [Design](../../.todo/features/feature-workshop-library-screen/design.html) · [Epic](../../.todo/epics/epic-workshop-reports-tab-2026-12-16/README.md)
+
+A writer opens **Sessions → Saved reports…** in the Workshop. A fourth tab,
+**Reports**, lists every saved report in the project, grouped by file. The
+writer searches “pepper”, finds the chapter by name and a Fresh report that
+mentions it, opens it, and deletes an older version. No model is called and
+no manuscript or session changes.
+
+This addendum adds a whole-project, writer-only view over the store of
+D1–D5. It changes nothing a producer, a persona read or a batch does.
+The sidebar’s per-file browser (D5) stays as it is. Decision numbers here
+are R1–R12, so they don’t collide with this ADR’s D1–D13 or #86’s.
+
+| | Decision |
+| --- | --- |
+| R1 | One route owner per Workshop panel over the window’s one `SavedReports` |
+| R2 | Five request actions and one push, by request id and observed revision |
+| R3 | A walk over the report tree, a page of files at a time |
+| R4 | Rows carry no body and no host path |
+| R5 | Open, Copy and the earlier version’s pointer |
+| R6 | Delete is D5’s, bound to the walk |
+| R7 | Open file re-proves the path at the press |
+| R8 | Search: names in the webview, report text on the host (replaces #86’s D9) |
+| R9 | Bounds live in `PROMPT_BUDGETS.savedReportsBrowser` |
+| R10 | Session only lists this window’s reports in #81’s words |
+| R11 | Logs, persistence and the cost line |
+| R12 | Stated limits and witnesses |
+
+### R1. One route owner per panel, one service per window
+
+`WorkshopReportBrowserHandler` (`handlers/domain/workshop/`) owns the tab’s
+routes. It is a composed Workshop route owner: `WorkshopSliceComposition`
+builds one per Workshop panel and it joins `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`.
+It is handed `CoreServices.savedReports`, the window’s one `SavedReports`
+that `extension.ts` already builds (D1). No handler constructs a store,
+a service or a reader.
+
+The handler holds the panel’s walk (R3) and the ids, revisions and file
+keys it issued. A walk belongs to the webview that asked for it and to the
+store’s workspace generation, never to a room: a report belongs to a file,
+not a session (#86 D8), so no request carries `roomRevision` and no route
+registers behind the session-operation gate. Delete changes a report file,
+never a session.
+
+The service gains a read-only browse surface beside `list`, `open` and
+`delete`: a walk’s listing and page (R3) and the text search (R8). The
+store gains the enumeration they need: the report tree’s folder names, one
+folder’s records decoded against the path they claim, and the session
+store’s entries with their host-held labels. `savedReportFolder` stays the
+only code that builds a report folder’s path. The sidebar’s
+`SavedReportsHandler`, its messages and the producers do not change.
+
+The store’s publication files (`publishProjectFile.ts`, `ProjectFilePath.ts`,
+`prepareLocalFile.ts`, `reportStorage.ts`) need no change for this tab.
+If an implementation finds otherwise, it waits for the file-permissions
+fix to land in release first.
+
+### R2. The routes
+
+One request type, `WORKSHOP_SAVED_REPORTS_REQUEST`, and one reply type,
+`WORKSHOP_SAVED_REPORTS_REPLY`. Every request carries a webview-minted
+`requestId` (1–128 characters of `[A-Za-z0-9_-]`); a request without one is
+ignored, and a malformed one answers `failed`. Every answer echoes it, and
+the webview takes only the answer it still waits for.
+
+| Action | Carries | Answers |
+| --- | --- | --- |
+| `page` | `walkKey` (`null` starts a walk) | the next page of files (R3), or `expired` |
+| `open` | `walkKey`, `id`, `revision` | the report’s Markdown and fresh standing (R5), or `record-changed` |
+| `delete` | `walkKey`, `id`, `revision` | `deleted`, or `record-changed` (R6) |
+| `open-file` | `walkKey`, `fileKey` | `opened`, or `file-unavailable` (R7) |
+| `search` | `walkKey`, `query` | ids, snippets and coverage (R8) |
+| `cancel` | — | nothing; it aborts the page or search in flight |
+
+`walkKey`, `fileKey` and every row’s `id` and `revision` are host-minted or
+host-issued. The webview names a report only by an id and revision this
+walk sent it, and a file only by a key this walk sent it. A key from
+another walk, or a revision the walk did not issue, answers `expired` or
+`record-changed` and reads nothing.
+
+One page or search is in flight per webview: a newer request of the same
+action, or `cancel`, aborts the older, which answers nothing.
+
+The host also pushes `{ kind: 'refresh', reason }`, never correlated:
+
+- `workspace` when `SavedReports` reports `source-changed` (a workspace or
+  storage-mode change). The walk is expired; the tab starts a new one.
+- `saved` or `deleted-elsewhere` when a report lands or another view
+  deletes one. The walk stays as read, and the tab offers **Refresh**,
+  which starts a new walk. It never reorders what the writer is reading.
+
+### R3. A walk over the report tree
+
+A walk is the host’s record of one look at the store: the folders it
+listed, how far it has read, and the rows it issued.
+
+**Project storage** (the store’s decision is `project` or `deferred`;
+D1a’s rule that a passive read never probes and never writes holds):
+
+1. Starting a walk lists `prose-minion/reports/files/` once. Only a
+   directory whose name is a slug, `-` and 64 lowercase hex digits is a
+   file’s folder; anything else is skipped and not counted. At most
+   `listedFiles` folders are kept; a listing cut there says so (R8’s
+   coverage words) and the tab’s coverage line counts it.
+2. Each kept folder is stat’ed once and the walk orders them by
+   modification time, newest first, name as the tie-break. The time is a
+   hint for which files to read first, never a claim about their reports.
+3. A page reads the next folders until it holds `filesPerPage` files,
+   `pageRows` rows or `pageBytes` of report bytes, whichever comes first.
+   A page always holds at least one folder.
+4. A folder’s records are read and decoded exactly as `list` reads them:
+   bounded bytes, the production decoder, the id matching the file name,
+   recovery claims counted. A record is decoded against the
+   `relativePath` it claims, and kept only when `savedReportFolder` of
+   that path is this folder and every record in it claims the same path.
+   Anything else is counted as unreadable, never named and never touched.
+5. The file’s saved text is read once per folder for standing (D3), within
+   `fileExcerpt.bytes`. A file over the bound, absent or unreadable gives
+   every row `unavailable` standing.
+
+**Session storage:** one page holds every report this window’s store
+keeps under the current generation, each file once. The store keeps, per
+session key, the label it showed when the report was saved (a workspace
+folder’s name and relative path, or the file’s name with no folder). The
+label leaves the host; the key and the file do not (D1).
+
+A page’s answer:
+
+- `files`: per file, its `fileKey`, `displayPath`, `available` (R7) and
+  its rows, newest first, every version. Show and Version (#86 D3) and the
+  “N earlier versions” disclosure (D4) are the webview’s, over what it holds;
+  the chips’ counts count what the walk has read.
+- coverage: `filesRead`, `filesListed`, `listingCut`, `unreadable`,
+  `recoveryNeeded`, and `done`.
+- `durability` and, in session storage, `sessionReason` (R10).
+
+A walk expires when the store’s workspace generation moves, its storage
+decision changes, the panel is disposed, or a newer walk starts in the
+same webview. An expired walk answers `expired` to every action.
+
+### R4. What a row carries
+
+`id`, `revision`, `fileKey`, `toolId`, `origin`, `createdAt`, the model
+label, `selection` lines when present, `costUsd` when known, and
+`standing` (`current`, `earlier`, `unsaved`, `unavailable`, D3’s words).
+Never Markdown, a snippet of it, a digest, a root, an absolute path, a URI
+or a session key. A file’s `displayPath` is the workspace-relative path
+(project) or the host label (session).
+
+### R5. Open
+
+`open` re-reads the record through the store’s queue and answers only when
+its revision is the one the walk issued, with standing worked out again
+from the file’s text. The Markdown is drawn read-only in the Workshop’s
+text sheet, sanitized as every rendered Markdown is, with **Copy**,
+**Open file** and **Delete** (#86 D6). Copy copies the Markdown the sheet
+holds; nothing is sent back. An earlier version’s answer names the walk’s
+newest `current` row of the same tool on the same file when the walk holds
+one, so the sheet can offer it; otherwise it offers nothing.
+
+### R6. Delete
+
+`delete` runs `SavedReports.delete` with the walk’s issued revision. The
+“still viewing” check is the walk’s: not expired, same generation, the row
+still issued. Everything after it is D5: the claim, the byte comparison,
+the restore on mismatch, `record-changed` for a missing or busy record.
+
+On `deleted` the handler stops issuing that row and the tab drops it and
+recounts. On `record-changed` the tab says so on the row and offers
+**Refresh**.
+
+The tab’s rows use the shared row’s confirm (#86 D7). `SavedItemRow`
+gains one opt-in that draws the delete utility without Rename. Without
+it the row’s markup is as it was, and the Bookmarks, To-dos, Reactions and
+sessions tests run unchanged.
+
+### R7. Open file
+
+A page’s `available` is checked when the folder is read: the file stands
+at `root/relativePath` as a regular file with no link inside the root
+(`inspectWorkspaceResource`). In session storage it is the file the key
+names. An unavailable file keeps its reports; Open file stays focusable
+with `aria-disabled` and says why (#86 D11). Renames are not followed.
+
+`open-file` checks again at the press, the same way, and opens through
+`ShellService.openFileInEditor`. A file gone since the page answers
+`file-unavailable`, and the tab marks it.
+
+### R8. Search
+
+This replaces #86’s D9 (Okey, D-Q4: “text and names”).
+
+**Names, in the webview.** The search box filters the rows the webview
+holds by file path and tool name, folded with
+`shared/utils/foldedTextSearch.ts`, plain substring. No message is sent.
+
+**Report text, on the host.** After a pause in typing, the webview posts
+`search` with the query. The host:
+
+- refuses no query: a non-string answers `failed`, and the text is folded
+  and clipped to `queryCharacters`. An empty folded query answers no
+  matches without reading;
+- never builds a pattern from the query: folded substring search,
+  `findFoldedMatches`, as the dictionary history’s definitions search;
+- scans the reports this walk has read, every version, newest first,
+  reading each body through the store’s queue, until it has read
+  `searchReports` reports or `searchBytes` bytes;
+- takes a body only when its revision is the walk’s; a record that changed
+  or no longer reads is counted, never named;
+- answers each matching report’s `id` with at most `snippetsPerReport`
+  snippets (before, hit, after), each at most `snippetCharacters`, cut on
+  whole code points with an ellipsis, by the dictionary history’s snippet
+  rule, moved into a shared helper both call;
+- answers coverage: `scanned`, `searchable` (reports the walk holds),
+  `changed`, and `stopped` (`reports` or `bytes`) when it stopped short.
+
+The tab shows a row matched by name, by text, or both. Its coverage line
+says what was searched: the files read so far (“This search covers the 40
+files read so far.”) and, when the host stopped short, how many reports’
+text it read. Load more reads more files; the search runs again over them.
+
+Only the pending answer is taken: a newer query, clearing the box, closing
+the tab or a new walk drops the wait, and the host aborts the older scan.
+Nothing of the search is persisted.
+
+### R9. Bounds
+
+`PROMPT_BUDGETS.savedReportsBrowser`, one table, read by the walk, the
+search and the tab’s words:
+
+| Field | Bound | What it limits |
+| --- | --- | --- |
+| `listedFiles` | 5 000 | file folders a walk lists |
+| `filesPerPage` | 40 | files a page reads |
+| `pageRows` | 2 000 | rows a page carries |
+| `pageBytes` | 32 MiB | report bytes a page reads |
+| `queryCharacters` | 100 | folded query characters searched |
+| `searchReports` | 500 | report bodies one search reads |
+| `searchBytes` | 32 MiB | report bytes one search reads |
+| `snippetsPerReport` | 2 | snippets per matching report |
+| `snippetCharacters` | 240 | characters per snippet |
+
+A single record stays within `MAX_REPORT_BYTES`; a page or a search
+always reads at least one folder or record, so a large report never
+stalls a walk.
+
+### R10. Session only
+
+In session storage (#86 D13) the tab says “Session only.” and the reason in
+the words the sidebar uses (`sessionHint`), moved into one shared table
+both read, then “Closing this window clears these reports.” It lists what
+this window’s store holds for the current generation. A changed workspace
+starts empty (D1a).
+
+### R11. Logs, persistence and the cost line
+
+- **Logs** carry the action, host-minted ids, counts (files listed and read,
+  rows, unreadable, recovery, reports scanned, matches, bytes) and closed
+  outcomes. Never a query or its length beyond a count, a snippet, Markdown,
+  a path, a display path, a file name, a label, or a cost tied to a report.
+  A thrown error is not logged.
+- **Persistence:** the tab persists its UI choices per window (group by,
+  Show, Version), as the other tabs persist theirs. Never a query, a row,
+  a snippet, a key or a walk.
+- **The cost line** is drawn by one function both the sidebar’s row and the
+  tab’s row call, today’s words (“Cost unavailable”, “<$0.0001”, the
+  price). Lane B’s cost-words helper replaces that one function.
+
+### R12. Stated limits and witnesses
+
+**Limits.**
+
+- Files are read in the order of their folders’ modification time, so a
+  file whose newest report is older can be read before one whose newest is
+  newer. Rows are newest first within what has been read.
+- Search and filters cover the files read so far, and say so.
+- A report saved after a walk starts is not in it until Refresh.
+- Renames are not followed (D1).
+- A walk past `listedFiles` folders never reads the rest; the tab says how
+  many were listed.
+
+**Witnesses**, beside D13’s:
+
+- Paging: every page of a tree larger than one page, each bound reached
+  alone, a page that must hold one oversized folder, a listing past
+  `listedFiles`, coverage counts conserved across pages.
+- Trust: misplaced, mixed-path, future-format, corrupt and recovery
+  folders counted and left byte for byte; a forged `walkKey`, `fileKey`,
+  id or revision reads nothing; no answer holds a path, root, key or body.
+- Walk lifetime: a workspace change, a storage switch, disposal and a
+  newer walk each expire it; a stale page answer is dropped.
+- Delete: D5’s races through the tab’s route; other tabs’ row markup and
+  tests unchanged.
+- Search: folding of case and accents, a query of regular-expression
+  characters read literally, clipping, a stale answer dropped, stopping at
+  each bound with its coverage, a changed record skipped, no body in any
+  answer, no query or snippet in any log.
+- Session only: two files, the reason words, nothing on disk.
+- Boundaries: new modules join the closed lists, under 500 lines, no
+  `vscode` in core.
