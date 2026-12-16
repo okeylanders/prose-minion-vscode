@@ -47,13 +47,19 @@ export async function prepareLocalFile(
   };
   let handle: fs.promises.FileHandle | undefined;
   let published: PublishedMode;
+  let written = false;
   let attempted = false;
   let recovering = false;
   const release = async () => {
     try {
       checkDirectory();
       if (handle && (publishing || recovering) && fs.lstatSync(entry, { throwIfNoEntry: false })) {
-        verify(handle.fd, entry, expected);
+        if (publishing && !written) {
+          // Never complete, so never publishable: remove our own inode whatever it holds.
+          if (!same(fs.fstatSync(handle.fd, { bigint: true }), inspect(entry))) { throw new Error('The staged file changed.'); }
+        } else {
+          verify(handle.fd, entry, expected);
+        }
         if (!publishing) {
           // This includes a rename that moved the file and then threw. Preserve an occupied rollback.
           publish(entry, filePath);
@@ -75,6 +81,7 @@ export async function prepareLocalFile(
     if (publishing) {
       published = holdPrivate(handle.fd);
       await handle.writeFile(expected);
+      written = true;
     }
     return {
       commit() {

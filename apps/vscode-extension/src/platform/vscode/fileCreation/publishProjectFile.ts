@@ -27,8 +27,9 @@ export function publishProjectFile(
     chain.check(current);
     const flags = fs.constants.O_RDWR | fs.constants.O_EXCL | fs.constants.O_CREAT;
     fd = fs.openSync(stage, flags | fs.constants.O_NOFOLLOW, STAGE_CREATION_MODE);
-    const published = holdPrivate(fd);
     stageId = identity(fs.fstatSync(fd, { bigint: true }));
+    // After the identity, so a refused fchmod still lets cleanup remove the stage.
+    const published = holdPrivate(fd);
     chain.check(current);
     fs.writeFileSync(fd, bytes);
     fs.fsyncSync(fd);

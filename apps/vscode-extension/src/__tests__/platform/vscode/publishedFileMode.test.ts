@@ -27,6 +27,9 @@ const modeOf = (entry: string) => fs.lstatSync(entry).mode & 0o777;
 // Create names its private folder through /proc/self/fd on Linux: read the folder, not the descriptor link.
 const folderModeOf = (entry: string) => fs.statSync(entry).mode & 0o777;
 const nativeFs: typeof fs = jest.requireActual('node:fs');
+const refuseChmod = () => jest.spyOn(nativeFs, 'fchmodSync').mockImplementationOnce(() => {
+  throw Object.assign(new Error('Operation not permitted'), { code: 'EPERM' });
+});
 const text = 'Alice poured the tea at six.\n';
 const umasks = [0o022, 0o077, 0o000].map(mask => [mask.toString(8).padStart(3, '0'), mask] as const);
 
@@ -102,6 +105,18 @@ supported('published file and folder modes on the local filesystem', () => {
       expect(seen).toEqual({ stage: 0o644, folder: 0o700 });
       expect(fs.readdirSync(path.join(root, 'Cast/nested'))).toEqual([]);
     });
+    it('cleans up the stage when the volume refuses to narrow it', () => {
+      withUmask(0o022);
+      const publish = jest.fn(fs.linkSync);
+      const host = new VsCodeProjectFileHost({ publishExclusive: publish });
+      const file = staged(host);
+      refuseChmod();
+      const result = host.publish(file, randomUUID(), () => true);
+      expect(result).toMatchObject({ kind: 'refused' });
+      expect(result.privateCleanupFailed).toBeUndefined();
+      expect(publish).not.toHaveBeenCalled();
+      expect(fs.readdirSync(path.join(root, 'Cast/nested'))).toEqual([]);
+    });
   });
 
   describe('saved reports', () => {
@@ -124,6 +139,13 @@ supported('published file and folder modes on the local filesystem', () => {
       expect(modeOf(file)).toBe(0o666 & ~mask);
       expect(fs.readFileSync(file, 'utf8')).toBe(text);
       expect(fs.readdirSync(root)).toEqual(['report.json']);
+    });
+
+    it('cleans up the stage when the volume refuses to narrow it', async () => {
+      withUmask(0o022);
+      refuseChmod();
+      await expect(host.preparePrivateFile(path.join(root, 'report.json'), Buffer.from(text), 'publish')).rejects.toThrow(/not permitted/);
+      expect(fs.readdirSync(root)).toEqual([]);
     });
 
     it('keeps a published report\'s mode through a deletion claim that is put back', async () => {
