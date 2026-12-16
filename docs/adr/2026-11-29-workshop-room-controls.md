@@ -159,14 +159,14 @@ One helper owns the words and the arithmetic; every surface that shows a cost re
    - cache writes at `input_cache_write`, or `input_cache_write_1h` for a 1-hour mark;
    - `outputTokens` at the completion rate.
 
-   Reasoning is inside `outputTokens` and is never added again: Azure reported more reasoning than completion tokens and billed the completion count. A missing count or rate, an unknown `cacheWriteTtl` beside cache writes, or counts that don't add up make the estimate **unavailable**, never a guess.
+   Output is `outputTokens` (`completion_tokens`) as the provider bills it, never plus reasoning. Checked live on 2026-12-16: Anthropic (BYOK, reasoning on) counted 264 reasoning tokens inside 282 completion tokens and billed 282; Azure reported 99 reasoning tokens beside 41 completion tokens and billed 41. Both bill `completion_tokens` at the completion rate. A missing count or rate, an unknown `cacheWriteTtl` beside cache writes, or counts that don't add up make the estimate **unavailable**, never a guess.
 4. **OpenRouter's fee stays visible:** a BYOK call whose `billedCostUsd` is above zero shows it beside the provider's charge as OpenRouter's part (B5).
 
 ### D6d. A turn's bill (amends D6's display rule)
 
 D6 showed a whole-turn cost only when every call reported `usage.cost`. With BYOK, a call's charge is its OpenRouter part plus, for a BYOK call, its provider part:
 
-- **Every part reported:** an exact total. It names the part billed to each of the writer's keys and the part OpenRouter billed.
+- **Every part reported:** an exact total. It names the part billed to each of the writer's keys, one part a key ("$0.0111 billed to your Anthropic key; $0.002 billed to your OpenAI key"), and the part OpenRouter billed.
 - **Some part estimated, none unknown:** "≈" before the total, naming the estimated part.
 - **Any part unavailable or unknown** (a call with no cost evidence, an unavailable estimate, a BYOK call with no fee reported): no total. The words say which part is missing, as D6 did.
 
@@ -187,15 +187,15 @@ Each gains one optional, exact field beside its number: **`charges`, an `Inferen
 |---|---|
 | `calls` | Calls counted. |
 | `openRouter` | `usd`: the sum of reported `billedCostUsd`. `unknownCalls`: calls that reported none. |
-| `byok`, when any call was BYOK | `providers`: distinct `servedProvider` names, sorted, at most 4; `otherProviders: true` past that. `reportedUsd`, `reportedCalls`: the provider charges reported. `unpriced`: calls with no reported charge but complete counts, grouped by model and cache lifetime (`modelId`, `cacheWriteTtl?`, `calls`, `promptTokens`, `cachedPromptTokens`, `cacheWriteTokens`, `outputTokens`), at most 8 groups. `unknownCalls`: BYOK calls with neither (counts incomplete, or past the group bound). |
+| `byok`, when any call was BYOK | `keys`: one entry per serving provider, so each of the writer's keys keeps its own amount (Astra re-review of #501, P2). Each key holds `provider`, `reportedUsd` and `reportedCalls` (the provider charges reported). It also holds `unpriced`: calls with no reported charge but complete counts, grouped by model and cache lifetime (`modelId`, `cacheWriteTtl?`, `calls`, `promptTokens`, `cachedPromptTokens`, `cacheWriteTokens`, `outputTokens`). Last, `unknownCalls`: calls with neither. At most 4 named keys, sorted by provider. A provider past that bound, or a BYOK call that named none, goes to one **neutral key** with no `provider`, which is worded "your provider key", or "your other provider keys" beside named ones: never a provider it may not have used. At most 8 unpriced groups across all keys; a group past that counts as its key's unknown calls. Each call's counts are checked on their own (cache reads and writes within its prompt) before the call joins a group, so a sum never makes a malformed call look sound. |
 
-The helper prices `unpriced` groups at the catalog's rates when shown, so no estimate is stored (B6). An unknown part is counted, never folded into zero.
+The helper prices each key's `unpriced` groups at the catalog's rates when shown, so no estimate is stored (B6). Each key is its own part: reported, estimated or unavailable. An unknown part is counted, never folded into zero.
 
 **Reading old records.** A record without `charges` keeps its number and today's words: a stored 0 from before the field may have been BYOK, and nothing can tell. A record with `charges` is forward-only: an older build's exact reader refuses it, as it would any new key. A saved report an older build can't read stays on disk untouched (ADR 2026-12-15: a newer version stays in place). The number is still written beside `charges` as OpenRouter's part, so its meaning doesn't change.
 
 **Ownership.** Lane B builds the summary, the codecs' `charges` decoders and the helper. Saved reports and their store are shared with lanes A and C, so those edits are reserved with the 2.21 orchestrator first.
 
-**Tests.** Save and reopen a saved report, and save and reopen a batch receipt, each mixing a reported provider charge, an estimate and an unknown charge. The unknown part never reads as zero.
+**Tests.** Save and reopen a saved report, and save and reopen a batch receipt, each mixing a reported provider charge, an estimate and an unknown charge. The unknown part never reads as zero. A two-provider witness saves and reopens a summary and reads back each key's own amount. Each record that gains `charges` is read from a fixture written before the field, and a saved Lightbox board from before it (`board-v1.json`) still reads unchanged.
 
 ### Failure paths
 
