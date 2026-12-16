@@ -665,18 +665,41 @@ D1a’s rule that a passive read never probes and never writes holds):
 2. Each kept folder is stat’ed once and the walk orders them by
    modification time, newest first, name as the tie-break. The time is a
    hint for which files to read first, never a claim about their reports.
-3. A page reads the next folders until it holds `filesPerPage` files,
-   `pageRows` rows or `pageBytes` of report bytes, whichever comes first.
-   A page always holds at least one folder.
-4. A folder’s records are read and decoded exactly as `list` reads them:
-   bounded bytes, the production decoder, the id matching the file name,
-   recovery claims counted. A record is decoded against the
-   `relativePath` it claims, and kept only when `savedReportFolder` of
-   that path is this folder and every record in it claims the same path.
-   Anything else is counted as unreadable, never named and never touched.
-5. The file’s saved text is read once per folder for standing (D3), within
-   `fileExcerpt.bytes`. A file over the bound, absent or unreadable gives
-   every row `unavailable` standing.
+3. **A page reads records, with a checkpoint inside a folder.** When the
+   walk first reaches a folder (by a page or a search, R8) it lists that
+   folder’s record names once, sorted, and keeps that snapshot for the
+   rest of the walk. Its position is a folder and a record within it. A
+   page stops before a record that would take it past `pageRows` rows or
+   past `pageBytes` (the record’s size, from its stat, before it is read),
+   and after it has reached `filesPerPage` files. A page always reads at
+   least one record, or finishes one empty folder, so it always moves.
+   The next page resumes at the next record, so a chapter with more
+   versions than a page holds is read across pages, every record once.
+4. Each record is read and decoded exactly as `list` reads it: bounded
+   bytes, the production decoder, the id matching the file name. It is
+   decoded against the `relativePath` it claims and kept only when
+   `savedReportFolder` of that path is its folder. Since the folder’s name
+   holds the path’s digest, every kept record of a folder names the same
+   file. Anything else is counted as unreadable, never named and never
+   touched. Recovery claims are counted when the folder is listed. A
+   record in the snapshot that is gone by its turn was deleted: it is
+   skipped, not counted.
+5. The file’s saved text is read once per file per walk, when the walk
+   first keeps one of its records, within `fileExcerpt.bytes`, and every
+   later record of that file is judged against the same text (D3). A file
+   over the bound, absent or unreadable gives every row `unavailable`
+   standing.
+
+**What stays fixed until Refresh.** The walk is consistent from the first
+read of each folder:
+
+- The folder list is fixed when the walk starts. A file whose first report
+  is saved later waits for Refresh.
+- A folder’s record names are fixed when the walk first reaches it. A
+  report saved to a file the walk has reached waits for Refresh. One saved
+  to a listed file the walk hasn’t reached yet appears when it does.
+- A record deleted elsewhere after the snapshot is skipped at its turn;
+  one already issued answers `record-changed` to Open and Delete.
 
 **Session storage:** one page holds every report this window’s store
 keeps under the current generation, each file once. The store keeps, per
@@ -686,10 +709,13 @@ label leaves the host; the key and the file do not (D1).
 
 A page’s answer:
 
-- `files`: per file, its `fileKey`, `displayPath`, `available` (R7) and
-  its rows, newest first, every version. Show and Version (#86 D3) and the
-  “N earlier versions” disclosure (D4) are the webview’s, over what it holds;
-  the chips’ counts count what the walk has read.
+- `files`: per file, its `fileKey`, `displayPath`, `available` (R7), its
+  rows newest first, and `partial` while its folder is read across pages.
+  A file’s later parts carry the same `fileKey`; the webview merges rows by
+  file key and id. Show and Version (#86 D3) and the “N earlier versions”
+  disclosure (D4) are the webview’s, over what it holds; the chips’ counts
+  count what the walk has read, and a partial file says some of its
+  reports are still to be read.
 - coverage: `filesRead`, `filesListed`, `listingCut`, `unreadable`,
   `recoveryNeeded`, and `done`.
 - `durability` and, in session storage, `sessionReason` (R10).
@@ -763,12 +789,14 @@ holds by file path and tool name, folded with
 - never builds a pattern from the query: folded substring search,
   `findFoldedMatches`, as the dictionary history’s definitions search;
 - searches the walk's **whole listing**, not only the files paged in so
-  far: the listed folders in the walk's order (R3), each decoded exactly
-  as a page decodes it, every version of each file newest first. A folder
-  already paged in is searched from the records the walk issued, re-read
-  through the store's queue; one not yet paged in is read now. It stops
-  when it has read `searchReports` reports or `searchBytes` bytes,
-  always after at least one folder;
+  far: the listed folders in the walk's order (R3), records in each
+  folder's snapshot order, each decoded exactly as a page decodes it. A
+  record the walk already issued is re-read through the store's queue; a
+  folder the walk hasn't reached is listed now and its snapshot kept, so
+  pages and searches see the same records. It keeps its own position, a
+  folder and a record, and stops before a record that would take it past
+  `searchReports` reports or `searchBytes` bytes (the record's size from
+  its stat). It always reads at least one record, so it always moves;
 - takes a body only when its revision is the walk's, or, for a folder read
   by the search, the one it just decoded; a record that changed or no
   longer reads is counted, never named;
@@ -780,15 +808,17 @@ holds by file path and tool name, folded with
   its file** (R4: `fileKey`, `displayPath`, `available`), and issues them
   to the walk, so the hit can be drawn and Open, Delete and Open file work
   on it. Standing is worked out for that file as a page would (R3 step 5),
-  once per file and only for a file with a match. When the tab later pages
-  that folder in, the page issues the same ids and revisions, and the
-  webview merges rows by id;
+  once per file per walk. When the tab later pages that folder in, the page
+  sends the same `fileKey`, ids and revisions, and the webview merges rows
+  by id;
 - answers coverage: `filesSearched` of `filesListed`, `reportsSearched`,
   `changed`, `unreadable`, and `stopped` (`reports` or `bytes`) when it
   stopped short of the listing's end. A search that stopped short also
   answers a `continueFrom` token, host-held and bound to the walk and the
   folded query; the tab's **Search further** posts `search` with it and
-  the host carries on from the next folder under fresh bounds.
+  the host carries on from the next record under fresh bounds, so every
+  record is searched once and a chapter with more versions than one
+  search reads is finished by the next.
 
 The tab shows a row matched by name, by text, or both. Its coverage line
 says what the text search covered: every listed file (“Searched the
@@ -817,9 +847,10 @@ search and the tab’s words:
 | `snippetsPerReport` | 2 | snippets per matching report |
 | `snippetCharacters` | 240 | characters per snippet |
 
-A single record stays within `MAX_REPORT_BYTES`; a page or a search
-always reads at least one folder or record, so a large report never
-stalls a walk.
+Every bound is strict: a page or a search stops before the record that
+would cross it. A single record stays within `MAX_REPORT_BYTES`, under
+`pageBytes` and `searchBytes`, and a page or a search always reads at
+least one record, so a large report never stalls a walk.
 
 ### R10. Session only
 
@@ -855,7 +886,11 @@ starts empty (D1a).
   rows the webview holds: the files paged in, plus files a text search
   answered with a hit. The coverage line says how many files are paged
   in.
-- A report saved after a walk starts is not in it until Refresh.
+- A report saved after a walk starts is in it only when its file’s folder
+  had not yet been reached (R3, What stays fixed). Otherwise it waits for
+  Refresh.
+- Newest per tool on a file still partial (R3) is the newest read so far;
+  the file says some of its reports are still to be read.
 - Renames are not followed (D1).
 - A walk past `listedFiles` folders never reads the rest; the tab says how
   many were listed.
@@ -863,8 +898,13 @@ starts empty (D1a).
 **Witnesses**, beside D13’s:
 
 - Paging: every page of a tree larger than one page, each bound reached
-  alone, a page that must hold one oversized folder, a listing past
-  `listedFiles`, coverage counts conserved across pages.
+  alone, a listing past `listedFiles`, coverage counts conserved across
+  pages. One chapter whose versions exceed the row, byte and report bounds
+  at once: every row arrives once across pages, and every hit once across
+  Search further, with no page or search past a bound.
+- Snapshot: a report saved between pages to a file not yet reached
+  appears; one saved to a file already reached does not until Refresh;
+  both in paging and in search.
 - Trust: misplaced, mixed-path, future-format, corrupt and recovery
   folders counted and left byte for byte; a forged `walkKey`, `fileKey`,
   id or revision reads nothing; no answer holds a path, root, key or body.
