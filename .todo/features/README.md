@@ -185,6 +185,7 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
+| 88 | A call through the writer's own provider key (BYOK) shows what the provider billed, or an estimate from its tokens (prompt, cache read, cache write, output), labelled as billed to the writer's key, never "$0.00" | Medium | Small to medium. New (Okey, 2026-12-16: "We could also estimate the cost too based on the cached, read, out tokens"). **Leans B1–B8:** read the BYOK flag and upstream cost once; prefer the provider's reported cost; otherwise estimate from catalog rates and mark it ≈; keep OpenRouter's own fee visible; one helper for the words everywhere. Open: Q1, which release (lean 2.21). | [BYOK cost display](feature-byok-cost-display/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
