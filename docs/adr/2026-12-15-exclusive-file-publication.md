@@ -66,3 +66,54 @@ a missing stage or parent, competing publishers and a simulated volume
 refusal. Require the original error and zero provider rename or copy
 calls. Keep owner-specific tests for final authority, stage identity,
 stale claims, restoration, supported storage and failure reporting.
+
+## Amendment 2026-12-16: published names get the default mode
+
+Accepted for 2.21 (lane C,
+[tech-debt note](../../.todo/tech-debt/2026-12-16-new-files-and-reports-owner-only.md)).
+The 2.20.0 installed smoke test found that files Create made, and every
+saved report, were `0600`. A hard link shares the stage's inode, so the
+public name kept the private stage's mode. Session files and the writer's
+other files are `0644`.
+
+### Decision
+
+- **A published file gets the mode an ordinary new file gets there:**
+  `0o666` less the process umask, or whatever a default ACL on the folder
+  gives instead. The kernel computes it, not us. The stage is created with
+  `0o666`, its mode is read from the held descriptor, and it is narrowed to
+  `0o600` through that descriptor (`fchmod`) before a byte is written.
+  Immediately before publication, once the bytes are verified, the same
+  descriptor restores the recorded mode. The owner's last identity and
+  authority checks then run, and the link carries the mode.
+- **Never read the umask with `process.umask()`.** Without an argument it
+  sets the process-wide umask and puts it back, a window in which another
+  thread creates files with the wrong mode (Node DEP0139). Creating the
+  stage is itself the probe: no extra file, no second cleanup path.
+- **The bytes are never exposed early.** The stage's folder is private
+  (`0700`, checked) for its whole life, the stage is empty while it holds
+  the default mode, and it is `0o600` while it holds the bytes, until the
+  owner's last check before the link.
+- **Folders.** Public folders Create makes use `mkdir`'s default mode
+  (`0o777` less the umask), as they already did: the smoke test's
+  `ProjectFilePath.ts:169` is the private attempt area. Private stage,
+  claim and remove folders stay `0700`. Saved reports' folders are made
+  through the provider and are unchanged.
+- **Saved reports take the normal mode,** like the session files, which
+  hold the same kind of material at `0644`. Their stage and probe files
+  stay private: the volume probe in `reportStorage.ts` publishes into a
+  private temporary folder, and no project name ever carries its mode.
+- **Unchanged:** a deletion claim's restoration and Remove's restoration
+  publish the original inode, which keeps the mode it had. Remove's
+  placeholder is private and is displaced by the rename.
+- **Windows:** modes do not apply. The adapter keeps today's `0o600` open
+  and makes no `fchmod` call. Create already refuses Windows.
+
+### Checks
+
+On real files: a published file's mode and a created folder's mode equal
+the umask's defaults (`0o644` and `0o755` under `0o022`) and follow a
+restrictive umask (`0o077`); the stage is `0o600`, in a `0700` folder,
+until publication, checked at the instant before the link; a private
+folder stays `0700`. Linux in CI; macOS has no CI runner, so the live pass
+checks it on Okey's machine.
