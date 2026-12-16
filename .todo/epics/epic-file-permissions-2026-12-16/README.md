@@ -4,7 +4,7 @@
 
 Files that Create makes, and saved reports, land `0600` (folders `0700`) because the hard-linked private stage keeps its mode. Give the public names the process's default modes; keep stages private.
 
-[Tech debt note](../../tech-debt/2026-12-16-new-files-and-reports-owner-only.md) · [Kickoff](kickoff-prompt.md) · [Live pass](live-pass.md) · [Ground rules](../../releases/v2.21.0-bundle-ground-rules.md)
+[Tech debt note](../../archive/tech-debt/2026-12-16-new-files-and-reports-owner-only.md) · [Kickoff](kickoff-prompt.md) · [Live pass](live-pass.md) · [Ground rules](../../releases/v2.21.0-bundle-ground-rules.md)
 
 ## Order and acceptance
 
