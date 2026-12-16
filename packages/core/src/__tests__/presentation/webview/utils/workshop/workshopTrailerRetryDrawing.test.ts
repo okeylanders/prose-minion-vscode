@@ -70,6 +70,16 @@ describe('the root bubble as drawn', () => {
     expect(landed.trailerWarning).toBeUndefined();
   });
 
+  it('totals every merged call’s cost and keeps each call’s own words in row order (#88)', () => {
+    const call = (upstreamCostUsd: number) => ({ purpose: 'reply' as const, billedCostUsd: 0, byok: true, upstreamCostUsd, servedProvider: 'Anthropic' });
+    const view = (text: string) => ({ text, complete: true, approximate: false, byok: true, parts: [], estimatedCalls: 0, unavailableCalls: 0 });
+    const shown = workshopTrailerRetryDisplayTurn(
+      reply('t-1', { inferenceCalls: [call(0.004)], costView: { total: view('root only'), calls: [view('first')] } }),
+      [answer('t-3', 't-1', true, { inferenceCalls: [call(0.002)], costView: { total: view('answer only'), calls: [view('second')] } })]);
+    expect(shown.costView?.total.text).toBe('$0.006, billed to your Anthropic key');
+    expect(shown.costView?.calls.map(call => call.text)).toEqual(['first', 'second']);
+  });
+
   it('is the reply itself when nothing merged', () => {
     const root = reply('t-1', { trailerWarning: WARNING });
     expect(workshopTrailerRetryDisplayTurn(root, undefined)).toBe(root);

@@ -1,3 +1,6 @@
+import type { InferenceCallEvidence } from '@messages';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 /**
  * How a Try again draws in the thread (ADR 2026-12-04 D6; #71's design,
  * frames 3 to 6). Pure, over the stored turns: the ledger keeps the ask and
@@ -73,16 +76,36 @@ export function workshopTrailerRetryDisplayTurn(root: WorkshopTurn, merged: read
   const usages = [root, ...merged].map((turn) => turn.usage).filter((usage): usage is NonNullable<WorkshopTurn['usage']> => usage !== undefined);
   const usage = usages.length === 0 ? undefined : usages.reduce(sumUsage);
   const calls = [root, ...merged].flatMap((turn) => turn.inferenceCalls ?? []);
-  const { trailerWarning: _own, ...rest } = root;
+  const { trailerWarning: _own, costView: _rootOnly, ...rest } = root;
+  const costView = mergedCostView([root, ...merged], calls);
   return {
     ...rest,
     ...(usage ? { usage } : {}),
     ...(calls.length > 0 ? { inferenceCalls: calls } : {}),
+    ...(costView ? { costView } : {}),
     // One link a reply: the root's own, else the latest answer's (a saved session's too, ADR 2026-12-04 D13).
     ...(root.goToTurn || root.goToSavedSession ? {}
       : latest.goToTurn ? { goToTurn: latest.goToTurn }
         : latest.goToSavedSession ? { goToSavedSession: latest.goToSavedSession } : {}),
     ...(latest.trailerWarning ? { trailerWarning: { ...latest.trailerWarning, again: true } } : {})
+  };
+}
+
+/**
+ * The merged bubble's cost (#88): each call keeps the host's own words, in the
+ * merged rows' order; the whole is the one helper's over every call. With no
+ * rates on this side, a merged estimate reads unavailable rather than a sum of
+ * the host's estimates: reported charges, the usual case, stay exact.
+ */
+function mergedCostView(turns: readonly WorkshopTurn[], calls: readonly InferenceCallEvidence[]): WorkshopTurn['costView'] {
+  if (calls.length === 0) {
+    return undefined;
+  }
+  const unpriced = () => undefined;
+  return {
+    total: describeInferenceCharges(summarizeInferenceCharges(calls), unpriced),
+    calls: turns.flatMap((turn) => (turn.inferenceCalls ?? []).map((call, index) =>
+      turn.costView?.calls[index] ?? describeInferenceCharges(summarizeInferenceCharges([call]), unpriced)))
   };
 }
 
