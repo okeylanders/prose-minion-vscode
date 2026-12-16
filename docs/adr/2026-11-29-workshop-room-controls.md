@@ -31,6 +31,7 @@ Keep `schemaVersion: 2` throughout this epic. New fields are optional and use ex
 | 06 | Writer labels and export-only reactions change the exported document. The export JSON version has its own contract and the session requires no new field. |
 | 07 | Reply part starts and optional reaction part on standing and delivered rows. An old whole-turn reaction keeps its original identity when opened or saved by the new reader. |
 | 08 | Category Search request, result marker, delivery receipt and trailer outcome. Existing Passage Search records retain their previous interpretation. |
+| 2.21 B | Per-call BYOK evidence on `inferenceCalls` (`byok`, `upstreamCostUsd`, `cacheWriteTokens`, `servedProvider`, `cacheWriteTtl`; addendum 2026-12-16). Older rows keep D6's reading. |
 
 Test upgrade with authentic pre-field named and rolling sessions for each slice. Test downgrade independently using the unmodified v2.16.0 release reader at `548a9c8f`. It opened a plain Sprint 08 pair. It refused newly saved named and rolling pairs containing a pin, a tier/fallback summary, per-call billing, split replies with part reactions, or a Category Search card. A Sprint 02 reader additionally rejected `serviceTier` inside a Sprint 04 pin it otherwise recognized. On the affected files the released named browser omitted the session, direct Open failed, and rolling recovery paused autosave. A dirty operation followed by closing the release left the original bytes intact. The release accepted the Sprint 03 and 04 cache-archive-only pairs and preserved their messages on Save, but discarded the routing key, deadline, cache model and, when present, cache tier. Across 12 named/rolling pairs the release accepted four and refused eight. The new reader reopened all 12 pairs and retained the cache metadata.
 
@@ -101,3 +102,126 @@ The engine already folds capability and correction round usage through `addUsage
 Display a whole-turn cost only when all included calls have a finite nonnegative billed cost. Preserve zero. Treat omitted cache data or cost as unknown, and avoid deriving a whole-turn fresh count from incomplete cached-token evidence. Count reasoning inside output. Show known breakdowns per call and identify missing observations. Fresh tokens are prompt minus cached tokens when both are known. Plain Standard can omit its badge. A Standard fallback carries the host disclosure in the bubble and in the read-only transcript projection. Older replies keep the usage facts their codec actually recorded. No window-global price can identify a room reply.
 
 Verify a multi-round streamed turn, a non-streaming turn, missing cost and cache fields, Standard fallback after a successful Economy round, and two simultaneous tabs with distinct pins. Compare before/after captures and help against the decision tables in each implementation sprint. Diagnosis uses ids, counts, model ids and closed outcomes. Request bodies, paths, arbitrary error text and model prose are outside the telemetry contract. [Run completion](../../packages/core/src/application/services/workshop/WorkshopRunCompletion.ts) · [Transcript projection rules](2026-10-05-workshop-transcript-export.md)
+
+## Addendum 2026-12-16: a call billed to the writer's own key (#88, lane B of 2.21)
+
+A writer who brings their own Anthropic or OpenAI key to OpenRouter (BYOK) sees every cost read "$0.00": OpenRouter charged nothing, and D6 shows only what OpenRouter charged. This addendum extends D6's per-call evidence with what OpenRouter reports about a BYOK call, and replaces D6's display rule for those calls. It changes nothing for a call OpenRouter billed itself.
+
+### What the wire says (live check, 2026-12-16)
+
+Recorded in the epic's [Live response](../../.todo/epics/epic-byok-cost-display-2026-12-16/README.md#live-response). Anthropic and OpenAI BYOK calls were checked, streamed and not, with a cache write and a cache read. Every one reported:
+
+- `usage.is_byok: true` and `usage.cost: 0`;
+- `usage.cost_details.upstream_inference_cost` equal to the provider's charge at catalog rates, to the digit;
+- `usage.prompt_tokens_details.cache_write_tokens`;
+- the serving provider's name in the top-level `provider`.
+
+On a call OpenRouter routed to a non-BYOK endpoint, the response's upstream cost **repeats** `cost`. One room can hold both kinds: the same keys saw Sonnet served by Bedrock and GPT-5-mini by Azure, billed by OpenRouter.
+
+### D6a. One reader, strict
+
+`readInferenceUsage` (`OpenRouterClient`) stays the only reader of `usage`. It adds four facts, each read strictly; anything else is absent, and absent means unknown:
+
+| Evidence field | Wire field | Read when |
+|---|---|---|
+| `byok` | `usage.is_byok` | it is a boolean. |
+| `upstreamCostUsd` | `usage.cost_details.upstream_inference_cost` | `is_byok` is `true` and the value is finite and ≥ 0. Never otherwise: on a non-BYOK call it repeats `cost` and would read as the writer's charge. |
+| `cacheWriteTokens` | `usage.prompt_tokens_details.cache_write_tokens` | it is a safe nonnegative integer. |
+| `servedProvider` | top-level `provider` | it is a non-empty string of at most 64 characters with no control character, trimmed. |
+
+The client also records `cacheWriteTtl` (`5m` or `1h`): the lifetime its own cache mark asked for (`prepareOpenRouterPromptCacheRequest`). It's absent when the request carried no mark. The response never says which lifetime applied, and a 1-hour write has its own catalog rate. A streamed call reads these from the terminal usage chunk, as it reads the rest, so a stream and a plain call record the same facts. The generation lookup (`/api/v1/generation`) adds nothing for a BYOK call and is not called.
+
+`billedCostUsd` keeps its meaning: OpenRouter's own charge, `usage.cost`. For a BYOK call that is OpenRouter's fee (B5), usually zero.
+
+### D6b. The record
+
+`InferenceCallEvidence` and a turn's `inferenceCalls` rows gain the five fields as optional, exact keys:
+
+- `byok` (boolean);
+- `upstreamCostUsd` (a finite nonnegative number, allowed only beside `byok: true`; a row with it and no `byok: true` is refused, an illegal state);
+- `cacheWriteTokens` (a nonnegative integer);
+- `servedProvider` (a non-empty string within the bound above);
+- `cacheWriteTtl` (`5m` or `1h`).
+
+`WorkshopInferenceCallRecords` reads and writes them. `schemaVersion` stays 2, and nothing migrates (ADR 2026-07-30). A row from before the fields reads exactly as before. Forward-only: an older build's exact reader refuses a turn that holds one, as Sprint 05's reader did for per-call billing (the D1 release table gains this row).
+
+**An estimate is never stored** (B6). It is computed when shown, from the stored tokens and the catalog's rates at that time, so it can move when a price moves. That is the stated limit.
+
+### D6c. What a call cost, in words
+
+One helper owns the words and the arithmetic; every surface that shows a cost renders through it (lane B slice 02), reading a summary (D6e). Per call:
+
+1. **`byok` is not `true`** (OpenRouter billed it, or the row predates the field): `billedCostUsd` as D6 says, unchanged. An old row with `billedCostUsd: 0` may have been BYOK, and nothing can tell. It keeps today's words rather than gaining a guess.
+2. **`byok: true` with `upstreamCostUsd`:** the provider's charge, plainly, labelled as billed to the writer's key and naming `servedProvider` ("$0.04, billed to your OpenAI key"; "your provider key" when the name is absent).
+3. **`byok: true` without `upstreamCostUsd`:** an estimate from the tokens at the model's catalog rates, marked "≈ … estimated". The parts:
+   - uncached prompt = `promptTokens − cachedPromptTokens − cacheWriteTokens` at the prompt rate;
+   - cache reads at `input_cache_read`;
+   - cache writes at `input_cache_write`, or `input_cache_write_1h` for a 1-hour mark;
+   - `outputTokens` at the completion rate.
+
+   Output is `outputTokens` (`completion_tokens`) as the provider bills it, never plus reasoning. Checked live on 2026-12-16: Anthropic (BYOK, reasoning on) counted 264 reasoning tokens inside 282 completion tokens and billed 282; Azure reported 99 reasoning tokens beside 41 completion tokens and billed 41. Both bill `completion_tokens` at the completion rate. A missing count or rate, an unknown `cacheWriteTtl` beside cache writes, or counts that don't add up make the estimate **unavailable**, never a guess.
+4. **OpenRouter's fee stays visible:** a BYOK call whose `billedCostUsd` is above zero shows it beside the provider's charge as OpenRouter's part (B5).
+
+### D6d. A turn's bill (amends D6's display rule)
+
+D6 showed a whole-turn cost only when every call reported `usage.cost`. With BYOK, a call's charge is its OpenRouter part plus, for a BYOK call, its provider part:
+
+- **Every part reported:** an exact total. It names the part billed to each of the writer's keys, one part a key ("$0.0111 billed to your Anthropic key; $0.002 billed to your OpenAI key"), and the part OpenRouter billed.
+- **Some part estimated, none unknown:** "≈" before the total, naming the estimated part.
+- **Any part unavailable or unknown** (a call with no cost evidence, an unavailable estimate, a BYOK call with no fee reported): no total. The words say which part is missing, as D6 did.
+
+Zero stays a figure; it's never hidden. A BYOK call is never shown as "$0.00" for the provider's part.
+
+### D6e. Charges stored outside a turn (Astra review of #501, P2)
+
+A turn keeps its per-call rows (D6b). Four other records store a cost today as one number, and one number can't say what part a writer's key paid or price what wasn't reported:
+
+- a saved report (`SavedReportCodec`, `costUsd`);
+- a report batch's receipt on its turn (`knownCostUsd`, `unknownCosts`);
+- a saved Lightbox board's reading groups (`usage.costUsd`);
+- a Workshop Draft Edit run's record.
+
+Each gains one optional, exact field beside its number: **`charges`, an `InferenceCharges` summary**. It's built by one pure function from per-call rows (`summarizeInferenceCharges`), and summaries add (`addInferenceCharges`), so an aggregate over many calls stays bounded. The words helper (D6c) reads only a summary. A turn's rows are summarized when shown.
+
+| Part | Holds |
+|---|---|
+| `calls` | Calls counted. |
+| `openRouter` | `usd`: the sum of reported `billedCostUsd`. `unknownCalls`: calls that reported none. |
+| `byok`, when any call was BYOK | `keys`: one entry per serving provider, so each of the writer's keys keeps its own amount (Astra re-review of #501, P2). Each key holds `provider`, `reportedUsd` and `reportedCalls` (the provider charges reported). It also holds `unpriced`: calls with no reported charge but complete counts, grouped by model and cache lifetime (`modelId`, `cacheWriteTtl?`, `calls`, `promptTokens`, `cachedPromptTokens`, `cacheWriteTokens`, `outputTokens`). Last, `unknownCalls`: calls with neither. At most 4 named keys, sorted by provider. A provider past that bound, or a BYOK call that named none, goes to one **neutral key** with no `provider`, which is worded "your provider key", or "your other provider keys" beside named ones: never a provider it may not have used. At most 8 unpriced groups across all keys; a group past that counts as its key's unknown calls. Each call's counts are checked on their own (cache reads and writes within its prompt) before the call joins a group, so a sum never makes a malformed call look sound. |
+
+The helper prices each key's `unpriced` groups at the catalog's rates when shown, so no estimate is stored (B6). Each key is its own part: reported, estimated or unavailable. An unknown part is counted, never folded into zero.
+
+**Reading old records.** A record without `charges` keeps its number and today's words: a stored 0 from before the field may have been BYOK, and nothing can tell. A record with `charges` is forward-only: an older build's exact reader refuses it, as it would any new key. A saved report an older build can't read stays on disk untouched (ADR 2026-12-15: a newer version stays in place). The number is still written beside `charges` as OpenRouter's part, so its meaning doesn't change.
+
+**Ownership.** Lane B builds the summary, the codecs' `charges` decoders and the helper. Saved reports and their store are shared with lanes A and C, so those edits are reserved with the 2.21 orchestrator first.
+
+**Tests.** Save and reopen a saved report, and save and reopen a batch receipt, each mixing a reported provider charge, an estimate and an unknown charge. The unknown part never reads as zero. A two-provider witness saves and reopens a summary and reads back each key's own amount. Each record that gains `charges` is read from a fixture written before the field, and a saved Lightbox board from before it (`board-v1.json`) still reads unchanged.
+
+### Failure paths
+
+- A field of the wrong type is absent, not an error, and the call's other facts still record.
+- `is_byok: true` with no upstream cost falls to the estimate.
+- `is_byok` missing reads as not BYOK, so D6's rule holds.
+- A call stopped before its usage arrived records no cost and leaves the turn without a total, as before.
+- The catalog unavailable (offline fallback, priced at zero) makes every estimate unavailable, never zero: a rate the live catalog did not give is no rate.
+
+### Logs
+
+Flags and counts only: whether a call was BYOK, whether an upstream cost came, and how many estimates were unavailable. Never an amount beside a turn id, report or text.
+
+### Tests
+
+- The reader, non-streamed and streamed:
+  - a BYOK response with an upstream cost;
+  - a BYOK response without one;
+  - a non-BYOK response whose upstream cost repeats `cost` (recorded as not BYOK, no `upstreamCostUsd`);
+  - malformed values of each field.
+- The codec:
+  - each field present, absent and malformed;
+  - `upstreamCostUsd` without `byok: true` refused;
+  - authentic named and rolling sessions written by the release before the fields, read and re-saved byte-stable through the new reader.
+- The helper:
+  - reported, estimated (cache reads and writes, both lifetimes), unavailable (a missing rate, an unknown lifetime);
+  - a fee above zero;
+  - a non-BYOK call unchanged;
+  - a mixed turn.
