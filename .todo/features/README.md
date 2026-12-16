@@ -155,9 +155,9 @@ Several of these notes still carry their build-time status line (for example
 | — | The Assistant's chosen-file overlay hides the excerpt behind it (a scrim, and a light blur where supported), so the file pill and Saved reports button stop reading as text over text | Medium | Small; presentation only. New (Okey, 2026-12-15), **in 2.20** as a small standalone fix. Leans S1–S4. **Merged into `release/v2.20.0`** as [#499](https://github.com/okeylanders/prose-minion-vscode/pull/499) (`62d911f`, 2026-12-15). | [overlay scrim](feature-assistant-excerpt-overlay-scrim/README.md) |
 | 85 | A persona creates a new file in a project location (a character note, a theme document), making nested folders as needed | Medium | Medium; an addendum to ADR 2026-11-05 (Persona File Edits). New (Okey, 2026-12-15), **in 2.20**. **Filed with leans C1–C12:** `<create>` as one more file-edit operation; the same `off`/`ask` setting and a **Create** card; the path must be safe, `.md` or `.txt`, and match the group's patterns; missing folders made, never through a file or link; a never-overwrite write; opened after; **Remove** to the trash while unchanged. **Decided as leaned** (Okey, 2026-12-15: "yes to your leans on #85"): the path must match the group's patterns; Remove to the trash while unchanged; all eight groups. **Merged into `release/v2.20.0`** as [#498](https://github.com/okeylanders/prose-minion-vscode/pull/498) (`009a444`, 2026-12-15). Windows Create is refused until proven, and the Finder steps are in the live pass. | [persona new files](feature-workshop-persona-new-files/README.md) |
 
-### Planned for 2.21 (Okey, 2026-12-15)
+### In 2.21 (Okey, 2026-12-15 and 2026-12-16; more may be added)
 
-`release/v2.21.0` is cut from `main` when 2.20.0 ships.
+`release/v2.21.0` was cut from `release/v2.20.0` at `f01ba45` on 2026-12-16, while 2.20.0 was in release prep (Okey, 2026-12-16); its first commit (`5dddfe8`) points AGENTS.md at it. Review queue: [`v2.21.0-review-queue.md`](../releases/v2.21.0-review-queue.md); orchestrator kickoff: [`v2.21.0-bundle-orchestrator-kickoff.md`](../releases/v2.21.0-bundle-orchestrator-kickoff.md).
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
