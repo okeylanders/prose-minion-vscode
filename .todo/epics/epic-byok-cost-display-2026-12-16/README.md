@@ -66,8 +66,29 @@ For example, Haiku's cache write: 13 × 1e-6 + 4401 × 1.25e-6 = 0.00551425, whi
 7. **The cache-write rate depends on the cache's time to live** (`input_cache_write` vs `input_cache_write_1h`), and the response doesn't say which applied. An estimate of a write uses the request's TTL; when that is unknown, the estimate reads "unavailable".
 8. **No positive BYOK fee was seen:** `cost` was 0, within OpenRouter's free BYOK allowance. Fixtures cover B5.
 
+## Cost surfaces
+
+From slice 02's sweep.
+
+| Surface | Reads | Stored | Status |
+|---|---|---|---|
+| Workshop reply footer and call table | `inferenceCalls`, via host `costView` | session (rows) | done |
+| "Last request in this window" (sidebar pill, full-tab header, composer footer) | engine call evidence → `lastRequestCost` view | no | done |
+| Proofread / Craft Flags notifications | run `charges` (`executionCharges`) | no | done |
+| Workshop Draft Edit card ("$x spent") | `usage.costUsd` | session `WorkshopDraftEditRecords` | needs `charges` (reserved) |
+| Report batch receipt ("$x spent · N unknown") | `billedCostUsd` | session receipt | needs `charges` (reserved) |
+| Saved reports row ("model · cost") | `usage.costUsd` | `SavedReportCodec` | needs `charges` (reserved); lane A's tab and the sidebar call `savedReportCostWords` |
+| Lightbox saved boards ("≈ $x" for money spent; an unreported cost counted as 0 by `sumUsage`) | group `usage.costUsd` | board file | needs `charges` (reserved); also fixes the misused ≈ and the zero |
+| Lightbox run log line (`$0.0000` when unreported) | `sumUsage` | log | fixed with the boards |
+| Category Search `tokensUsed.costUsd`, Passage Search result `usage`, Analysis and Dictionary stream `usage.costUsd`, window `totals.costUsd` | carried | no | never shown: no change |
+| Transcript export (Markdown/HTML/JSON) | none | — | no cost shown: no change |
+| Pre-run estimates (Passage/Category/Cadence/Craft Flags confirm, Lightbox call prices, cold-cache ≈) | catalog | — | out of scope: a price before a run, not a bill |
+
 ## Defaults taken
 
 | Implementation choice | Reason |
 |---|---|
 | Probe calls use Node's `NODE_USE_ENV_PROXY=1` | Node's fetch ignores HTTPS_PROXY without it, so the proxy's key never reached OpenRouter (401). |
+| Every exact charge is written one way (`formatUsd`): "$0.0055", "$0.04", "$1.20", "< $0.0001" | Surfaces that used three- or four-decimal formats now agree ("$0.004", not "$0.0040"). |
+| BYOK words: "$0.04, billed to your OpenAI key" · "≈ $0.04, estimated, billed to your Anthropic key" · "Cost unavailable, billed to your Anthropic key" · a mixed or fee-bearing turn reads "$total: $a billed to your Anthropic key; $b billed by OpenRouter" (or "OpenRouter fee") | B2–B5 and B7, in one table of words. |
+| A turn's cost words are derived on the host from today's catalog rates (`costView` on the webview turn, never stored) | B6: estimates are never stored. A Try again chain is merged in the webview with no rates, so a merged estimate reads unavailable while reported charges stay exact. |
