@@ -1,0 +1,116 @@
+/**
+ * The saved-item screen's Reports tab (ADR 2026-12-15, addendum R2–R7): every
+ * saved report in the project, a page of files at a time. The writer's own
+ * view: nothing here reaches a persona, a room frame or provider history.
+ *
+ * - **A walk is the host's.** The webview names it by `walkKey`, a report by
+ *   the `id` and `revision` the walk sent, and a file by its `fileKey`. No
+ *   request carries a path, and no answer carries a root, an absolute path, a
+ *   URI, a session key or a digest.
+ * - **A report belongs to a file, never a room** (#86 D8): no request names
+ *   a room revision.
+ * - **Rows carry no Markdown.** Only `open` answers a report's text.
+ *
+ * Every request carries a webview-minted `requestId` the host echoes. Report
+ * text and file names are shown, never logged.
+ */
+
+import type { MessageEnvelope, MessageType } from '../base';
+import type { WorkshopToolId } from './participants';
+
+/** D3's standing words' keys: current, from an earlier version, from unsaved text, couldn't be checked. */
+export type WorkshopReportStanding = 'current' | 'earlier' | 'unsaved' | 'unavailable';
+
+/** Why Open file is off (#86 D11): nothing at the path now, or a file this window can't open from here. */
+export type WorkshopReportFileUnavailable = 'missing' | 'not-openable';
+
+/** Why the store keeps reports in this window only (#81's reasons). */
+export type WorkshopReportSessionReason = 'remote' | 'volume' | 'linked' | 'provider' | 'folders';
+
+export interface WorkshopReportRow {
+  id: string;
+  revision: string;
+  fileKey: string;
+  toolId: WorkshopToolId;
+  origin: 'assistant' | 'workshop' | 'batch';
+  /** ISO time. */
+  createdAt: string;
+  /** The model as served, or as asked for when the provider named none. */
+  model: string;
+  selection?: { startLine: number; endLine: number };
+  costUsd?: number;
+  standing: WorkshopReportStanding;
+}
+
+export interface WorkshopReportFile {
+  fileKey: string;
+  /** Workspace-relative path, or this window's label for a session-only file. */
+  displayPath: string;
+  /** Absent when Open file can work; otherwise why it can't. */
+  unavailable?: WorkshopReportFileUnavailable;
+  /** Newest first, every version. */
+  rows: WorkshopReportRow[];
+}
+
+export interface WorkshopReportCoverage {
+  /** Files whose folders this walk has read. */
+  filesRead: number;
+  /** Files the walk listed. */
+  filesListed: number;
+  /** More files were found than a walk lists. */
+  listingCut: boolean;
+  /** Report files that didn't read: counted, never named. */
+  unreadable: number;
+  /** Interrupted deletes awaiting recovery. */
+  recoveryNeeded: number;
+  /** Every listed file has been read. */
+  done: boolean;
+}
+
+export type WorkshopReportBrowserAction =
+  | { action: 'page'; walkKey: string | null }
+  | { action: 'open' | 'delete'; walkKey: string; id: string; revision: string }
+  | { action: 'open-file'; walkKey: string; fileKey: string }
+  | { action: 'cancel' };
+
+export type WorkshopReportBrowserRequestPayload = WorkshopReportBrowserAction & { requestId: string };
+
+export interface WorkshopReportBrowserRequestMessage extends MessageEnvelope<WorkshopReportBrowserRequestPayload> {
+  type: MessageType.WORKSHOP_REPORT_BROWSER_REQUEST;
+}
+
+export type WorkshopReportBrowserResult =
+  | {
+    kind: 'page';
+    walkKey: string;
+    /** The files this page read; a later page adds files, never repeats one. */
+    files: WorkshopReportFile[];
+    /** Coverage after this page, for the whole walk. */
+    coverage: WorkshopReportCoverage;
+    durability: 'project' | 'session';
+    sessionReason?: WorkshopReportSessionReason;
+  }
+  | {
+    kind: 'open';
+    walkKey: string;
+    row: WorkshopReportRow;
+    markdown: string;
+    /** The walk's newest current report of the same tool on the same file, for an earlier version's sheet. */
+    currentId?: string;
+  }
+  | { kind: 'deleted'; walkKey: string; id: string }
+  | { kind: 'opened'; walkKey: string; fileKey: string }
+  | { kind: 'file-unavailable'; walkKey: string; fileKey: string; reason: WorkshopReportFileUnavailable }
+  | { kind: 'record-changed'; walkKey: string; id: string; action: 'open' | 'delete' }
+  /** The walk is gone (a workspace change, a newer walk, an unknown key): start a new one. */
+  | { kind: 'expired' }
+  | { kind: 'failed' };
+
+export type WorkshopReportBrowserReply =
+  | (WorkshopReportBrowserResult & { requestId: string })
+  /** Not correlated. `workspace` expires the walk; the others leave it as read and offer Refresh. */
+  | { kind: 'refresh'; reason: 'workspace' | 'saved' | 'deleted-elsewhere' };
+
+export interface WorkshopReportBrowserReplyMessage extends MessageEnvelope<WorkshopReportBrowserReply> {
+  type: MessageType.WORKSHOP_REPORT_BROWSER_REPLY;
+}

@@ -36,6 +36,14 @@ export async function checkReportRoot(fs: FileSystem, root: string): Promise<voi
   }
 }
 
+/** A regular file within the record bound, read whole; anything else reads as nothing. */
+export async function readBoundedReport(fs: FileSystem, name: string): Promise<Uint8Array | undefined> {
+  const stat = await fs.stat(name);
+  if (stat.type !== FileType.File || !Number.isSafeInteger(stat.size) || stat.size < 1 || stat.size > MAX_REPORT_BYTES) { return undefined; }
+  const bytes = await (fs.readFileBounded?.(name, MAX_REPORT_BYTES) ?? fs.readFile(name));
+  return bytes !== 'too-large' && bytes.byteLength === stat.size ? bytes : undefined;
+}
+
 export class SavedReportFiles {
   constructor(private readonly fs: FileSystem) {}
 
@@ -62,11 +70,8 @@ export class SavedReportFiles {
     return folder;
   }
 
-  private async bounded(name: string): Promise<Uint8Array | undefined> {
-    const stat = await this.fs.stat(name);
-    if (stat.type !== FileType.File || !Number.isSafeInteger(stat.size) || stat.size < 1 || stat.size > MAX_REPORT_BYTES) { return undefined; }
-    const bytes = await (this.fs.readFileBounded?.(name, MAX_REPORT_BYTES) ?? this.fs.readFile(name));
-    return bytes !== 'too-large' && bytes.byteLength === stat.size ? bytes : undefined;
+  private bounded(name: string): Promise<Uint8Array | undefined> {
+    return readBoundedReport(this.fs, name);
   }
 
   private async read(name: string, file: ProjectReportFile, id: string): Promise<ReportVersion | undefined> {

@@ -45,6 +45,7 @@ export class SavedReportsHandler {
     });
     const unsubscribe = reports.onChanged(change => {
       if (change.reason === 'source-changed') { this.invalidate(); }
+      else if (change.reason === 'deleted' && change.by === this) { /* Its own answer already says so. */ }
       else if (change.reason === 'saved' && this.savesDuringLookup) {
         this.savesDuringLookup.push(change.address);
       } else if (this.binding && sameSource(this.binding.address, change.address)) {
@@ -172,7 +173,7 @@ export class SavedReportsHandler {
     }
     if (payload.action === 'delete') {
       binding.rows.delete(entry.id);
-      if (await this.reports.delete(file, entry.id, entry.revision, viewing)) { return { kind: 'deleted', sourceKey }; }
+      if (await this.reports.delete(file, entry.id, entry.revision, viewing, this)) { return { kind: 'deleted', sourceKey }; }
       return { kind: 'record-changed', action: 'delete', sourceKey };
     }
     return { kind: 'changed' };

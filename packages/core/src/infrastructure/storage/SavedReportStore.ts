@@ -5,7 +5,8 @@ import type { FileSystem, LogSink, ReportStorage, Workspace } from '@/platform';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 import { isPathWithinRoot } from './pathContainment';
 import { isSavedReport, reportDigest, type SavedReportDraft } from './SavedReportCodec';
-import { SavedReportFiles, reportSummary, type ProjectReportFile, type ReportListing, type ReportVersion } from './SavedReportFiles';
+import { SavedReportFiles, reportSummary, type ProjectReportFile, type ReportListing, type ReportSummary, type ReportVersion } from './SavedReportFiles';
+import { listReportTree, readReportFolder, type ReportTreeFolderRead, type ReportTreeListing } from './SavedReportTree';
 
 type Availability = ReportStorage | 'folders';
 export type SavedReportAddress = { readonly workspace: string } & (
@@ -13,6 +14,11 @@ export type SavedReportAddress = { readonly workspace: string } & (
   | { readonly kind: 'session'; readonly key: string; readonly reason: Exclude<Availability, 'project' | 'deferred'> }
 );
 export type ReportSave = { kind: 'saved' | 'session'; id: string } | { kind: 'failed' | 'withdrawn' };
+type SessionReason = Extract<SavedReportAddress, { kind: 'session' }>['reason'];
+/** The whole store as the Reports tab sees it (ADR 2026-12-15, addendum R3). Host-only: keys and files never leave. */
+export type ReportTreeBrowse =
+  | { kind: 'project'; workspace: string; root: string; listing: ReportTreeListing }
+  | { kind: 'session'; workspace: string; reason: SessionReason; files: Array<{ key: string; file: string; entries: ReportSummary[] }> };
 
 export class SavedReportStore {
   /** Invalidate a passive reader if the first permitted publication check selected session storage. */
@@ -24,6 +30,8 @@ export class SavedReportStore {
   private mode?: { workspace: string; result: Availability };
   private readonly files: SavedReportFiles;
   private readonly keys = new Map<string, string>();
+  /** The host file each session key names, so the Reports tab can label and open it. */
+  private readonly sessionFiles = new Map<string, string>();
   private readonly memory = new Map<string, Map<string, ReportVersion>>();
 
   constructor(
@@ -40,6 +48,7 @@ export class SavedReportStore {
     this.generation++;
     this.mode = undefined;
     this.keys.clear();
+    this.sessionFiles.clear();
     this.memory.clear();
   }
   get workspaceVersion(): number { return this.generation; }
@@ -98,6 +107,7 @@ export class SavedReportStore {
     const identity = JSON.stringify([workspace, physical]);
     const key = this.keys.get(identity) ?? randomUUID();
     this.keys.set(identity, key);
+    this.sessionFiles.set(key, file);
     return { kind: 'session', workspace, key, reason: mode };
   }
 
@@ -169,6 +179,59 @@ export class SavedReportStore {
     });
   }
 
+  /** One look at every file with reports. A passive look never probes when `allowProbe` is false (D1a). */
+  browse(allowProbe: boolean, listedFiles: number): Promise<ReportTreeBrowse | undefined> {
+    return this.enqueue(undefined, async () => {
+      if (this.closed) { return undefined; }
+      const roots = this.workspace.workspaceFolders();
+      const mode = this.storage(roots, allowProbe);
+      const workspace = this.scope(roots);
+      if (mode === 'project' || mode === 'deferred') {
+        const [folder] = roots;
+        if (roots.length !== 1 || folder.nonLocal) { return undefined; }
+        const listing = await listReportTree(this.fs, folder.path, listedFiles);
+        return this.treeCurrent(workspace, folder.path) ? { kind: 'project', workspace, root: folder.path, listing } : undefined;
+      }
+      const files = [...this.memory].flatMap(([key, versions]) => {
+        const file = this.sessionFiles.get(key);
+        const entries = [...versions.values()].map(record => reportSummary(structuredClone(record)))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+        return file !== undefined && entries.length ? [{ key, file, entries }] : [];
+      });
+      return { kind: 'session', workspace, reason: mode, files };
+    });
+  }
+
+  /** The project tree a browse named is still this window's decision. */
+  private treeCurrent(workspace: string, root: string): boolean {
+    return this.current({ kind: 'project', workspace, root, relativePath: 'x' });
+  }
+
+  /** One file folder of a project browse. */
+  readTreeFolder(workspace: string, root: string, name: string): Promise<ReportTreeFolderRead | undefined> {
+    return this.enqueue(undefined, async () => {
+      if (!this.treeCurrent(workspace, root)) { return undefined; }
+      const read = await readReportFolder(this.fs, root, name);
+      return this.treeCurrent(workspace, root) ? read : undefined;
+    });
+  }
+
+  /** A project address for a path a tree read found, even when no file stands there now (a moved file keeps its reports). */
+  treeAddress(workspace: string, root: string, relativePath: string): SavedReportAddress | undefined {
+    const address: SavedReportAddress = { kind: 'project', workspace, root, relativePath };
+    return this.current(address) ? address : undefined;
+  }
+
+  /** The session address a browse named, while its generation lasts. */
+  sessionAddress(workspace: string, key: string): SavedReportAddress | undefined {
+    const reason = this.mode?.result;
+    if (this.mode?.workspace !== workspace || !reason || reason === 'project' || reason === 'deferred' || !this.memory.has(key)) {
+      return undefined;
+    }
+    const address: SavedReportAddress = { kind: 'session', workspace, key, reason };
+    return this.current(address) ? address : undefined;
+  }
+
   private enqueue<T>(fallback: T, operation: () => Promise<T>): Promise<T> {
     if (this.closed) { return Promise.resolve(fallback); }
     const pending = this.queue.then(operation).catch(() => {
@@ -185,5 +248,6 @@ export class SavedReportStore {
     await this.queue;
     this.memory.clear();
     this.keys.clear();
+    this.sessionFiles.clear();
   }
 }

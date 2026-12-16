@@ -209,6 +209,30 @@ export interface PromptBudgets {
     itemBytes: number;
     fallbackTokens: number;
   }>;
+  /**
+   * The Workshop's Reports tab (ADR 2026-12-15, addendum R9): a walk over the
+   * report tree, a page of files at a time, and the host's text search.
+   */
+  readonly savedReportsBrowser: Readonly<{
+    /** File folders one walk lists. */
+    listedFiles: number;
+    /** Files one page reads. */
+    filesPerPage: number;
+    /** Rows one page carries. */
+    pageRows: number;
+    /** Report bytes one page reads. */
+    pageBytes: number;
+    /** Folded query characters a text search reads. */
+    queryCharacters: number;
+    /** Report bodies one search reads. */
+    searchReports: number;
+    /** Report bytes one search reads. */
+    searchBytes: number;
+    /** Snippets per matching report. */
+    snippetsPerReport: number;
+    /** Characters per snippet. */
+    snippetCharacters: number;
+  }>;
   /** Bounds for a page of current file diagnostics. Text limits use UTF-16 code units. */
   readonly workshopProblems: Readonly<{
     rowsPerPage: number;
@@ -1154,6 +1178,17 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopCapabilityPaging: { pageDigits: 9 },
   workshopLens: { catalogItems: 50, readSections: 7 },
   workshopSaved: { catalogItems: 20, readItems: 8, itemBytes: 256 * 1024, fallbackTokens: 16_000 },
+  savedReportsBrowser: {
+    listedFiles: 5_000,
+    filesPerPage: 40,
+    pageRows: 2_000,
+    pageBytes: 32 * 1024 * 1024,
+    queryCharacters: 100,
+    searchReports: 500,
+    searchBytes: 32 * 1024 * 1024,
+    snippetsPerReport: 2,
+    snippetCharacters: 240
+  },
   workshopProblems: { rowsPerPage: 16, sourceCharacters: 80, messageCharacters: 800, quoteCharacters: 240 },
   workshopHistory: {
     logPageCommits: 20,
