@@ -1,6 +1,6 @@
 # Build kickoff · C · File permissions
 
-You build lane C of 2.21. You are a Claude session (Opus). Read: the [2.21 ground rules](../../releases/v2.21.0-bundle-ground-rules.md), this epic's [README](README.md), the [tech-debt note](../../tech-debt/2026-12-16-new-files-and-reports-owner-only.md), `docs/adr/2026-12-15-exclusive-file-publication.md`, and `AGENTS.md` on `release/v2.21.0` (Saved reports; Workshop Persona File Edits' New files; the provider-limits paragraph under Workshop To-do Status).
+You build lane C of 2.21. You are a Claude session (Opus). Read: the [2.21 ground rules](../../releases/v2.21.0-bundle-ground-rules.md), this epic's [README](README.md), the [tech-debt note](../../archive/tech-debt/2026-12-16-new-files-and-reports-owner-only.md), `docs/adr/2026-12-15-exclusive-file-publication.md`, and `AGENTS.md` on `release/v2.21.0` (Saved reports; Workshop Persona File Edits' New files; the provider-limits paragraph under Workshop To-do Status).
 
 This lane is one fix branch, `fix/file-permissions`, cut from the latest `release/v2.21.0` (cut it yourself and push it if it doesn't exist). There are no sprints: commit the ADR amendment first, then the fix, then open the PR into `release/v2.21.0`.
 
