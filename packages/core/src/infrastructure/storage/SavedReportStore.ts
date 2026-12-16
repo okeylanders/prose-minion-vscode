@@ -209,18 +209,22 @@ export class SavedReportStore {
     return this.current({ kind: 'project', workspace, root, relativePath: 'x' });
   }
 
-  /** One file folder's record names, for a project browse. */
-  snapshotTreeFolder(workspace: string, root: string, name: string): Promise<ReportFolderSnapshot | undefined> {
-    return this.enqueue(undefined, async () => {
+  /**
+   * One file folder's record names, for a project browse. `undefined` when the
+   * browse no longer describes this window's store; `failed` when the folder
+   * couldn't be listed, which the walk counts and moves past (PR #503 P2-1).
+   */
+  snapshotTreeFolder(workspace: string, root: string, name: string, limit: number): Promise<ReportFolderSnapshot | 'failed' | undefined> {
+    return this.enqueue<ReportFolderSnapshot | 'failed' | undefined>('failed', async () => {
       if (!this.treeCurrent(workspace, root)) { return undefined; }
-      const snapshot = await snapshotReportFolder(this.fs, root, name);
+      const snapshot = await snapshotReportFolder(this.fs, root, name, limit);
       return this.treeCurrent(workspace, root) ? snapshot : undefined;
     });
   }
 
-  /** One record of a snapshot, read only if it fits `maxBytes`. */
+  /** One record of a snapshot, read only if it fits `maxBytes`; a throw reads as unreadable, never as an ended browse. */
   readTreeRecord(workspace: string, root: string, name: string, id: string, maxBytes: number): Promise<ReportRecordRead | undefined> {
-    return this.enqueue(undefined, async () => {
+    return this.enqueue<ReportRecordRead | undefined>({ kind: 'unreadable', bytes: 0 }, async () => {
       if (!this.treeCurrent(workspace, root)) { return undefined; }
       const read = await readReportRecord(this.fs, root, name, id, maxBytes);
       return this.treeCurrent(workspace, root) ? read : undefined;

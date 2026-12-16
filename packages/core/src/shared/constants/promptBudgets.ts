@@ -218,6 +218,8 @@ export interface PromptBudgets {
     listedFiles: number;
     /** Files one page reads. */
     filesPerPage: number;
+    /** Record names a walk keeps of one file's folder; the rest are counted, never read (PR #503 P3-4). */
+    recordsPerFolder: number;
     /** Rows one page carries. */
     pageRows: number;
     /** Report bytes one page reads. */
@@ -1181,6 +1183,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   savedReportsBrowser: {
     listedFiles: 5_000,
     filesPerPage: 40,
+    recordsPerFolder: 5_000,
     pageRows: 2_000,
     pageBytes: 32 * 1024 * 1024,
     queryCharacters: 100,

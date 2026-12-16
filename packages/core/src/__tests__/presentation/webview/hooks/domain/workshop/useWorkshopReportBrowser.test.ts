@@ -10,7 +10,7 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { MessageType, type WorkshopReportBrowserReply, type WorkshopReportFile, type WorkshopReportRow } from '@messages';
-import { useWorkshopReportBrowser } from '@hooks/domain/workshop/useWorkshopReportBrowser';
+import { WORKSHOP_REPORT_RESTART_FAILED, useWorkshopReportBrowser } from '@hooks/domain/workshop/useWorkshopReportBrowser';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 
 jest.mock('@hooks/useVSCodeApi');
@@ -30,7 +30,7 @@ const reply = (payload: WorkshopReportBrowserReply) =>
   ({ type: MessageType.WORKSHOP_REPORT_BROWSER_REPLY, source: 'extension.workshop', payload, timestamp: 1 } as const);
 const page = (requestId: string, files: WorkshopReportFile[], done: boolean) => reply({
   kind: 'page', requestId, walkKey: WALK, files, durability: 'project',
-  coverage: { filesRead: done ? 1 : 0, filesListed: 1, listingCut: false, unreadable: 0, recoveryNeeded: 0, done }
+  coverage: { filesRead: done ? 1 : 0, filesListed: 1, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done }
 });
 
 function setup(persisted?: unknown) {
@@ -101,6 +101,21 @@ describe('useWorkshopReportBrowser', () => {
     act(() => hook.result.current.handleReply(reply({ kind: 'record-changed', requestId: last().requestId, walkKey: WALK, id: 'b', action: 'delete' })));
     expect(hook.result.current.rowNotes.b).toMatch(/changed or was deleted elsewhere/);
     expect(hook.result.current.refreshOffered).toBe(true);
+  });
+
+  it('restarts once on an expired answer and then stops, never looping on its own (PR #503 P2-1)', () => {
+    const { hook, last, requests } = setup();
+    act(() => hook.result.current.openBrowser());
+    act(() => hook.result.current.handleReply(reply({ kind: 'expired', requestId: last().requestId })));
+    expect(last()).toMatchObject({ action: 'page', walkKey: null });
+    const count = requests().length;
+    act(() => hook.result.current.handleReply(reply({ kind: 'expired', requestId: last().requestId })));
+    expect(requests()).toHaveLength(count);
+    expect(hook.result.current.error).toBe(WORKSHOP_REPORT_RESTART_FAILED);
+    act(() => hook.result.current.refresh());
+    expect(last()).toMatchObject({ action: 'page', walkKey: null });
+    act(() => hook.result.current.handleReply(page(last().requestId, [file([row('a')])], true)));
+    expect(hook.result.current.error).toBeUndefined();
   });
 
   it('marks a file unavailable when Open file finds nothing there', () => {

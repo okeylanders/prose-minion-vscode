@@ -22,7 +22,7 @@ import * as path from 'node:path';
 import { FileType, type FileSystem } from '@/platform';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 import { fileSystemErrorCategory } from './fileSystemErrors';
-import { decodeSavedReport, isReportId, MAX_REPORT_BYTES, reportDigest } from './SavedReportCodec';
+import { decodeSavedReport, isReportId, reportDigest } from './SavedReportCodec';
 import { checkReportRoot, readBoundedReport, reportSummary, savedReportFolder, type ReportSummary } from './SavedReportFiles';
 
 /** A file folder's name: the slug `savedReportFolder` writes, `-`, and the path's SHA-256. */
@@ -50,6 +50,8 @@ export interface ReportFolderSnapshot {
   readonly ids: string[];
   /** Files named like records that can't be one (a bad id, not a regular file): counted, never named. */
   readonly strays: number;
+  /** Record names past the walk's bound for one folder: counted, never kept or read. */
+  readonly notListed: number;
   readonly recoveryNeeded: number;
 }
 
@@ -59,7 +61,7 @@ export type ReportRecordRead =
   /** Deleted since the snapshot. */
   | { kind: 'gone' }
   /** Its size would take the reader past the bytes it has left; nothing was read. */
-  | { kind: 'over'; size: number };
+  | { kind: 'over' };
 
 /** The tree's directory when every segment is a real directory; undefined when it isn't there yet. */
 async function treeDirectory(fs: FileSystem, root: string): Promise<string | undefined> {
@@ -121,10 +123,14 @@ async function folderDirectory(fs: FileSystem, root: string, name: string): Prom
   return stat?.type === FileType.Directory ? folder : undefined;
 }
 
-/** List one folder's record names once. A folder gone since the listing is empty. */
-export async function snapshotReportFolder(fs: FileSystem, root: string, name: string): Promise<ReportFolderSnapshot> {
+/**
+ * List one folder's record names once, keeping at most `limit` (by name). A
+ * folder gone since the listing is empty. The host's directory read still
+ * returns every name before the bound applies: the stated limit.
+ */
+export async function snapshotReportFolder(fs: FileSystem, root: string, name: string, limit: number): Promise<ReportFolderSnapshot> {
   const folder = await folderDirectory(fs, root, name);
-  if (!folder) { return { ids: [], strays: 0, recoveryNeeded: 0 }; }
+  if (!folder) { return { ids: [], strays: 0, recoveryNeeded: 0, notListed: 0 }; }
   const ids: string[] = [];
   let strays = 0;
   let recoveryNeeded = 0;
@@ -139,7 +145,8 @@ export async function snapshotReportFolder(fs: FileSystem, root: string, name: s
     if (kind === FileType.File && isReportId(id)) { ids.push(id); } else { strays++; }
   }
   ids.sort();
-  return { ids, strays, recoveryNeeded };
+  const kept = Math.max(0, limit);
+  return { ids: ids.slice(0, kept), strays, recoveryNeeded, notListed: Math.max(0, ids.length - kept) };
 }
 
 /**
@@ -153,19 +160,16 @@ export async function readReportRecord(
   const folder = await folderDirectory(fs, root, name);
   if (!folder || !isReportId(id)) { return { kind: 'gone' }; }
   const file = path.join(folder, id + '.json');
-  let stat;
+  let bytes: Uint8Array | 'over' | undefined;
   try {
-    stat = await fs.stat(file);
+    bytes = await readBoundedReport(fs, file, maxBytes);
   } catch (error) {
     const code = fileSystemErrorCategory(error);
     if (code === 'ENOENT' || code === 'FileNotFound') { return { kind: 'gone' }; }
     return { kind: 'unreadable', bytes: 0 };
   }
-  // A record past the format's bound never reads; one within it but past what the reader has left waits.
-  if (stat.type === FileType.File && Number.isSafeInteger(stat.size) && stat.size <= MAX_REPORT_BYTES && stat.size > maxBytes) {
-    return { kind: 'over', size: stat.size };
-  }
-  const bytes = await readBoundedReport(fs, file).catch(() => undefined);
+  // Past what the reader has left: deferred, nothing counted (PR #503 P2-2).
+  if (bytes === 'over') { return { kind: 'over' }; }
   if (!bytes) { return { kind: 'unreadable', bytes: 0 }; }
   const claimed = claimedPath(bytes);
   const report = claimed !== undefined && savedReportFolder({ root, relativePath: claimed }) === folder

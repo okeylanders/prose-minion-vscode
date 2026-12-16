@@ -29,7 +29,7 @@ function browser(overrides: Partial<UseWorkshopReportBrowserReturn> = {}) {
   return {
     browserOpen: true, files: [tea, race], loading: false, refreshOffered: false, rowNotes: {}, expanded: new Set<string>(),
     query: '', show: 'newest', version: 'any',
-    coverage: { filesRead: 2, filesListed: 2, listingCut: false, unreadable: 2, recoveryNeeded: 0, done: true },
+    coverage: { filesRead: 2, filesListed: 2, listingCut: false, unreadable: 2, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: true },
     durability: 'project',
     setQuery: jest.fn(), setShow: jest.fn(), setVersion: jest.fn(), toggleEarlier: jest.fn(), openReport: jest.fn(),
     deleteReport: jest.fn(), openFile: jest.fn(), loadMore: jest.fn(), refresh: jest.fn(), closeBrowser: jest.fn(),
@@ -88,7 +88,7 @@ describe('WorkshopReportBrowserModal', () => {
   });
 
   it('offers Load more while files remain, and covers a name search by the files read', () => {
-    const props = browser({ query: 'tea', coverage: { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, done: false } });
+    const props = browser({ query: 'tea', coverage: { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: false } });
     render(<WorkshopReportBrowserModal browser={props} />);
     expect(screen.getByText(/This search covers the 40 files read so far\./)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Load more' })[0]);

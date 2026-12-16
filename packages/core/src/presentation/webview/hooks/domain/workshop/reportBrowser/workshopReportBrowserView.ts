@@ -197,6 +197,12 @@ export function reportUnreadableLine(coverage: WorkshopReportCoverage | undefine
   if (coverage.unreadable > 0) {
     parts.push(`${plural(coverage.unreadable, 'report file', 'report files')} couldn’t be read and ${coverage.unreadable === 1 ? 'isn’t' : 'aren’t'} listed. ${coverage.unreadable === 1 ? 'It was' : 'They were'} left as ${coverage.unreadable === 1 ? 'it is' : 'they are'}.`);
   }
+  if (coverage.foldersUnreadable > 0) {
+    parts.push(`${plural(coverage.foldersUnreadable, 'file’s reports', 'files’ reports')} couldn’t be listed and ${coverage.foldersUnreadable === 1 ? 'isn’t' : 'aren’t'} shown.`);
+  }
+  if (coverage.notListed > 0) {
+    parts.push(`${plural(coverage.notListed, 'older report', 'older reports')} on files with very long histories ${coverage.notListed === 1 ? 'isn’t' : 'aren’t'} listed.`);
+  }
   if (coverage.recoveryNeeded > 0) {
     parts.push(`${plural(coverage.recoveryNeeded, 'delete was', 'deletes were')} interrupted. ${coverage.recoveryNeeded === 1 ? 'Its file was' : 'Their files were'} left in place.`);
   }

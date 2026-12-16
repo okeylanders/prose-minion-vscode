@@ -97,6 +97,8 @@ export type UseWorkshopReportBrowserReturn = WorkshopReportBrowserState & Worksh
 
 const SOURCE = 'webview.workshop.reportBrowser';
 const PAGE_FAILED = 'Saved reports couldn’t be read just now.';
+/** After one fresh start that ends at once, the tab stops and says so: it never restarts on its own again (PR #503 P2-1). */
+export const WORKSHOP_REPORT_RESTART_FAILED = 'Saved reports kept changing while they were read. Refresh to try again.';
 const OPEN_FAILED = 'This report couldn’t be opened just now.';
 export const WORKSHOP_REPORT_CHANGED_NOTE = 'This report changed or was deleted elsewhere. Refresh to see the list as it is now.';
 export const WORKSHOP_REPORT_DELETE_FAILED = 'This report couldn’t be deleted. Refresh and try again.';
@@ -130,6 +132,8 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   filesRef.current = files;
   const openRef = React.useRef(false);
   const pending = React.useRef(new Map<string, Pending>());
+  /** Fresh starts since the last page landed. */
+  const restarts = React.useRef(0);
   const ids = React.useRef({ prefix: `ws-report-browser-${Math.random().toString(36).slice(2, 10)}`, count: 0 });
 
   const send = React.useCallback((action: WorkshopReportBrowserAction): string => {
@@ -176,6 +180,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
 
   const openBrowser = React.useCallback(() => {
     openRef.current = true;
+    restarts.current = 0;
     setBrowserOpen(true);
     setQuery('');
     readFromStart();
@@ -300,6 +305,13 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     }
     pending.current.delete(reply.requestId);
     if (reply.kind === 'expired') {
+      if (restarts.current >= 1) {
+        pending.current.clear();
+        setLoading(false);
+        setError(WORKSHOP_REPORT_RESTART_FAILED);
+        return;
+      }
+      restarts.current += 1;
       readFromStart();
       return;
     }
@@ -311,6 +323,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
           return;
         }
         walkKeyRef.current = reply.walkKey;
+        restarts.current = 0;
         setFiles((current) => mergeReportFiles(current, reply.files));
         setCoverage(reply.coverage);
         setDurability(reply.durability);
@@ -371,7 +384,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     openBrowser,
     closeBrowser,
     loadMore,
-    refresh: readFromStart,
+    refresh: () => { restarts.current = 0; readFromStart(); },
     setQuery,
     setShow,
     setVersion,
