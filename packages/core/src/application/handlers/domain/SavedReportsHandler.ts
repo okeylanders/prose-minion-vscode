@@ -7,6 +7,8 @@ import {
   type SavedReportsReply, type SavedReportsResult
 } from '@messages';
 import type { EditorContext } from '@/platform';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import type { SavedReports } from '@/application/services/savedReports/SavedReports';
 import type { SavedReportAddress } from '@/infrastructure/storage/SavedReportStore';
 
@@ -15,12 +17,14 @@ type Binding = Source & { sourceKey: string; rows: Map<string, SavedReportRow> }
 type Summary = NonNullable<Awaited<ReturnType<SavedReports['list']>>>['entries'][number];
 
 function rowOf(summary: Summary): SavedReportRow {
-  const { id, revision, createdAt, origin, toolId, standing, selection, model, costUsd } = summary;
+  const { id, revision, createdAt, origin, toolId, standing, selection, model, costUsd, charges } = summary;
+  const cost = charges ? describeInferenceCharges(charges, catalogInferenceRates) : undefined;
   return {
     id, revision, createdAt, origin, toolId, standing,
     model: model.servedModelIds.join(', ') || model.requestedModelId,
     ...(selection && { selection: { startLine: selection.startLine, endLine: selection.endLine } }),
-    ...(costUsd !== undefined && { costUsd })
+    ...(costUsd !== undefined && { costUsd }),
+    ...(cost && { cost })
   };
 }
 
