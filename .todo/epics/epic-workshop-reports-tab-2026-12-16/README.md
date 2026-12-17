@@ -1,6 +1,6 @@
 # A · Reports tab
 
-**2.21 · Medium · Release PR #508 in review** · `epic/workshop-reports-tab` → `release/v2.21.0`
+**2.21 · Medium · Merged into release (#508, `c7101c1`)** · `epic/workshop-reports-tab` → `release/v2.21.0`
 
 Every saved report across the project, as a fourth tab (**Reports**) in the Workshop's saved-items screen, opened from a **Saved reports…** item in the sessions menu. Search covers report names and report text; the text search runs on the host.
 
