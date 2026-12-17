@@ -160,6 +160,8 @@ One helper owns the words and the arithmetic; every surface that shows a cost re
    - `outputTokens` at the completion rate.
 
    Output is `outputTokens` (`completion_tokens`) as the provider bills it, never plus reasoning. Checked live on 2026-12-16: Anthropic (BYOK, reasoning on) counted 264 reasoning tokens inside 282 completion tokens and billed 282; Azure reported 99 reasoning tokens beside 41 completion tokens and billed 41. Both bill `completion_tokens` at the completion rate. A missing count or rate, an unknown `cacheWriteTtl` beside cache writes, or counts that don't add up make the estimate **unavailable**, never a guess.
+
+   **Only a Standard call is priced at the catalog's rates** (release review of the epic, 2026-12-17). The catalog's base `pricing` is Standard's. Economy and Fast bill at their own rates, cache rates included, which the base pricing doesn't give. A `:nitro` or `:floor` route can serve several tiers, as `getCachedInputPrice` already holds. So a call served on another tier (`reportedServiceTier`, else `calledServiceTier`), or asked on such a route, has its part read **unavailable**. A call asked on Fast but served on Standard is priced at Standard's rates. The rates are looked up by the served model id, else the requested one: a live check on 2026-12-17 found the served id is the catalog's own id (`anthropic/claude-haiku-4.5`), and for `openrouter/auto` only the served id (`openai/gpt-6.1-terra`) names a priced model.
 4. **OpenRouter's fee stays visible:** a BYOK call whose `billedCostUsd` is above zero shows it beside the provider's charge as OpenRouter's part (B5).
 
 ### D6d. A turn's bill (amends D6's display rule)
@@ -169,6 +171,8 @@ D6 showed a whole-turn cost only when every call reported `usage.cost`. With BYO
 - **Every part reported:** an exact total. It names the part billed to each of the writer's keys, one part a key ("$0.0111 billed to your Anthropic key; $0.002 billed to your OpenAI key"), and the part OpenRouter billed.
 - **Some part estimated, none unknown:** "≈" before the total, naming the estimated part.
 - **Any part unavailable or unknown** (a call with no cost evidence, an unavailable estimate, a BYOK call with no fee reported): no total. The words say which part is missing, as D6 did.
+
+A record with no call on the writer's key reads exactly as before: a report batch receipt keeps "$0.0031 reported · 1 unknown", and a Draft Edit card or a Proofread or Craft Flags notification keeps its OpenRouter figure. The charges' words replace them only when a call was billed to a key (release review of the epic, 2026-12-17).
 
 Zero stays a figure; it's never hidden. A BYOK call is never shown as "$0.00" for the provider's part.
 

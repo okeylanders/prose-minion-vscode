@@ -2,7 +2,8 @@
  * The words a host shows for a Draft Edit outcome (ADR 2026-10-21 D8): counts,
  * the honest cost, and the interruption, never the writer's text.
  */
-import { describeDraftEditOutcome, describeQuickFixOutcome } from '@/application/services/draftEdit/draftEditSummary';
+import { costOf, describeDraftEditOutcome, describeQuickFixOutcome } from '@/application/services/draftEdit/draftEditSummary';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
 import type { DraftEditOutcome } from '@/domain/models/DraftEdit';
 
 const NONE = { unanchored: 0, protected: 0, overlapping: 0, stale: 0, malformed: 0, accepted: 0 };
@@ -184,5 +185,21 @@ describe('describeQuickFixOutcome (Slice 2)', () => {
     [done('none', 0), 'That fix was not applied: its text has changed, or it would change a line break or the Markdown around it.']
   ])('explains a quick fix that did not land', (outcome, message) => {
     expect(describeQuickFixOutcome(outcome, 'a.md')).toMatchObject({ message, quiet: false });
+  });
+});
+
+describe('costOf: the run’s cost words (#88 review)', () => {
+  const noRates = () => undefined;
+
+  it('reads a run with no call on the writer’s key from its OpenRouter figure, as before', () => {
+    const charges = summarizeInferenceCharges([{ purpose: 'reply', billedCostUsd: 0.004 }, { purpose: 'reply' }]);
+    expect(costOf({ usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.004 }, charges }, noRates)).toBe('$0.004');
+  });
+
+  it('reads a run with a call on the writer’s key from its charges', () => {
+    const charges = summarizeInferenceCharges([
+      { purpose: 'reply', billedCostUsd: 0, byok: true, upstreamCostUsd: 0.0042, servedProvider: 'OpenAI' }
+    ]);
+    expect(costOf({ charges }, noRates)).toBe('$0.0042, billed to your OpenAI key');
   });
 });

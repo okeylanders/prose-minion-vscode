@@ -1220,10 +1220,15 @@ call cost, who billed it, or any surface that shows a spent amount:
   completion, cache read, cache write by lifetime; output is `completion_tokens`
   as the provider bills it, never plus reasoning), marked "≈ … estimated", or unavailable when a rate,
   count or lifetime is missing. Never a guess, and an unknown part is never
-  folded into zero.
+  folded into zero. Only a Standard call is priced at the catalog's rates: one
+  served (else called) on Economy or Fast, or asked on a `:nitro` or `:floor`
+  route, is unavailable (`atCatalogRates` in `inferenceCharges.ts`).
 - **A total only when every part has a figure** (D6d). A mixed turn names each
   payer; OpenRouter's BYOK fee shows when above zero. A call not marked BYOK
-  reads exactly as D6 read it.
+  reads exactly as D6 read it, and so does a record with no BYOK call: the
+  batch receipt's "$0.0031 reported · 1 unknown", the Draft Edit card's and
+  the notifications' OpenRouter figure. Charges' words replace them only
+  beside `charges.byok`.
 - **Estimates are never stored** (B6). A Workshop turn's words are the host's
   `costView`, derived in `workshopTurnForWebview` and refused by the session
   codec; the window's last request is `lastRequestCost`. A Try again chain

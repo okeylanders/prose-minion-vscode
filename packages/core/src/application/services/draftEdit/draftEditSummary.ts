@@ -197,9 +197,9 @@ export function costOf(
   run: { readonly usage?: TokenUsage; readonly charges?: InferenceCharges },
   ratesOf: InferenceRatesOf = catalogInferenceRates
 ): string {
-  if (run.charges) {
-    const view = describeInferenceCharges(run.charges, ratesOf);
-    return view.complete || view.byok ? view.text : '';
+  // A run with a call on the writer's key reads its charges' words; one without reads as D6 did.
+  if (run.charges?.byok) {
+    return describeInferenceCharges(run.charges, ratesOf).text;
   }
   return run.usage?.costUsd === undefined ? '' : formatUsd(run.usage.costUsd);
 }

@@ -83,6 +83,22 @@ describe('describeInferenceCharges: the words (B2–B8)', () => {
     expect(view).not.toHaveProperty('totalUsd');
   });
 
+  it.each([
+    ['served on Fast', { reportedServiceTier: 'fast' }],
+    ['called on Economy with no served tier', { calledServiceTier: 'economy' }],
+    ['asked on a :nitro route', { requestedModelId: 'anthropic/claude-haiku-4.5:nitro' }],
+    ['asked on a :floor route', { requestedModelId: 'anthropic/claude-haiku-4.5:floor' }]
+  ] as const)('never prices a call %s at the catalog’s Standard rates: unavailable', (_case, fields) => {
+    const view = describeInferenceCharges(summarizeInferenceCharges([{ ...haikuWriteUnreported, ...fields } as InferenceCallEvidence]), rates);
+    expect(view).toMatchObject({ text: 'Cost unavailable, billed to your Anthropic key', unavailableCalls: 1, estimatedCalls: 0 });
+  });
+
+  it('prices a call served on Standard after a Fast request at Standard’s rates', () => {
+    const call = { ...haikuWriteUnreported, calledServiceTier: 'fast', reportedServiceTier: 'standard' } as InferenceCallEvidence;
+    expect(describeInferenceCharges(summarizeInferenceCharges([call]), rates).text)
+      .toBe('≈ $0.0055, estimated, billed to your Anthropic key');
+  });
+
   it('keeps OpenRouter’s BYOK fee visible beside the provider’s charge (B5)', () => {
     const view = describeInferenceCharges(summarizeInferenceCharges([haikuWrite({ billedCostUsd: 0.0003 })]), rates);
     expect(view.text).toBe('$0.0058: $0.0055 billed to your Anthropic key; $0.0003 OpenRouter fee');
