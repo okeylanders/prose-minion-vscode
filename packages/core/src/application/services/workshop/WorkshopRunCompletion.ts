@@ -45,6 +45,7 @@ import {
 } from '@/utils/workshopWidgetRecommendationProtocol';
 import {
   extractWorkshopReplyControls,
+  withWorkshopTruncationNotice,
   workshopTrailersOnlyReplyLine
 } from '@/utils/workshopReplyControls';
 import { reportWorkshopEditOffers, settleWorkshopReplyEditOffers, type WorkshopReplyEditsContext } from '@/application/services/workshop/fileEdits/WorkshopReplyEditOffers';
@@ -281,8 +282,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     cutOff: workshopReplyCutOff(result.finishReason)
   });
   // The engine's notice, set aside before the trailers were read, follows whatever the bubble shows.
-  const withNotice = (text: string): string => !controls.truncationNotice ? text
-    : text.trim() ? `${text}${controls.truncationNotice}` : controls.truncationNotice.trim().replace(/^---\s*/, '');
+  const withNotice = (text: string): string => withWorkshopTruncationNotice(text, controls.truncationNotice);
   const memory = settleWorkshopMemoryProposals(controls.memory, memoryContext, input.memoryAutoSave && {
     webResearchAttached: result.webResearchAttached === true,
     autoSavesInRoom: input.memoryAutoSavesInRoom ?? (() => countWorkshopRoomAutoSaves(session.readRoomLedger()))

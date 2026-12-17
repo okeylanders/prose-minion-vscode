@@ -1246,8 +1246,9 @@ no setting is added.
   off: a higher limit would not help it, and its frame stays `malformed`.
 - **Only the frame the ceiling cut.** In such a reply, the last frame is
   `cut-off` when it never closed, is not nested or misspelled, runs to the
-  reply's end, and holds no bad marker but its own tag cut before its `>`
-  (`markWorkshopReplyCutOffFrame`). A frame malformed before the cut keeps
+  reply's end, and holds no inexact marker but its own tag cut before its
+  `>`, standing at the reply's very end (`markWorkshopReplyCutOffFrame`,
+  `inexactMarkerAt`). A frame malformed before the cut keeps
   its own verdict, and the frames before it are judged as ever. Counts stay
   conserved: the cut frame is one drop.
 - **Every trailer kind, one rule.** The frame is marked where frames are
@@ -1260,15 +1261,20 @@ no setting is added.
   file-edit exception, and no kind can disagree with the notice the bubble
   shows.
 - **One honest notice.** The engine appends its notice
-  (`AGENT_RUN_TRUNCATED_SUFFIX`: a rule, then "Response truncated. Increase
-  Max Tokens in settings.") after the cut text, where an unclosed frame
-  used to swallow it. The extractor now sets that exact suffix aside before
-  it finds the frames, and completion shows it after the reply or the
-  host's line. The warning under the reply agrees with it: "it was cut off
-  at the response limit before it finished. Raise proseMinion.maxTokens
-  first, so a reply that long can finish". "Wasn't written in a form Prose
-  Minion can read" stays for frames that really are malformed. Retained
-  history is unchanged: the persona's own text, never the notice.
+  (`AGENT_RUN_TRUNCATED_SUFFIX`, in `shared/constants/agentRunTruncation`:
+  a rule, then "Response truncated. Increase Max Tokens in settings.")
+  after the cut text, where an unclosed frame used to swallow it. The
+  extractor now sets that exact suffix aside before it finds the frames,
+  for every reader and whatever it was told, so a closed frame just before
+  the notice stays at the tail for the resolvers that run before
+  completion too. Only the `cut-off` verdict needs the run's word.
+  Completion shows the notice after the reply or the host's line, and
+  retained history keeps it after the persona's own text, as it always did
+  for a reply cut in prose (`withWorkshopTruncationNotice`). The warning
+  under the reply agrees with it: "it was cut off at the response limit
+  before it finished. Raise proseMinion.maxTokens first, so a reply that
+  long can finish". "Wasn't written in a form Prose Minion can read" stays
+  for frames that really are malformed.
 - **What the persona hears.** "1 dropped (cut off when your reply reached
   its response limit, so none of it was read. Send it again with less
   before it, or shorter, or ask the writer to raise the response limit, the

@@ -44,7 +44,7 @@ import type { FileEditIdentity, FileEditStaging, FileEditStagingResult } from '@
 import { assertWorkshopCreation } from '@/application/services/workshop/session/WorkshopCreationRecords';
 import type { ProjectFileCreation } from '@/application/services/fileCreation/ProjectFileCreateService';
 import type { WorkshopExistingFileEditDraft, WorkshopFileEditDraft } from '@/utils/workshopFileEditProtocol';
-import { extractWorkshopReplyControls, hasWorkshopFileEditText, type WorkshopReplyCutOff } from '@/utils/workshopReplyControls';
+import { extractWorkshopReplyControls, hasWorkshopFileEditText } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 
 /** A frame staged to a document an earlier frame of the reply already took: one card per file per reply. */
@@ -91,7 +91,7 @@ export interface WorkshopReplyFileEditInput {
   /** The document `<excerpt/>` names in this reply, when its run was bound to one (ADR 2026-11-10 D2; PR #252 F-03). */
   readonly boundExcerpt?: FileEditIdentity;
   /** The run stopped at its output ceiling (`workshopReplyCutOff`): the frame it cut is `cut-off` (amendment 2026-12-17b). */
-  readonly cutOff?: WorkshopReplyCutOff;
+  readonly cutOff?: boolean;
   readonly signal?: AbortSignal;
 }
 

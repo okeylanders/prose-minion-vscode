@@ -1,7 +1,6 @@
 /** Focused Sprint 06B use case: isolated tool report, then host synthesis. */
 
 import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
-import type { WorkshopReplyCutOff } from '@/utils/workshopReplyControls';
 import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
@@ -88,7 +87,7 @@ export interface WorkshopToolSidePassEvents {
   /** The room's automatic saves, landed and in flight, for the cap (PR #201 F-04). */
   memoryAutoSavesInRoom?: () => number;
   /** The synthesis's file edits, staged with the setting read now (ADR 2026-11-05 D4, D11); absent, none are staged. */
-  fileEdits?: (reply: string, signal: AbortSignal, cutOff?: WorkshopReplyCutOff) => Promise<WorkshopReplyEditsContext | undefined>;
+  fileEdits?: (reply: string, signal: AbortSignal, cutOff?: boolean) => Promise<WorkshopReplyEditsContext | undefined>;
   /** Whether personas may react (ADR 2026-11-07 Q8); a synthesis answers no writer message, so its trailer is `no-target`. */
   reactionsOpen?: () => boolean;
   /** Whether suggested next messages are on (ADR 2026-12-04, addendum 2026-12-09, N3): the host's synthesis may carry one. */

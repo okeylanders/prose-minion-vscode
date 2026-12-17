@@ -45,6 +45,8 @@ export interface WorkshopReplyTrailerFrame {
   readonly misspelled?: boolean;
   /** Where each folded marker of the frame starts, for the tail check's second look. */
   readonly foldedMarkers?: readonly number[];
+  /** Where the marker that was not exactly `<tag>` or `</tag>` starts, for the cut-off check (amendment 2026-12-17b). */
+  readonly inexactMarkerAt?: number;
   /**
    * The run stopped at its output ceiling inside this frame (ADR 2026-11-05,
    * amendment 2026-12-17b): set only by `markWorkshopReplyCutOffFrame`, on
@@ -135,7 +137,8 @@ export function findWorkshopReplyTrailerFrames(
         closed: false,
         nested,
         ...misspelling(),
-        malformedTag: true
+        malformedTag: true,
+        inexactMarkerAt: found.start
       });
       return frames;
     }
@@ -266,16 +269,25 @@ export function markWorkshopReplyCutOffFrame(
   if (!last || last.closed || last.nested || last.inner === undefined || last.misspelled || last.end !== reply.length) {
     return [...frames];
   }
-  if (last.malformedTag && !endsWithOwnTagCut(reply, last.tag)) {
+  if (last.malformedTag && !isOwnTagCut(reply, last)) {
     return [...frames];
   }
   return [...frames.slice(0, -1), { ...last, cutOff: true }];
 }
 
-/** The reply ends with `</tag` or `<tag` (any case): the frame's own tag, cut before its `>`. */
-function endsWithOwnTagCut(reply: string, tag: string): boolean {
-  const end = reply.toLowerCase();
-  return end.endsWith(`</${tag.toLowerCase()}`) || end.endsWith(`<${tag.toLowerCase()}`);
+/**
+ * The frame's one inexact marker is the reply's last text, `</tag` or
+ * `<tag` (any case): its own tag, cut before its `>`. A frame whose inexact
+ * marker stands anywhere else was malformed before the cut (the reader
+ * stops at the first one).
+ */
+function isOwnTagCut(reply: string, frame: WorkshopReplyTrailerFrame): boolean {
+  if (frame.inexactMarkerAt === undefined) {
+    return false;
+  }
+  const marker = reply.slice(frame.inexactMarkerAt).toLowerCase();
+  const tag = frame.tag.toLowerCase();
+  return marker === `</${tag}` || marker === `<${tag}`;
 }
 
 /**

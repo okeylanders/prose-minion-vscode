@@ -2422,18 +2422,22 @@ is told of them:
   amendment 2026-12-17b). Every side's closed list holds `cut-off`.
   - **The run decides, never the text:** `workshopReplyCutOff` reads only
     the finish reason (`length`; a provider interruption is not a cut) and
-    hands the extractor `cutOff` with the engine's exact suffix
-    (`AGENT_RUN_TRUNCATED_SUFFIX`). Every reader that judges the reply for
-    its record passes it: completion, and the file edits staged before it
-    (`resolveWorkshopReplyEdits`, the room handler and the tool side pass).
-  - **The suffix is set aside first,** so no unclosed frame swallows the
-    engine's notice; completion shows it after the reply or the host's line
-    (`truncationNotice`). The writer's warning and the persona's phrase name
-    the response limit and `proseMinion.maxTokens`.
+    becomes the extractor's `cutOff`. Every reader that records a drop
+    passes it: completion, and the file edits staged before it
+    (`resolveWorkshopReplyEdits`, from the room handler and the tool side
+    pass).
+  - **The engine's suffix is set aside first, for every reader**
+    (`AGENT_RUN_TRUNCATED_SUFFIX`, `shared/constants/agentRunTruncation`),
+    so no unclosed frame swallows the notice and a closed frame before it
+    stays at the tail. Completion and retention put it back after the reply
+    (`truncationNotice`, `withWorkshopTruncationNotice`). The writer's
+    warning and the persona's phrase name the response limit and
+    `proseMinion.maxTokens`.
   - **Only the frame the ceiling cut:** `markWorkshopReplyCutOffFrame` marks
     the last frame when it is unclosed, not nested or misspelled, and runs
-    to the end, its only bad marker (if any) its own tag cut before `>`. A
-    frame malformed before the cut stays malformed.
+    to the end, its one inexact marker (if any) its own tag cut before `>`
+    at the very end (`inexactMarkerAt`). A frame malformed before the cut
+    stays malformed.
   - Try again stays offered: a retry sends the request alone, so it may fit;
     the words ask for the setting first.
 - **Try again is the third directed run** (feature #71 slice 2;

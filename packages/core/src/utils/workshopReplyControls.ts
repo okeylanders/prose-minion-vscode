@@ -150,6 +150,7 @@ import {
 import { workshopReaction, type WorkshopReactionId } from '@shared/constants/workshopReactions';
 import { sanitizeWorkshopWidgetRecommendationForRetention } from '@/utils/workshopWidgetRecommendationProtocol';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { AGENT_RUN_TRUNCATED_SUFFIX } from '@shared/constants/agentRunTruncation';
 
 export const WORKSHOP_MEMORY_PROPOSAL_REDACTION = '[project memory proposal removed]';
 
@@ -323,17 +324,13 @@ export interface WorkshopReplyControls {
   readonly trailers: WorkshopTrailerKinds;
   /** Every trailer frame found, in reply order, with whether it stands at the tail (ADR 2026-12-04 D4). Absent with none. */
   readonly trailerFrames?: ReadonlyArray<{ readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean }>;
-  /** The engine's notice set aside from a cut-off reply's end (`cutOff`), for completion to show after the reply. */
+  /**
+   * The engine's truncation notice, set aside from the reply's end before
+   * its frames were found (amendment 2026-12-17b): `rest` and `redacted`
+   * leave it out, and a reader that shows or keeps the reply puts it back
+   * with `withWorkshopTruncationNotice`.
+   */
   readonly truncationNotice?: string;
-}
-
-/**
- * A reply its run stopped at the output ceiling (ADR 2026-11-05, amendment
- * 2026-12-17b), decided by the caller from the run's finish reason, never
- * from the text: `suffix` is exactly what the engine appended to it.
- */
-export interface WorkshopReplyCutOff {
-  readonly suffix: string;
 }
 
 export interface WorkshopReplyControlsOptions {
@@ -348,10 +345,10 @@ export interface WorkshopReplyControlsOptions {
   /** Whether suggestions are on and this run may carry one (addendum 2026-12-09, N2, N3). Absent reads as off. */
   readonly nextPrompt?: WorkshopReplyNextPromptOptions;
   /**
-   * The run stopped at its output ceiling: its suffix is set aside first, so an unclosed frame never swallows the
-   * engine's notice, and the frame the ceiling cut reads `cut-off`, never `malformed`. Absent: an ordinary reply.
+   * The run stopped at its output ceiling (`workshopReplyCutOff`, from its finish reason): the frame the ceiling cut
+   * reads `cut-off`, never `malformed` (amendment 2026-12-17b). Absent or false: an ordinary reply.
    */
-  readonly cutOff?: WorkshopReplyCutOff;
+  readonly cutOff?: boolean;
 }
 
 /** Every trailer kind the tail holds, found in one pass. */
@@ -398,15 +395,16 @@ export function extractWorkshopReplyControls(
   whole: string,
   options: WorkshopReplyControlsOptions
 ): WorkshopReplyControls {
-  // A cut-off reply's engine notice is set aside before the frames are found (amendment 2026-12-17b).
-  const truncationNotice = options.cutOff && whole.endsWith(options.cutOff.suffix) ? options.cutOff.suffix : undefined;
+  // The engine's notice is host text, never a frame's: set aside before the frames are found, for every reader,
+  // so an unclosed frame never swallows it and a closed one before it stays at the tail (amendment 2026-12-17b).
+  const truncationNotice = whole.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? AGENT_RUN_TRUNCATED_SUFFIX : undefined;
   const reply = truncationNotice ? whole.slice(0, whole.length - truncationNotice.length) : whole;
   const notice = truncationNotice ? { truncationNotice } : {};
   // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
   const found = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
   const frames = options.cutOff ? markWorkshopReplyCutOffFrame(reply, found) : found;
   if (frames.length === 0) {
-    return { rest: reply, redacted: reply, memory: { kind: 'none' }, trailers: NO_TRAILERS, ...notice };
+    return { rest: reply, redacted: withWorkshopTruncationNotice(reply, truncationNotice), memory: { kind: 'none' }, trailers: NO_TRAILERS, ...notice };
   }
   const atTail = workshopReplyTrailerFramesAtTail(reply, frames);
   const placed = frames.map((frame, index) => ({ frame, atTail: atTail[index] }));
@@ -440,7 +438,10 @@ export function extractWorkshopReplyControls(
   const fileEdits = fileEditFrames.length > 0 ? judgeWorkshopReplyFileEdits(fileEditFrames, options.fileEditsOpen === true) : undefined;
   return {
     rest,
-    redacted: removeWorkshopReplyTrailerFrames(reply, frames, (frame) => REDACTIONS[frame.tag] ?? WORKSHOP_MEMORY_PROPOSAL_REDACTION),
+    redacted: withWorkshopTruncationNotice(
+      removeWorkshopReplyTrailerFrames(reply, frames, (frame) => REDACTIONS[frame.tag] ?? WORKSHOP_MEMORY_PROPOSAL_REDACTION),
+      truncationNotice
+    ),
     memory: memoryFrames.length > 0 ? judge(memoryFrames, options) : { kind: 'none' },
     ...(fileEdits ? { fileEdits } : {}),
     ...(editOfferFrames.length > 0
@@ -484,6 +485,17 @@ export function extractWorkshopReplyControls(
       ...(nextPromptFrames.length > 0 ? { nextPrompt: true } : {})
     }
   };
+}
+
+/**
+ * A text the reply's truncation notice follows: after a rule, or alone when
+ * the text is empty. Unchanged when the reply had none.
+ */
+export function withWorkshopTruncationNotice(text: string, notice: string | undefined): string {
+  if (!notice) {
+    return text;
+  }
+  return text.trim() ? `${text}${notice}` : notice.replace(/^\s*---\s*/, '');
 }
 
 /** Whether a reply holds a passage-search request tag (a cheap check before the project's files are listed; ADR 2026-11-20 D17). */
@@ -531,9 +543,10 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
     || trailers.locations || trailers.passageSearch || trailers.categorySearch || trailers.draftEditRun || trailers.reportBatch || controls.goTo || controls.highlights || controls.nextPrompt)
     && controls.rest.trim().length === 0) {
-    return { text: workshopTrailersOnlyReplyLine(trailers), hostLine: true };
+    return { text: withWorkshopTruncationNotice(workshopTrailersOnlyReplyLine(trailers), controls.truncationNotice), hostLine: true };
   }
-  return { text: controls.rest, hostLine: false };
+  // The engine's notice stays in retained history after the persona's own text, as it always did for prose.
+  return { text: withWorkshopTruncationNotice(controls.rest, controls.truncationNotice), hostLine: false };
 }
 
 export function stripWorkshopReplyTrailersForRetention(reply: string): string {

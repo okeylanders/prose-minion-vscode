@@ -18,7 +18,6 @@
  */
 
 import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
-import type { WorkshopReplyCutOff } from '@/utils/workshopReplyControls';
 import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
 import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
@@ -1968,7 +1967,7 @@ export class WorkshopRoomHandler {
     signal: AbortSignal,
     boundExcerpt?: WorkshopDirectedRun['boundExcerpt'],
     allowCreation = true,
-    cutOff?: WorkshopReplyCutOff
+    cutOff = false
   ): Promise<WorkshopReplyEditsContext | undefined> {
     return resolveWorkshopReplyEdits({
       reply,

@@ -286,6 +286,13 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
       }
     );
 
+    it('a frame closed just before the ceiling still lands, and the notice follows the reply', async () => {
+      const turn = await stagedCut(cut(`Done.\n\n${fileEditFrame()}`));
+      expect(turn.fileEditProposals).toHaveLength(1);
+      expect(turn.trailerOutcomes).toEqual({ fileEdits: { cards: 1, refused: 0, dropped: [] } });
+      expect(turn.content).toBe(`Done.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+    });
+
     it('a reply of the cut frame alone keeps the host\'s line, then the notice', async () => {
       const turn = await stagedCut(cut(createCut));
       expect(turn.content).toBe(`Replied without a message.${AGENT_RUN_TRUNCATED_SUFFIX}`);

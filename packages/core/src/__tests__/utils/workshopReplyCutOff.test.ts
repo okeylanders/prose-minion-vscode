@@ -12,14 +12,15 @@ import { AGENT_RUN_TRUNCATED_SUFFIX } from '@orchestration/AgentRunContracts';
 const TAG = 'prose-minion-file-edit';
 const OPEN = { memoryOpen: false, fileEditsOpen: true } as const;
 const CUT = { ...OPEN, cutOff: workshopReplyCutOff('length') };
+const passageSearch = '<prose-minion-passage-search><question>Where does Alice wait?</question><group>chapters</group></prose-minion-passage-search>';
 const create = `<${TAG}><group>characters</group><path>characters/alice.md</path><why>Tea.</why><create># Alice\n\nTea at six`;
 const closed = `<${TAG}><group>characters</group><path>characters/hatter.md</path><why>Tea.</why><create># Hatter</create></${TAG}>`;
 
 describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => {
   it('is decided from the finish reason alone', () => {
-    expect(workshopReplyCutOff('length')).toEqual({ suffix: AGENT_RUN_TRUNCATED_SUFFIX });
+    expect(workshopReplyCutOff('length')).toBe(true);
     for (const reason of [undefined, 'stop', 'provider-interrupted', 'tool_calls']) {
-      expect(workshopReplyCutOff(reason)).toBeUndefined();
+      expect(workshopReplyCutOff(reason)).toBe(false);
     }
   });
 
@@ -32,10 +33,20 @@ describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => 
     expect(controls.trailerFrames?.[0].frame.inner).not.toContain('Response truncated');
   });
 
-  it('without the run\'s word, the same text reads as it always did', () => {
+  it('without the run\'s word, the unclosed frame is malformed, and the notice is still set aside', () => {
     const controls = extractWorkshopReplyControls(`Here.\n\n${create}${AGENT_RUN_TRUNCATED_SUFFIX}`, OPEN);
     expect(controls.fileEdits?.rejections).toEqual(['malformed:unclosed']);
-    expect(controls.truncationNotice).toBeUndefined();
+    expect(controls.truncationNotice).toBe(AGENT_RUN_TRUNCATED_SUFFIX);
+    expect(controls.redacted).toBe(`Here.\n\n[file edit proposal removed]${AGENT_RUN_TRUNCATED_SUFFIX}`);
+  });
+
+  it('a closed frame just before the notice stays at the tail for every reader, told the cut or not', () => {
+    for (const options of [{ memoryOpen: false }, CUT]) {
+      const controls = extractWorkshopReplyControls(`Look.\n\n${passageSearch}${AGENT_RUN_TRUNCATED_SUFFIX}`, options);
+      expect(controls.passageSearch?.request).toBeDefined();
+      expect(controls.passageSearch?.rejections).toEqual([]);
+      expect(controls.rest).toBe('Look.');
+    }
   });
 
   it('only the last frame is the cut one; a closed frame before it still lands', () => {
@@ -55,6 +66,9 @@ describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => 
     expect(extractWorkshopReplyControls(`${nested}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:unclosed']);
     const badMarker = `<${TAG} ><group>characters</group><create>Tea`;
     expect(extractWorkshopReplyControls(`${badMarker}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:tag']);
+    // An inexact marker before the cut is the fault, even when the reply ends inside the frame's own closing tag.
+    const attribute = `<${TAG} path="characters/alice.md"><group>characters</group><create>Tea</${TAG}`;
+    expect(extractWorkshopReplyControls(`${attribute}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:tag']);
     // A cut inside another kind's closing tag is no cut of this frame.
     const otherTag = `<${TAG}><group>characters</group><create>Tea</prose-minion-memory-proposal`;
     expect(extractWorkshopReplyControls(`${otherTag}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:tag']);
