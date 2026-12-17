@@ -1,6 +1,6 @@
 # Show what a call through your own provider key cost, not "$0.00"
 
-**Status:** **Planned for 2.21** (Okey, 2026-12-16: "yes, put #88 in 2.21"). Leans B1–B8 stand as written.
+**Status:** **Merged into `release/v2.21.0`** ([#510](https://github.com/okeylanders/prose-minion-vscode/pull/510), `ccdcd90`, 2026-12-17). [Epic](../../epics/epic-byok-cost-display-2026-12-16/README.md) · [live pass](../../epics/epic-byok-cost-display-2026-12-16/live-pass.md). Planned for 2.21 (Okey, 2026-12-16: "yes, put #88 in 2.21").
 **Priority:** Medium (every cost Prose Minion shows is wrong for a BYOK writer)
 **Size:** Small to medium. One usage reader, the shared cost words, and a pricing helper over the existing catalog. No ADR, unless the session codec gains a field (B6).
 **Index row:** 88

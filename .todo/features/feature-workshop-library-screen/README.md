@@ -1,6 +1,6 @@
 # A screen for everything Prose Minion has kept: saved reports first, then a curated, narrated library of the project folder
 
-**Status:** **Designed and decided** (Okey, 2026-12-15: "1: lean, 2: lean, 3: lean, 4: text and names, 5: yes, 6: lean, 7: later, 8: 2.21"). Phase 1 is planned for **2.21**; phase 2 comes after it, ADR first.
+**Status:** **Phase 1 merged into `release/v2.21.0`** ([#508](https://github.com/okeylanders/prose-minion-vscode/pull/508), `c7101c1`, 2026-12-17; [epic](../../epics/epic-workshop-reports-tab-2026-12-16/README.md), [live pass](../../epics/epic-workshop-reports-tab-2026-12-16/live-pass.md)). Phase 2 comes after it, ADR first. **Designed and decided** (Okey, 2026-12-15: "1: lean, 2: lean, 3: lean, 4: text and names, 5: yes, 6: lean, 7: later, 8: 2.21").
 - **Placement (D-Q1):** phase 1 is a fourth tab, **Reports**, in the saved-items screen. Phase 2 is the **Library** as a full tab, like the Lightbox. This is Fable's recommendation, which replaces L2.
 - **The modal's four tabs stay (D-Q2)** as the Workshop's quick view.
 - **Names (D-Q3):** "Library", and a file's page is "Everything on this file".
