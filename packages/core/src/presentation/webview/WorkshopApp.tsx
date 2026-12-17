@@ -83,7 +83,7 @@ import { useWorkshopSessionFileSync } from '@hooks/domain/workshop/useWorkshopSe
 import { WORKSHOP_SESSION_FILE_RELOADED_LINE, workshopSessionFileChoiceDoneLine } from '@utils/workshop/workshopSessionFileSync';
 import { WorkshopSessionFileBanner } from '@components/workshop/WorkshopSessionFileBanner';
 import { WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST, workshopSavedSessionOpenNote } from '@utils/workshop/workshopSavedSessionOpenView';
-import { isWorkshopSessionMarkerTurn, workshopOpenReplacesRoom, workshopRoomWork } from '@utils/workshop/workshopRoomWork';
+import { workshopOpenReplacesRoom, workshopRoomWork, workshopRoomWorkFacts } from '@utils/workshop/workshopRoomWork';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import { useWorkshopPinnedContext } from '@hooks/domain/workshop/useWorkshopPinnedContext';
@@ -853,16 +853,7 @@ export const WorkshopApp: React.FC = () => {
     && workshop.personaGuests.filter((guest) => guest.liveness === 'live').length
       < WORKSHOP_GUEST_CAPACITY;
   const sessionMutationsDisabled = roomMutationLocked || !workshop.persistenceAvailable;
-  const { hasReplaceableSessionState, hasWorkingSet, holdsWork: roomHoldsWork } = workshopRoomWork({
-    hasHostConversation: workshop.hasHostConversation,
-    turnCount: workshop.turns.length + workshop.hiddenTurns,
-    sessionMarkerCount: workshop.turns.filter(isWorkshopSessionMarkerTurn).length,
-    todoCount: workshop.todos.length,
-    liveGuestCount: workshop.personaGuests.filter((guest) => guest.liveness === 'live').length,
-    hasExcerpt: !!workshop.excerpt,
-    hasShelvedExcerpt: !!workshop.shelvedExcerpt,
-    contextAttachmentCount: workshop.contextAttachments.length
-  });
+  const { hasReplaceableSessionState, hasWorkingSet, holdsWork: roomHoldsWork } = workshopRoomWork(workshopRoomWorkFacts(workshop));
   // Export reads the whole host ledger; turns outside the window count too.
   const hasExportableTurns =
     workshop.hiddenTurns > 0 || workshop.turns.some((turn) => turn.kind !== 'divider');

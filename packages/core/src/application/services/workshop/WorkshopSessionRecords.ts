@@ -158,6 +158,12 @@ export interface WorkshopContextFileRefreshInput {
   sourceUri: string;
   relativePath: string;
   configuredResource?: ConfiguredResourceRef;
+  /**
+   * Only the room seed sets it, at a room start: the pinned file's body is
+   * now the seed's read, so the attachment becomes `seeded` (ADR 2026-11-25
+   * D6d). Absent, the attachment keeps whatever mark it had.
+   */
+  seeded?: true;
 }
 
 export type WorkshopContextFileRefreshResult =

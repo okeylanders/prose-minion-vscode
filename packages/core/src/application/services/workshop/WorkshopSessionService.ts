@@ -745,6 +745,9 @@ export class WorkshopSessionService {
       attachment.configuredResource = input.configuredResource
         ? { ...input.configuredResource }
         : undefined;
+      if (input.seeded) {
+        attachment.seeded = true;
+      }
       refreshed.push(cloneAttachment(attachment));
     }
     const eventTurn = this.recordContextChange(eventContent);

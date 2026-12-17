@@ -79,7 +79,7 @@ import {
 } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { countWords } from '@/utils/textUtils';
-import { hasWorkshopRoomWork, workshopRoomHoldsWork, workshopUnsavedRoomPreview, type WorkshopUnsavedRoomStatus } from './WorkshopUnsavedRoom';
+import { hasWorkshopRoomWork, workshopUnsavedRoomPreview, type WorkshopUnsavedRoomStatus } from './WorkshopUnsavedRoom';
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import {
   workshopCheckpointHoldsApplying,
@@ -1465,7 +1465,9 @@ export class WorkshopSessionPersistenceCoordinator {
 
   /**
    * The safety net under every in-tab Open (#74 U3): a room with another
-   * identity and work in it (`workshopRoomHoldsWork`, New's rule) is kept as
+   * identity and anything Unsaved Sessions would list (`hasWorkshopRoomWork`,
+   * the close rule: wider than the Open rule, so a persona switch, a standing
+   * directive or a widget draft is kept too; ADR 2026-11-25 D6d) is kept as
    * a closed room before anything loads over it, in a fresh rolling slot no
    * tab owns, so it lists under Unsaved Sessions and reopens whole: turns,
    * provider histories, excerpt, context and to-dos. A room whose content is
@@ -1478,7 +1480,7 @@ export class WorkshopSessionPersistenceCoordinator {
       return;
     }
     const local = await this.capture(this.identity);
-    if (!workshopRoomHoldsWork(local) || hasSameWorkshopRecoveryContent(local, incoming) || this.recoveryCopy.holds(local)) {
+    if (!hasWorkshopRoomWork(local) || hasSameWorkshopRecoveryContent(local, incoming) || this.recoveryCopy.holds(local)) {
       return;
     }
     if (await this.store.classifyRoomContents(local) === 'saved') {
