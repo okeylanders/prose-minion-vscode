@@ -1,7 +1,7 @@
 # The 2.20.0 lists of what needs 2.20.0 don't name a request cut off at the response limit
 
 **Date:** 2026-12-17
-**Status:** Identified. The 2.20.0 release session fixes it in release prep, before the VSIX is rebuilt.
+**Status:** Resolved. The 2.20.0 release session added the case to both lists, and also to the README's "Sharing Workshop sessions?" line and the detailed changelog's Session compatibility list, on `release/v2.20.0` at `8fab3ac` (2026-12-17). Archived 2026-12-17.
 **Priority:** Low
 **Found in:** [#512 release review](https://github.com/okeylanders/prose-minion-vscode/pull/512#issuecomment-7814811267) (P3-1; a note or a fix was asked for before merge)
 
