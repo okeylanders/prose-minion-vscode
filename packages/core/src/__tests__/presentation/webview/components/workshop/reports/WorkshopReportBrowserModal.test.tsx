@@ -90,9 +90,26 @@ describe('WorkshopReportBrowserModal', () => {
   it('offers Load more while files remain, and covers a name search by the files read', () => {
     const props = browser({ query: 'tea', coverage: { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: false } });
     render(<WorkshopReportBrowserModal browser={props} />);
-    expect(screen.getByText(/This search covers the 40 files read so far\./)).toBeTruthy();
+    expect(screen.getByText(/File and tool names are matched in the 40 files read so far\./)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Load more' })[0]);
     expect(props.loadMore).toHaveBeenCalled();
+  });
+
+  it('shows a text hit’s snippet, what the search covered, and Search further', () => {
+    const props = browser({
+      query: 'spoons',
+      textSearch: {
+        query: 'spoons', loading: false, continueFrom: 'token',
+        matches: new Map([['t1', [{ before: '…Alice counts four ', hit: 'spoons', after: ' for three guests…' }]]]),
+        coverage: { filesSearched: 1, filesListed: 2, reportsSearched: 500, changed: 0, stopped: 'reports' }
+      },
+      searchFurther: jest.fn()
+    } as Partial<UseWorkshopReportBrowserReturn>);
+    render(<WorkshopReportBrowserModal browser={props} />);
+    expect(screen.getByText('spoons').tagName).toBe('MARK');
+    expect(screen.getByText(/Searched the reports on 1 of 2 files\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search further' }));
+    expect(props.searchFurther).toHaveBeenCalled();
   });
 
   it('adds Reports to the tab row', () => {

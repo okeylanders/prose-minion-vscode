@@ -56,7 +56,8 @@ export interface ReportFolderSnapshot {
 }
 
 export type ReportRecordRead =
-  | { kind: 'kept'; relativePath: string; summary: ReportSummary; bytes: number }
+  /** `markdown` stays on the host: the text search reads it, a page drops it. */
+  | { kind: 'kept'; relativePath: string; summary: ReportSummary; markdown: string; bytes: number }
   | { kind: 'unreadable'; bytes: number }
   /** Deleted since the snapshot. */
   | { kind: 'gone' }
@@ -175,6 +176,9 @@ export async function readReportRecord(
   const report = claimed !== undefined && savedReportFolder({ root, relativePath: claimed }) === folder
     ? decodeSavedReport(bytes, claimed, id) : undefined;
   return report && claimed !== undefined
-    ? { kind: 'kept', relativePath: claimed, summary: reportSummary({ report, revision: reportDigest(bytes) }), bytes: bytes.byteLength }
+    ? {
+      kind: 'kept', relativePath: claimed, summary: reportSummary({ report, revision: reportDigest(bytes) }),
+      markdown: report.markdown, bytes: bytes.byteLength
+    }
     : { kind: 'unreadable', bytes: bytes.byteLength };
 }

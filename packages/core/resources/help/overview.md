@@ -78,7 +78,7 @@ Temperature controls variation in generation. Max tokens limits response length.
 
 ## Saved reports
 
-In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
+In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. To see every saved report in the project, choose **Sessions → Saved reports…** in the Workshop ([All your saved reports](workshop.md#all-your-saved-reports)). The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
 
 **Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** displays the saved Markdown without running the analysis again. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
 

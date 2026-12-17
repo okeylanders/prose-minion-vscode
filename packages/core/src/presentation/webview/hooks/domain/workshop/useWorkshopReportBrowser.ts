@@ -13,6 +13,11 @@
  *   one that leaves it (`saved`, `deleted-elsewhere`) offers Refresh.
  * - **Open** has one request at a time; Delete and Open file one per row or
  *   file.
+ * - **Report text** is searched on the host after a pause in typing, once a
+ *   walk stands: one search at a time, only the newest answer taken, and a
+ *   cleared box, a closed tab or a new walk drops the wait. A hit in a file
+ *   no page has read brings its row, merged like a page's. Nothing of the
+ *   search persists.
  *
  * Persisted: Show and Version (`reportBrowserShow`, `reportBrowserVersion`),
  * per window. Never a query, a row, a key or a report's text.
@@ -26,7 +31,9 @@ import {
   type WorkshopReportCoverage,
   type WorkshopReportFile,
   type WorkshopReportRow,
-  type WorkshopReportSessionReason
+  type WorkshopReportSearchCoverage,
+  type WorkshopReportSessionReason,
+  type WorkshopReportSnippet
 } from '@messages';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { usePersistedState } from '@hooks/usePersistence';
@@ -49,6 +56,18 @@ export interface WorkshopReportSheet {
   error?: string;
 }
 
+/** The host's report-text search for the query on screen (addendum R8). */
+export interface WorkshopReportTextSearch {
+  /** The query this answers, as typed. */
+  query: string;
+  matches: ReadonlyMap<string, readonly WorkshopReportSnippet[]>;
+  coverage?: WorkshopReportSearchCoverage;
+  /** Present when it stopped short: Search further. */
+  continueFrom?: string;
+  loading: boolean;
+  error?: string;
+}
+
 export interface WorkshopReportBrowserState {
   browserOpen: boolean;
   files: readonly WorkshopReportFile[];
@@ -67,6 +86,8 @@ export interface WorkshopReportBrowserState {
   show: WorkshopReportShow;
   version: WorkshopReportVersion;
   sheet: WorkshopReportSheet | null;
+  /** Undefined while the box is empty. */
+  textSearch?: WorkshopReportTextSearch;
 }
 
 export interface WorkshopReportBrowserActions {
@@ -83,6 +104,8 @@ export interface WorkshopReportBrowserActions {
   deleteReport: (rowId: string) => void;
   openFile: (fileKey: string) => void;
   copyReport: () => void;
+  /** Carry the text search on from where it stopped. */
+  searchFurther: () => void;
   handleReply: (message: WorkshopReportBrowserReplyMessage) => void;
 }
 
@@ -103,8 +126,11 @@ const OPEN_FAILED = 'This report couldn’t be opened just now.';
 export const WORKSHOP_REPORT_CHANGED_NOTE = 'This report changed or was deleted elsewhere. Refresh to see the list as it is now.';
 export const WORKSHOP_REPORT_DELETE_FAILED = 'This report couldn’t be deleted. Refresh and try again.';
 const NO_FILES: readonly WorkshopReportFile[] = [];
+const SEARCH_FAILED = 'Report text couldn’t be searched just now.';
+/** The pause in typing before the host searches report text. */
+export const WORKSHOP_REPORT_SEARCH_DELAY_MS = 300;
 
-type Pending = { kind: 'page' } | { kind: 'open'; rowId: string } | { kind: 'delete'; rowId: string } | { kind: 'open-file'; fileKey: string };
+type Pending = { kind: 'search'; query: string; further: boolean } | { kind: 'page' } | { kind: 'open'; rowId: string } | { kind: 'delete'; rowId: string } | { kind: 'open-file'; fileKey: string };
 
 export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   const vscode = useVSCodeApi();
@@ -127,6 +153,8 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = React.useState('');
   const [sheet, setSheet] = React.useState<WorkshopReportSheet | null>(null);
+  const [textSearch, setTextSearch] = React.useState<WorkshopReportTextSearch | undefined>(undefined);
+  const [walkKey, setWalkKey] = React.useState<string | null>(null);
   const walkKeyRef = React.useRef<string | null>(null);
   const filesRef = React.useRef<readonly WorkshopReportFile[]>(NO_FILES);
   filesRef.current = files;
@@ -145,30 +173,60 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     return requestId;
   }, [vscode]);
 
-  /** Drop every page waiting, and stop the host's. */
-  const cancelPages = React.useCallback(() => {
+  /** Drop what waits of one kind; true when anything did. */
+  const drop = React.useCallback((kind: 'page' | 'search'): boolean => {
     let had = false;
     for (const [id, entry] of pending.current) {
-      if (entry.kind === 'page') {
+      if (entry.kind === kind) {
         pending.current.delete(id);
         had = true;
       }
     }
-    if (had) {
+    return had;
+  }, []);
+
+  /** Drop every page and search waiting, and stop the host's. */
+  const cancelAll = React.useCallback(() => {
+    const pages = drop('page');
+    if (drop('search') || pages) {
       send({ action: 'cancel' });
     }
-  }, [send]);
+  }, [drop, send]);
 
+  /**
+   * Only the newest search is waited for; an older answer is dropped. A new
+   * search stops the host's older one itself, so nothing is sent here.
+   */
+  const dropSearches = React.useCallback(() => { drop('search'); }, [drop]);
+
+  const requestTextSearch = React.useCallback((searched: string, continueFrom?: string) => {
+    const key = walkKeyRef.current;
+    if (!key || !searched.trim()) {
+      return;
+    }
+    dropSearches();
+    setTextSearch((current) => continueFrom && current?.query === searched
+      ? { ...current, loading: true, error: undefined }
+      : { query: searched, matches: new Map(), loading: true });
+    pending.current.set(
+      send({ action: 'search', walkKey: key, query: searched, ...(continueFrom && { continueFrom }) }),
+      { kind: 'search', query: searched, further: continueFrom !== undefined }
+    );
+  }, [dropSearches, send]);
+
+  // A page stops the host's older page itself, and leaves a search running (PR #504 review).
   const requestPage = React.useCallback((walkKey: string | null) => {
-    cancelPages();
+    drop('page');
     setLoading(true);
     setError(undefined);
     pending.current.set(send({ action: 'page', walkKey }), { kind: 'page' });
-  }, [cancelPages, send]);
+  }, [drop, send]);
 
   const readFromStart = React.useCallback(() => {
     pending.current.clear();
     walkKeyRef.current = null;
+    setWalkKey(null);
+    setTextSearch(undefined);
     setFiles(NO_FILES);
     setCoverage(undefined);
     setRefreshOffered(false);
@@ -189,10 +247,10 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   const closeBrowser = React.useCallback(() => {
     openRef.current = false;
     setBrowserOpen(false);
-    cancelPages();
+    cancelAll();
     pending.current.clear();
     setSheet(null);
-  }, [cancelPages]);
+  }, [cancelAll]);
 
   const loadMore = React.useCallback(() => {
     const walkKey = walkKeyRef.current;
@@ -266,6 +324,27 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     });
   }, [sheet, vscode]);
 
+  // After a pause in typing, and once a walk stands, the host searches report text for the query on screen.
+  const syncTextSearch = React.useCallback(() => {
+    if (!browserOpen || !walkKey || !query.trim()) {
+      // A cleared box stops the host's scan, so no page waits behind it (ADR R8).
+      if (drop('search')) {
+        send({ action: 'cancel', only: 'search' });
+      }
+      setTextSearch(undefined);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => requestTextSearch(query), WORKSHOP_REPORT_SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [browserOpen, drop, query, requestTextSearch, send, walkKey]);
+  React.useEffect(syncTextSearch, [syncTextSearch]);
+
+  const searchFurther = React.useCallback(() => {
+    if (textSearch?.continueFrom && !textSearch.loading) {
+      requestTextSearch(textSearch.query, textSearch.continueFrom);
+    }
+  }, [requestTextSearch, textSearch]);
+
   const toggleEarlier = React.useCallback((rowId: string) => {
     setExpanded((current) => {
       const next = new Set(current);
@@ -316,6 +395,23 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
       return;
     }
     switch (entry.kind) {
+      case 'search':
+        if (reply.kind !== 'search') {
+          setTextSearch((current) => current && { ...current, loading: false, error: SEARCH_FAILED });
+          return;
+        }
+        setFiles((current) => mergeReportFiles(current, reply.files));
+        setTextSearch((current) => {
+          const matches = new Map(entry.further && current?.query === entry.query ? current.matches : []);
+          for (const match of reply.matches) {
+            matches.set(match.id, match.snippets);
+          }
+          return {
+            query: entry.query, matches, coverage: reply.coverage, loading: false,
+            ...(reply.continueFrom ? { continueFrom: reply.continueFrom } : {})
+          };
+        });
+        return;
       case 'page':
         if (reply.kind !== 'page') {
           setLoading(false);
@@ -323,6 +419,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
           return;
         }
         walkKeyRef.current = reply.walkKey;
+        setWalkKey(reply.walkKey);
         restarts.current = 0;
         setFiles((current) => mergeReportFiles(current, reply.files));
         setCoverage(reply.coverage);
@@ -381,6 +478,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     show,
     version,
     sheet,
+    ...(textSearch ? { textSearch } : {}),
     openBrowser,
     closeBrowser,
     loadMore,
@@ -394,6 +492,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     deleteReport,
     openFile,
     copyReport,
+    searchFurther,
     handleReply,
     persistedState: { reportBrowserShow: show, reportBrowserVersion: version }
   };

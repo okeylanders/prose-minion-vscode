@@ -83,8 +83,10 @@ export const WorkshopReportSheet: React.FC<WorkshopReportSheetProps> = ({ sheet,
         {sheet.loading ? (
           <LoadingState className="pm-ws-browser-loading">Opening the report…</LoadingState>
         ) : sheet.markdown !== undefined ? (
-          <div className="pm-ws-text-sheet-preview" tabIndex={0} aria-label={`${tool} report`}>
-            <MarkdownRenderer content={sheet.markdown} />
+          <div className="pm-ws-text-sheet-pane pm-ws-text-sheet-pane-on">
+            <div className="pm-ws-text-sheet-preview" tabIndex={0} aria-label={`${tool} report`}>
+              <MarkdownRenderer content={sheet.markdown} />
+            </div>
           </div>
         ) : null}
         {confirming && (

@@ -3579,6 +3579,46 @@ anything the three tabs share:
 - **Personas read reactions through `transcript.reactions`** (D11), never the
   tab's routes: the tab is the writer's own view. See **Workshop Session Recall**.
 
+### Workshop Reports Tab
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md)'s addendum of
+2026-12-16 (R1–R12; #86 phase 1) when touching **Sessions → Saved
+reports…**, the saved-items screen's fourth tab:
+
+- **One route owner per panel, the window's one service.**
+  `WorkshopReportBrowserHandler` (composed by `WorkshopSliceComposition`)
+  answers `WORKSHOP_REPORT_BROWSER_REQUEST` (`page`, `open`, `delete`,
+  `open-file`, `search`, `cancel`) over `CoreServices.savedReports`. No
+  room revision and no session gate: a report belongs to a file, not a
+  room. The sidebar's `SavedReportsHandler` is separate and unchanged.
+- **A walk is the host's** (`savedReports/SavedReportWalk`). It lists
+  `prose-minion/reports/files/` once (`SavedReportTree`), snapshots a
+  folder's record names when first reached, and reads records from a
+  folder-and-record position. Pages and searches stop strictly before the
+  record that would cross `PROMPT_BUDGETS.savedReportsBrowser`, always move
+  one record, and take turns. What stays fixed until Refresh is R3's rule.
+- **Issued is the only authority.** The webview names a walk, a file key,
+  and a row's id and revision the walk sent; Open, Delete (D5's claim,
+  through `SavedReports.deleteAt`) and Open file resolve their address from
+  the walk. No answer carries a root, a path, a URI, a session key, a digest
+  or, but for `open`, Markdown.
+- **Records are decoded against the path they claim** and kept only in that
+  path's folder; anything else is counted, never named or touched.
+- **The text search runs on the host** over the walk's whole listing:
+  folded substring (`findFoldedMatches`), never a pattern; the query clipped
+  to `queryCharacters`; ids and `foldedSnippet` snippets
+  (`shared/utils/foldedSnippet.ts`, shared with the dictionary history's
+  search); a hit in a file no page has read brings its row; `continueFrom`
+  resumes. The webview takes only the newest answer. The name filter covers
+  only the rows the webview holds.
+- **Shared parts, opt-in.** `SavedItemRow`'s `noRename` and
+  `SavedItemBrowserModal`'s `renderGroupLabel`; without them the other tabs'
+  markup is unchanged. The tab's rules live in `savedScreens.css`.
+- **The cost line is `savedReportCostWords`** (`utils/savedReportWords.ts`),
+  shared with the Assistant's browser: one call site for cost words.
+- **Logs** carry the action, counts and closed outcomes; never a query, a
+  snippet, a path, a label or report text.
+
 ### Workshop File History
 
 Follow [ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md)

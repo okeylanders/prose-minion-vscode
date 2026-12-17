@@ -8,8 +8,9 @@
  *   path says so, its Open file off but focusable (D11).
  * - **Show** (Newest per tool, All versions) and **Version** (Any, Current,
  *   Earlier) are radio groups with counts (D3).
- * - **Search** filters file and tool names over the rows held (D9 as the
- *   addendum replaced it; the host's text search is slice 02).
+ * - **Search** (D9 as the addendum's R8 replaced it): file and tool names
+ *   over the rows held, and report text on the host, over the whole
+ *   listing, with its coverage and Search further; a hit shows its snippets.
  * - **Coverage:** files read of files listed, Load more, report files that
  *   didn't read counted, never named (D10, D12).
  * - **Session only** in #81's words (D13).
@@ -38,6 +39,7 @@ import {
   reportFileCounts,
   reportItems,
   reportSearchCoverageNote,
+  reportTextSearchLine,
   reportUnreadableLine,
   type WorkshopReportItem
 } from '@hooks/domain/workshop/reportBrowser/workshopReportBrowserView';
@@ -50,7 +52,7 @@ export interface WorkshopReportBrowserModalProps {
   browser: Pick<UseWorkshopReportBrowserReturn,
     'browserOpen' | 'files' | 'coverage' | 'durability' | 'sessionReason' | 'loading' | 'error' | 'refreshOffered' |
     'rowNotes' | 'expanded' | 'query' | 'show' | 'version' | 'setQuery' | 'setShow' | 'setVersion' | 'toggleEarlier' |
-    'openReport' | 'deleteReport' | 'openFile' | 'loadMore' | 'refresh' | 'closeBrowser'>;
+    'openReport' | 'deleteReport' | 'openFile' | 'loadMore' | 'refresh' | 'closeBrowser' | 'textSearch' | 'searchFurther'>;
   /** The screen's tab row. */
   tabs?: React.ReactNode;
   now?: Date;
@@ -58,9 +60,15 @@ export interface WorkshopReportBrowserModalProps {
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopReportBrowserModal: React.FC<WorkshopReportBrowserModalProps> = ({ browser, tabs, now }) => {
-  const { files, coverage, query, show, version, expanded } = browser;
-  const items = React.useMemo(() => reportItems(files, { show, version, query, expanded }), [files, show, version, query, expanded]);
-  const counts = React.useMemo(() => reportCounts(files, { show, version, query }), [files, show, version, query]);
+  const { files, coverage, query, show, version, expanded, textSearch } = browser;
+  // The host's hits count only for the query they answer.
+  const textMatches = textSearch && textSearch.query === query ? textSearch.matches : undefined;
+  const items = React.useMemo(() => reportItems(files, { show, version, query, expanded, ...(textMatches && { textMatches }) }),
+    [files, show, version, query, expanded, textMatches]);
+  const counts = React.useMemo(() => reportCounts(files, { show, version, query, ...(textMatches && { textMatches }) }),
+    [files, show, version, query, textMatches]);
+  const textLine = textSearch && textSearch.query === query && !textSearch.loading
+    ? reportTextSearchLine(textSearch.coverage, textSearch.continueFrom !== undefined) : undefined;
   // The browser owns the grouping; it groups before it draws the headings and rows, which read this.
   const grouped = React.useRef<'file' | 'date' | 'tool'>('file');
   const groupings = React.useMemo<ReadonlyArray<SavedItemGrouping<WorkshopReportItem>>>(() => [
@@ -89,8 +97,8 @@ export const WorkshopReportBrowserModal: React.FC<WorkshopReportBrowserModalProp
       headerAction={tabs}
       search={{
         label: 'Search saved reports',
-        placeholder: 'Search file names and tools…',
-        scope: 'searches names',
+        placeholder: 'Search file names, tools and report text…',
+        scope: 'searches names and text',
         query,
         disabled: false,
         onChange: browser.setQuery
@@ -165,6 +173,25 @@ export const WorkshopReportBrowserModal: React.FC<WorkshopReportBrowserModalProp
             <div className="pm-ws-sessions-truncated" role="status">
               Reports changed since this list was read.{' '}
               <button className="pm-ws-session-quiet" type="button" onClick={browser.refresh}>Refresh</button>
+            </div>
+          )}
+          {textSearch?.loading && textSearch.query === query && (
+            <LoadingState className="pm-loading-state-compact">Searching report text…</LoadingState>
+          )}
+          {textSearch?.error && textSearch.query === query && (
+            <div className="pm-ws-sessions-unavailable" role="alert">
+              <Icon name="x" size={14} /> {textSearch.error}
+            </div>
+          )}
+          {textLine && (
+            <div className="pm-ws-sessions-truncated" role="status">
+              {textLine}
+              {textSearch?.continueFrom && (
+                <>
+                  {' '}
+                  <button className="pm-ws-session-quiet" type="button" onClick={browser.searchFurther}>Search further</button>
+                </>
+              )}
             </div>
           )}
           {searchNote && (

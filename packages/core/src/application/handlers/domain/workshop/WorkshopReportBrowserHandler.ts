@@ -9,7 +9,8 @@
  * - **One walk per webview** (`SavedReportWalk`), named by its key. A newer
  *   walk replaces it; a workspace or storage change ends it.
  * - **One page in flight.** A newer page or `cancel` stops the older at its
- *   next record, and a stopped page answers nothing.
+ *   next record, and a stopped page answers nothing. A page never stops a
+ *   search, nor a search a page: `cancel` with `only` stops just one.
  * - **Every request names a webview-minted `requestId`**, echoed in its
  *   answer. A request without one is ignored; a malformed one answers
  *   `failed`.
@@ -17,8 +18,13 @@
  *   `saved` and `deleted-elsewhere` leave it as read. This tab's own delete
  *   is not pushed back to it.
  *
- * Logs carry the action, counts and closed outcomes: never a path, a file
- * name, a label or report text. A thrown error is not logged.
+ * - **The text search** (`search`, addendum R8) reads report bodies on the
+ *   host and answers ids and bounded snippets; one search in flight, a newer
+ *   one or `cancel` stops the older, which answers nothing.
+ *
+ * Logs carry the action, counts and closed outcomes: never a query, a
+ * snippet, a path, a file name, a label or report text. A thrown error is
+ * not logged.
  */
 
 import type { MessageRouter } from '@handlers/MessageRouter';
@@ -32,12 +38,14 @@ import {
   type WorkshopReportBrowserResult
 } from '@messages';
 import type { SavedReports } from '@/application/services/savedReports/SavedReports';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { foldSearchQuery } from '@shared/utils/foldedTextSearch';
 import { SavedReportWalk } from '@/application/services/savedReports/SavedReportWalk';
 
 /** What the tab needs of the window's `SavedReports`. */
 export type WorkshopReportBrowserPorts = Pick<SavedReports,
   | 'browseTree' | 'snapshotTreeFolder' | 'readTreeRecord' | 'reportFile' | 'sessionLabel' | 'treeAddress'
-  | 'sessionAddress' | 'workspaceVersion' | 'openAt' | 'deleteAt' | 'openReportFile' | 'onChanged'>;
+  | 'sessionAddress' | 'workspaceVersion' | 'openAt' | 'deleteAt' | 'openReportFile' | 'onChanged' | 'readReportBody'>;
 
 const LOG = '[WorkshopReportBrowserHandler]';
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -50,6 +58,8 @@ export class WorkshopReportBrowserHandler {
   private walk?: SavedReportWalk;
   /** Moves with every page, cancel and walk change: a page whose ticket moved stops. */
   private ticket = 0;
+  /** Moves with every search and cancel: a search whose ticket moved stops and answers nothing. */
+  private searchTicket = 0;
   private disposed = false;
   private readonly unsubscribe: () => void;
 
@@ -93,7 +103,10 @@ export class WorkshopReportBrowserHandler {
     if (this.disposed) { return; }
     const action = payload?.action;
     if (action === 'cancel') {
-      this.ticket++;
+      // `only` stops one of the two; anything else stops both.
+      const only = payload?.only;
+      if (only !== 'search') { this.ticket++; }
+      if (only !== 'page') { this.searchTicket++; }
       return;
     }
     let result: WorkshopReportBrowserResult | undefined;
@@ -102,6 +115,7 @@ export class WorkshopReportBrowserHandler {
         : action === 'page' ? await this.page(this.reports, payload?.walkKey)
           : action === 'open' || action === 'delete' ? await this.row(this.reports, action, payload)
             : action === 'open-file' ? await this.openFile(this.reports, payload)
+              : action === 'search' ? await this.search(payload)
               : { kind: 'failed' };
     } catch {
       this.log(`${typeof action === 'string' ? action : 'request'} outcome=failed`);
@@ -188,6 +202,45 @@ export class WorkshopReportBrowserHandler {
     walk.forget(id);
     this.log('delete outcome=deleted');
     return { kind: 'deleted', walkKey: walk.key, id };
+  }
+
+  /**
+   * Report text on the host (addendum R8): folded, plain substring, the query
+   * clipped not refused. Answers ids, bounded snippets, rows for hits a page
+   * hasn't sent, and coverage; never a body. Nothing of the query is logged.
+   */
+  private async search(payload: Record<string, unknown> | undefined): Promise<WorkshopReportBrowserResult | undefined> {
+    const ticket = ++this.searchTicket;
+    const walk = this.named(payload?.walkKey);
+    if (!walk) { return { kind: 'expired' }; }
+    const { query, continueFrom } = payload ?? {};
+    if (typeof query !== 'string' || (continueFrom !== undefined && !isKey(continueFrom))) { return { kind: 'failed' }; }
+    const folded = foldSearchQuery(query, PROMPT_BUDGETS.savedReportsBrowser.queryCharacters);
+    if (folded.length === 0) {
+      return { kind: 'search', walkKey: walk.key, matches: [], files: [],
+        coverage: { filesSearched: 0, filesListed: 0, reportsSearched: 0, changed: 0 } };
+    }
+    const found = await walk.search(folded, continueFrom, () => ticket !== this.searchTicket || this.disposed || this.walk !== walk);
+    if (!found) {
+      this.log('search outcome=stopped');
+      return undefined;
+    }
+    if (found.kind === 'expired') {
+      this.log('search outcome=expired');
+      return { kind: 'expired' };
+    }
+    if (found.kind === 'refused') {
+      this.log('search outcome=refused reason=continuation');
+      return { kind: 'failed' };
+    }
+    const { coverage } = found;
+    this.log(`search outcome=sent reports=${coverage.reportsSearched} matches=${found.matches.length} files=${found.files.length} `
+      + `bytes=${found.bytes} searched=${coverage.filesSearched} listed=${coverage.filesListed} changed=${coverage.changed} `
+      + `stopped=${coverage.stopped ?? 'none'}`);
+    return {
+      kind: 'search', walkKey: walk.key, matches: found.matches, files: found.files, coverage,
+      ...(found.continueFrom && { continueFrom: found.continueFrom })
+    };
   }
 
   private async openFile(reports: WorkshopReportBrowserPorts, payload: Record<string, unknown> | undefined): Promise<WorkshopReportBrowserResult> {
