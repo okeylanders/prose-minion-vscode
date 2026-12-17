@@ -88,8 +88,16 @@ describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => 
       expect(controls.fileEdits?.rejections).toEqual([]);
       expect(controls.rest).toBe('Two.');
     }
-    // Told nothing of a cut, the fragment is the reply's own text, as before.
+    // With no engine notice and no word of a cut, the fragment is the reply's own text, as before.
     expect(extractWorkshopReplyControls(`Two.\n\n${closed}\n<prose-minion-file-ed`, OPEN).fileEdits?.rejections).toEqual(['misplaced']);
+  });
+
+  it('a reader not told the cut still sets the fragment aside after the engine\'s notice, so a request before it stays at the tail', () => {
+    const controls = extractWorkshopReplyControls(`Look.\n\n${passageSearch}\n<prose-minion-${AGENT_RUN_TRUNCATED_SUFFIX}`, { memoryOpen: false });
+    expect(controls.passageSearch?.request).toBeDefined();
+    expect(controls.passageSearch?.rejections).toEqual([]);
+    const fileEdit = extractWorkshopReplyControls(`Two.\n\n${closed}\n<prose-minion-file-ed${AGENT_RUN_TRUNCATED_SUFFIX}`, OPEN);
+    expect(fileEdit.fileEdits).toEqual({ kind: 'frames', proposals: [expect.anything()], rejections: [] });
   });
 
   it('the quick checks before staging and listing let a cut tag name through', () => {

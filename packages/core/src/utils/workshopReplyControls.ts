@@ -403,7 +403,7 @@ export function extractWorkshopReplyControls(
   const notice = truncationNotice ? { truncationNotice } : {};
   // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
   const found = findWorkshopReplyTrailerFramesFolded(untrimmed, TRAILER_TAGS);
-  const { reply, frames } = options.cutOff ? cutOffFrames(untrimmed, found) : { reply: untrimmed, frames: found };
+  const { reply, frames } = cutTail(untrimmed, found, options.cutOff === true, truncationNotice !== undefined);
   if (frames.length === 0) {
     return { rest: reply, redacted: withWorkshopTruncationNotice(reply, truncationNotice), memory: { kind: 'none' }, trailers: NO_TRAILERS, ...notice };
   }
@@ -489,22 +489,31 @@ export function extractWorkshopReplyControls(
 }
 
 /**
- * A cut-off reply's frames (amendment 2026-12-17b): the one the ceiling cut
- * marked `cut-off`; or, when the cut fell inside a new trailer's tag name,
- * that fragment counted as its kind's cut frame when it names one kind, and
- * set aside either way, so the frames before it stay at the tail and the
- * fragment never shows as prose.
+ * A cut reply's tail (amendment 2026-12-17b). Told the run was cut off
+ * (`cutOff`, its finish reason), the frame the ceiling cut is marked
+ * `cut-off`. A cut inside a new trailer's tag name leaves a fragment no
+ * frame finder reads: wherever the engine's notice followed the reply, or
+ * the run said it was cut, that fragment is set aside, for every reader, so
+ * the frames before it stay at the tail and it never shows as prose; told
+ * the cut, a fragment that names one kind is that kind's cut frame.
  */
-function cutOffFrames(reply: string, found: readonly Frame[]): { readonly reply: string; readonly frames: Frame[] } {
-  const frames = markWorkshopReplyCutOffFrame(reply, found);
-  const fragment = frames.some((frame) => frame.cutOff) ? undefined : workshopReplyCutTagFragment(reply, frames, TRAILER_TAGS);
+function cutTail(
+  reply: string,
+  found: readonly Frame[],
+  cutOff: boolean,
+  noticed: boolean
+): { readonly reply: string; readonly frames: Frame[] } {
+  const frames = cutOff ? markWorkshopReplyCutOffFrame(reply, found) : [...found];
+  const fragment = (cutOff || noticed) && !frames.some((frame) => frame.cutOff)
+    ? workshopReplyCutTagFragment(reply, frames, TRAILER_TAGS)
+    : undefined;
   if (!fragment) {
     return { reply, frames };
   }
-  if (!fragment.tag) {
-    return { reply: reply.slice(0, fragment.start).replace(/\s+$/, ''), frames };
+  if (cutOff && fragment.tag) {
+    return { reply, frames: [...frames, { tag: fragment.tag, start: fragment.start, end: reply.length, inner: '', closed: false, cutOff: true }] };
   }
-  return { reply, frames: [...frames, { tag: fragment.tag, start: fragment.start, end: reply.length, inner: '', closed: false, cutOff: true }] };
+  return { reply: reply.slice(0, fragment.start).replace(/\s+$/, ''), frames };
 }
 
 /**

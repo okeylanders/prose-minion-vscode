@@ -1251,8 +1251,11 @@ no setting is added.
   `inexactMarkerAt`). A frame malformed before the cut keeps
   its own verdict, and the frames before it are judged as ever. A cut that
   falls inside a new frame's tag name (`<prose-minion-file-e`) is set aside
-  so the frames before it stay at the tail, and counts as that kind's cut
-  frame when the fragment names one kind (`workshopReplyCutTagFragment`).
+  so the frames before it stay at the tail, by every reader that sees the
+  engine's notice after it, and counts as that kind's cut frame, for a
+  reader told the cut, when the fragment names one kind
+  (`workshopReplyCutTagFragment`). The quick tag checks before staging and
+  listing (file edits, edit offers, memory) accept such a fragment.
   Counts stay conserved: the cut frame is one drop.
 - **Every trailer kind, one rule.** The frame is marked where frames are
   found, so every kind reads it alike: file edits and new files, memory
