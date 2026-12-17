@@ -224,7 +224,7 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
       const turn = await staged([fileEditFrame(), rewrite, fileEditFrame({ path: 'characters/hatter.md' })].join('\n'));
       expect(turn.fileEditProposals).toHaveLength(2);
       expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'rewrite-too-long', count: 1 }]);
-      expect(nextFrame()).toContain('rewrite exceeded 24,000 characters');
+      expect(nextFrame()).toContain('rewrite exceeded 65,536 characters');
       expect(nextFrame()).not.toMatch(/32,?000|34,?000/);
       expectCountsOnly(turn);
       expect(session.readRoomLedger().find(entry => entry.id === turn.id)?.droppedTrailerFrames).toEqual([

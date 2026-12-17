@@ -90,10 +90,13 @@ describe('file-edit frames in a reply', () => {
   it('keeps the ordinary frame limit even for valid replacements and bounds the rewrite envelope separately', () => {
     const pair = (i: number) => `<find>quote ${i}</find><replace-with>${'x'.repeat(4_000)}</replace-with>`;
     const ordinary = fileEditFrame({ body: Array.from({ length: 6 }, (_, i) => pair(i)) });
-    const overLimit = fileEditFrame({ body: [`<rewrite>${'a'.repeat(32_001)}</rewrite>`] });
-    const oversized = fileEditFrame({ body: [`<rewrite>${'a'.repeat(34_000)}</rewrite>`] });
-    const controls = extractWorkshopReplyControls([ordinary, overLimit, oversized].join('\n'), OPEN);
-    expect(controls.fileEdits?.rejections).toEqual(['oversized', 'malformed:rewrite-too-long', 'oversized']);
+    const { rewriteCharacters, wholeFileFrameCharacters } = PROMPT_BUDGETS.workshopFileEdits;
+    const overLimit = fileEditFrame({ body: [`<rewrite>${'a'.repeat(rewriteCharacters + 1)}</rewrite>`] });
+    const oversized = fileEditFrame({ body: [`<rewrite>${'a'.repeat(wholeFileFrameCharacters)}</rewrite>`] });
+    // A long rewrite keeps its own fault: its envelope follows its shape.
+    const noWhy = fileEditFrame({ why: '', body: [`<rewrite>${'a'.repeat(rewriteCharacters)}</rewrite>`] });
+    const controls = extractWorkshopReplyControls([ordinary, overLimit, oversized, noWhy].join('\n'), OPEN);
+    expect(controls.fileEdits?.rejections).toEqual(['oversized', 'malformed:rewrite-too-long', 'oversized', 'malformed:missing-why']);
     expect(controls.fileEdits?.proposals).toEqual([]);
   });
 

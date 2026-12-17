@@ -13,6 +13,7 @@ import { renderWorkshopTranscriptJson } from '@/application/services/workshop/ex
 import { renderWorkshopTranscriptHtml } from '@/application/services/workshop/export/WorkshopTranscriptHtml';
 import { workshopCheckpointHoldsProjectFile } from '@/application/services/workshop/fileEdits/WorkshopFileEditCheckpoint';
 import { setupCoordinator, HARNESS_ROOT } from './WorkshopCoordinatorHarness';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const bytes = (suffix = '') => readFileSync(join(__dirname, '../../../../fixtures/workshop-session-v2-before-creation' + suffix + '.json'));
 const original = () => JSON.parse(bytes().toString());
@@ -104,6 +105,12 @@ describe('File Edits D19', () => {
     { ...removed, creation: { ...removed.creation, attempt: receipt.id } }
   ])('refuses malformed or mixed records %#', card => {
     expect(() => parseWorkshopPersistedSession(record(card))).toThrow();
+  });
+  it('holds a new file of exactly the create bound, and refuses one character more', () => {
+    const at = (length: number) => record({ ...pending, operations: [{ op: 'create', text: 'a'.repeat(length) }] });
+    const { createCharacters } = PROMPT_BUDGETS.workshopFileEdits;
+    expect(() => parseWorkshopPersistedSession(at(createCharacters))).not.toThrow();
+    expect(() => parseWorkshopPersistedSession(at(createCharacters + 1))).toThrow();
   });
   it.each([renderWorkshopTranscriptJson, renderWorkshopTranscriptHtml, renderWorkshopTranscriptMarkdown])(
     'exports only path, reason and effective state %#', render => {
