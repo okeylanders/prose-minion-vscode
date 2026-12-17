@@ -74,6 +74,24 @@ describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => 
     expect(extractWorkshopReplyControls(`${otherTag}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:tag']);
   });
 
+  it('a cut inside a new frame\'s tag name counts as that kind\'s cut frame, and the frames before it stay at the tail', () => {
+    const controls = extractWorkshopReplyControls(`Two.\n\n${closed}\n<prose-minion-file-ed${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT);
+    expect(controls.fileEdits?.proposals).toHaveLength(1);
+    expect(controls.fileEdits?.rejections).toEqual(['cut-off']);
+    expect(controls.rest).toBe('Two.');
+  });
+
+  it('a fragment that names no one kind is set aside, never shown and never a verdict', () => {
+    for (const tail of ['<', '<prose-minion-', '</prose-minion-file-ed']) {
+      const controls = extractWorkshopReplyControls(`Two.\n\n${closed}\n${tail}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT);
+      expect(controls.fileEdits?.proposals).toHaveLength(1);
+      expect(controls.fileEdits?.rejections).toEqual([]);
+      expect(controls.rest).toBe('Two.');
+    }
+    // Told nothing of a cut, the fragment is the reply's own text, as before.
+    expect(extractWorkshopReplyControls(`Two.\n\n${closed}\n<prose-minion-file-ed`, OPEN).fileEdits?.rejections).toEqual(['misplaced']);
+  });
+
   it('marks nothing when the last frame closed, or text follows it', () => {
     const frames = findWorkshopReplyTrailerFrames(closed, [TAG]);
     expect(markWorkshopReplyCutOffFrame(closed, frames)).toEqual(frames);

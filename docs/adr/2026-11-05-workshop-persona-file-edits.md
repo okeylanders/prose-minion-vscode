@@ -1249,8 +1249,11 @@ no setting is added.
   reply's end, and holds no inexact marker but its own tag cut before its
   `>`, standing at the reply's very end (`markWorkshopReplyCutOffFrame`,
   `inexactMarkerAt`). A frame malformed before the cut keeps
-  its own verdict, and the frames before it are judged as ever. Counts stay
-  conserved: the cut frame is one drop.
+  its own verdict, and the frames before it are judged as ever. A cut that
+  falls inside a new frame's tag name (`<prose-minion-file-e`) is set aside
+  so the frames before it stay at the tail, and counts as that kind's cut
+  frame when the fragment names one kind (`workshopReplyCutTagFragment`).
+  Counts stay conserved: the cut frame is one drop.
 - **Every trailer kind, one rule.** The frame is marked where frames are
   found, so every kind reads it alike: file edits and new files, memory
   notes, to-do changes, context paths, searches, report batches, Draft Edit
@@ -1282,7 +1285,9 @@ no setting is added.
 - **Try again stays offered.** A retry asks for the request alone, so a
   request that shared its reply with long prose may fit; one too long for
   the limit is cut again and says so again. The warning names the setting
-  before the button, and help says to raise it first.
+  before the button, and help says to raise it first. The repair helper
+  is never asked about a `cut-off` request: its form is not the fault, and
+  no correction restores the missing text (`NOT_FORM`).
 - **Forward-only.** `cut-off` joins every side's closed reason list in a
   stored `trailerOutcomes` record. No `schemaVersion` bump (ADR
   2026-07-30). 2.19.0's reader checks each side's reasons against its own

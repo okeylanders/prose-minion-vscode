@@ -109,6 +109,7 @@ import {
   findWorkshopReplyTrailerFramesFolded,
   markWorkshopReplyCutOffFrame,
   removeWorkshopReplyTrailerFrames,
+  workshopReplyCutTagFragment,
   workshopReplyTrailerFramesAtTail,
   workshopReplyTrailerStructureRejection,
   type WorkshopReplyTrailerFrame
@@ -398,11 +399,11 @@ export function extractWorkshopReplyControls(
   // The engine's notice is host text, never a frame's: set aside before the frames are found, for every reader,
   // so an unclosed frame never swallows it and a closed one before it stays at the tail (amendment 2026-12-17b).
   const truncationNotice = whole.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? AGENT_RUN_TRUNCATED_SUFFIX : undefined;
-  const reply = truncationNotice ? whole.slice(0, whole.length - truncationNotice.length) : whole;
+  const untrimmed = truncationNotice ? whole.slice(0, whole.length - truncationNotice.length) : whole;
   const notice = truncationNotice ? { truncationNotice } : {};
   // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
-  const found = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
-  const frames = options.cutOff ? markWorkshopReplyCutOffFrame(reply, found) : found;
+  const found = findWorkshopReplyTrailerFramesFolded(untrimmed, TRAILER_TAGS);
+  const { reply, frames } = options.cutOff ? cutOffFrames(untrimmed, found) : { reply: untrimmed, frames: found };
   if (frames.length === 0) {
     return { rest: reply, redacted: withWorkshopTruncationNotice(reply, truncationNotice), memory: { kind: 'none' }, trailers: NO_TRAILERS, ...notice };
   }
@@ -485,6 +486,25 @@ export function extractWorkshopReplyControls(
       ...(nextPromptFrames.length > 0 ? { nextPrompt: true } : {})
     }
   };
+}
+
+/**
+ * A cut-off reply's frames (amendment 2026-12-17b): the one the ceiling cut
+ * marked `cut-off`; or, when the cut fell inside a new trailer's tag name,
+ * that fragment counted as its kind's cut frame when it names one kind, and
+ * set aside either way, so the frames before it stay at the tail and the
+ * fragment never shows as prose.
+ */
+function cutOffFrames(reply: string, found: readonly Frame[]): { readonly reply: string; readonly frames: Frame[] } {
+  const frames = markWorkshopReplyCutOffFrame(reply, found);
+  const fragment = frames.some((frame) => frame.cutOff) ? undefined : workshopReplyCutTagFragment(reply, frames, TRAILER_TAGS);
+  if (!fragment) {
+    return { reply, frames };
+  }
+  if (!fragment.tag) {
+    return { reply: reply.slice(0, fragment.start).replace(/\s+$/, ''), frames };
+  }
+  return { reply, frames: [...frames, { tag: fragment.tag, start: fragment.start, end: reply.length, inner: '', closed: false, cutOff: true }] };
 }
 
 /**

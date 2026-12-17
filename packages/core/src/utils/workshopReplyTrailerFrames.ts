@@ -276,6 +276,33 @@ export function markWorkshopReplyCutOffFrame(
 }
 
 /**
+ * A reply cut off inside a new trailer's tag name (amendment 2026-12-17b):
+ * its last text after every frame is `<` or `</` and a proper prefix of a
+ * trailer tag (`<prose-minion-file-e`), which the frame finder cannot read
+ * as a marker. Its `start`, and, for an opening fragment that names one tag
+ * alone, that `tag`, so the reader can count it as that kind's cut frame.
+ * Undefined when the reply's end is anything else. Called only for a reply
+ * its run said was cut off.
+ */
+export function workshopReplyCutTagFragment(
+  reply: string,
+  frames: readonly WorkshopReplyTrailerFrame[],
+  tags: readonly string[]
+): { readonly start: number; readonly tag?: string } | undefined {
+  const fragment = /<(\/?)([a-z][a-z0-9_-]*)?$/i.exec(reply);
+  const after = frames.length > 0 ? frames[frames.length - 1].end : 0;
+  if (!fragment || fragment.index < after) {
+    return undefined;
+  }
+  const name = (fragment[2] ?? '').toLowerCase();
+  const named = tags.filter((tag) => tag.length > name.length && tag.toLowerCase().startsWith(name));
+  if (named.length === 0) {
+    return undefined;
+  }
+  return { start: fragment.index, ...(fragment[1] === '' && named.length === 1 ? { tag: named[0] } : {}) };
+}
+
+/**
  * The frame's one inexact marker is the reply's last text, `</tag` or
  * `<tag` (any case): its own tag, cut before its `>`. A frame whose inexact
  * marker stands anywhere else was malformed before the cut (the reader

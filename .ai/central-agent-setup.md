@@ -2437,9 +2437,11 @@ is told of them:
     the last frame when it is unclosed, not nested or misspelled, and runs
     to the end, its one inexact marker (if any) its own tag cut before `>`
     at the very end (`inexactMarkerAt`). A frame malformed before the cut
-    stays malformed.
+    stays malformed. A cut inside a new frame's tag name is set aside, and
+    is that kind's cut frame when it names one (`workshopReplyCutTagFragment`).
   - Try again stays offered: a retry sends the request alone, so it may fit;
-    the words ask for the setting first.
+    the words ask for the setting first. The repair helper never sees a
+    `cut-off` request (`NOT_FORM`).
 - **Try again is the third directed run** (feature #71 slice 2;
   [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
   - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'

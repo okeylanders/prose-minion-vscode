@@ -118,6 +118,8 @@ describe('when the helper is not asked', () => {
     const { service: help } = service(helper);
     await help.help({ kind: 'memory', text: '<prose-minion-memory-proposal><title>Alice</title></prose-minion-memory-proposal>' }, ['malformed'], signal);
     await help.help(DROPPED, ['catalog-unreadable', 'no-excerpt'], signal);
+    // A request the response limit cut is missing its own text: no correction restores it (amendment 2026-12-17b).
+    await help.help(DROPPED, ['cut-off'], signal);
     await help.help({ ...DROPPED, cut: true }, ['malformed'], signal);
     await help.help({ kind: 'passage-search', text: '<passage-search><question>a < b</question></passage-search>' }, ['malformed'], signal);
     expect(helper.run).not.toHaveBeenCalled();
