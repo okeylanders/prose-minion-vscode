@@ -162,6 +162,7 @@ elsewhere.
 | Low | [BYOK costs: settle what an upstream cost of exactly 0 reads](2026-12-17-byok-upstream-zero-wording.md) (#510 release review P3-4) | Identified |
 | Low | [BYOK costs: the checked-in evidence predates the per-key wording](2026-12-17-byok-evidence-predates-per-key-wording.md) (#510 release review P3-5) | Identified |
 | Low | [BYOK costs: files already over 500 lines grew](2026-12-17-byok-grew-files-over-500-lines.md) (#510 release review P3-6) | Identified |
+| Low | [The 2.20.0 lists of what needs 2.20.0 don't name a request cut off at the response limit](2026-12-17-cut-off-reason-missing-from-2-20-lists.md) (#512 release review P3-1) | Identified; the 2.20.0 release session fixes it in release prep |
 | Medium | [Save session says "Nothing to draft from yet" in a room with a conversation](../archive/tech-debt/2026-12-15-session-draft-nothing-to-draft-with-turns.md) (Okey, 2026-12-15; confirmed: a room that began with a Tools run and had no typed message) | **Resolved** in 2.20 by #496 |
 | Low | [measure.search's omission hint is a fragment that invites dropping the defaults](../archive/tech-debt/2026-12-15-measure-search-omission-hint-fragment.md) (2.20 design check P3-9) | **Resolved** in 2.20 by #493 |
 | Low | [The Assistant's "Choose file" button's accessible name doesn't start with its label](../archive/tech-debt/2026-12-09-assistant-choose-file-accessible-name.md) (2.18.0 installed smoke) | Resolved in 2.19 by [#453](https://github.com/okeylanders/prose-minion-vscode/pull/453) (design patches, item 1) |
