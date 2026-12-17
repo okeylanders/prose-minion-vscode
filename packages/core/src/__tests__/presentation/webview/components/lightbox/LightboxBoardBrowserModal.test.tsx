@@ -86,7 +86,7 @@ describe('LightboxBoardBrowserModal', () => {
     expect(screen.getByRole('dialog', { name: 'Open a prior board' })).not.toBeNull();
     const onScreen = rowOf('Chapter 6 - draft three');
     expect(within(onScreen).getByText('On screen')).not.toBeNull();
-    expect(onScreen.querySelector('.pm-ws-session-row-meta')?.textContent).toBe('Book/chapter-6.md·Oct 23, 2026, 2:08 PM·Every lens read·1 stale·≈ $0.07');
+    expect(onScreen.querySelector('.pm-ws-session-row-meta')?.textContent).toBe('Book/chapter-6.md·Oct 23, 2026, 2:08 PM·Every lens read·1 stale·$0.07');
     expect(onScreen.querySelector('.pm-lb-board-models')?.textContent).toBe('Read by model-v1');
     expect((within(onScreen).getByRole('button', { name: 'Open Chapter 6 - draft three' }) as HTMLButtonElement).disabled).toBe(true);
     expect(rowOf('3.2.1 - after the cut - model B').querySelector('.pm-ws-session-row-meta')?.textContent)

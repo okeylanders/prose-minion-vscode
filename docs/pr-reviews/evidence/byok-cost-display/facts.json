@@ -1,0 +1,128 @@
+{
+  "workshop-dark-1240": {
+    "usageLines": [
+      "Cost $0.0055, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter. 3 calls. 40 fresh prompt tokens, 4,401 read from cache."
+    ],
+    "costCells": [
+      "≈ $0.0005your Anthropic key",
+      "< $0.0001your OpenAI key",
+      "< $0.0001",
+      "≈ $0.0056your keys + OpenRouter"
+    ],
+    "horizontalScroll": false,
+    "tooltipOverflows": false
+  },
+  "workshop-dark-760": {
+    "usageLines": [
+      "Cost $0.0055, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter. 3 calls. 40 fresh prompt tokens, 4,401 read from cache."
+    ],
+    "costCells": [
+      "≈ $0.0005your Anthropic key",
+      "< $0.0001your OpenAI key",
+      "< $0.0001",
+      "≈ $0.0056your keys + OpenRouter"
+    ],
+    "horizontalScroll": false,
+    "tooltipOverflows": false
+  },
+  "sidebar-dark-440": {
+    "text": "Last request in this window $0.0055, billed to your Anthropic key",
+    "right": 396,
+    "fits": true,
+    "horizontalScroll": false
+  },
+  "sidebar-dark-300": {
+    "text": "Last request in this window $0.0055, billed to your Anthropic key",
+    "right": 256,
+    "fits": true,
+    "horizontalScroll": false
+  },
+  "workshop-light-1240": {
+    "usageLines": [
+      "Cost $0.0055, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter. 3 calls. 40 fresh prompt tokens, 4,401 read from cache."
+    ],
+    "costCells": [
+      "≈ $0.0005your Anthropic key",
+      "< $0.0001your OpenAI key",
+      "< $0.0001",
+      "≈ $0.0056your keys + OpenRouter"
+    ],
+    "horizontalScroll": false,
+    "tooltipOverflows": false
+  },
+  "workshop-light-760": {
+    "usageLines": [
+      "Cost $0.0055, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter. 3 calls. 40 fresh prompt tokens, 4,401 read from cache."
+    ],
+    "costCells": [
+      "≈ $0.0005your Anthropic key",
+      "< $0.0001your OpenAI key",
+      "< $0.0001",
+      "≈ $0.0056your keys + OpenRouter"
+    ],
+    "horizontalScroll": false,
+    "tooltipOverflows": false
+  },
+  "sidebar-light-440": {
+    "text": "Last request in this window $0.0055, billed to your Anthropic key",
+    "right": 396,
+    "fits": true,
+    "horizontalScroll": false
+  },
+  "sidebar-light-300": {
+    "text": "Last request in this window $0.0055, billed to your Anthropic key",
+    "right": 256,
+    "fits": true,
+    "horizontalScroll": false
+  },
+  "workshop-hc-1240": {
+    "usageLines": [
+      "Cost $0.0055, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter. 3 calls. 40 fresh prompt tokens, 4,401 read from cache."
+    ],
+    "costCells": [
+      "≈ $0.0005your Anthropic key",
+      "< $0.0001your OpenAI key",
+      "< $0.0001",
+      "≈ $0.0056your keys + OpenRouter"
+    ],
+    "horizontalScroll": false,
+    "tooltipOverflows": false
+  },
+  "workshop-hc-760": {
+    "usageLines": [
+      "Cost $0.0055, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.",
+      "Cost ≈ $0.0056: ≈ $0.0055 estimated, billed to your Anthropic and OpenAI keys; < $0.0001 billed by OpenRouter. 3 calls. 40 fresh prompt tokens, 4,401 read from cache."
+    ],
+    "costCells": [
+      "≈ $0.0005your Anthropic key",
+      "< $0.0001your OpenAI key",
+      "< $0.0001",
+      "≈ $0.0056your keys + OpenRouter"
+    ],
+    "horizontalScroll": false,
+    "tooltipOverflows": false
+  },
+  "sidebar-hc-440": {
+    "text": "Last request in this window $0.0055, billed to your Anthropic key",
+    "right": 396,
+    "fits": true,
+    "horizontalScroll": false
+  },
+  "sidebar-hc-300": {
+    "text": "Last request in this window $0.0055, billed to your Anthropic key",
+    "right": 256,
+    "fits": true,
+    "horizontalScroll": false
+  }
+}

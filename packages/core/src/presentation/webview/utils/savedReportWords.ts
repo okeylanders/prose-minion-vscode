@@ -4,14 +4,16 @@
  * two never word a standing, a session reason or a cost differently.
  *
  * `savedReportCostWords` is the one place a saved report's cost line is
- * drawn: lane B's cost-words helper (BYOK, #88) replaces its body.
+ * drawn. A row with a call on the writer's own key reads the host's words
+ * from its stored charges (#88, ADR 2026-11-29 D6e); any other row reads its
+ * OpenRouter figure through `formatUsd`, as D6 did.
  *
  * Pure.
  */
 
 import type { WorkshopReportSessionReason, WorkshopReportStanding } from '@messages';
-
-const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
+import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
+import { formatUsd, type InferenceCostView } from '@shared/utils/inferenceCost';
 
 /** D3's standing words. */
 export const SAVED_REPORT_STANDING_WORDS: Readonly<Record<WorkshopReportStanding, string>> = {
@@ -32,12 +34,12 @@ export const SAVED_REPORT_SESSION_HINT: Readonly<Record<WorkshopReportSessionRea
 
 export const SAVED_REPORT_ORIGIN_WORDS = { assistant: 'Assistant', workshop: 'Workshop', batch: 'Batch' } as const;
 
-/** A saved report's cost: the provider's charge, or that it isn't known. The one call site lane B swaps. */
-export function savedReportCostWords(costUsd: number | undefined): string {
-  if (costUsd === undefined) {
-    return 'Cost unavailable';
+/** A saved report's cost: whose key paid, OpenRouter's charge, or that it isn't known. */
+export function savedReportCostWords(row: { readonly costUsd?: number; readonly cost?: InferenceCostView }): string {
+  if (row.cost?.byok) {
+    return row.cost.text;
   }
-  return costUsd > 0 && costUsd < 0.0001 ? '<$0.0001' : price.format(costUsd);
+  return row.costUsd === undefined ? INFERENCE_COST_WORDS.costUnavailable : formatUsd(row.costUsd);
 }
 
 /** Whole file, or the lines the report read. */

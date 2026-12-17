@@ -63,7 +63,7 @@ export const WorkshopReportSheet: React.FC<WorkshopReportSheetProps> = ({ sheet,
           <h2 id={TITLE_ID}>{tool}</h2>
           <p>{sheet.displayPath}</p>
           <p className="pm-ws-report-sheet-meta">
-            {[savedReportSpanWords(row.selection), SAVED_REPORT_ORIGIN_WORDS[row.origin], row.model, savedReportCostWords(row.costUsd)].join(' · ')}
+            {[savedReportSpanWords(row.selection), SAVED_REPORT_ORIGIN_WORDS[row.origin], row.model, savedReportCostWords(row)].join(' · ')}
           </p>
         </div>
         <WorkshopModalShell.CloseButton />

@@ -29,6 +29,8 @@ import type {
 import { findFoldedMatches } from '@shared/utils/foldedTextSearch';
 import { foldedSnippet } from '@shared/utils/foldedSnippet';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
 import type { ReportSummary } from '@/infrastructure/storage/SavedReportFiles';
 import type { SavedReportAddress, ReportTreeBrowse } from '@/infrastructure/storage/SavedReportStore';
 import type { ReportFolderSnapshot } from '@/infrastructure/storage/SavedReportTree';
@@ -83,12 +85,14 @@ export type SavedReportWalkPage =
 
 /** The tab's row from a stored summary: no Markdown, digest or path. */
 export function savedReportWalkRow(summary: ReportSummary, fileKey: string, standing: Standing): WorkshopReportRow {
-  const { id, revision, createdAt, origin, toolId, selection, model, costUsd } = summary;
+  const { id, revision, createdAt, origin, toolId, selection, model, costUsd, charges } = summary;
   return {
     id, revision, fileKey, createdAt, origin, toolId, standing,
     model: model.servedModelIds.join(', ') || model.requestedModelId,
     ...(selection && { selection: { startLine: selection.startLine, endLine: selection.endLine } }),
-    ...(costUsd !== undefined && { costUsd })
+    ...(costUsd !== undefined && { costUsd }),
+    // The host's words from the stored charges (#88; ADR 2026-11-29 D6e), priced now: never stored.
+    ...(charges && { cost: describeInferenceCharges(charges, catalogInferenceRates) })
   };
 }
 

@@ -33,6 +33,10 @@
  * (`passageSearchDelivery`) is read on the host and never leaves it.
  */
 
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
+import { workshopTurnCostView } from '../cost/WorkshopTurnCostView';
+import type { InferenceRatesOf } from '@shared/utils/inferenceCost';
 import { workshopTodoStatusChangesForWebview } from '@/application/services/workshop/todos/WorkshopTodoStatusRows';
 import {
   workshopEditOfferForWebview,
@@ -72,6 +76,8 @@ export interface WorkshopEditOfferRoomView {
   readonly runningDraftEdit?: (turnId: string) => WorkshopDraftEditCard['running'];
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): searching it, or holding its result. */
   readonly passageSearch?: (turnId: string) => WorkshopPassageSearchWindowCard | undefined;
+  /** The catalog's rates for a cost estimate; the live catalog's by default (#88). */
+  readonly ratesOf?: InferenceRatesOf;
 }
 
 /** A view for several turns that reads the ledger at most once. */
@@ -90,19 +96,20 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
     && !turn.draftEditRun && !turn.reportBatch && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
-    && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames && !turn.nextPrompt) {
+    && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames && !turn.nextPrompt && !turn.inferenceCalls?.length) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
     draftEditRun, reportBatch, passageSearchRequest: _card, passageSearchDelivery: _receipt,
     categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt,
-    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, droppedTrailerFrames: _frames, nextPrompt, ...rest
+    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, costView: _staleCost, droppedTrailerFrames: _frames, nextPrompt, ...rest
   } = turn;
   const batch = reportBatch && room?.runningReportBatch?.(turn.id);
   const running = draftEditRun && room?.runningDraftEdit?.(turn.id);
   const suggestion = nextPrompt && room?.nextPromptOpen !== false ? workshopNextPromptForWebview(nextPrompt.text) : undefined;
   const trailerWarning = workshopTrailerWarningView(turn, room);
+  const costView = workshopTurnCostView(turn.inferenceCalls, room?.ratesOf);
   const searchRoom = room && {
     ledger: room.ledger,
     window: (turnId: string) => room.passageSearch?.(turnId),
@@ -115,9 +122,21 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     ...rest,
     ...(highlights ? { highlightSummary: { title: highlights.set.title, count: highlights.set.places.length } } : {}),
     ...(trailerWarning ? { trailerWarning } : {}),
+    ...(costView ? { costView } : {}),
     ...(suggestion ? { nextPrompt: { text: suggestion } } : {}),
-    ...(reportBatch ? { reportBatch: { ...reportBatch, ...(batch && { running: batch }) } } : {}),
-    ...(draftEditRun ? { draftEditRun: { ...draftEditRun, ...(running && { running }) } } : {}),
+    ...(reportBatch ? { reportBatch: {
+      ...reportBatch, ...(batch && { running: batch }),
+      ...(reportBatch.receipt?.charges && { receipt: {
+        ...reportBatch.receipt, cost: describeInferenceCharges(reportBatch.receipt.charges, room?.ratesOf ?? catalogInferenceRates)
+      } })
+    } } : {}),
+    ...(draftEditRun ? { draftEditRun: {
+      ...draftEditRun, ...(running && { running }),
+      ...(draftEditRun.claim?.result?.charges && { claim: { ...draftEditRun.claim, result: {
+        ...draftEditRun.claim.result,
+        cost: describeInferenceCharges(draftEditRun.claim.result.charges, room?.ratesOf ?? catalogInferenceRates)
+      } } })
+    } } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(card => {

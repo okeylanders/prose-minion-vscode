@@ -1,4 +1,5 @@
 /** Durable report requests contain no quote, prepared inputs, live handle or output body. */
+import { inferenceChargesFault } from '@shared/utils/inferenceCharges';
 import type { WorkshopPersonaId, WorkshopReportBatchCard, WorkshopReportBatchReceipt, WorkshopTurn } from '@messages';
 import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
 import { isWorkshopToolId, WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
@@ -39,7 +40,9 @@ export function assertReportBatchShape(turn: Record<string, unknown>, path: stri
   if (card.cancelled !== undefined && (card.cancelled !== true || card.receipt !== undefined)) { shapeError(at, 'a pre-run cancellation'); }
   if (card.receipt === undefined) { return; }
   const receipt = exactObject(card.receipt, at, ['id', 'files', 'storage', 'stopped', 'byTool', 'gaps', 'knownCostUsd', 'unknownCosts'],
-    ['deliveredWith', 'consumed']);
+    ['deliveredWith', 'consumed', 'charges']);
+  // Who billed the sent calls (ADR 2026-11-29 addendum D6e): optional, exact, forward-only.
+  if (receipt.charges !== undefined && inferenceChargesFault(receipt.charges) !== undefined) { shapeError(at, 'a sound charge summary'); }
   boundedStringAt(receipt.id, at, 256, false);
   enumAt(receipt.storage, at, ['project', 'session']);
   const files = count(receipt.files, at);

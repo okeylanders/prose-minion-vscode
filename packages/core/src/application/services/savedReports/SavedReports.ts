@@ -1,4 +1,5 @@
 /** Window service for the Assistant, Workshop and the writer's file browser (ADR 2026-12-15 D1–D5). */
+import { savedReportCharges } from './SavedReportCharges';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AssistantExcerptSource, WorkshopExcerpt, WorkshopToolId } from '@messages';
@@ -273,7 +274,8 @@ export class SavedReports {
         model: { requestedModelId: result.model.requestedModelId, servedModelIds: [...result.model.servedModelIds] },
         markdown: result.content,
         ...(counts && { usage: counts }),
-        ...(costsKnown && usage?.costUsd !== undefined && { costUsd: usage.costUsd })
+        ...(costsKnown && usage?.costUsd !== undefined && { costUsd: usage.costUsd }),
+        ...savedReportCharges(result.inferenceCalls, usage?.requestCount)
       }, () => origin === 'batch' || this.enabled());
     } catch { outcome = { kind: 'failed' }; }
     if (outcome.kind !== 'withdrawn') {

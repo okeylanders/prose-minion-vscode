@@ -46,7 +46,7 @@ describe('describeCraftFlagsOutcome', () => {
       usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.061 }
     }), 'chapter-03.md')).toEqual({
       level: 'info',
-      message: 'Craft Flags chapter-03.md: 4 flags · 1 left alone in dialogue · 2 not placed · 1 note not shown as written · $0.0610',
+      message: 'Craft Flags chapter-03.md: 4 flags · 1 left alone in dialogue · 2 not placed · 1 note not shown as written · $0.061',
       hasFlags: true
     });
   });
@@ -81,7 +81,7 @@ describe('describeCraftFlagsOutcome', () => {
     [{ kind: 'unconfigured' }, 'Craft Flags needs an OpenRouter API key.'],
     [{ kind: 'busy' }, 'Craft Flags is already running on a.md.'],
     [{ kind: 'changed' }, 'a.md changed before Craft Flags could start, so nothing was sent. Run it again.'],
-    [{ kind: 'cancelled', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.01 } }, 'Craft Flags cancelled. No flags changed (spent $0.0100).'],
+    [{ kind: 'cancelled', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.01 } }, 'Craft Flags cancelled. No flags changed (spent $0.01).'],
     [{ kind: 'closed', rejectedCalls: { saved: 0, unsaved: 0 } }, 'a.md was closed or changed language before Craft Flags finished, so no flags were shown.']
   ])('words every other outcome once (%#)', (outcome, message) => {
     expect(describeCraftFlagsOutcome(outcome, 'a.md')).toMatchObject({ message, hasFlags: false });

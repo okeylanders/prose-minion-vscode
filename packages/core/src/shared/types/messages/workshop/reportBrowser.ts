@@ -15,6 +15,7 @@
  * text and file names are shown, never logged.
  */
 
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { MessageEnvelope, MessageType } from '../base';
 import type { WorkshopToolId } from './participants';
 
@@ -39,6 +40,8 @@ export interface WorkshopReportRow {
   model: string;
   selection?: { startLine: number; endLine: number };
   costUsd?: number;
+  /** The host's words from the report's stored charges (#88): whose key paid. Derived, never stored. */
+  cost?: InferenceCostView;
   standing: WorkshopReportStanding;
 }
 

@@ -1959,7 +1959,7 @@ export const WorkshopApp: React.FC = () => {
         <WorkshopComposer
           windowStats={{
             usage: tokenTracking.usage,
-            lastRequestCostUsd: tokenTracking.lastRequestCostUsd,
+            lastRequestCost: tokenTracking.lastRequestCost,
             openrouter: chrome.accountBalance.openrouter
           }}
           branch={branchEdit.composer}

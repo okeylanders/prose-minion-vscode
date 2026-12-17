@@ -1,6 +1,7 @@
 /** Immutable file-report format, ADR 2026-12-15 D2. Session entries never enter this codec. */
 import { createHash } from 'node:crypto';
-import type { WorkshopToolId } from '@messages';
+import type { InferenceCharges, WorkshopToolId } from '@messages';
+import { inferenceChargesFault } from '@shared/utils/inferenceCharges';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 
@@ -31,6 +32,8 @@ export interface SavedReport {
   unsaved?: true;
   usage?: ReportUsage;
   costUsd?: number;
+  /** What the report's calls cost and who billed them (ADR 2026-11-29 addendum D6e): optional, exact, forward-only. */
+  charges?: InferenceCharges;
   markdown: string;
 }
 
@@ -64,7 +67,7 @@ function validUsage(value: unknown): value is ReportUsage {
 }
 
 export function isSavedReport(value: unknown): value is SavedReport {
-  return exact(value, ['id', 'toolId', 'origin', 'createdAt', 'model', 'sha256', 'markdown'], ['selection', 'usage', 'costUsd', 'unsaved'])
+  return exact(value, ['id', 'toolId', 'origin', 'createdAt', 'model', 'sha256', 'markdown'], ['selection', 'usage', 'costUsd', 'charges', 'unsaved'])
     && (!('unsaved' in value) || value.unsaved === true)
     && isReportId(value.id) && isWorkshopToolId(value.toolId)
     && (value.origin === 'assistant' || value.origin === 'workshop' || value.origin === 'batch')
@@ -74,7 +77,8 @@ export function isSavedReport(value: unknown): value is SavedReport {
     && nonblank(value.sha256) && /^[a-f0-9]{64}$/.test(value.sha256) && nonblank(value.markdown)
     && (!('selection' in value) || validSpan(value.selection))
     && (!('usage' in value) || validUsage(value.usage))
-    && (!('costUsd' in value) || (typeof value.costUsd === 'number' && Number.isFinite(value.costUsd) && value.costUsd >= 0));
+    && (!('costUsd' in value) || (typeof value.costUsd === 'number' && Number.isFinite(value.costUsd) && value.costUsd >= 0))
+    && (!('charges' in value) || inferenceChargesFault(value.charges) === undefined);
 }
 
 /** JSON.parse silently collapses repeated keys. Walk the validated syntax once, including escaped key spellings. */

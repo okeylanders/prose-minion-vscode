@@ -25,6 +25,8 @@ const NON_PROMPT_LIMITS = new Set([
   'infrastructure/storage/SavedReportCodec.ts:MAX_REPORT_BYTES',
   // Named-session titles are file and browser labels; no prompt sees them.
   'application/services/workshop/WorkshopSessionTitles.ts:WORKSHOP_SESSION_TITLE_MAX_LENGTH',
+  // OpenRouter's serving-provider name is a stored label for whose key billed a call (#88); no prompt sees it.
+  'shared/utils/servedProviderName.ts:SERVED_PROVIDER_MAX_CHARACTERS',
   // A Build lens seed's delivery id is a host-minted correlation id; no prompt sees it.
   'application/handlers/domain/workshop/widgets/lexicalGravity/WorkshopLexicalGravityHandler.ts:MAX_DELIVERY_ID',
   // So is a Lightbox tile's (Slice 4).

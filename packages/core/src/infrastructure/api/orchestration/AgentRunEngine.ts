@@ -68,7 +68,17 @@ const EVIDENCE_KIND = { guides: 'craft guide read', projectContext: 'project res
 
 export type StatusCallback = (message: string, tickerMessage?: string) => void;
 /** A completed provider request may omit its usage measurements. */
-export type TokenUsageCallback = (usage: TokenUsage | undefined) => void;
+/**
+ * One completed provider request: its legacy counters, and the call's own
+ * facts (who billed it, BYOK or not) when the client read any (#88).
+ */
+export type TokenUsageCallback = (usage: TokenUsage | undefined, call?: InferenceCallEvidence) => void;
+
+function windowCallEvidence(
+  requestedModelId: string, servedModelId: string | undefined, usage: OpenRouterInferenceUsage | undefined
+): InferenceCallEvidence | undefined {
+  return usage ? { purpose: 'reply', requestedModelId, ...(servedModelId && { servedModelId }), ...usage } : undefined;
+}
 
 const failedRunEvidence = new WeakMap<object, readonly InferenceCallEvidence[]>();
 
@@ -1197,7 +1207,7 @@ export class AgentRunEngine {
     if (!options.onToken) {
       try {
         const response = await provider.createChatCompletion(messages, completionOptions);
-        this.tokenUsageCallback?.(response.usage);
+        this.tokenUsageCallback?.(response.usage, windowCallEvidence(model, response.servedModelId, response.inferenceUsage));
         const native = adaptNativeToolCalls(capability, response.content, response.toolCalls, this.outputChannel);
         const inspection = capability?.inspectRequest(native.content);
         this.logCapabilityInspection(capability, inspection, native.content);
@@ -1309,7 +1319,7 @@ export class AgentRunEngine {
     }
 
     if (usage || (!cancelled && finishReason !== AGENT_RUN_INTERRUPTED_FINISH_REASON)) {
-      this.tokenUsageCallback?.(usage);
+      this.tokenUsageCallback?.(usage, windowCallEvidence(model, servedModelId, inferenceUsage));
     }
     // A translated native call joins the reply as the text the model should have written, and passes the
     // visibility guard as typed text would: the request is withheld, a short narration before it discarded.

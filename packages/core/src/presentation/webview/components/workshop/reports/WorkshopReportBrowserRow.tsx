@@ -9,8 +9,8 @@
  * - **By date and by tool,** each row names its file and has its own Open
  *   file (D2); by file, the group heading has it.
  *
- * The cost words come from `savedReportCostWords`, the one call site lane B
- * swaps.
+ * The cost words come from `savedReportCostWords`, the one formatter of a
+ * saved report's cost (#88).
  */
 
 import * as React from 'react';
@@ -38,7 +38,7 @@ export function workshopReportMetaParts(item: Pick<WorkshopReportItem, 'row'>): 
   const date = new Date(row.createdAt);
   return [
     day.format(date), time.format(date), SAVED_REPORT_ORIGIN_WORDS[row.origin], savedReportSpanWords(row.selection),
-    row.model, savedReportCostWords(row.costUsd)
+    row.model, savedReportCostWords(row)
   ];
 }
 

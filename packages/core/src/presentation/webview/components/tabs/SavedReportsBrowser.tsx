@@ -61,7 +61,7 @@ export const ActiveFileReports: React.FC<Props> = ({ reports }) => {
 
 function reportRow(reports: SavedReportsController, row: SavedReportRow, controls: SavedItemRowControls) {
   const title = reportTitle(row);
-  const cost = savedReportCostWords(row.costUsd);
+  const cost = savedReportCostWords(row);
   return (
     <article className="report-row">
       <div className="report-flex">

@@ -2,7 +2,8 @@
  * The words a host shows for a Draft Edit outcome (ADR 2026-10-21 D8): counts,
  * the honest cost, and the interruption, never the writer's text.
  */
-import { describeDraftEditOutcome, describeQuickFixOutcome } from '@/application/services/draftEdit/draftEditSummary';
+import { costOf, describeDraftEditOutcome, describeQuickFixOutcome } from '@/application/services/draftEdit/draftEditSummary';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
 import type { DraftEditOutcome } from '@/domain/models/DraftEdit';
 
 const NONE = { unanchored: 0, protected: 0, overlapping: 0, stale: 0, malformed: 0, accepted: 0 };
@@ -21,7 +22,7 @@ describe('describeDraftEditOutcome', () => {
   it('summarizes a completed run with counts and cost', () => {
     expect(describeDraftEditOutcome(completed(), 'chapter-03.md')).toEqual({
       level: 'info',
-      message: 'Proofread chapter-03.md: 9 issues flagged (2 need your judgment) · $0.0040',
+      message: 'Proofread chapter-03.md: 9 issues flagged (2 need your judgment) · $0.004',
       hasFlags: true
     });
   });
@@ -34,7 +35,7 @@ describe('describeDraftEditOutcome', () => {
   it('counts a selection run\'s kept flags, and offers the problems view for them alone (Slice 3)', () => {
     expect(describeDraftEditOutcome(completed({ flagged: 2, judgmentCalls: 0, kept: 5 }), 'chapter-03.md')).toEqual({
       level: 'info',
-      message: 'Proofread chapter-03.md: 2 issues flagged · 5 earlier flags outside the selection kept · $0.0040',
+      message: 'Proofread chapter-03.md: 2 issues flagged · 5 earlier flags outside the selection kept · $0.004',
       hasFlags: true
     });
     expect(describeDraftEditOutcome(completed({ flagged: 0, judgmentCalls: 0, kept: 1, usage: undefined }), 'chapter-03.md')).toEqual({
@@ -89,7 +90,7 @@ describe('describeDraftEditOutcome', () => {
     });
     expect(describeDraftEditOutcome(outcome, 'a.md')).toMatchObject({
       level: 'warning',
-      message: 'Proofread a.md: 9 issues flagged (2 need your judgment) · $0.0040. '
+      message: 'Proofread a.md: 9 issues flagged (2 need your judgment) · $0.004. '
         + 'The API key changed during the run, so the remaining chunks were not sent. (1 of 3 parts proofread.)'
     });
   });
@@ -100,7 +101,7 @@ describe('describeDraftEditOutcome', () => {
       'a.md'
     )).toEqual({
       level: 'warning',
-      message: 'a.md was closed or changed language before Proofread finished, so no flags were shown · 1 part unreadable, saved for recovery · $0.0020.',
+      message: 'a.md was closed or changed language before Proofread finished, so no flags were shown · 1 part unreadable, saved for recovery · $0.002.',
       hasFlags: false
     });
     expect(describeDraftEditOutcome({ kind: 'closed', rejectedChunks: { saved: 0, unsaved: 0 } }, 'a.md'))
@@ -125,17 +126,17 @@ describe('describeDraftEditOutcome: Proofread and Fix (Slice 2)', () => {
 
   it('leads with the fixes applied, then what is flagged', () => {
     expect(describeDraftEditOutcome(fixed({ review: 'preview', answer: 'submitted', applied: 7, notApplied: 0, unknown: 0 }), 'chapter-03.md'))
-      .toEqual({ level: 'info', message: 'Proofread chapter-03.md: 7 fixes applied · 3 issues flagged (2 need your judgment) · $0.0040', hasFlags: true });
+      .toEqual({ level: 'info', message: 'Proofread chapter-03.md: 7 fixes applied · 3 issues flagged (2 need your judgment) · $0.004', hasFlags: true });
   });
 
   it('says how many fixes the writer left unticked, now flagged', () => {
     expect(describeDraftEditOutcome(fixed({ review: 'preview', answer: 'submitted', applied: 1, notApplied: 2, unknown: 0 }, 4), 'a.md').message)
-      .toBe('Proofread a.md: 1 fix applied (2 left unticked, flagged) · 4 issues flagged (2 need your judgment) · $0.0040');
+      .toBe('Proofread a.md: 1 fix applied (2 left unticked, flagged) · 4 issues flagged (2 need your judgment) · $0.004');
   });
 
   it('says a discarded preview changed nothing', () => {
     expect(describeDraftEditOutcome(fixed({ review: 'preview', answer: 'declined', applied: 0, notApplied: 7, unknown: 0 }, 9), 'a.md'))
-      .toMatchObject({ level: 'info', message: 'Proofread a.md: fixes discarded, nothing changed · 9 issues flagged (2 need your judgment) · $0.0040' });
+      .toMatchObject({ level: 'info', message: 'Proofread a.md: fixes discarded, nothing changed · 9 issues flagged (2 need your judgment) · $0.004' });
   });
 
   it('warns when the file changed during review, and says what the writer edited was left alone', () => {
@@ -143,20 +144,20 @@ describe('describeDraftEditOutcome: Proofread and Fix (Slice 2)', () => {
       .toMatchObject({
         level: 'warning',
         message: 'Proofread a.md: the file changed during review, so no fixes were applied · 7 issues flagged (2 need your judgment)'
-          + ' · 2 fixes you edited during review left as you wrote them · $0.0040'
+          + ' · 2 fixes you edited during review left as you wrote them · $0.004'
       });
   });
 
   it('gives the editor\'s reason when it refused the change', () => {
     expect(describeDraftEditOutcome(fixed({ review: 'direct', answer: 'failed', applied: 0, notApplied: 2, unknown: 0, failure: 'read-only' }, 2, 0), 'a.md'))
-      .toMatchObject({ level: 'warning', message: 'Proofread a.md: the editor did not apply the fixes (read-only) · 2 issues flagged · $0.0040' });
+      .toMatchObject({ level: 'warning', message: 'Proofread a.md: the editor did not apply the fixes (read-only) · 2 issues flagged · $0.004' });
   });
 
   it('reads like Flag when there was nothing safe to fix, and says when nothing was found at all', () => {
     expect(describeDraftEditOutcome(fixed({ review: 'preview', answer: 'none', applied: 0, notApplied: 0, unknown: 0 }, 1, 1), 'a.md').message)
-      .toBe('Proofread a.md: 1 issue flagged (1 needs your judgment) · $0.0040');
+      .toBe('Proofread a.md: 1 issue flagged (1 needs your judgment) · $0.004');
     expect(describeDraftEditOutcome(fixed({ review: 'preview', answer: 'submitted', applied: 2, notApplied: 0, unknown: 0 }, 0, 0), 'a.md').message)
-      .toBe('Proofread a.md: 2 fixes applied · $0.0040');
+      .toBe('Proofread a.md: 2 fixes applied · $0.004');
   });
 });
 
@@ -184,5 +185,21 @@ describe('describeQuickFixOutcome (Slice 2)', () => {
     [done('none', 0), 'That fix was not applied: its text has changed, or it would change a line break or the Markdown around it.']
   ])('explains a quick fix that did not land', (outcome, message) => {
     expect(describeQuickFixOutcome(outcome, 'a.md')).toMatchObject({ message, quiet: false });
+  });
+});
+
+describe('costOf: the run’s cost words (#88 review)', () => {
+  const noRates = () => undefined;
+
+  it('reads a run with no call on the writer’s key from its OpenRouter figure, as before', () => {
+    const charges = summarizeInferenceCharges([{ purpose: 'reply', billedCostUsd: 0.004 }, { purpose: 'reply' }]);
+    expect(costOf({ usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.004 }, charges }, noRates)).toBe('$0.004');
+  });
+
+  it('reads a run with a call on the writer’s key from its charges', () => {
+    const charges = summarizeInferenceCharges([
+      { purpose: 'reply', billedCostUsd: 0, byok: true, upstreamCostUsd: 0.0042, servedProvider: 'OpenAI' }
+    ]);
+    expect(costOf({ charges }, noRates)).toBe('$0.0042, billed to your OpenAI key');
   });
 });

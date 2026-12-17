@@ -1,4 +1,5 @@
 import type { WorkshopDrawingRefusal } from '@shared/utils/workshopDrawingPolicy';
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { WorkshopPersonaStreamPresentation } from '../streaming';
 /** Workshop session, excerpt, turn, todo, and persistence-facing contracts. */
@@ -545,6 +546,12 @@ export interface WorkshopTurn {
    * 2026-12-04 D1). Codes and counts, never a frame's text.
    */
   trailerWarning?: WorkshopTrailerWarningView;
+  /**
+   * What this reply's calls cost and who billed them, in words (#88; ADR
+   * 2026-11-29 addendum D6c, D6d): derived on the host from `inferenceCalls`
+   * and the catalog's rates when the turn is sent, never stored.
+   */
+  costView?: WorkshopTurnCostView;
   /**
    * The writer dismissed this reply's warning (ADR 2026-12-04 D2): optional
    * and exact, on a host or guest reply that holds a warning. Never told to
@@ -1407,4 +1414,10 @@ export interface WorkshopSessionRecoveryNoticeMessage extends MessageEnvelope<{
   message: string;
 }> {
   type: MessageType.WORKSHOP_SESSION_RECOVERY_NOTICE;
+}
+
+/** A reply's charges as the webview shows them: the whole, then each call (never stored). */
+export interface WorkshopTurnCostView {
+  total: InferenceCostView;
+  calls: InferenceCostView[];
 }
