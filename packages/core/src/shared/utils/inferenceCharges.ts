@@ -26,15 +26,18 @@ function roundUsd(value: number): number {
 const MULTI_TIER_ROUTE = /:(?:nitro|floor)(?=:|$)/;
 
 /**
- * Whether the catalog's base rates are the call's rates: a Standard call
- * (as served, else as called; neither means Standard was asked for) on a
- * route that names one tier. Economy and Fast bill at their own rates,
- * cache rates included, which the catalog's base pricing does not give,
- * so such a call is never priced at Standard's: its part reads unavailable.
+ * Whether the catalog's base rates are the call's rates: a call with
+ * affirmative Standard evidence on a route that names one tier. The
+ * evidence is the tier the response reported, or, when it reported none,
+ * an explicit Standard request, which OpenRouter keeps to the Standard
+ * pool. Automatic sends no tier, so a call with neither field is not known
+ * to be Standard (Astra review of #509). Economy and Fast bill at their own
+ * rates, cache rates included, which the catalog's base pricing does not
+ * give. Any of these reads unavailable, never Standard's figure.
  */
 function atCatalogRates(call: InferenceCallEvidence): boolean {
   const tier = call.reportedServiceTier ?? call.calledServiceTier;
-  return (tier === undefined || tier === 'standard')
+  return tier === 'standard'
     && ![call.requestedModelId, call.servedModelId].some(id => id !== undefined && MULTI_TIER_ROUTE.test(id.trim()));
 }
 

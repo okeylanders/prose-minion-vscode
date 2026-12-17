@@ -9,7 +9,7 @@ const HAIKU = { prompt: 1e-6, completion: 5e-6, cacheRead: 1e-7, cacheWrite: 1.2
 const ratesOf = (modelId: string) => (modelId === 'anthropic/claude-haiku-4.5' ? HAIKU : undefined);
 const byokUnreported: InferenceCallEvidence = {
   purpose: 'reply', requestedModelId: 'anthropic/claude-haiku-4.5', billedCostUsd: 0, promptTokens: 4414, cachedPromptTokens: 4401,
-  cacheWriteTokens: 0, outputTokens: 4, byok: true, servedProvider: 'Anthropic'
+  cacheWriteTokens: 0, outputTokens: 4, byok: true, servedProvider: 'Anthropic', reportedServiceTier: 'standard'
 };
 
 describe('a reply’s cost view (#88; never stored)', () => {
