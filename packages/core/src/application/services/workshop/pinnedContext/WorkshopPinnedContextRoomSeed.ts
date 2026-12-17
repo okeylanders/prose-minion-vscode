@@ -15,9 +15,10 @@
  *     identity, installs nothing;
  *   - files go in pinned order. A file the room already carries (the shared
  *     match rule, or the aggregate's own duplicate key) is re-read in its
- *     slot through `refreshContextFileAttachments`; any other is added
- *     through `addContextAttachment`. Carried attachments that are not
- *     pinned are left alone;
+ *     slot through `refreshContextFileAttachments`, keeping its mark; any
+ *     other is added through `addContextAttachment`, marked `seeded`
+ *     (ADR 2026-11-25 D6d). Carried attachments that are not pinned are
+ *     left alone;
  *   - every file goes through the aggregate's budget and duplicate guards.
  *     One that doesn't fit is left out and the next is tried; nothing is
  *     truncated to fit (D6). A carried file whose re-read is left out keeps
@@ -231,9 +232,14 @@ export class WorkshopPinnedContextRoomSeed implements WorkshopRoomSeed {
     return refreshed.ok ? file.input.words : undefined;
   }
 
-  /** Add through the aggregate's guards; the words it holds, or undefined over budget. */
+  /**
+   * Add through the aggregate's guards; the words it holds, or undefined over
+   * budget. The seed marks what it adds (`seeded`), so the room knows the
+   * file is the host's and not the writer's work (ADR 2026-11-25 D6d). A
+   * re-read in place keeps whatever mark the slot already had.
+   */
   private attach(file: Extract<WorkshopPinnedFileRead, { state: 'ready' }>, room: WorkshopRoomSeedTarget): number | undefined {
-    const added = room.addContextAttachment(file.input);
+    const added = room.addContextAttachment({ ...file.input, seeded: true });
     if (added.ok) {
       return added.attachment.words;
     }
