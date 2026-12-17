@@ -125,12 +125,27 @@ export interface InferenceCallEvidence {
   calledServiceTier?: ModelServiceTier;
   reportedServiceTier?: ModelServiceTier;
   standardFallback?: 'capacity' | 'unsupported';
+  /** OpenRouter's own charge, `usage.cost`; for a BYOK call, OpenRouter's fee. */
   billedCostUsd?: number;
   promptTokens?: number;
   cachedPromptTokens?: number;
+  /** Prompt tokens written to a provider cache (`prompt_tokens_details.cache_write_tokens`). */
+  cacheWriteTokens?: number;
   outputTokens?: number;
   reasoningTokens?: number;
+  /** Whether the call ran on the writer's own provider key (`usage.is_byok`); absent when unreported. */
+  byok?: boolean;
+  /** The provider's charge to the writer's key, present only beside `byok: true`. */
+  upstreamCostUsd?: number;
+  /** The provider that served the call, as OpenRouter names it ("Anthropic"). */
+  servedProvider?: string;
+  /** The lifetime the request's cache mark named, kept only beside a reported cache write. */
+  cacheWriteTtl?: InferenceCacheWriteTtl;
 }
+
+/** A cache mark's lifetime; a 1-hour write has its own catalog rate. */
+export const INFERENCE_CACHE_WRITE_TTLS = ['5m', '1h'] as const;
+export type InferenceCacheWriteTtl = typeof INFERENCE_CACHE_WRITE_TTLS[number];
 
 export interface InferenceServiceTiers {
   /** Absent for an automatic request without a named tier. */

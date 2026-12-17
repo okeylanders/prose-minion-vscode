@@ -129,7 +129,7 @@ On a call OpenRouter routed to a non-BYOK endpoint, the response's upstream cost
 | `cacheWriteTokens` | `usage.prompt_tokens_details.cache_write_tokens` | it is a safe nonnegative integer. |
 | `servedProvider` | top-level `provider` | it is a non-empty string of at most 64 characters with no control character, trimmed. |
 
-The client also records `cacheWriteTtl` (`5m` or `1h`): the lifetime its own cache mark asked for (`prepareOpenRouterPromptCacheRequest`). It's absent when the request carried no mark. The response never says which lifetime applied, and a 1-hour write has its own catalog rate. A streamed call reads these from the terminal usage chunk, as it reads the rest, so a stream and a plain call record the same facts. The generation lookup (`/api/v1/generation`) adds nothing for a BYOK call and is not called.
+The client also records `cacheWriteTtl` (`5m` or `1h`): the lifetime its own cache mark asked for (`prepareOpenRouterPromptCacheRequest`). It's kept only beside a reported cache write, the one place an estimate needs it, and is absent otherwise. The response never says which lifetime applied, and a 1-hour write has its own catalog rate. A streamed call reads these from the terminal usage chunk, as it reads the rest, so a stream and a plain call record the same facts. The generation lookup (`/api/v1/generation`) adds nothing for a BYOK call and is not called.
 
 `billedCostUsd` keeps its meaning: OpenRouter's own charge, `usage.cost`. For a BYOK call that is OpenRouter's fee (B5), usually zero.
 
@@ -141,7 +141,7 @@ The client also records `cacheWriteTtl` (`5m` or `1h`): the lifetime its own cac
 - `upstreamCostUsd` (a finite nonnegative number, allowed only beside `byok: true`; a row with it and no `byok: true` is refused, an illegal state);
 - `cacheWriteTokens` (a nonnegative integer);
 - `servedProvider` (a non-empty string within the bound above);
-- `cacheWriteTtl` (`5m` or `1h`).
+- `cacheWriteTtl` (`5m` or `1h`, allowed only beside `cacheWriteTokens`).
 
 `WorkshopInferenceCallRecords` reads and writes them. `schemaVersion` stays 2, and nothing migrates (ADR 2026-07-30). A row from before the fields reads exactly as before. Forward-only: an older build's exact reader refuses a turn that holds one, as Sprint 05's reader did for per-call billing (the D1 release table gains this row).
 
