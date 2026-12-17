@@ -1,6 +1,6 @@
 # D · An untouched Workshop tab leaves nothing behind
 
-**2.21 · Small · Planned** · `fix/workshop-empty-tab` → `release/v2.21.0`
+**2.21 · Small · Release PR #513 in review** · `fix/workshop-empty-tab` → `release/v2.21.0`
 
 Okey, 2026-12-17: "when I close a turnless workshop tab it still saves to unsaved sessions. Sessions should be deleted when the tab closes if there is no interaction. And when I open an existing session from a tab with no turns it still loads in a new tab (I think that's what happened). Can we add this to 2.21"
 
@@ -22,3 +22,9 @@ Okey, 2026-12-17: "when I close a turnless workshop tab it still saves to unsave
 
 | Implementation choice | Reason |
 |---|---|
+| Provenance is stored as `seeded?: true` on a context attachment (optional, exact, forward-only), never inferred from the pinned list | The list can change, and a writer's file that is pinned later must stay work mid-room. |
+| An unsent composer draft is not work | It isn't in the checkpoint, close never kept it, and an Open leaves it in the composer. |
+| Staged message pills count in the Open rule, on both sides | An in-tab Open would drop them. |
+| New's top-up marks carried pinned files as seeded | At a room start the body is what the seed read. This clears a primary tab from before the upgrade. |
+| D6c's safety net keeps a room by the close rule | Review: the narrower Open rule would lose a persona switch, a directive or a widget draft. |
+| The close rule counts a model pin | Review: a tab whose only change was a pin would have been trimmed. |
