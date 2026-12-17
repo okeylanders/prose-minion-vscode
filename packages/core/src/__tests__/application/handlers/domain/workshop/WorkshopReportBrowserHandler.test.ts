@@ -519,3 +519,84 @@ describe('PR #503 review', () => {
     jest.restoreAllMocks();
   });
 });
+
+describe('PR #504 review', () => {
+  async function chapters() {
+    const ctx = setup();
+    const saveBody = async (file: string, text: string, createdAt: string, markdown: string) => {
+      const address = ctx.store.address(nodePath.join(ROOT, file))!;
+      await ctx.store.save(address, { ...draft(text, createdAt), markdown });
+    };
+    ctx.write('a.md', 'Alice.');
+    await saveBody('a.md', 'Alice.', '2026-12-12T00:00:00.000Z', 'plain');
+    ctx.write('b.md', 'Alice now.');
+    await saveBody('b.md', 'Alice now.', '2026-12-12T00:00:00.000Z', 'the current salt scene');
+    await saveBody('b.md', 'Alice then.', '2026-12-10T00:00:00.000Z', 'the earlier pepper scene');
+    jest.replaceProperty(PROMPT_BUDGETS, 'savedReportsBrowser', { ...PROMPT_BUDGETS.savedReportsBrowser, filesPerPage: 1 });
+    const search = async (walkKey: string, query: string) => (await ctx.request({ action: 'search', walkKey, query })) as Search;
+    return { ...ctx, search };
+  }
+  afterEach(() => jest.restoreAllMocks());
+
+  it('names as current only a row it sent: a report a search read without a hit is no answer, nor openable', async () => {
+    const { page, search, request } = await chapters();
+    const first = await page(null);
+    expect(first.files.map((file) => file.displayPath)).toEqual(['a.md']);
+    const pepper = await search(first.walkKey, 'pepper');
+    const [earlier] = pepper.files[0].rows;
+    expect(pepper.files[0].rows).toHaveLength(1);
+    expect(earlier.standing).toBe('earlier');
+    const opened = await request({ action: 'open', walkKey: first.walkKey, id: earlier.id, revision: earlier.revision });
+    expect(opened).toMatchObject({ kind: 'open' });
+    expect(opened).not.toHaveProperty('currentId');
+    // A later search that hits the report the first one only read sends its row.
+    const salt = await search(first.walkKey, 'salt');
+    const [current] = salt.files[0].rows;
+    expect(salt.matches.map((match) => match.id)).toEqual([current.id]);
+    expect(await request({ action: 'open', walkKey: first.walkKey, id: earlier.id, revision: earlier.revision }))
+      .toMatchObject({ kind: 'open', currentId: current.id });
+  });
+
+  it('refuses to open or delete a row a search read but never sent', async () => {
+    const { page, search, request, reports } = await chapters();
+    const first = await page(null);
+    const ids = new Map<string, string>();
+    const read = reports.readTreeRecord.bind(reports);
+    jest.spyOn(reports, 'readTreeRecord').mockImplementation(async (...args) => {
+      const result = await read(...args);
+      if (result?.kind === 'kept') { ids.set(result.summary.id, result.summary.revision); }
+      return result;
+    });
+    const pepper = await search(first.walkKey, 'pepper');
+    const sent = new Set([...first.files, ...pepper.files].flatMap((file) => file.rows.map((row) => row.id)));
+    const unsent = [...ids].filter(([id]) => !sent.has(id));
+    expect(unsent).toHaveLength(1);
+    const [[id, revision]] = unsent;
+    for (const action of ['open', 'delete'] as const) {
+      expect(await request({ action, walkKey: first.walkKey, id, revision })).toMatchObject({ kind: 'record-changed' });
+    }
+  });
+
+  it('keeps a search running past a page, and stops only the one `cancel` names', async () => {
+    const { page, request, reports } = await chapters();
+    const first = await page(null);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const read = reports.readTreeRecord.bind(reports);
+    jest.spyOn(reports, 'readTreeRecord').mockImplementationOnce(async (...args) => { await held; return read(...args); });
+    const searching = request({ action: 'search', walkKey: first.walkKey, query: 'pepper' }, 'search-1');
+    await request({ action: 'cancel', only: 'page' });
+    const paging = request({ action: 'page', walkKey: first.walkKey }, 'page-1');
+    release();
+    expect(await searching).toMatchObject({ kind: 'search' });
+    expect(await paging).toMatchObject({ kind: 'page' });
+
+    let releaseAgain!: () => void;
+    const heldAgain = new Promise<void>((resolve) => { releaseAgain = resolve; });
+    jest.spyOn(reports, 'readTreeRecord').mockImplementationOnce(async (...args) => { await heldAgain; return read(...args); });
+    const stopped = request({ action: 'search', walkKey: first.walkKey, query: 'pepper' }, 'search-2');
+    await request({ action: 'cancel', only: 'search' });
+    releaseAgain();
+    expect(await stopped).toBeUndefined();
+  });
+});

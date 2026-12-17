@@ -103,6 +103,12 @@ export class SavedReportWalk {
   private readonly folders = new Map<string, FolderState>();
   private readonly files = new Map<string, WalkFile>();
   private readonly rows = new Map<string, WorkshopReportRow>();
+  /**
+   * Rows a page or a search actually sent. Only these carry authority: a
+   * search reads records it never sends, and their rows stay a cache
+   * (PR #504 review).
+   */
+  private readonly sent = new Set<string>();
   private filesRead = 0;
   private unreadable = 0;
   private recoveryNeeded = 0;
@@ -159,6 +165,7 @@ export class SavedReportWalk {
   private fileView(fileKey: string, rows: WorkshopReportRow[], partial: boolean): WorkshopReportFile {
     const owner = this.files.get(fileKey);
     const displayPath = owner?.displayPath ?? '';
+    for (const row of rows) { this.sent.add(row.id); }
     return {
       fileKey, displayPath,
       ...(owner?.facts.unavailable && { unavailable: owner.facts.unavailable }),
@@ -294,8 +301,8 @@ export class SavedReportWalk {
    * The text search (addendum R8): the walk's whole listing in its order,
    * from the start or from the position `continueFrom` names, reading each
    * record whole and stopping strictly before the record that would cross
-   * `searchReports` or `searchBytes`. A hit in a record no page has sent
-   * comes back with its row and file, issued to the walk.
+   * `searchReports` or `searchBytes`. A hit in a record nothing has sent
+   * comes back with its row and file; a record without one sends nothing.
    */
   async search(folded: string, continueFrom: string | undefined, stopped: () => boolean): Promise<SavedReportWalkSearch | undefined> {
     return this.exclusive(async () => {
@@ -335,7 +342,7 @@ export class SavedReportWalk {
         const hits = findFoldedMatches(next.body, folded, bounds.snippetsPerReport);
         if (hits.length === 0) { continue; }
         matches.push({ id: next.row.id, snippets: hits.map((hit) => foldedSnippet(next.body!, hit, snippetBounds)) });
-        if (next.fresh) {
+        if (!this.sent.has(next.row.id)) {
           const list = sending.get(next.row.fileKey) ?? [];
           list.push(next.row);
           sending.set(next.row.fileKey, list);
@@ -365,10 +372,9 @@ export class SavedReportWalk {
   /**
    * The record at a search's position, read whole: its body and issued row,
    * or that the folder is done, or that it doesn't fit the bytes left.
-   * `fresh` marks a row no page has sent yet.
    */
   private async searchRecord(position: SearchPosition, maxBytes: number): Promise<
-    | { body?: string; row?: WorkshopReportRow; bytes: number; changed?: true; fresh?: true }
+    | { body?: string; row?: WorkshopReportRow; bytes: number; changed?: true }
     | 'folder-done' | 'over' | 'expired'
   > {
     if (this.browse.kind === 'session') {
@@ -376,21 +382,16 @@ export class SavedReportWalk {
       const summary = entry?.entries[position.record];
       if (!entry || !summary) { return 'folder-done'; }
       let fileKey = [...this.files].find(([, owner]) => owner.target.kind === 'session' && owner.target.key === entry.key)?.[0];
-      let fresh: true | undefined;
       if (!fileKey) {
         fileKey = await this.issueFile(entry.file, { kind: 'session', key: entry.key }, this.reports.sessionLabel(entry.file) ?? 'A file in this window');
       }
-      let row = this.rows.get(summary.id);
-      if (!row) {
-        row = this.issueRow(summary, fileKey);
-        fresh = true;
-      }
+      const row = this.rows.get(summary.id) ?? this.issueRow(summary, fileKey);
       const address = this.reports.sessionAddress(this.browse.workspace, entry.key);
       const read = address && await this.reports.readReportBody(address, summary.id);
       if (!read || read.revision !== row.revision) { return { bytes: 0, changed: true }; }
       const size = new TextEncoder().encode(read.report.markdown).byteLength;
       if (size > maxBytes) { return 'over'; }
-      return { body: read.report.markdown, row, bytes: size, ...(fresh && { fresh }) };
+      return { body: read.report.markdown, row, bytes: size };
     }
     const { workspace, root, listing } = this.browse;
     const name = listing.folders[position.folder].name;
@@ -422,12 +423,12 @@ export class SavedReportWalk {
       { kind: 'project', relativePath: read.relativePath }, read.relativePath);
     if (!this.alive) { return 'expired'; }
     state.outcomes.set(id, 'kept');
-    return { body: read.markdown, row: this.issueRow(read.summary, state.fileKey), bytes: read.bytes, fresh: true };
+    return { body: read.markdown, row: this.issueRow(read.summary, state.fileKey), bytes: read.bytes };
   }
 
   /** A row this walk issued at that revision: its address and file, or nothing. */
   row(id: string, revision: string): { address: SavedReportAddress; file: string; row: WorkshopReportRow } | undefined {
-    const issued = this.rows.get(id);
+    const issued = this.sent.has(id) ? this.rows.get(id) : undefined;
     const owner = issued?.revision === revision ? this.files.get(issued.fileKey) : undefined;
     if (!issued || !owner || !this.alive) { return undefined; }
     const address = this.addressOf(owner);
@@ -442,13 +443,13 @@ export class SavedReportWalk {
     return this.reports.sessionAddress(browse.workspace, target.key);
   }
 
-  /** The walk's newest current report of the same tool on the same file, other than `id`. */
+  /** The walk's newest sent current report of the same tool on the same file, other than `id`. */
   currentOf(id: string): string | undefined {
     const issued = this.rows.get(id);
     if (!issued) { return undefined; }
     let best: WorkshopReportRow | undefined;
     for (const row of this.rows.values()) {
-      if (row.id !== id && row.fileKey === issued.fileKey && row.toolId === issued.toolId && row.standing === 'current'
+      if (row.id !== id && this.sent.has(row.id) && row.fileKey === issued.fileKey && row.toolId === issued.toolId && row.standing === 'current'
         && (!best || newestFirst(row, best) < 0)) {
         best = row;
       }
@@ -457,7 +458,10 @@ export class SavedReportWalk {
   }
 
   /** Stop issuing a deleted row. */
-  forget(id: string): void { this.rows.delete(id); }
+  forget(id: string): void {
+    this.rows.delete(id);
+    this.sent.delete(id);
+  }
 
   /** The host file behind a file key this walk sent. */
   file(fileKey: string): string | undefined {

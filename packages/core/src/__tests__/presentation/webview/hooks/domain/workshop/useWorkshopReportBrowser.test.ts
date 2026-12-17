@@ -186,9 +186,29 @@ describe('useWorkshopReportBrowser', () => {
       act(() => { jest.advanceTimersByTime(WORKSHOP_REPORT_SEARCH_DELAY_MS); });
       const pending = last().requestId;
       act(() => hook.result.current.setQuery(''));
+      // The host's scan stops too, so no page waits behind it (PR #504 review).
+      expect(last()).toEqual(expect.objectContaining({ action: 'cancel', only: 'search' }));
       act(() => hook.result.current.handleReply(searchReply(pending, ['a'])));
       expect(hook.result.current.textSearch).toBeUndefined();
       expect(JSON.stringify(hook.result.current.persistedState)).not.toContain('pepper');
+    });
+
+    it('keeps a running search when Load more asks for a page, and takes both answers (PR #504 review)', () => {
+      const { hook, last, requests } = setup();
+      act(() => hook.result.current.openBrowser());
+      act(() => hook.result.current.handleReply(page(last().requestId, [file([row('a')], true)], false)));
+      act(() => hook.result.current.setQuery('pepper'));
+      act(() => { jest.advanceTimersByTime(WORKSHOP_REPORT_SEARCH_DELAY_MS); });
+      const searching = last().requestId;
+      const before = requests().length;
+      act(() => hook.result.current.loadMore());
+      expect(requests().slice(before)).toEqual([expect.objectContaining({ action: 'page', walkKey: WALK })]);
+      const paging = last().requestId;
+      act(() => hook.result.current.handleReply(searchReply(searching, ['a'])));
+      expect(hook.result.current.textSearch).toMatchObject({ loading: false });
+      expect([...hook.result.current.textSearch!.matches.keys()]).toEqual(['a']);
+      act(() => hook.result.current.handleReply(page(paging, [file([row('b')])], true)));
+      expect(hook.result.current.files[0].rows.map((entry) => entry.id).sort()).toEqual(['a', 'b']);
     });
   });
 });

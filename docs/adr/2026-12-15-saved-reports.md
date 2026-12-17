@@ -630,7 +630,7 @@ the webview takes only the answer it still waits for.
 | `delete` | `walkKey`, `id`, `revision` | `deleted`, or `record-changed` (R6) |
 | `open-file` | `walkKey`, `fileKey` | `opened`, or `file-unavailable` (R7) |
 | `search` | `walkKey`, `query`, optional `continueFrom` | ids, snippets, rows for files not yet paged in, and coverage (R8) |
-| `cancel` | — | nothing; it aborts the page or search in flight |
+| `cancel` | optional `only` (`page` or `search`) | nothing; it aborts the page and search in flight, or only the one named |
 
 `walkKey`, `fileKey` and every row’s `id` and `revision` are host-minted or
 host-issued. The webview names a report only by an id and revision this
@@ -638,8 +638,13 @@ walk sent it, and a file only by a key this walk sent it. A key from
 another walk, or a revision the walk did not issue, answers `expired` or
 `record-changed` and reads nothing.
 
-One page or search is in flight per webview: a newer request of the same
-action, or `cancel`, aborts the older, which answers nothing.
+One page and one search may be in flight per webview: a newer request of
+the same action, or `cancel`, aborts the older, which answers nothing. A
+page never aborts a search, nor a search a page, so Load more during a
+search leaves the search running; the walk reads them one at a time.
+Only rows a page or a search actually sent carry authority: a record a
+search read without a hit stays a cache, never openable or named as the
+current one (PR #504 review).
 
 The host also pushes `{ kind: 'refresh', reason }`, never correlated:
 
@@ -835,7 +840,8 @@ reports on all 112 files.”), or, when it stopped short, how many and why
 at `listedFiles` says so too.
 
 Only the pending answer is taken: a newer query, clearing the box, closing
-the tab or a new walk drops the wait, and the host aborts the older scan.
+the tab or a new walk drops the wait, and the host aborts the older scan
+(a cleared box sends `cancel` with `only: 'search'`).
 Nothing of the search is persisted.
 
 ### R9. Bounds

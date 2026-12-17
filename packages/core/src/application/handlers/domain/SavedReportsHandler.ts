@@ -33,7 +33,7 @@ function sameSource(a: SavedReportAddress, b: SavedReportAddress): boolean {
 export class SavedReportsHandler {
   private binding?: Binding;
   private pending = 0;
-  private savesDuringLookup?: SavedReportAddress[];
+  private changesDuringLookup?: SavedReportAddress[];
   private tracksEditor = false;
   private editorUri?: string;
   private disposed = false;
@@ -46,8 +46,9 @@ export class SavedReportsHandler {
     const unsubscribe = reports.onChanged(change => {
       if (change.reason === 'source-changed') { this.invalidate(); }
       else if (change.reason === 'deleted' && change.by === this) { /* Its own answer already says so. */ }
-      else if (change.reason === 'saved' && this.savesDuringLookup) {
-        this.savesDuringLookup.push(change.address);
+      // A save or another surface's delete during a lookup repeats it (PR #504 review).
+      else if (this.changesDuringLookup) {
+        this.changesDuringLookup.push(change.address);
       } else if (this.binding && sameSource(this.binding.address, change.address)) {
         this.send({ kind: 'refresh', reason: change.reason, sourceKey: this.binding.sourceKey });
       }
@@ -63,7 +64,7 @@ export class SavedReportsHandler {
     this.disposed = true;
     this.binding = undefined;
     this.pending++;
-    this.savesDuringLookup = undefined;
+    this.changesDuringLookup = undefined;
     this.stop();
   }
 
@@ -76,7 +77,7 @@ export class SavedReportsHandler {
 
   private invalidate(): void {
     this.pending++;
-    this.savesDuringLookup = undefined;
+    this.changesDuringLookup = undefined;
     this.binding = undefined;
     this.tracksEditor = false;
     this.send({ kind: 'refresh', reason: 'source-changed' });
@@ -87,7 +88,7 @@ export class SavedReportsHandler {
       || !/^[a-zA-Z0-9_-]{1,128}$/.test(payload.requestId)) { return; }
     const ticket = ++this.pending;
     const current = () => ticket === this.pending && !this.disposed;
-    this.savesDuringLookup = undefined;
+    this.changesDuringLookup = undefined;
     let result: SavedReportsResult;
     try {
       if (payload.action === 'source') {
@@ -112,10 +113,11 @@ export class SavedReportsHandler {
       this.send({ kind: 'unavailable', requestId });
       return;
     }
-    // A save can land after the count snapshot and before the sidebar has a key to refresh.
-    // Coalesce matching notifications and repeat only that lookup, keeping the original URI.
+    // A save, or a delete from another surface, can land after the count snapshot and before
+    // the sidebar has a key to refresh. Coalesce matching notifications and repeat only that
+    // lookup, keeping the original URI.
     const saves: SavedReportAddress[] = [];
-    this.savesDuringLookup = saves;
+    this.changesDuringLookup = saves;
     try {
       while (current()) {
         saves.length = 0;
@@ -126,7 +128,7 @@ export class SavedReportsHandler {
           return;
         }
         if (saves.some(address => sameSource(address, source.address))) { continue; }
-        this.savesDuringLookup = undefined;
+        this.changesDuringLookup = undefined;
         const sourceKey = randomUUID();
         this.binding = { ...source, sourceKey, rows: new Map() };
         this.send({ kind: 'source', requestId, sourceKey, displayPath: source.displayPath,
@@ -135,7 +137,7 @@ export class SavedReportsHandler {
         return;
       }
     } finally {
-      if (current()) { this.savesDuringLookup = undefined; }
+      if (current()) { this.changesDuringLookup = undefined; }
     }
   }
 

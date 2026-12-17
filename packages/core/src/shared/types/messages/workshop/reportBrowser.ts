@@ -79,8 +79,8 @@ export type WorkshopReportBrowserAction =
   | { action: 'open-file'; walkKey: string; fileKey: string }
   /** Report text, on the host (addendum R8). `continueFrom` carries on from where an earlier search stopped. */
   | { action: 'search'; walkKey: string; query: string; continueFrom?: string }
-  /** Stops the page and the search in flight. */
-  | { action: 'cancel' };
+  /** Stops the page and the search in flight, or only the one `only` names. */
+  | { action: 'cancel'; only?: 'page' | 'search' };
 
 /** Around one hit in a report's text: bounded, whitespace collapsed, cut with an ellipsis. */
 export interface WorkshopReportSnippet {

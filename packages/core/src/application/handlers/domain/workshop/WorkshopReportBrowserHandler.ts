@@ -9,7 +9,8 @@
  * - **One walk per webview** (`SavedReportWalk`), named by its key. A newer
  *   walk replaces it; a workspace or storage change ends it.
  * - **One page in flight.** A newer page or `cancel` stops the older at its
- *   next record, and a stopped page answers nothing.
+ *   next record, and a stopped page answers nothing. A page never stops a
+ *   search, nor a search a page: `cancel` with `only` stops just one.
  * - **Every request names a webview-minted `requestId`**, echoed in its
  *   answer. A request without one is ignored; a malformed one answers
  *   `failed`.
@@ -102,8 +103,10 @@ export class WorkshopReportBrowserHandler {
     if (this.disposed) { return; }
     const action = payload?.action;
     if (action === 'cancel') {
-      this.ticket++;
-      this.searchTicket++;
+      // `only` stops one of the two; anything else stops both.
+      const only = payload?.only;
+      if (only !== 'search') { this.ticket++; }
+      if (only !== 'page') { this.searchTicket++; }
       return;
     }
     let result: WorkshopReportBrowserResult | undefined;

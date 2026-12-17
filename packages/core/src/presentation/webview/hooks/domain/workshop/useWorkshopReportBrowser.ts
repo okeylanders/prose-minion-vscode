@@ -173,28 +173,31 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     return requestId;
   }, [vscode]);
 
-  /** Drop every page and search waiting, and stop the host's. */
-  const cancelPages = React.useCallback(() => {
+  /** Drop what waits of one kind; true when anything did. */
+  const drop = React.useCallback((kind: 'page' | 'search'): boolean => {
     let had = false;
     for (const [id, entry] of pending.current) {
-      if (entry.kind === 'page' || entry.kind === 'search') {
+      if (entry.kind === kind) {
         pending.current.delete(id);
         had = true;
       }
     }
-    if (had) {
+    return had;
+  }, []);
+
+  /** Drop every page and search waiting, and stop the host's. */
+  const cancelAll = React.useCallback(() => {
+    const pages = drop('page');
+    if (drop('search') || pages) {
       send({ action: 'cancel' });
     }
-  }, [send]);
+  }, [drop, send]);
 
-  /** Only the newest search is waited for; an older answer is dropped. */
-  const dropSearches = React.useCallback(() => {
-    for (const [id, entry] of pending.current) {
-      if (entry.kind === 'search') {
-        pending.current.delete(id);
-      }
-    }
-  }, []);
+  /**
+   * Only the newest search is waited for; an older answer is dropped. A new
+   * search stops the host's older one itself, so nothing is sent here.
+   */
+  const dropSearches = React.useCallback(() => { drop('search'); }, [drop]);
 
   const requestTextSearch = React.useCallback((searched: string, continueFrom?: string) => {
     const key = walkKeyRef.current;
@@ -211,12 +214,13 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     );
   }, [dropSearches, send]);
 
+  // A page stops the host's older page itself, and leaves a search running (PR #504 review).
   const requestPage = React.useCallback((walkKey: string | null) => {
-    cancelPages();
+    drop('page');
     setLoading(true);
     setError(undefined);
     pending.current.set(send({ action: 'page', walkKey }), { kind: 'page' });
-  }, [cancelPages, send]);
+  }, [drop, send]);
 
   const readFromStart = React.useCallback(() => {
     pending.current.clear();
@@ -243,10 +247,10 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   const closeBrowser = React.useCallback(() => {
     openRef.current = false;
     setBrowserOpen(false);
-    cancelPages();
+    cancelAll();
     pending.current.clear();
     setSheet(null);
-  }, [cancelPages]);
+  }, [cancelAll]);
 
   const loadMore = React.useCallback(() => {
     const walkKey = walkKeyRef.current;
@@ -323,13 +327,16 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   // After a pause in typing, and once a walk stands, the host searches report text for the query on screen.
   const syncTextSearch = React.useCallback(() => {
     if (!browserOpen || !walkKey || !query.trim()) {
-      dropSearches();
+      // A cleared box stops the host's scan, so no page waits behind it (ADR R8).
+      if (drop('search')) {
+        send({ action: 'cancel', only: 'search' });
+      }
       setTextSearch(undefined);
       return undefined;
     }
     const timer = window.setTimeout(() => requestTextSearch(query), WORKSHOP_REPORT_SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [browserOpen, dropSearches, query, requestTextSearch, walkKey]);
+  }, [browserOpen, drop, query, requestTextSearch, send, walkKey]);
   React.useEffect(syncTextSearch, [syncTextSearch]);
 
   const searchFurther = React.useCallback(() => {
