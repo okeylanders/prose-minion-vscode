@@ -15,12 +15,12 @@ const rates = (modelId: string) => (modelId === 'anthropic/claude-haiku-4.5' ? H
 
 const anthropic = (fields: Partial<InferenceCallEvidence> = {}): InferenceCallEvidence => ({
   purpose: 'reply', requestedModelId: 'anthropic/claude-haiku-4.5', billedCostUsd: 0, promptTokens: 4414, cachedPromptTokens: 0,
-  cacheWriteTokens: 4401, outputTokens: 4, byok: true, upstreamCostUsd: 0.00553425, servedProvider: 'Anthropic', cacheWriteTtl: '5m',
+  cacheWriteTokens: 4401, outputTokens: 4, byok: true, upstreamCostUsd: 0.00553425, servedProvider: 'Anthropic', reportedServiceTier: 'standard', cacheWriteTtl: '5m',
   ...fields
 });
 const openai: InferenceCallEvidence = {
   purpose: 'capability', requestedModelId: 'openai/gpt-4.1-mini', billedCostUsd: 0, promptTokens: 14, cachedPromptTokens: 0,
-  cacheWriteTokens: 0, outputTokens: 2, byok: true, upstreamCostUsd: 0.0000088, servedProvider: 'OpenAI'
+  cacheWriteTokens: 0, outputTokens: 2, byok: true, upstreamCostUsd: 0.0000088, servedProvider: 'OpenAI', reportedServiceTier: 'standard'
 };
 
 function draft(fields: Partial<SavedReportDraft> = {}): SavedReportDraft {

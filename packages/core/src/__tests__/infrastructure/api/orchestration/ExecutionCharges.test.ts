@@ -5,7 +5,7 @@ import { costOf } from '@/application/services/draftEdit/draftEditSummary';
 
 const byok: InferenceCallEvidence = {
   purpose: 'reply', requestedModelId: 'anthropic/claude-haiku-4.5', billedCostUsd: 0, promptTokens: 14, cachedPromptTokens: 0,
-  cacheWriteTokens: 0, outputTokens: 4, byok: true, upstreamCostUsd: 0.000034, servedProvider: 'Anthropic'
+  cacheWriteTokens: 0, outputTokens: 4, byok: true, upstreamCostUsd: 0.000034, servedProvider: 'Anthropic', reportedServiceTier: 'standard'
 };
 const HAIKU = { prompt: 1e-6, completion: 5e-6 };
 
