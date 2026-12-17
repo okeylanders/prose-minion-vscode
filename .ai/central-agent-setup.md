@@ -2663,6 +2663,12 @@ queued work even when the Workshop checkpoint fails.
   The adapter pins the source and checks its identity, directory and bytes
   before calling `FileSystem.publishExclusive` synchronously. The caller
   still owns the private stage. Never retry with a provider rename.
+  A published name takes the folder's ordinary file mode, like the
+  session files: `stageMode.ts` creates the stage `0o666`, narrows it to
+  `0o600` before any byte and restores the kernel's mode through the
+  held descriptor just before the link. Never read the umask with
+  `process.umask()`; it races other threads. Stage and probe folders
+  stay `0700` ([amendment of 2026-12-16](docs/adr/2026-12-15-exclusive-file-publication.md#amendment-2026-12-16-published-names-get-the-default-mode)).
   A corrupt or newer version stays in place. With
   zero or multiple workspace folders, Remote, WSL, a linked ancestor,
   or an unsupported provider or volume, show Session only. Use the
@@ -2977,7 +2983,10 @@ staged, or how Apply writes it:
   setting. Use the prospective group resolver and the window's
   `ProjectFileCreateService` for all filesystem effects. The writer
   presses Create or confirms Remove. Checkpoint the exact attempt in each
-  recoverable session first. Keep publication exclusive. Verify the
+  recoverable session first. Keep publication exclusive, through the
+  same `stageMode.ts` steps as saved reports: the file gets the folder's
+  ordinary mode, folders Create makes get `mkdir`'s default, and the
+  private attempt and remove folders stay `0700`. Verify the
   receipt, file and live editors before moving unchanged work to Trash.
   Preserve folders whenever ownership or empty-only cleanup is uncertain
   and explain why. Keep recovery paths private. Read back in-flight
