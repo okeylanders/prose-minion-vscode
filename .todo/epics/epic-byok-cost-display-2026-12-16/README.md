@@ -1,6 +1,6 @@
 # B · BYOK costs
 
-**2.21 · Small to medium · Slices 00–03 merged; 04 (#509) in CI** · `epic/byok-cost-display` → `release/v2.21.0`
+**2.21 · Small to medium · Slices 00–03 merged; 04 (#509) held for Astra re-review** · `epic/byok-cost-display` → `release/v2.21.0`
 
 A call billed to the writer's own provider key through OpenRouter shows the provider's charge, or an estimate from its tokens marked "≈", labelled as billed to the writer's key: never "$0.00".
 
@@ -92,5 +92,5 @@ From slice 02's sweep.
 | Every exact charge is written one way (`formatUsd`): "$0.0055", "$0.04", "$1.20", "< $0.0001" | Surfaces that used three- or four-decimal formats now agree ("$0.004", not "$0.0040"). |
 | BYOK words: "$0.04, billed to your OpenAI key" · "≈ $0.04, estimated, billed to your Anthropic key" · "Cost unavailable, billed to your Anthropic key" · a mixed or fee-bearing turn reads "$total: $a billed to your Anthropic key; $b billed by OpenRouter" (or "OpenRouter fee") | B2–B5 and B7, in one table of words. |
 | A turn's cost words are derived on the host from today's catalog rates (`costView` on the webview turn, never stored) | B6: estimates are never stored. A Try again chain is merged in the webview with no rates, so a merged estimate reads unavailable while reported charges stay exact. |
-| A BYOK estimate prices only a Standard call (served, else called) on a single-tier route. Economy, Fast, `:nitro` and `:floor` read as unavailable. | The catalog's base pricing is Standard's, and other tiers' cache rates aren't listed, so a Standard figure would be a guess (from `/code-review high`, #509). |
 | A record with no BYOK call keeps D6's words: the receipt's "$x reported · N unknown", and the figures on the Draft Edit card and in the notification. | D6d: a call not marked BYOK reads exactly as D6 read it (#509). |
+| A BYOK estimate prices only a call with affirmative Standard evidence: served Standard, or an explicit Standard request with no tier returned, on a single-tier route. Automatic with no tier returned, Economy, Fast, `:nitro` and `:floor` read as unavailable. | The catalog's base pricing is Standard's, and other tiers' cache rates aren't listed (`/code-review high`; Astra's review of #509). |
