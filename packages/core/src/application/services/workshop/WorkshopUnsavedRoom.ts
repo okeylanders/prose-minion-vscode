@@ -28,7 +28,7 @@ export function hasWorkshopRoomWork(session: WorkshopPersistedSessionV2): boolea
     room.turns.some(turn => !isStartupTurn(turn)) ||
     workshopWriterContextAttachmentCount(room.contextAttachments) || room.pendingMessageAttachments.length || room.threadArtifacts?.length ||
     room.todos.length || room.bookmarks?.length || room.reactions?.length || room.widgetConfigs?.length ||
-    room.standingDirectives?.length || room.lastCommittedPersonaBehavior ||
+    room.standingDirectives?.length || room.lastCommittedPersonaBehavior || room.pinnedModel ||
     room.participants.host.personaId !== DEFAULT_WORKSHOP_PERSONA_ID || room.participants.host.conversationKey ||
     room.participants.personaGuests.length || room.participants.toolSidecars.length ||
     room.writerSources.host.length || Object.values(room.writerSources.tools).some(sources => sources.length) ||

@@ -158,6 +158,16 @@ describe('what the writer does is work, on both sides', () => {
     expect((await verdicts(harness)).host).toBe(true);
   });
 
+  it('a model pin is kept at close, and an Open keeps the room before replacing it (close rule only)', async () => {
+    const harness = await pinnedRoom();
+    harness.session.setPinnedModel({ modelId: 'alice/looking-glass' });
+
+    const { host, listed } = await verdicts(harness);
+    expect(host).toBe(false);
+    expect(listed).toBe(true);
+    expect(await harness.coordinator.unsavedRoomStatus()).toBe('unsaved');
+  });
+
   it('an excerpt the writer chose', async () => {
     const harness = await pinnedRoom();
     harness.session.setExcerpt({ text: 'Down, down, down.', source: { kind: 'manual' } });
