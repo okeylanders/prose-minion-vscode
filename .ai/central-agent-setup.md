@@ -2481,6 +2481,32 @@ is told of them:
     Inside a frame opened by an exact tag, a folded name is that frame's
     text; only a misspelled closer of the frame's own kind closes it (PR
     #417 P3-1).
+- **A frame the response limit cut is `cut-off`, never `malformed`**
+  ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-persona-file-edits.md),
+  amendment 2026-12-17b). Every side's closed list holds `cut-off`.
+  - **The run decides, never the text:** `workshopReplyCutOff` reads only
+    the finish reason (`length`; a provider interruption is not a cut) and
+    becomes the extractor's `cutOff`. Every reader that records a drop
+    passes it: completion, and the file edits staged before it
+    (`resolveWorkshopReplyEdits`, from the room handler and the tool side
+    pass).
+  - **The engine's suffix is set aside first, for every reader**
+    (`AGENT_RUN_TRUNCATED_SUFFIX`, `shared/constants/agentRunTruncation`),
+    so no unclosed frame swallows the notice and a closed frame before it
+    stays at the tail. Completion and retention put it back after the reply
+    (`truncationNotice`, `withWorkshopTruncationNotice`). The writer's
+    warning and the persona's phrase name the response limit and
+    `proseMinion.maxTokens`.
+  - **Only the frame the ceiling cut:** `markWorkshopReplyCutOffFrame` marks
+    the last frame when it is unclosed, not nested or misspelled, and runs
+    to the end, its one inexact marker (if any) its own tag cut before `>`
+    at the very end (`inexactMarkerAt`). A frame malformed before the cut
+    stays malformed. A cut inside a new frame's tag name is set aside by
+    every reader that sees the engine's notice, and, told the cut, is that
+    kind's cut frame when it names one (`workshopReplyCutTagFragment`).
+  - Try again stays offered: a retry sends the request alone, so it may fit;
+    the words ask for the setting first. The repair helper never sees a
+    `cut-off` request (`NOT_FORM`).
 - **Try again is the third directed run** (feature #71 slice 2;
   [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
   - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'

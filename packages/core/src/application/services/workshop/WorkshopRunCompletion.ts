@@ -12,6 +12,7 @@ import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
  * webview and always leaves a log trail (reviews #5/#10).
  */
 
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
 import { AnalysisResult } from '@/domain/models/AnalysisResult';
 import {
   WorkshopSessionService,
@@ -44,6 +45,7 @@ import {
 } from '@/utils/workshopWidgetRecommendationProtocol';
 import {
   extractWorkshopReplyControls,
+  withWorkshopTruncationNotice,
   workshopTrailersOnlyReplyLine
 } from '@/utils/workshopReplyControls';
 import { reportWorkshopEditOffers, settleWorkshopReplyEditOffers, type WorkshopReplyEditsContext } from '@/application/services/workshop/fileEdits/WorkshopReplyEditOffers';
@@ -275,8 +277,12 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     nextPrompt: {
       open: input.nextPromptOpen === true,
       allowedRun: session.isPersonaReplyRun(requestId) && !input.passageSearchDelivery && !input.categorySearchDelivery
-    }
+    },
+    // A reply cut at its ceiling (amendment 2026-12-17b): the frame it cut is `cut-off`, and the engine's notice is kept.
+    cutOff: workshopReplyCutOff(result.finishReason)
   });
+  // The engine's notice, set aside before the trailers were read, follows whatever the bubble shows.
+  const withNotice = (text: string): string => withWorkshopTruncationNotice(text, controls.truncationNotice);
   const memory = settleWorkshopMemoryProposals(controls.memory, memoryContext, input.memoryAutoSave && {
     webResearchAttached: result.webResearchAttached === true,
     autoSavesInRoom: input.memoryAutoSavesInRoom ?? (() => countWorkshopRoomAutoSaves(session.readRoomLedger()))
@@ -390,19 +396,20 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   const hostLine = hostWritesDisplay && widgetRecommendation.outcome === 'absent';
   const reaction = controls.reaction && {
     reaction: kept,
-    only: hostLine && !landedAny,
-    ...(hostLine ? { unlandedContent: workshopTrailersOnlyReplyLine(kinds) } : {}),
+    // A cut-off reply is never drawn as a slim reaction line: its notice must show.
+    only: hostLine && !landedAny && !controls.truncationNotice,
+    ...(hostLine ? { unlandedContent: withNotice(workshopTrailersOnlyReplyLine(kinds)) } : {}),
     outcome: (outcome: WorkshopPersonaReactionOutcome) => input.log(outcome === 'added'
       ? `Persona reaction kept (reaction=${kept}; ${label})`
       : `Persona reaction dropped (reason=${outcome}; reaction=${kept}; ${label})`)
   };
-  const displayContent = !hostWritesDisplay
+  const displayContent = withNotice(!hostWritesDisplay
     ? strippedDisplayContent
     : widgetRecommendation.outcome === 'absent'
       ? workshopTrailersOnlyReplyLine({ ...kinds, ...(kept ? { reaction: kept } : {}) })
       : recommendationRejected
         ? `${label}'s widget setup could not be displayed on that pass. Ask ${label} to try again.`
-        : `${label} returned a widget setup without an accompanying note.`;
+        : `${label} returned a widget setup without an accompanying note.`);
   // An offer says what the reply's prose holds (ADR 2026-11-10 D1): settled once the display is known.
   const editOffers = settleWorkshopReplyEditOffers(controls.editOffers, fileEdits.editOffers,
     { content: displayContent, hostWritten: hostWritesDisplay }, (line) => input.log(`${line} (${label})`));

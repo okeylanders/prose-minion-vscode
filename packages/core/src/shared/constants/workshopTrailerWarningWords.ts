@@ -30,6 +30,8 @@ const EDIT = PROMPT_BUDGETS.workshopFileEdits;
 
 const MALFORMED = "the request wasn't written in a form Prose Minion can read";
 const MISPLACED = "it wasn't at the end of the reply";
+/** The one honest notice for a frame the response limit cut (amendment 2026-12-17b): the setting first, then Try again. */
+const CUT_OFF = 'it was cut off at the response limit before it finished. Raise proseMinion.maxTokens first, so a reply that long can finish';
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the recorded reasons' kebab-case words. */
 export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<WorkshopTrailerDropReason, string>> = Object.freeze({
@@ -38,6 +40,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'not-visible': "it pointed to a message that persona can't see",
   'not-delivered': "it used a link that didn't come from a search or recall result",
   malformed: MALFORMED,
+  'cut-off': CUT_OFF,
   misplaced: MISPLACED,
   duplicate: 'it repeated another in the same reply',
   'over-cap': 'it was past the number one reply can carry',
@@ -98,6 +101,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
 /** A highlight set's reasons. `skipped` is the writer's own choice and never warns; it still has words. */
 export const WORKSHOP_HIGHLIGHT_FRAME_REASON_WRITER_WORDS: Readonly<Record<WorkshopHighlightFrameReason, string>> = Object.freeze({
   malformed: MALFORMED,
+  'cut-off': CUT_OFF,
   misplaced: MISPLACED,
   extra: 'one reply can propose only one set',
   unavailable: "the file wasn't open to highlight just then",

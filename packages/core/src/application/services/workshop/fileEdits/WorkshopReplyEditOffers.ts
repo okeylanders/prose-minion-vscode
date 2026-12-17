@@ -72,7 +72,7 @@ export async function resolveWorkshopReplyEditOffers(input: WorkshopReplyFileEdi
   if (!hasWorkshopEditOfferText(input.reply)) {
     return undefined;
   }
-  const control = extractWorkshopReplyControls(input.reply, { memoryOpen: false, fileEditsOpen: input.open }).editOffers;
+  const control = extractWorkshopReplyControls(input.reply, { memoryOpen: false, fileEditsOpen: input.open, cutOff: input.cutOff }).editOffers;
   if (!control) {
     return undefined;
   }

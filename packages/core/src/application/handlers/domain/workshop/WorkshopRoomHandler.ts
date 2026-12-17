@@ -17,6 +17,7 @@
  * in-flight one, reset aborts, and zombie completions are refused + logged.
  */
 
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
 import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
 import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
@@ -597,7 +598,7 @@ export class WorkshopRoomHandler {
         this.sendError('workshop.widget_recommendation', errorMessage, details),
       memoryAutoSave: (turn, indexes) => this.sliceComposition.autoSaveMemoryProposals(turn, indexes, controller.signal),
       memoryAutoSavesInRoom: () => this.sliceComposition.memoryAutoSavesInRoom(),
-      fileEdits: (reply, signal) => this.replyFileEdits(reply, signal), todoStatus: (reply) => this.sliceComposition.replyTodoStatus(reply),
+      fileEdits: (reply, signal, cutOff) => this.replyFileEdits(reply, signal, undefined, true, cutOff), todoStatus: (reply) => this.sliceComposition.replyTodoStatus(reply),
       locations: (reply, signal) => this.replyLocations(reply, signal),
       passageSearch: (reply, signal) => this.sliceComposition.replyPassageSearch(reply, signal),
       categorySearch: (reply, signal) => this.sliceComposition.replyCategorySearch(reply, signal),
@@ -1016,7 +1017,7 @@ export class WorkshopRoomHandler {
         const pendingMemory = this.replyMemory(result.content, controller.signal);
         const replyMemory = pendingMemory && await pendingMemory;
         const [fileEdits, todoStatus, locations] = await Promise.all([
-          this.replyFileEdits(result.content, controller.signal),
+          this.replyFileEdits(result.content, controller.signal, undefined, true, workshopReplyCutOff(result.finishReason)),
           this.sliceComposition.replyTodoStatus(result.content),
           this.replyLocations(result.content, controller.signal)
         ]);
@@ -1690,7 +1691,8 @@ export class WorkshopRoomHandler {
       const pendingMemory = this.replyMemory(result.content, controller.signal);
       const replyMemory = pendingMemory && await pendingMemory;
       const [fileEdits, todoStatus, locations] = await Promise.all([
-        this.replyFileEdits(result.content, controller.signal, directedRun?.boundExcerpt, !directedRun?.editOfferRequest),
+        this.replyFileEdits(result.content, controller.signal, directedRun?.boundExcerpt, !directedRun?.editOfferRequest,
+          workshopReplyCutOff(result.finishReason)),
         this.sliceComposition.replyTodoStatus(result.content),
         this.replyLocations(result.content, controller.signal)
       ]);
@@ -1963,9 +1965,16 @@ export class WorkshopRoomHandler {
    * D11), and its edit offers, resolved (ADR 2026-11-10 D2): the setting is
    * read now, when the reply is read. A reply holding neither tag costs no await.
    */
-  private replyFileEdits(reply: string, signal: AbortSignal, boundExcerpt?: WorkshopDirectedRun['boundExcerpt'], allowCreation = true): Promise<WorkshopReplyEditsContext | undefined> {
+  private replyFileEdits(
+    reply: string,
+    signal: AbortSignal,
+    boundExcerpt?: WorkshopDirectedRun['boundExcerpt'],
+    allowCreation = true,
+    cutOff = false
+  ): Promise<WorkshopReplyEditsContext | undefined> {
     return resolveWorkshopReplyEdits({
       reply,
+      ...(cutOff ? { cutOff } : {}),
       open: this.conversationSettingsService.fileEditsOpen(),
       staging: this.fileEditStaging,
       creation: allowCreation ? this.creation : undefined,
