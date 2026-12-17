@@ -3041,8 +3041,9 @@ staged, or how Apply writes it:
   - Every reason's words live in one table
     (`shared/constants/workshopFileEditWords.ts`), shared by the host and
     the cards.
-- **New files** (D14–D19). One standalone `<create>` holds up to 16,000
-  characters including front matter. It shares the file-edit limits and
+- **New files** (D14–D19). One standalone `<create>` holds up to 65,536
+  characters including front matter, inside the whole-file frame
+  (`wholeFileFrameCharacters`) a rewrite uses. It shares the file-edit limits and
   setting. Use the prospective group resolver and the window's
   `ProjectFileCreateService` for all filesystem effects. The writer
   presses Create or confirms Remove. Checkpoint the exact attempt in each

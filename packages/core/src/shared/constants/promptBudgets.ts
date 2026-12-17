@@ -337,9 +337,13 @@ export interface PromptBudgets {
     proposalsPerReply: number;
     /** One ordinary edit frame's inside, including its target and markup. */
     frameCharacters: number;
-    /** Absolute read bound, leaving space for a whole-note rewrite plus its envelope. */
-    rewriteFrameCharacters: number;
-    /** Entire text of a proposed new project file, inside the ordinary frame (File Edits D14). */
+    /**
+     * Absolute read bound, checked before decoding: room for a whole file's
+     * text (a standalone rewrite's accepted text, or a new file's) plus its
+     * target, reason and markup. Only those two operations get it.
+     */
+    wholeFileFrameCharacters: number;
+    /** Entire text of a proposed new project file, told and accepted alike (File Edits D14). */
     createCharacters: number;
     /** The one-line `<why>`. */
     whyCharacters: number;
@@ -1249,16 +1253,22 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopFileEdits: {
     proposalsPerReply: 5,
     frameCharacters: 24_000,
-    rewriteFrameCharacters: 34_000,
-    createCharacters: 16_000,
+    // A whole file's text (64K, 2026-12-17) never fits the ordinary frame:
+    // `rewriteCharacters` plus 2,000 for the envelope, as before.
+    wholeFileFrameCharacters: 90_000,
+    // 64K (Okey, 2026-12-17): a new file's whole text, front matter included.
+    createCharacters: 65_536,
     whyCharacters: 200,
     editReplaces: 8,
     findCharacters: 2_000,
     replaceWithCharacters: 4_000,
     insertWords: 400,
     insertCharacters: 4_000,
-    rewritePromptCharacters: 24_000,
-    rewriteCharacters: 32_000,
+    // 64K (Okey, 2026-12-17), the limit the persona is taught.
+    rewritePromptCharacters: 65_536,
+    // About a third above the taught limit, the slack 32,000 gave 24,000:
+    // a model's count of its own characters errs in proportion to length.
+    rewriteCharacters: 88_000,
     revertCharacters: 4_000,
     landedContextCharacters: 80,
     // D5: prose replaces may change at most 60% of the touched paragraphs' characters, past a 300-character floor.
@@ -1266,8 +1276,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     rewriteFloorCharacters: 300,
     // resource.read's source ceiling: a file a persona cannot read whole is never edited.
     fileBytes: 2 * 1024 * 1024,
-    // D5: a notes rewrite replaces at most 32 KiB.
-    rewriteFileBytes: 32 * 1024
+    // D5: a notes rewrite replaces at most 64 KiB (2026-12-17; was 32 KiB).
+    rewriteFileBytes: 64 * 1024
   },
   workshopEditOffers: {
     offersPerReply: 2,
