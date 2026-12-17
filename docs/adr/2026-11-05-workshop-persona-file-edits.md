@@ -119,6 +119,10 @@ memory's "Ask first", and in v1 it is the only approval (D12).
   frame bound to other operations. Earlier strict readers can reject saved
   cards whose replacement text exceeds the former 16,000-character limit.
 
+  **Whole-file text at 64K (2026-12-17).** The [amendment below](#amendment-2026-12-17--whole-file-text-up-to-64k)
+  raises the rewrite and create rows and renames `rewriteFrameCharacters`
+  to `wholeFileFrameCharacters`; the table above records the earlier values.
+
 ### D3. One pure edit planner, shared vocabulary
 
 `utils/textEdits/` holds the operations and the anchoring (built in Slice 1):
@@ -1173,3 +1177,56 @@ Use invented Alice projects and regressions that fail before the fix.
   Check the approved card in light and dark themes at 760 and 1240 px.
   Run the [live pass](../../.todo/epics/epic-workshop-create-files-2026-12-15/live-pass.md)
   against the integrated build.
+
+## Amendment 2026-12-17 · Whole-file text up to 64K
+
+**Decided for 2.20** (Okey, 2026-12-17: "We need to increase the character
+limits on create/edit files to 64K.") Only the bounds on a whole file's
+text move. Find-and-replace, insertions, `<why>`, the ordinary frame and
+the reply cap are unchanged.
+
+| Bound | Was | Now |
+|---|---|---|
+| `createCharacters` (taught and accepted) | 16,000 | **65,536** |
+| `rewritePromptCharacters` (taught) | 24,000 | **65,536** |
+| `rewriteCharacters` (accepted, saved, writer's warning) | 32,000 | **88,000** |
+| `wholeFileFrameCharacters` (was `rewriteFrameCharacters`) | 34,000 | **90,000** |
+| `rewriteFileBytes` (the note a rewrite replaces) | 32 KiB | **64 KiB** |
+| `frameCharacters` (every other frame) | 24,000 | 24,000 |
+
+- **The slack stays proportional.** A rewrite was accepted a third above
+  what the persona was told (24,000 → 32,000). A model's count of its own
+  characters errs in proportion to the length, so 65,536 is accepted to
+  88,000 (a third above, rounded up), not 8,000 above. A create keeps its
+  D14 rule: the taught bound is the accepted bound.
+- **A create gets the whole-file frame.** D14 put a new file inside the
+  ordinary 24,000 frame, which a 64K file cannot fit. The reader now gives
+  the larger envelope to a standalone create as to a standalone rewrite:
+  checked before decoding, the frame is held to `frameCharacters` only
+  when it is neither. The envelope is still 2,000 above the accepted
+  rewrite text. The envelope follows the frame's shape, never its fault
+  (`isWorkshopFileEditWholeFileFrame`: every operation element is
+  `<create>`, or every one `<rewrite>`), so a long create or rewrite with
+  a bad path, group or `<why>` is told that fault, not "too long". The prompt says the 24,000 frame covers
+  find-and-replace, append and prepend; for a new file or a rewrite the
+  persona counts only the file's text.
+- **Forward-only.** The session codec reads both bounds from these
+  numbers: a rewrite's text through `rewriteCharacters`, a create's
+  through `projectFileFault`. No `schemaVersion` bump (ADR 2026-07-30). An
+  older strict reader refuses a session holding a longer proposal: 2.19
+  and earlier refuse a rewrite over 16,000, as 2.20's upgrade notes say,
+  and a 2.20 development build from before this amendment refuses a rewrite
+  over 32,000 or a create over 16,000.
+- **What a persona can actually write is capped elsewhere.** Every persona
+  run (host, guest, directed runs, tool synthesis) sends
+  `proseMinion.maxTokens` (default 10,000) as `max_tokens`, with any
+  reasoning counted inside it. 65,536 characters of English prose is
+  roughly 16,000 tokens or more, so at the default a 64K proposal is cut
+  off before its frame closes. The cut frame is dropped as
+  `malformed:unclosed` (recorded `malformed`). The writer sees the bubble's
+  "Response hit the max-token limit and was truncated." line and a warning
+  that the request "wasn't written in a form Prose Minion can read", with
+  Try again, which reruns under the same cap with at most 4,000 characters
+  of the dropped frame. The persona hears only "1 dropped (malformed)".
+  Whether to raise the default, size the output cap for these replies, or
+  add a cut-off reason is open for Okey; this amendment changes none of it.

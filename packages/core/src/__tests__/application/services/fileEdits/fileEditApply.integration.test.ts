@@ -13,6 +13,7 @@ import { FileEditStagingService } from '@/application/services/fileEdits/FileEdi
 import { ProjectFileEditGateway } from '@/application/services/fileEdits/ProjectFileEditGateway';
 import { resolveWorkshopReplyFileEdits } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
 import { WorkshopFileEditHandler } from '@handlers/domain/workshop/WorkshopFileEditHandler';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   MessageType,
   type WorkshopFileEditAction,
@@ -137,7 +138,8 @@ async function harness(options: Options = {}) {
 }
 
 describe('whole-note rewrite headroom', () => {
-  it.each([24_000, 24_001, 32_000])('preserves all %i characters through review, save and Apply', async length => {
+  const { frameCharacters, rewritePromptCharacters, rewriteCharacters } = PROMPT_BUDGETS.workshopFileEdits;
+  it.each([frameCharacters, frameCharacters + 1, rewritePromptCharacters, rewriteCharacters])('preserves all %i characters through review, save and Apply', async length => {
     const replacement = 'a'.repeat(length - 4) + ' END';
     const frame = fileEditFrame({ why: 'w'.repeat(200), body: [`<rewrite>${replacement}</rewrite>`] });
     const fixture = await harness({ frame, named: true });

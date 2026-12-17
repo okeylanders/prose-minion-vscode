@@ -1,6 +1,7 @@
 import { ProjectFileCreateService } from '@/application/services/fileCreation/ProjectFileCreateService';
 import type { ProjectFileHost, ProjectFilePress } from '@/application/services/fileCreation/ProjectFileCreate';
 import { createFakeSettings } from '../../../mocks/platform';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const proposal = { group: 'characters', path: 'Cast/Alice.md', text: '# Alice\r\n' } as const;
 const folders = { parents: ['1:2:3', '1:3:4'], missing: [] };
@@ -81,12 +82,14 @@ describe('Project file creation authority', () => {
 
   it('refuses mixed, empty and over-budget requests even if passed outside the trailer', () => {
     const { service, host } = setup();
+    // A teapot is two UTF-16 code units: the bound counts code units, not characters.
+    const teapots = PROMPT_BUDGETS.workshopFileEdits.createCharacters / 2;
     for (const bad of [{ excerpt: true }, { group: 'unknown' }, { path: 'Alice.rtf' }, { path: 'a'.repeat(498) + '.md' },
-    { text: '    ' }, { text: '\ud800' }, { text: '🫖'.repeat(8001) }]) {
+    { text: '    ' }, { text: '\ud800' }, { text: '🫖'.repeat(teapots + 1) }]) {
       expect(service.stage({ ...proposal, ...bad } as typeof proposal).kind).toBe('refused');
     }
     expect(host.inspect).not.toHaveBeenCalled();
-    expect(service.stage({ ...proposal, text: '🫖'.repeat(8000) }).kind).toBe('staged');
+    expect(service.stage({ ...proposal, text: '🫖'.repeat(teapots) }).kind).toBe('staged');
   });
 
   it('requires a durable acknowledgement of this exact attempt', async () => {

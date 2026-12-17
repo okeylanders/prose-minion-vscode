@@ -52,7 +52,7 @@ const view = (rows: WorkshopTrailerWarningView['rows'], retry: WorkshopTrailerWa
 describe('the warning\'s sentences', () => {
   it('names the limit when a whole-note rewrite exceeded it', () => {
     const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 2, reasons: [{ reason: 'rewrite-too-long', count: 1 }] }]), 'Jill');
-    expect(text.why).toBe('the whole-note rewrite exceeded the 32,000-character limit.');
+    expect(text.why).toBe('the whole-note rewrite exceeded the 88,000-character limit.');
   });
 
   it('explains the platform limit for a fresh request', () => {
@@ -67,7 +67,7 @@ describe('the warning\'s sentences', () => {
 
   it('names both fixed limits for an oversized new file request', () => {
     const text = workshopTrailerWarningText(view([{ kind: 'file-edit', kept: 0, reasons: [{ reason: 'too-long', count: 1 }] }]), 'Jill');
-    expect(text.why).toBe('the new file exceeded the 16,000-character limit or its path exceeded the 500-character limit.');
+    expect(text.why).toBe('the new file exceeded the 65,536-character limit or its path exceeded the 500-character limit.');
   });
 
   it('one dropped request: the design\'s first sentence', () => {

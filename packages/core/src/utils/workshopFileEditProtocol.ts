@@ -21,8 +21,8 @@
  * - **`<why>`:** required, one line within `whyCharacters`.
  * - **Create** stands alone. Its raw path and untrimmed body are checked before target decoding.
  *   Other operations trim their text and use their own bound. The reply
- *   reader checks `rewriteFrameCharacters` before decoding. After decoding,
- *   it applies `frameCharacters` to frames other than standalone rewrites.
+ *   reader checks `wholeFileFrameCharacters` before decoding. After decoding,
+ *   it applies `frameCharacters` to frames other than a standalone rewrite or create.
  *
  * The target is only what the frame named: the host stages it to an
  * identity (D4). Whether the class allows an operation (prose takes no
@@ -152,6 +152,24 @@ export function decodeWorkshopFileEdit(inner: string): WorkshopFileEditDecode {
     return reject(operations);
   }
   return { kind: 'edit', edit: { target, operations, why } };
+}
+
+const OPERATION_ELEMENTS: readonly string[] = ['create', 'rewrite', 'find', 'replace-with', 'append', 'prepend'];
+
+/**
+ * Whether a frame's operations are a whole file's text alone: every
+ * operation element is `<create>`, or every one is `<rewrite>`. The reply
+ * reader gives such a frame the whole-file envelope whatever its decode
+ * fault, so a long create or rewrite with a bad group or `<why>` is told
+ * that fault, not "too long". A frame whose elements cannot be read is not.
+ */
+export function isWorkshopFileEditWholeFileFrame(inner: string): boolean {
+  const read = readWorkshopTrailerElements(inner, { elements: WORKSHOP_FILE_EDIT_ELEMENTS, empty: ['excerpt'] });
+  if (read.kind === 'fault') {
+    return false;
+  }
+  const operations = read.elements.filter(({ name }) => OPERATION_ELEMENTS.includes(name)).map(({ name }) => name);
+  return operations.length > 0 && (operations.every(name => name === 'create') || operations.every(name => name === 'rewrite'));
 }
 
 /**

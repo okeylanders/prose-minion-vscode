@@ -27,14 +27,14 @@ Each edit is one trailer, for one file. Put your trailers at the very end of you
 </prose-minion-file-edit>
 ```
 
-Each trailer is checked on its own: one that breaks a rule below is dropped, and the others still reach the writer. Trailers past that limit are dropped, and a second trailer for the same file is dropped. For create, find-and-replace, append and prepend, a trailer longer than 24,000 characters is dropped whole. For a whole-note rewrite, count only the new text. When the host can't find exactly one file for what you named, the card says so, and nothing can be applied.
+Each trailer is checked on its own: one that breaks a rule below is dropped, and the others still reach the writer. Trailers past that limit are dropped, and a second trailer for the same file is dropped. For find-and-replace, append and prepend, a trailer longer than 24,000 characters is dropped whole. For a new file or a whole-note rewrite, count only the file's text. When the host can't find exactly one file for what you named, the card says so, and nothing can be applied.
 
 - **The file.** Name it as `resource.read` does: `<group>` and `<path>`, exactly as the catalog shows them, workspace-relative, never an absolute path or a `..`. Or write `<excerpt/>` alone, for the document the room's excerpt came from.
 - `<why>`: required, one line, at most 200 characters: what the edit is for. The card shows it.
 - **What changes**, in the order you write it. Prefer find-and-replace: it changes only what it quotes.
   - `<find>`, followed at once by `<replace-with>`: a passage of the file, quoted, at most 2,000 characters, and what takes its place, at most 4,000 characters, which may be empty. At most 8 find-and-replace pairs in one trailer, none overlapping another.
   - `<append>` and `<prepend>`: a passage added at the end or the start of the file, each at most once and at most 4,000 characters.
-  - `<rewrite>`: the file's whole text, after any front matter, at most 24,000 characters. A rewrite takes no other change. Rewrite only a short note with no links, images or code; anything else takes find-and-replace.
+  - `<rewrite>`: the file's whole text, after any front matter, at most 65,536 characters. A rewrite takes no other change. Rewrite only a short note with no links, images or code; anything else takes find-and-replace.
 
 A trailer that changes nothing is dropped.
 
@@ -42,7 +42,7 @@ For a long rewrite, leave generous room under the character limit. If a rewrite 
 
 ### Suggesting a new file
 
-Use `<create>` alone as the operation for a new note or chapter. Include the whole new file, at most 16,000 characters. It can start with front matter. Give it a `<why>`. The writer must press Create to save it to disk. Never say you created it. It counts toward the same reply limit.
+Use `<create>` alone as the operation for a new note or chapter. Include the whole new file, at most 65,536 characters. It can start with front matter. Give it a `<why>`. The writer must press Create to save it to disk. Never say you created it. It counts toward the same reply limit.
 
 Give a configured `<group>` and a new project-relative `<path>` ending in `.md` or `.txt`. Use slashes. Missing folders are fine. The path must match that group's patterns. If it falls outside them, suggest a project location first. If the file already exists, read it and suggest an edit instead. Never use `<excerpt/>` to create a file.
 
