@@ -5,6 +5,8 @@ import { MessageType, type WorkshopReportBatchCard as Card, type WorkshopReportB
 import { useWorkshopReportBatch } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { WorkshopReportBatchCard } from '@components/workshop/reportBatch/WorkshopReportBatchCard';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 
 jest.mock('@hooks/useVSCodeApi');
@@ -202,4 +204,17 @@ it('reports an unknown charge count and never substitutes the estimate for actua
   rerender(<Room value={{ ...card, receipt: { ...receipt, unknownCosts: 2, knownCostUsd: 0 } }} />);
   expect(document.body.textContent).toContain('2 unknown');
   expect(document.body.textContent).not.toMatch(/\$0\.29|Estimated cost/);
+});
+
+it('reads a receipt with no call on the writer’s key as before, a reported part beside its unknown calls (#88 review)', () => {
+  const openRouterOnly = describeInferenceCharges(summarizeInferenceCharges([
+    { purpose: 'reply', billedCostUsd: .0031 }, { purpose: 'reply' }
+  ]), () => undefined);
+  const { rerender } = render(<Room value={{ ...card, receipt: { ...receipt, stopped: false, cost: openRouterOnly } }} />);
+  expect(document.body.textContent).toContain('$0.0031 reported · 1 unknown');
+  const byok = describeInferenceCharges(summarizeInferenceCharges([
+    { purpose: 'reply', billedCostUsd: 0, byok: true, upstreamCostUsd: .0042, servedProvider: 'Anthropic' }
+  ]), () => undefined);
+  rerender(<Room value={{ ...card, receipt: { ...receipt, stopped: false, unknownCosts: 0, knownCostUsd: 0, cost: byok } }} />);
+  expect(document.body.textContent).toContain('$0.0042, billed to your Anthropic key');
 });

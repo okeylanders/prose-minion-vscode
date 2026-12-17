@@ -22,6 +22,25 @@ function roundUsd(value: number): number {
   return Math.round(value * 1e9) / 1e9;
 }
 
+/** A route whose endpoint can serve several tiers: the catalog's rate cannot say which one billed (as `getCachedInputPrice`). */
+const MULTI_TIER_ROUTE = /:(?:nitro|floor)(?=:|$)/;
+
+/**
+ * Whether the catalog's base rates are the call's rates: a call with
+ * affirmative Standard evidence on a route that names one tier. The
+ * evidence is the tier the response reported, or, when it reported none,
+ * an explicit Standard request, which OpenRouter keeps to the Standard
+ * pool. Automatic sends no tier, so a call with neither field is not known
+ * to be Standard (Astra review of #509). Economy and Fast bill at their own
+ * rates, cache rates included, which the catalog's base pricing does not
+ * give. Any of these reads unavailable, never Standard's figure.
+ */
+function atCatalogRates(call: InferenceCallEvidence): boolean {
+  const tier = call.reportedServiceTier ?? call.calledServiceTier;
+  return tier === 'standard'
+    && ![call.requestedModelId, call.servedModelId].some(id => id !== undefined && MULTI_TIER_ROUTE.test(id.trim()));
+}
+
 /**
  * A BYOK call's counts, complete and consistent on their own, or nothing to
  * price it from. Each call is checked before it joins a group, so a sum can
@@ -30,7 +49,7 @@ function roundUsd(value: number): number {
 function unpricedGroup(call: InferenceCallEvidence): InferenceChargeGroup | undefined {
   const modelId = call.servedModelId ?? call.requestedModelId;
   const { promptTokens, cachedPromptTokens, cacheWriteTokens, outputTokens } = call;
-  if (!modelId || !isCount(promptTokens) || !isCount(cachedPromptTokens) || !isCount(cacheWriteTokens)
+  if (!modelId || !atCatalogRates(call) || !isCount(promptTokens) || !isCount(cachedPromptTokens) || !isCount(cacheWriteTokens)
     || !isCount(outputTokens) || cachedPromptTokens + cacheWriteTokens > promptTokens) {
     return undefined;
   }

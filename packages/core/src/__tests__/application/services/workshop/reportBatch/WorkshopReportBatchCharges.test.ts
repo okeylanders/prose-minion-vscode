@@ -15,9 +15,9 @@ const GPT = { prompt: 4e-7, completion: 1.6e-6, cacheRead: 1e-7 };
 const RATES: Record<string, InferenceTokenRates> = { 'anthropic/claude-haiku-4.5': HAIKU, 'openai/gpt-4.1-mini': GPT };
 const ratesOf = (modelId: string) => RATES[modelId];
 const reported: InferenceCallEvidence = { purpose: 'reply', requestedModelId: 'anthropic/claude-haiku-4.5', billedCostUsd: 0,
-  promptTokens: 14, cachedPromptTokens: 0, cacheWriteTokens: 0, outputTokens: 4, byok: true, upstreamCostUsd: 0.000034, servedProvider: 'Anthropic' };
+  promptTokens: 14, cachedPromptTokens: 0, cacheWriteTokens: 0, outputTokens: 4, byok: true, upstreamCostUsd: 0.000034, servedProvider: 'Anthropic', reportedServiceTier: 'standard' };
 const unpriced: InferenceCallEvidence = { purpose: 'reply', requestedModelId: 'openai/gpt-4.1-mini', billedCostUsd: 0,
-  promptTokens: 14, cachedPromptTokens: 0, cacheWriteTokens: 0, outputTokens: 2, byok: true, servedProvider: 'OpenAI' };
+  promptTokens: 14, cachedPromptTokens: 0, cacheWriteTokens: 0, outputTokens: 2, byok: true, servedProvider: 'OpenAI', reportedServiceTier: 'standard' };
 const charges = addInferenceCharges(summarizeInferenceCharges([reported, unpriced]), unknownInferenceCharges());
 const batchTurn = (turns: readonly WorkshopTurn[]) => turns.find(turn => turn.reportBatch?.receipt)!;
 

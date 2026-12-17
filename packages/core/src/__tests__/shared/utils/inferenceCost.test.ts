@@ -15,13 +15,13 @@ const noRates = () => undefined;
 const haikuWrite = (fields: Partial<InferenceCallEvidence> = {}): InferenceCallEvidence => ({
   purpose: 'reply', requestedModelId: 'anthropic/claude-haiku-4.5', servedModelId: 'anthropic/claude-haiku-4.5',
   billedCostUsd: 0, promptTokens: 4414, cachedPromptTokens: 0, cacheWriteTokens: 4401, outputTokens: 4,
-  reasoningTokens: 0, byok: true, upstreamCostUsd: 0.00553425, servedProvider: 'Anthropic', cacheWriteTtl: '5m',
+  reasoningTokens: 0, byok: true, upstreamCostUsd: 0.00553425, servedProvider: 'Anthropic', reportedServiceTier: 'standard', cacheWriteTtl: '5m',
   ...fields
 });
 const { upstreamCostUsd: _reported, ...haikuWriteUnreported } = haikuWrite();
 const gptRead: InferenceCallEvidence = {
   purpose: 'reply', requestedModelId: 'openai/gpt-4.1-mini', billedCostUsd: 0, promptTokens: 14, cachedPromptTokens: 0,
-  cacheWriteTokens: 0, outputTokens: 2, byok: true, servedProvider: 'OpenAI'
+  cacheWriteTokens: 0, outputTokens: 2, byok: true, servedProvider: 'OpenAI', reportedServiceTier: 'standard'
 };
 const openRouterBilled: InferenceCallEvidence = {
   purpose: 'capability-follow-up', requestedModelId: 'openai/gpt-5-mini', billedCostUsd: 0.00008525,
@@ -81,6 +81,32 @@ describe('describeInferenceCharges: the words (B2–B8)', () => {
     const view = describeInferenceCharges(summarizeInferenceCharges([haikuWriteUnreported as InferenceCallEvidence]), noRates);
     expect(view).toMatchObject({ text: 'Cost unavailable, billed to your Anthropic key', complete: false, unavailableCalls: 1 });
     expect(view).not.toHaveProperty('totalUsd');
+  });
+
+  it.each([
+    ['served on Fast', { reportedServiceTier: 'fast' }],
+    ['called on Economy with no served tier', { reportedServiceTier: undefined, calledServiceTier: 'economy' }],
+    // Automatic sends no tier and the response returned none: neither tier is known (Astra review of #509).
+    ['on Automatic, with no tier asked or returned', { reportedServiceTier: undefined, calledServiceTier: undefined }],
+    ['asked on a :nitro route', { requestedModelId: 'anthropic/claude-haiku-4.5:nitro' }],
+    ['asked on a :floor route', { requestedModelId: 'anthropic/claude-haiku-4.5:floor' }]
+  ] as const)('never prices a call %s at the catalog’s Standard rates: unavailable', (_case, fields) => {
+    const call = { ...haikuWriteUnreported, ...fields } as InferenceCallEvidence;
+    expect(rates(call.servedModelId!)).toBeDefined();
+    const view = describeInferenceCharges(summarizeInferenceCharges([call]), rates);
+    expect(view).toMatchObject({ text: 'Cost unavailable, billed to your Anthropic key', unavailableCalls: 1, estimatedCalls: 0 });
+  });
+
+  it('prices an explicit Standard request whose response returned no tier at Standard’s rates', () => {
+    const call = { ...haikuWriteUnreported, reportedServiceTier: undefined, calledServiceTier: 'standard' } as InferenceCallEvidence;
+    expect(describeInferenceCharges(summarizeInferenceCharges([call]), rates).text)
+      .toBe('≈ $0.0055, estimated, billed to your Anthropic key');
+  });
+
+  it('prices a call served on Standard after a Fast request at Standard’s rates', () => {
+    const call = { ...haikuWriteUnreported, calledServiceTier: 'fast', reportedServiceTier: 'standard' } as InferenceCallEvidence;
+    expect(describeInferenceCharges(summarizeInferenceCharges([call]), rates).text)
+      .toBe('≈ $0.0055, estimated, billed to your Anthropic key');
   });
 
   it('keeps OpenRouter’s BYOK fee visible beside the provider’s charge (B5)', () => {

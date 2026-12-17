@@ -11,8 +11,9 @@ const plural = (count: number, noun: string) => `${count.toLocaleString('en-US')
 
 /** The run's cost (#88): the host's words from its charges, else its OpenRouter figure as before. */
 function spent({ cost, costUsd }: WorkshopDraftEditResult): string {
-  if (cost) {
-    return cost.complete && !cost.byok ? `${cost.text} spent` : `${cost.text}.`;
+  // A run with a call on the writer's key reads the host's words (#88); one without reads as D6 did.
+  if (cost?.byok) {
+    return `${cost.text}.`;
   }
   return costUsd === undefined ? `${INFERENCE_COST_WORDS.costUnavailable}.` : `${formatUsd(costUsd)} spent`;
 }
