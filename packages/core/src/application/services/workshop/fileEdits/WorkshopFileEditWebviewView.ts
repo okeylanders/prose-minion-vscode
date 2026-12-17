@@ -33,6 +33,8 @@
  * (`passageSearchDelivery`) is read on the host and never leaves it.
  */
 
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import { workshopTurnCostView } from '../cost/WorkshopTurnCostView';
 import type { InferenceRatesOf } from '@shared/utils/inferenceCost';
 import { workshopTodoStatusChangesForWebview } from '@/application/services/workshop/todos/WorkshopTodoStatusRows';
@@ -122,8 +124,19 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     ...(trailerWarning ? { trailerWarning } : {}),
     ...(costView ? { costView } : {}),
     ...(suggestion ? { nextPrompt: { text: suggestion } } : {}),
-    ...(reportBatch ? { reportBatch: { ...reportBatch, ...(batch && { running: batch }) } } : {}),
-    ...(draftEditRun ? { draftEditRun: { ...draftEditRun, ...(running && { running }) } } : {}),
+    ...(reportBatch ? { reportBatch: {
+      ...reportBatch, ...(batch && { running: batch }),
+      ...(reportBatch.receipt?.charges && { receipt: {
+        ...reportBatch.receipt, cost: describeInferenceCharges(reportBatch.receipt.charges, room?.ratesOf ?? catalogInferenceRates)
+      } })
+    } } : {}),
+    ...(draftEditRun ? { draftEditRun: {
+      ...draftEditRun, ...(running && { running }),
+      ...(draftEditRun.claim?.result?.charges && { claim: { ...draftEditRun.claim, result: {
+        ...draftEditRun.claim.result,
+        cost: describeInferenceCharges(draftEditRun.claim.result.charges, room?.ratesOf ?? catalogInferenceRates)
+      } } })
+    } } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(card => {

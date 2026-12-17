@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
+import { formatUsd } from '@shared/utils/inferenceCost';
 import { SavedItemBrowserModal } from '@components/fulltab/SavedItemBrowserModal';
 import type { SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
@@ -8,7 +10,6 @@ import { SAVED_REPORT_PAGE_SIZE, type SavedReportRow } from '@messages';
 import type { SavedReportsController } from '@hooks/domain/useSavedReports';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const origins = { assistant: 'Assistant', workshop: 'Workshop', batch: 'Batch' };
 const sessionHint = {
   folders: 'Open a single project folder to keep new reports on disk.',
@@ -66,10 +67,20 @@ export const ActiveFileReports: React.FC<Props> = ({ reports }) => {
   );
 };
 
+/**
+ * A row's cost (#88): the host's words from its stored charges, which say whose
+ * key paid; a report saved before them reads its OpenRouter figure as before.
+ */
+function savedReportCost(row: SavedReportRow): string {
+  if (row.cost) {
+    return row.cost.text;
+  }
+  return row.costUsd === undefined ? INFERENCE_COST_WORDS.costUnavailable : formatUsd(row.costUsd);
+}
+
 function reportRow(reports: SavedReportsController, row: SavedReportRow, controls: SavedItemRowControls) {
   const title = reportTitle(row);
-  const cost = row.costUsd === undefined ? 'Cost unavailable' : row.costUsd > 0 && row.costUsd < 0.0001
-    ? '<$0.0001' : price.format(row.costUsd);
+  const cost = savedReportCost(row);
   return (
     <article className="report-row">
       <div className="report-flex">

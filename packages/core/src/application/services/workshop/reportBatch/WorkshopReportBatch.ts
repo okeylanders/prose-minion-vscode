@@ -1,4 +1,6 @@
 /** One plan owns the exact file/tool calls. Only a quote and a terminal receipt cross the host boundary. */
+import type { InferenceCharges } from '@messages';
+import { addInferenceCharges, unknownInferenceCharges } from '@shared/utils/inferenceCharges';
 import { createHash, randomUUID } from 'node:crypto';
 import type {
   WorkshopExcerpt, WorkshopReportBatchCard, WorkshopReportBatchCounts, WorkshopReportBatchGap,
@@ -111,6 +113,7 @@ export async function runReportBatch(
   const gaps: WorkshopReportBatchReceipt['gaps'][number][] = [];
   let stopped = false;
   let knownCostUsd = 0;
+  let charges: InferenceCharges | undefined;
   let unknownCosts = 0;
   let dispatched = 0;
   let saved = 0;
@@ -128,6 +131,7 @@ export async function runReportBatch(
     } else {
       let sent = false;
       let cost: number | undefined;
+      let called: InferenceCharges | undefined;
       try {
         const answer = await pair.call.send(signal, () => {
           if (sent || signal.aborted || !owns() || !plan.authorized()) { return false; }
@@ -140,6 +144,7 @@ export async function runReportBatch(
           return true;
         });
         cost = answer.costUsd;
+        called = answer.charges;
         if (!sent) { gap = 'unsent'; stopped = true; }
         else if (answer.status === 'stopped' || signal.aborted || !owns() || !plan.authorized()) { gap = 'stopped'; stopped = true; }
         else if (answer.status !== 'success' || !answer.result) { gap = 'failed'; }
@@ -159,6 +164,10 @@ export async function runReportBatch(
       if (sent) {
         if (cost !== undefined && Number.isFinite(cost) && cost >= 0) { knownCostUsd += cost; }
         else { unknownCosts++; }
+        // A sent call with no evidence may still have been billed: it counts as unknown, never zero (D6e).
+        const part = called ?? (cost !== undefined && Number.isFinite(cost) && cost >= 0
+          ? { calls: 1, openRouter: { usd: cost, unknownCalls: 0 } } : unknownInferenceCharges());
+        charges = charges ? addInferenceCharges(charges, part) : part;
       }
       if (owns()) { progress(dispatched, saved); }
     }
@@ -168,5 +177,5 @@ export async function runReportBatch(
     }
   }
   return { id: randomUUID(), files: plan.quote.files.length, storage: plan.quote.storage, stopped: stopped || signal.aborted,
-    byTool: [...counts.values()], gaps, knownCostUsd, unknownCosts };
+    byTool: [...counts.values()], gaps, knownCostUsd, unknownCosts, ...(charges && { charges }) };
 }

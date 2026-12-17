@@ -162,8 +162,18 @@ describe('LightboxBoardCodec: the round trip', () => {
       delete leans.example;
       leans.exampleWithheld = 'Its example was withheld.';
     }
+    // Who billed the group's calls (#88; ADR 2026-11-29 addendum D6e): two keys, an estimate and an unknown call.
+    groupA.charges = {
+      calls: 3, openRouter: { usd: 0, unknownCalls: 1 },
+      byok: { keys: [
+        { provider: 'Anthropic', reportedUsd: 0.0055, reportedCalls: 1, unpriced: [], unknownCalls: 0 },
+        { provider: 'OpenAI', reportedUsd: 0, reportedCalls: 0, unknownCalls: 0, unpriced: [{
+          modelId: 'openai/gpt-4.1-mini', calls: 1, promptTokens: 14, cachedPromptTokens: 0, cacheWriteTokens: 0, outputTokens: 2 }] }
+      ] }
+    };
     const json = encodeLightboxBoardFile({ board: varied, text: TEXT, savedAt: SAVED_AT });
     expect(boardOf(decodeLightboxBoardFile(json))).toEqual(varied);
+    expect(json).toContain('"charges"');
     expect(json).toContain('"readAgainst"');
     expect(json).toContain('"dismissedOrder": 1');
     expect(json).toContain('"exampleWithheld"');
@@ -259,7 +269,9 @@ describe('LightboxBoardCodec: what it refuses, in host words', () => {
       ['a source that counts other paragraphs', (file) => { file.board.sources[0].paragraphCount = 9; },
         { reason: 'shape', at: 'file.board.sources[0].paragraphCount', formatVersion: undefined }],
       ['a rule id that is not one', (file) => { file.board.rules.sentences = 'Closing Marks!'; },
-        { reason: 'shape', at: 'file.board.rules.sentences', formatVersion: undefined }]
+        { reason: 'shape', at: 'file.board.rules.sentences', formatVersion: undefined }],
+      ['a malformed charge summary (#88)', (file) => { file.board.readings[0].charges = { calls: 1, openRouter: { usd: -1, unknownCalls: 0 } }; },
+        { reason: 'shape', at: 'file.board.readings[0].charges', formatVersion: undefined }]
     ];
     for (const [name, edit, expected] of cases) {
       expect({ name, refused: refused(decodeEdited(edit)) }).toEqual({ name, refused: expected });

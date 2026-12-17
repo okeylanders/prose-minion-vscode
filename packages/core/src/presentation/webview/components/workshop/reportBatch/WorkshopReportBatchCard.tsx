@@ -51,9 +51,11 @@ function scope(card: Batch, price?: WorkshopReportBatchPrice) {
   </div>;
 }
 
-function cost({ knownCostUsd: usd, unknownCosts, byTool }: WorkshopReportBatchReceipt) {
+function cost({ knownCostUsd: usd, unknownCosts, byTool, cost: words }: WorkshopReportBatchReceipt) {
   const sent = byTool.reduce((sum, row) => sum + row.dispatched, 0);
   if (!sent) { return 'No requests sent.'; }
+  // The host's words from the receipt's charges (#88): whose key paid, an estimate, or what is unknown.
+  if (words) { return words.complete && !words.byok ? `${words.text} spent` : words.text; }
   if (unknownCosts === sent) { return `Cost unavailable · ${unknownCosts} unknown`; }
   const value = usd > 0 && usd < .0001 ? '< $0.0001' : '$' + usd.toFixed(Number(usd.toFixed(2)) === usd ? 2 : 4);
   return unknownCosts ? `${value} reported · ${unknownCosts} unknown` : value + ' spent';

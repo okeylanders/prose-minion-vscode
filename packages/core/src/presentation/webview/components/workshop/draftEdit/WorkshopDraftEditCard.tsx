@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
+import { formatUsd } from '@shared/utils/inferenceCost';
 import type { WorkshopTurn, WorkshopDraftEditResult } from '@messages';
 import type { WorkshopDraftEditControls } from '@hooks/domain/workshop/useWorkshopDraftEdit';
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
@@ -7,19 +9,16 @@ import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/wor
 const categoryLabel = (id: string) => id === 'cliche' ? 'Cliché' : id.charAt(0).toUpperCase() + id.slice(1);
 const plural = (count: number, noun: string) => `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
 
-function spent(usd?: number): string {
-  if (usd === undefined) {
-    return 'Cost unavailable.';
+/** The run's cost (#88): the host's words from its charges, else its OpenRouter figure as before. */
+function spent({ cost, costUsd }: WorkshopDraftEditResult): string {
+  if (cost) {
+    return cost.complete && !cost.byok ? `${cost.text} spent` : `${cost.text}.`;
   }
-  if (usd > 0 && usd < 0.0001) {
-    return '< $0.0001 spent';
-  }
-  const digits = Number(usd.toFixed(2)) === usd ? 2 : 4;
-  return `$${usd.toFixed(digits)} spent`;
+  return costUsd === undefined ? `${INFERENCE_COST_WORDS.costUnavailable}.` : `${formatUsd(costUsd)} spent`;
 }
 
 function receipt(result: WorkshopDraftEditResult, persona: string) {
-  const cost = spent(result.costUsd);
+  const cost = spent(result);
   if (result.kind !== 'completed') {
     const message = result.kind === 'cancelled' ? 'Cancelled. No flags changed.'
       : result.kind === 'closed' ? 'The editor closed before the run finished. No flags were shown.' : 'The run could not finish.';

@@ -1,4 +1,6 @@
 /** A paid whole-file request. Only the receipt and request can enter a session (saved reports D9–D12). */
+import type { InferenceCharges } from '../inferenceContext';
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { MessageEnvelope, MessageType } from '../base';
 import type { WorkshopToolId } from './participants';
 import type { WorkshopPassageSearchScope } from './passageSearch';
@@ -27,6 +29,10 @@ export interface WorkshopReportBatchReceipt {
   readonly gaps: readonly { label: string; toolId: WorkshopToolId; outcome: WorkshopReportBatchGap }[];
   readonly knownCostUsd: number;
   readonly unknownCosts: number;
+  /** Who billed the sent calls (ADR 2026-11-29 addendum D6e): optional, exact, forward-only. */
+  readonly charges?: InferenceCharges;
+  /** The charges in the one cost helper's words: derived when the turn is sent to the webview, never stored. */
+  readonly cost?: InferenceCostView;
   /** Writer turn that committed the one-line private hint to the requesting persona. */
   readonly deliveredWith?: string;
   /** A rewind cut the delivering turn. The hint has already been consumed. */
