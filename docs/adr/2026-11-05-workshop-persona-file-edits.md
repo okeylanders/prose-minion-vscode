@@ -1230,3 +1230,57 @@ the reply cap are unchanged.
   of the dropped frame. The persona hears only "1 dropped (malformed)".
   Whether to raise the default, size the output cap for these replies, or
   add a cut-off reason is open for Okey; this amendment changes none of it.
+  Okey chose the cut-off reason (below, 2026-12-17b); the default and the
+  output cap are unchanged.
+
+## Amendment 2026-12-17b · A request cut off at the response limit
+
+**Decided for 2.20** (Okey, 2026-12-17: option 3 of the amendment above,
+"an honest notice when a file proposal is cut off by the response limit").
+The default `proseMinion.maxTokens` and the output cap are unchanged, and
+no setting is added.
+
+- **Cut off is the run's word.** A reply whose run ended with finish reason
+  `length` (`workshopReplyCutOff`) is cut off; nothing is guessed from the
+  text or its length. A provider that interrupted the stream is not cut
+  off: a higher limit would not help it, and its frame stays `malformed`.
+- **Only the frame the ceiling cut.** In such a reply, the last frame is
+  `cut-off` when it never closed, is not nested or misspelled, runs to the
+  reply's end, and holds no bad marker but its own tag cut before its `>`
+  (`markWorkshopReplyCutOffFrame`). A frame malformed before the cut keeps
+  its own verdict, and the frames before it are judged as ever. Counts stay
+  conserved: the cut frame is one drop.
+- **Every trailer kind, one rule.** The frame is marked where frames are
+  found, so every kind reads it alike: file edits and new files, memory
+  notes, to-do changes, context paths, searches, report batches, Draft Edit
+  runs, go-to links, next prompts and highlights. Each side's closed reason
+  list holds `cut-off`, mapped in `WorkshopTrailerDropReasons` with one
+  phrase in `workshopTrailerOutcomeWords` and one in
+  `workshopTrailerWarningWords`. One rule is simpler to state than a
+  file-edit exception, and no kind can disagree with the notice the bubble
+  shows.
+- **One honest notice.** The engine appends its notice
+  (`AGENT_RUN_TRUNCATED_SUFFIX`: a rule, then "Response truncated. Increase
+  Max Tokens in settings.") after the cut text, where an unclosed frame
+  used to swallow it. The extractor now sets that exact suffix aside before
+  it finds the frames, and completion shows it after the reply or the
+  host's line. The warning under the reply agrees with it: "it was cut off
+  at the response limit before it finished. Raise proseMinion.maxTokens
+  first, so a reply that long can finish". "Wasn't written in a form Prose
+  Minion can read" stays for frames that really are malformed. Retained
+  history is unchanged: the persona's own text, never the notice.
+- **What the persona hears.** "1 dropped (cut off when your reply reached
+  its response limit, so none of it was read. Send it again with less
+  before it, or shorter, or ask the writer to raise the response limit, the
+  proseMinion.maxTokens setting)".
+- **Try again stays offered.** A retry asks for the request alone, so a
+  request that shared its reply with long prose may fit; one too long for
+  the limit is cut again and says so again. The warning names the setting
+  before the button, and help says to raise it first.
+- **Forward-only.** `cut-off` joins every side's closed reason list in a
+  stored `trailerOutcomes` record. No `schemaVersion` bump (ADR
+  2026-07-30). 2.19.0's reader checks each side's reasons against its own
+  lists (`WorkshopTrailerOutcomeRecords`) and refuses a session holding
+  one, as it already refuses 2.20's other new reasons (`rewrite-too-long`,
+  the create reasons). 2.20's upgrade notes already say a session saved in
+  2.20 may not open in 2.19.

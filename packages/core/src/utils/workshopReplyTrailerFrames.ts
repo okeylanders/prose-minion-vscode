@@ -45,6 +45,12 @@ export interface WorkshopReplyTrailerFrame {
   readonly misspelled?: boolean;
   /** Where each folded marker of the frame starts, for the tail check's second look. */
   readonly foldedMarkers?: readonly number[];
+  /**
+   * The run stopped at its output ceiling inside this frame (ADR 2026-11-05,
+   * amendment 2026-12-17b): set only by `markWorkshopReplyCutOffFrame`, on
+   * the run's word, never guessed from the text.
+   */
+  readonly cutOff?: true;
 }
 
 /** How many times the folded search looks again after setting mid-prose markers aside, before it reads exact tags only. */
@@ -84,6 +90,7 @@ export function findWorkshopReplyTrailerFramesFolded(reply: string, tags: readon
 
 /** Why a frame is dropped before its inside is read; undefined when it is well placed and well formed. */
 export type WorkshopReplyTrailerStructureRejection =
+  | 'cut-off'
   | 'misplaced'
   | 'malformed:unclosed'
   | 'malformed:unopened'
@@ -224,6 +231,10 @@ export function workshopReplyTrailerStructureRejection(
   if (frame.inner === undefined) {
     return 'malformed:unopened';
   }
+  // Before the tag check: a closing tag the ceiling cut short is the cut, not a malformed marker.
+  if (frame.cutOff) {
+    return 'cut-off';
+  }
   if (frame.malformedTag) {
     return 'malformed:tag';
   }
@@ -234,6 +245,37 @@ export function workshopReplyTrailerStructureRejection(
     return 'malformed:nested';
   }
   return atTail ? undefined : 'misplaced';
+}
+
+/**
+ * The frames of a reply its run stopped at the output ceiling (ADR
+ * 2026-11-05, amendment 2026-12-17b), with the one the ceiling cut marked
+ * `cutOff`. The caller says the run was cut, from its finish reason; this
+ * only finds where. A frame is the cut one only when it is the last, never
+ * closed, not nested, not misspelled, and runs to the reply's end, with no
+ * malformed marker but its own tag that the end cut short before its `>`
+ * (`</prose-minion-file-edit`, or a new frame's `<prose-minion-file-edit`).
+ * Any other frame keeps its own verdict: one malformed before the cut stays
+ * malformed.
+ */
+export function markWorkshopReplyCutOffFrame(
+  reply: string,
+  frames: readonly WorkshopReplyTrailerFrame[]
+): WorkshopReplyTrailerFrame[] {
+  const last = frames[frames.length - 1];
+  if (!last || last.closed || last.nested || last.inner === undefined || last.misspelled || last.end !== reply.length) {
+    return [...frames];
+  }
+  if (last.malformedTag && !endsWithOwnTagCut(reply, last.tag)) {
+    return [...frames];
+  }
+  return [...frames.slice(0, -1), { ...last, cutOff: true }];
+}
+
+/** The reply ends with `</tag` or `<tag` (any case): the frame's own tag, cut before its `>`. */
+function endsWithOwnTagCut(reply: string, tag: string): boolean {
+  const end = reply.toLowerCase();
+  return end.endsWith(`</${tag.toLowerCase()}`) || end.endsWith(`<${tag.toLowerCase()}`);
 }
 
 /**

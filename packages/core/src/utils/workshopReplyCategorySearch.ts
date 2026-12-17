@@ -20,7 +20,7 @@ export interface WorkshopCategorySearchDraft {
   wordLimit: CategoryWordLimit;
   scopes: readonly WorkshopPassageSearchScopeDraft[];
 }
-export type WorkshopCategorySearchRejection = 'misplaced' | 'malformed' | 'extra';
+export type WorkshopCategorySearchRejection = 'misplaced' | 'malformed' | 'cut-off' | 'extra';
 export interface WorkshopReplyCategorySearchControl {
   request?: WorkshopCategorySearchDraft;
   rejections: WorkshopCategorySearchRejection[];
@@ -64,7 +64,7 @@ export function judgeWorkshopReplyCategorySearch(
   for (const { frame, atTail } of frames) {
     const structural = workshopReplyTrailerStructureRejection(frame, atTail);
     if (structural) {
-      result.rejections.push(structural === 'misplaced' ? 'misplaced' : 'malformed');
+      result.rejections.push(structural === 'misplaced' || structural === 'cut-off' ? structural : 'malformed');
       continue;
     }
     const decoded = decodeWorkshopCategorySearch(frame.inner ?? '');

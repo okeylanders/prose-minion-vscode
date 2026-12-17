@@ -1,0 +1,68 @@
+/**
+ * A reply cut off at its output ceiling, read by the trailer extractor
+ * (ADR 2026-11-05, amendment 2026-12-17b): the engine's notice is set aside
+ * before the frames are found, and only the frame the ceiling cut reads
+ * `cut-off`. Made-up text: Alice.
+ */
+import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
+import { findWorkshopReplyTrailerFrames, markWorkshopReplyCutOffFrame } from '@/utils/workshopReplyTrailerFrames';
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
+import { AGENT_RUN_TRUNCATED_SUFFIX } from '@orchestration/AgentRunContracts';
+
+const TAG = 'prose-minion-file-edit';
+const OPEN = { memoryOpen: false, fileEditsOpen: true } as const;
+const CUT = { ...OPEN, cutOff: workshopReplyCutOff('length') };
+const create = `<${TAG}><group>characters</group><path>characters/alice.md</path><why>Tea.</why><create># Alice\n\nTea at six`;
+const closed = `<${TAG}><group>characters</group><path>characters/hatter.md</path><why>Tea.</why><create># Hatter</create></${TAG}>`;
+
+describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => {
+  it('is decided from the finish reason alone', () => {
+    expect(workshopReplyCutOff('length')).toEqual({ suffix: AGENT_RUN_TRUNCATED_SUFFIX });
+    for (const reason of [undefined, 'stop', 'provider-interrupted', 'tool_calls']) {
+      expect(workshopReplyCutOff(reason)).toBeUndefined();
+    }
+  });
+
+  it('sets the engine\'s notice aside, so the unclosed frame does not swallow it', () => {
+    const controls = extractWorkshopReplyControls(`Here.\n\n${create}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT);
+    expect(controls.fileEdits?.rejections).toEqual(['cut-off']);
+    expect(controls.rest).toBe('Here.');
+    expect(controls.truncationNotice).toBe(AGENT_RUN_TRUNCATED_SUFFIX);
+    // The kept frame for Try again is the persona's text only.
+    expect(controls.trailerFrames?.[0].frame.inner).not.toContain('Response truncated');
+  });
+
+  it('without the run\'s word, the same text reads as it always did', () => {
+    const controls = extractWorkshopReplyControls(`Here.\n\n${create}${AGENT_RUN_TRUNCATED_SUFFIX}`, OPEN);
+    expect(controls.fileEdits?.rejections).toEqual(['malformed:unclosed']);
+    expect(controls.truncationNotice).toBeUndefined();
+  });
+
+  it('only the last frame is the cut one; a closed frame before it still lands', () => {
+    const controls = extractWorkshopReplyControls(`${closed}\n${create}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT);
+    expect(controls.fileEdits?.proposals).toHaveLength(1);
+    expect(controls.fileEdits?.rejections).toEqual(['cut-off']);
+  });
+
+  it('a new frame cut inside its opening tag is the cut one', () => {
+    const controls = extractWorkshopReplyControls(`${closed}\n<${TAG}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT);
+    expect(controls.fileEdits?.proposals).toHaveLength(1);
+    expect(controls.fileEdits?.rejections).toEqual(['cut-off']);
+  });
+
+  it('a frame nested, misspelled or malformed before the cut keeps its own verdict', () => {
+    const nested = `<${TAG}><group>characters</group><prose-minion-reaction>heart</prose-minion-reaction><create>Tea`;
+    expect(extractWorkshopReplyControls(`${nested}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:unclosed']);
+    const badMarker = `<${TAG} ><group>characters</group><create>Tea`;
+    expect(extractWorkshopReplyControls(`${badMarker}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:tag']);
+    // A cut inside another kind's closing tag is no cut of this frame.
+    const otherTag = `<${TAG}><group>characters</group><create>Tea</prose-minion-memory-proposal`;
+    expect(extractWorkshopReplyControls(`${otherTag}${AGENT_RUN_TRUNCATED_SUFFIX}`, CUT).fileEdits?.rejections).toEqual(['malformed:tag']);
+  });
+
+  it('marks nothing when the last frame closed, or text follows it', () => {
+    const frames = findWorkshopReplyTrailerFrames(closed, [TAG]);
+    expect(markWorkshopReplyCutOffFrame(closed, frames)).toEqual(frames);
+    expect(markWorkshopReplyCutOffFrame('', [])).toEqual([]);
+  });
+});

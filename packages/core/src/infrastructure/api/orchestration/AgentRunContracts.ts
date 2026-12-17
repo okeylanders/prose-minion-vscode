@@ -402,6 +402,16 @@ export interface ExecutionResult {
 /** A provider ended a stream after user-visible prose had already arrived. */
 export const AGENT_RUN_INTERRUPTED_FINISH_REASON = 'provider-interrupted' as const;
 
+/** The notice the engine adds to a reply cut off at its output ceiling (`finishReason: 'length'`). */
+export const AGENT_RUN_TRUNCATED_NOTICE = '⚠️ Response truncated. Increase Max Tokens in settings.';
+
+/**
+ * Exactly what the engine appends to such a reply's visible content: a rule,
+ * then the notice. A reader that splits the reply's tail (the Workshop's
+ * trailers) sets it aside first, so an unclosed frame never swallows it.
+ */
+export const AGENT_RUN_TRUNCATED_SUFFIX = `\n\n---\n\n${AGENT_RUN_TRUNCATED_NOTICE}`;
+
 /** Presentation surfaces mark both token-ceiling and provider-interrupted replies as incomplete. */
 export function isAgentRunIncomplete(finishReason?: string): boolean {
   return finishReason === 'length' || finishReason === AGENT_RUN_INTERRUPTED_FINISH_REASON;

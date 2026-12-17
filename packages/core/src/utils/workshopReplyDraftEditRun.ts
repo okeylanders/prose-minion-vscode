@@ -70,7 +70,7 @@ export function judgeWorkshopReplyDraftEditRun(
   for (const { frame, atTail } of frames) {
     const fault = workshopReplyTrailerStructureRejection(frame, atTail);
     if (fault) {
-      result.rejections.push(fault === 'misplaced' ? 'misplaced' : 'malformed');
+      result.rejections.push(fault === 'misplaced' || fault === 'cut-off' ? fault : 'malformed');
       continue;
     }
     const decoded = decodeRequest(frame.inner ?? '');

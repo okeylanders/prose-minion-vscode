@@ -20,6 +20,14 @@ import { PROMPT_BUDGETS } from './promptBudgets';
 
 const EDIT = PROMPT_BUDGETS.workshopFileEdits;
 
+/**
+ * A frame the run's output ceiling cut before it closed (amendment
+ * 2026-12-17b): nothing of it was read, and the same reply would be cut the
+ * same way. The limit is the writer's setting, so the persona can ask for it.
+ */
+const CUT_OFF = 'cut off when your reply reached its response limit, so none of it was read. '
+  + 'Send it again with less before it, or shorter, or ask the writer to raise the response limit, the proseMinion.maxTokens setting';
+
 /** The frame's tag: reserved, so quoted text cannot forge one (`workshopPromptFrames`). */
 export const WORKSHOP_TRAILER_OUTCOMES_FRAME_TAG = 'workshop-trailer-outcomes';
 
@@ -33,6 +41,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'not-visible': 'the message is no longer visible to you',
   'not-delivered': 'you did not receive that link in a search or recall result',
   malformed: 'malformed',
+  'cut-off': CUT_OFF,
   misplaced: 'not at the end of the reply',
   duplicate: 'a repeat of another in the same reply',
   'over-cap': 'past the number one reply may carry',
@@ -93,6 +102,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
 /** The host's phrases for an entire highlight set that was refused. */
 export const WORKSHOP_HIGHLIGHT_FRAME_REASON_WORDS: Readonly<Record<WorkshopHighlightFrameReason, string>> = Object.freeze({
   malformed: 'malformed',
+  'cut-off': CUT_OFF,
   misplaced: 'misplaced',
   extra: 'extra',
   unavailable: 'unavailable',

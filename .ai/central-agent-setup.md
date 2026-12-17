@@ -2417,6 +2417,25 @@ is told of them:
     Inside a frame opened by an exact tag, a folded name is that frame's
     text; only a misspelled closer of the frame's own kind closes it (PR
     #417 P3-1).
+- **A frame the response limit cut is `cut-off`, never `malformed`**
+  ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-persona-file-edits.md),
+  amendment 2026-12-17b). Every side's closed list holds `cut-off`.
+  - **The run decides, never the text:** `workshopReplyCutOff` reads only
+    the finish reason (`length`; a provider interruption is not a cut) and
+    hands the extractor `cutOff` with the engine's exact suffix
+    (`AGENT_RUN_TRUNCATED_SUFFIX`). Every reader that judges the reply for
+    its record passes it: completion, and the file edits staged before it
+    (`resolveWorkshopReplyEdits`, the room handler and the tool side pass).
+  - **The suffix is set aside first,** so no unclosed frame swallows the
+    engine's notice; completion shows it after the reply or the host's line
+    (`truncationNotice`). The writer's warning and the persona's phrase name
+    the response limit and `proseMinion.maxTokens`.
+  - **Only the frame the ceiling cut:** `markWorkshopReplyCutOffFrame` marks
+    the last frame when it is unclosed, not nested or misspelled, and runs
+    to the end, its only bad marker (if any) its own tag cut before `>`. A
+    frame malformed before the cut stays malformed.
+  - Try again stays offered: a retry sends the request alone, so it may fit;
+    the words ask for the setting first.
 - **Try again is the third directed run** (feature #71 slice 2;
   [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
   - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'

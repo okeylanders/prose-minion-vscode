@@ -107,6 +107,7 @@ import {
 } from '@/utils/workshopNoFileEditProtocol';
 import {
   findWorkshopReplyTrailerFramesFolded,
+  markWorkshopReplyCutOffFrame,
   removeWorkshopReplyTrailerFrames,
   workshopReplyTrailerFramesAtTail,
   workshopReplyTrailerStructureRejection,
@@ -277,6 +278,7 @@ export type WorkshopReplyMemoryRejection =
   | 'duplicate'
   | 'over-cap'
   | 'memory-off'
+  | 'cut-off'
   | `malformed:${'unclosed' | 'unopened' | 'nested' | 'tag' | WorkshopMemoryProposalFault}`;
 
 export type WorkshopReplyMemoryControl =
@@ -321,6 +323,17 @@ export interface WorkshopReplyControls {
   readonly trailers: WorkshopTrailerKinds;
   /** Every trailer frame found, in reply order, with whether it stands at the tail (ADR 2026-12-04 D4). Absent with none. */
   readonly trailerFrames?: ReadonlyArray<{ readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean }>;
+  /** The engine's notice set aside from a cut-off reply's end (`cutOff`), for completion to show after the reply. */
+  readonly truncationNotice?: string;
+}
+
+/**
+ * A reply its run stopped at the output ceiling (ADR 2026-11-05, amendment
+ * 2026-12-17b), decided by the caller from the run's finish reason, never
+ * from the text: `suffix` is exactly what the engine appended to it.
+ */
+export interface WorkshopReplyCutOff {
+  readonly suffix: string;
 }
 
 export interface WorkshopReplyControlsOptions {
@@ -334,6 +347,11 @@ export interface WorkshopReplyControlsOptions {
   readonly todoStatus?: WorkshopReplyTodoStatusOptions;
   /** Whether suggestions are on and this run may carry one (addendum 2026-12-09, N2, N3). Absent reads as off. */
   readonly nextPrompt?: WorkshopReplyNextPromptOptions;
+  /**
+   * The run stopped at its output ceiling: its suffix is set aside first, so an unclosed frame never swallows the
+   * engine's notice, and the frame the ceiling cut reads `cut-off`, never `malformed`. Absent: an ordinary reply.
+   */
+  readonly cutOff?: WorkshopReplyCutOff;
 }
 
 /** Every trailer kind the tail holds, found in one pass. */
@@ -377,13 +395,18 @@ type Frame = WorkshopReplyTrailerFrame;
 
 /** Split a reply into its prose (and any widget control) and its memory frames. */
 export function extractWorkshopReplyControls(
-  reply: string,
+  whole: string,
   options: WorkshopReplyControlsOptions
 ): WorkshopReplyControls {
+  // A cut-off reply's engine notice is set aside before the frames are found (amendment 2026-12-17b).
+  const truncationNotice = options.cutOff && whole.endsWith(options.cutOff.suffix) ? options.cutOff.suffix : undefined;
+  const reply = truncationNotice ? whole.slice(0, whole.length - truncationNotice.length) : whole;
+  const notice = truncationNotice ? { truncationNotice } : {};
   // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
-  const frames = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
+  const found = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
+  const frames = options.cutOff ? markWorkshopReplyCutOffFrame(reply, found) : found;
   if (frames.length === 0) {
-    return { rest: reply, redacted: reply, memory: { kind: 'none' }, trailers: NO_TRAILERS };
+    return { rest: reply, redacted: reply, memory: { kind: 'none' }, trailers: NO_TRAILERS, ...notice };
   }
   const atTail = workshopReplyTrailerFramesAtTail(reply, frames);
   const placed = frames.map((frame, index) => ({ frame, atTail: atTail[index] }));
@@ -445,6 +468,7 @@ export function extractWorkshopReplyControls(
       ? { nextPrompt: judgeWorkshopReplyNextPrompt(nextPromptFrames, options.nextPrompt ?? { open: false, allowedRun: false }) }
       : {}),
     trailerFrames: placed,
+    ...notice,
     trailers: {
       memory: memoryFrames.length > 0,
       fileEdits: fileEditFrames.length > 0,
