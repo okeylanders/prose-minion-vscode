@@ -66,7 +66,7 @@ A persona's search of your project files now pages through every match, 20 at a 
 
 **Smaller touches.** **Save session** suggests a name after a Tools run, even before you type a message. A whole file chosen as the Assistant's excerpt dims the text behind its name. When a suggested edit is too long or can't be applied, the warning says which part, and **Copy replacement** lets you paste it yourself. A failed Branch keeps its starting message under **Unsaved Sessions**.
 
-**Sharing Workshop sessions?** v2.20.0 opens every existing session. A session with a Proofread or Craft Flags card, a batch, a created-file card, a persona's saved-report read, Category Search sections or a long whole-note rewrite needs v2.20.0 or later, so update each installation that opens them. Before downgrading, back up `prose-minion/sessions/`.
+**Sharing Workshop sessions?** v2.20.0 opens every existing session. A session with a Proofread or Craft Flags card, a batch, a created-file card, a persona's saved-report read, Category Search sections, a long whole-note rewrite or a request cut off at the response limit needs v2.20.0 or later, so update each installation that opens them. Before downgrading, back up `prose-minion/sessions/`.
 
 **Remote, WSL and dev containers.** Saved reports are kept for the window only (**Session only**) with no folder, several folders, a remote or WSL workspace, or a drive where a safe save can't be verified.
 
