@@ -222,6 +222,38 @@ describe('the seed mark stays with its file', () => {
   });
 });
 
+describe('New marks the carried files that are pinned', () => {
+  it('a carried pinned file with no mark, as a pre-2.21 checkpoint holds, becomes seeded at New', async () => {
+    const harness = await pinnedRoom();
+    // A pre-2.21 room: the same pinned files, unmarked.
+    for (const attachment of harness.session.getContextAttachments()) {
+      harness.session.removeContextAttachment(attachment.id);
+      const { id: _id, addedAt: _addedAt, seeded: _seeded, ...input } = attachment;
+      harness.session.addContextAttachment(input);
+    }
+    expect((await verdicts(harness)).host).toBe(true);
+
+    await harness.coordinator.resetSession({ start: 'carry' });
+
+    expect(harness.session.getContextAttachments().map(attachment => attachment.seeded)).toEqual([true, true]);
+    expect((await verdicts(harness)).host).toBe(false);
+  });
+
+  it('a writer file that is now pinned is the seed\u2019s after New; mid-room nothing re-marks it', async () => {
+    const harness = await pinnedRoom();
+    harness.session.addContextAttachment(NOTES);
+    harness.pinned.pin('Project/brief.md', 'Characters/alice.md', 'Research/notes.md');
+    expect((await verdicts(harness)).host).toBe(true);
+
+    await harness.coordinator.resetSession({ start: 'carry' });
+
+    expect(harness.session.getContextAttachments().map(attachment => [attachment.label, attachment.seeded])).toEqual([
+      ['brief.md', true], ['alice.md', true], ['notes.md', true]
+    ]);
+    expect((await verdicts(harness)).host).toBe(false);
+  });
+});
+
 describe('checkpoints from before 2.21 (the stated limit)', () => {
   const text = JSON.stringify(require('../../../fixtures/workshop-session-v2-before-context-tally.json'));
 
