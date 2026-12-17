@@ -528,14 +528,29 @@ export function hasWorkshopLocationsProposalText(reply: string): boolean {
   return reply.toLowerCase().includes(WORKSHOP_LOCATIONS_PROPOSAL_TAG);
 }
 
+/**
+ * A quick check's answer for a kind whose staging or listing gives the reader its verdict: the reply holds the
+ * tag, or ends in a fragment of it, before any truncation notice (a cut inside the tag name, amendment
+ * 2026-12-17b), so a frame the ceiling cut there still reaches the reader that records its drop.
+ */
+function holdsTrailerTag(reply: string, tag: string): boolean {
+  const lower = reply.toLowerCase();
+  if (lower.includes(tag)) {
+    return true;
+  }
+  const body = reply.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? lower.slice(0, lower.length - AGENT_RUN_TRUNCATED_SUFFIX.length) : lower;
+  const fragment = /<([a-z][a-z0-9_-]*)$/.exec(body);
+  return fragment !== null && tag.startsWith(fragment[1]);
+}
+
 /** Whether a reply holds a file-edit tag (a cheap check before anything is staged; ADR 2026-11-05 D4). */
 export function hasWorkshopFileEditText(reply: string): boolean {
-  return reply.toLowerCase().includes(WORKSHOP_FILE_EDIT_TAG);
+  return holdsTrailerTag(reply, WORKSHOP_FILE_EDIT_TAG);
 }
 
 /** Whether a reply holds an edit-offer tag (a cheap check before a file is resolved; ADR 2026-11-10 D2). */
 export function hasWorkshopEditOfferText(reply: string): boolean {
-  return reply.toLowerCase().includes(WORKSHOP_EDIT_OFFER_TAG);
+  return holdsTrailerTag(reply, WORKSHOP_EDIT_OFFER_TAG);
 }
 
 /** Whether a reply holds a to-do status tag (a cheap check before a saved session is read; ADR 2026-11-19 D5). */
@@ -545,7 +560,7 @@ export function hasWorkshopTodoStatusText(reply: string): boolean {
 
 /** Whether a reply holds anything the extractor would remove (a cheap check before a listing is read). */
 export function hasWorkshopMemoryProposalText(reply: string): boolean {
-  return reply.toLowerCase().includes(WORKSHOP_MEMORY_PROPOSAL_TAG);
+  return holdsTrailerTag(reply, WORKSHOP_MEMORY_PROPOSAL_TAG);
 }
 
 /**

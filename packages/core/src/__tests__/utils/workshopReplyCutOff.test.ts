@@ -4,7 +4,7 @@
  * before the frames are found, and only the frame the ceiling cut reads
  * `cut-off`. Made-up text: Alice.
  */
-import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
+import { extractWorkshopReplyControls, hasWorkshopEditOfferText, hasWorkshopFileEditText, hasWorkshopMemoryProposalText } from '@/utils/workshopReplyControls';
 import { findWorkshopReplyTrailerFrames, markWorkshopReplyCutOffFrame } from '@/utils/workshopReplyTrailerFrames';
 import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
 import { AGENT_RUN_TRUNCATED_SUFFIX } from '@orchestration/AgentRunContracts';
@@ -90,6 +90,13 @@ describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => 
     }
     // Told nothing of a cut, the fragment is the reply's own text, as before.
     expect(extractWorkshopReplyControls(`Two.\n\n${closed}\n<prose-minion-file-ed`, OPEN).fileEdits?.rejections).toEqual(['misplaced']);
+  });
+
+  it('the quick checks before staging and listing let a cut tag name through', () => {
+    expect(hasWorkshopFileEditText(`Two.\n\n<prose-minion-file-ed${AGENT_RUN_TRUNCATED_SUFFIX}`)).toBe(true);
+    expect(hasWorkshopEditOfferText(`Two.\n\n<prose-minion-edit-of${AGENT_RUN_TRUNCATED_SUFFIX}`)).toBe(true);
+    expect(hasWorkshopMemoryProposalText(`Two.\n\n<prose-minion-memory${AGENT_RUN_TRUNCATED_SUFFIX}`)).toBe(true);
+    expect(hasWorkshopFileEditText('Alice said a < b and left.')).toBe(false);
   });
 
   it('marks nothing when the last frame closed, or text follows it', () => {

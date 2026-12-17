@@ -293,6 +293,12 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
       expect(turn.content).toBe(`Done.${AGENT_RUN_TRUNCATED_SUFFIX}`);
     });
 
+    it('a cut inside the tag name of the reply\'s only file edit is `cut-off`, never `not-staged`', async () => {
+      const turn = await stagedCut(cut('Here it is.\n\n<prose-minion-file-ed'));
+      expect(turn.trailerOutcomes).toEqual({ fileEdits: { cards: 0, refused: 0, dropped: [{ reason: 'cut-off', count: 1 }] } });
+      expect(turn.content).toBe(`Here it is.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+    });
+
     it('a reply of the cut frame alone keeps the host\'s line, then the notice', async () => {
       const turn = await stagedCut(cut(createCut));
       expect(turn.content).toBe(`Replied without a message.${AGENT_RUN_TRUNCATED_SUFFIX}`);
