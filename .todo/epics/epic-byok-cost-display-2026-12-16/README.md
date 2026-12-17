@@ -1,6 +1,6 @@
 # B · BYOK costs
 
-**2.21 · Small to medium · Slices 00–03 merged; 04 (#509) held for Astra re-review** · `epic/byok-cost-display` → `release/v2.21.0`
+**2.21 · Small to medium · Merged into release (#510, `ccdcd90`)** · `epic/byok-cost-display` → `release/v2.21.0`
 
 A call billed to the writer's own provider key through OpenRouter shows the provider's charge, or an estimate from its tokens marked "≈", labelled as billed to the writer's key: never "$0.00".
 
