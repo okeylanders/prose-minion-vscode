@@ -1,6 +1,6 @@
 # C · File permissions
 
-**2.21 · Small · PR open ([#502](https://github.com/okeylanders/prose-minion-vscode/pull/502))** · `fix/file-permissions` → `release/v2.21.0`
+**2.21 · Small · Merged into release (#502, `fea1fbc`)** · `fix/file-permissions` → `release/v2.21.0`
 
 Files that Create makes, and saved reports, land `0600` (folders `0700`) because the hard-linked private stage keeps its mode. Give the public names the process's default modes; keep stages private.
 

@@ -12,3 +12,4 @@ Okey, with your Anthropic and OpenAI keys connected in OpenRouter. Record the bu
 - [ ] Reopen a session saved before this build. Older replies keep their old cost words, with no error. Save it again and reopen it.
 - [ ] With the 1-hour cache set (General settings), make a cache write. The cost still reads as reported, since OpenRouter reports BYOK charges with the call.
 - [ ] Compare a turn's figure with OpenRouter's activity page and the provider's console.
+- [ ] On the Mac live pass (with #498's items 9–10): check at least one of the batch receipt, the Draft Edit card, a saved-report row or a Lightbox board row on a BYOK call. Each should name your key, not $0.00. The release reviewer asked for this, since these four were covered by tests only (#510).
