@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Session compatibility
 
-All additions are optional, exact and forward-only on `schemaVersion: 2`: `draftEditRun`, `reportBatch`, creation records on `fileEditProposals`, Category Search `sections`, the saved-read capability card kinds, #465's size reason and longer rewrites, and `branchEdit` on unsaved rolling checkpoints. A 2.19.0 reader can refuse a session holding any of them.
+All additions are optional, exact and forward-only on `schemaVersion: 2`: `draftEditRun`, `reportBatch`, creation records on `fileEditProposals`, Category Search `sections`, the saved-read capability card kinds, #465's size reason and longer rewrites, #512's `cut-off` trailer outcome, and `branchEdit` on unsaved rolling checkpoints. A 2.19.0 reader can refuse a session holding any of them.
 
 ## [2.19.0] - 2026-12-14 — Images, the full-tab theme, drawings, next-prompt suggestions and session-file sync
 
