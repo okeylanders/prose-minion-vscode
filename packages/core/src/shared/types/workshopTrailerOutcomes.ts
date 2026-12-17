@@ -13,8 +13,12 @@
  * turn, as `workshopCapabilities` is, and no message carries it.
  */
 
-/** Dropped when the reply was read (the extractor), either kind. */
-export const WORKSHOP_TRAILER_PARSE_DROP_REASONS = ['malformed', 'misplaced', 'duplicate', 'over-cap', 'off'] as const;
+/**
+ * Dropped when the reply was read (the extractor), either kind. `cut-off`
+ * (every side has it; ADR 2026-11-05, amendment 2026-12-17b): the run
+ * stopped at its output ceiling before the frame closed, never `malformed`.
+ */
+export const WORKSHOP_TRAILER_PARSE_DROP_REASONS = ['malformed', 'cut-off', 'misplaced', 'duplicate', 'over-cap', 'off'] as const;
 export type WorkshopTrailerParseDropReason = typeof WORKSHOP_TRAILER_PARSE_DROP_REASONS[number];
 
 /** A memory edit that decoded, dropped when it was settled against the notes. */
@@ -72,6 +76,7 @@ export const WORKSHOP_TODO_SETTLEMENT_TRAILER_DROP_REASONS = [
  */
 export const WORKSHOP_TODO_TRAILER_DROP_REASONS = [
   'malformed',
+  'cut-off',
   'misplaced',
   'duplicate',
   'over-cap',
@@ -89,6 +94,7 @@ export type WorkshopTodoTrailerDropReason = typeof WORKSHOP_TODO_TRAILER_DROP_RE
  */
 export const WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS = [
   'malformed',
+  'cut-off',
   'misplaced',
   'duplicate',
   'nothing-kept',
@@ -110,6 +116,7 @@ export type WorkshopLocationsTrailerDropReason = typeof WORKSHOP_LOCATIONS_TRAIL
  */
 export const WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS = [
   'malformed',
+  'cut-off',
   'misplaced',
   'extra',
   'unknown-group',
@@ -129,7 +136,7 @@ export const WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS = [
 export type WorkshopReportBatchTrailerDropReason = typeof WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS[number];
 
 export const WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS = [
-  'malformed', 'misplaced', 'extra-run', 'unknown-group', 'unknown-file', 'ambiguous-file',
+  'malformed', 'cut-off', 'misplaced', 'extra-run', 'unknown-group', 'unknown-file', 'ambiguous-file',
   'no-excerpt', 'pasted-excerpt', 'excerpt-unreadable', 'catalog-unreadable', 'wrong-run'
 ] as const;
 export type WorkshopDraftEditRunTrailerDropReason = typeof WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS[number];
@@ -139,7 +146,7 @@ export type WorkshopDraftEditRunTrailerDropReason = typeof WORKSHOP_DRAFT_EDIT_R
  * to-do status's, plus `ambiguous-session`: two saved files claim the id.
  */
 export const WORKSHOP_GO_TO_DROP_REASONS = [
-  'malformed', 'misplaced', 'duplicate', 'room-changed', 'turn-not-found', 'not-visible', 'not-delivered',
+  'malformed', 'cut-off', 'misplaced', 'duplicate', 'room-changed', 'turn-not-found', 'not-visible', 'not-delivered',
   'session-not-found', 'session-unreadable', 'sessions-unavailable', 'ambiguous-session'
 ] as const;
 export type WorkshopGoToDropReason = typeof WORKSHOP_GO_TO_DROP_REASONS[number];
@@ -150,7 +157,7 @@ export type WorkshopGoToDropReason = typeof WORKSHOP_GO_TO_DROP_REASONS[number];
  * are off; `wrong-run` in a run that may not carry one (N2).
  */
 export const WORKSHOP_NEXT_PROMPT_DROP_REASONS = [
-  'malformed', 'misplaced', 'duplicate', 'empty', 'oversized', 'off', 'wrong-run'
+  'malformed', 'cut-off', 'misplaced', 'duplicate', 'empty', 'oversized', 'off', 'wrong-run'
 ] as const;
 export type WorkshopNextPromptDropReason = typeof WORKSHOP_NEXT_PROMPT_DROP_REASONS[number];
 
@@ -226,7 +233,7 @@ export interface WorkshopPassageSearchTrailerOutcomes {
 }
 
 export const WORKSHOP_HIGHLIGHT_FRAME_REASONS = [
-  'malformed', 'misplaced', 'extra', 'unavailable', 'skipped',
+  'malformed', 'cut-off', 'misplaced', 'extra', 'unavailable', 'skipped',
   'no-target', 'file-not-found', 'file-ambiguous', 'file-unverified'
 ] as const;
 export const WORKSHOP_HIGHLIGHT_PLACE_REASONS = ['unanchored', 'ambiguous', 'unordered', 'protected', 'display-failed'] as const;

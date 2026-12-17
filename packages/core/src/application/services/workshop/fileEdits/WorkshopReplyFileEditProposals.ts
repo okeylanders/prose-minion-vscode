@@ -90,6 +90,8 @@ export interface WorkshopReplyFileEditInput {
   readonly creation?: Pick<ProjectFileCreation, 'stage'>;
   /** The document `<excerpt/>` names in this reply, when its run was bound to one (ADR 2026-11-10 D2; PR #252 F-03). */
   readonly boundExcerpt?: FileEditIdentity;
+  /** The run stopped at its output ceiling (`workshopReplyCutOff`): the frame it cut is `cut-off` (amendment 2026-12-17b). */
+  readonly cutOff?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -104,7 +106,7 @@ export async function resolveWorkshopReplyFileEdits(
   if (!hasWorkshopFileEditText(input.reply)) {
     return undefined;
   }
-  const control = extractWorkshopReplyControls(input.reply, { memoryOpen: false, fileEditsOpen: input.open }).fileEdits;
+  const control = extractWorkshopReplyControls(input.reply, { memoryOpen: false, fileEditsOpen: input.open, cutOff: input.cutOff }).fileEdits;
   if (!control) {
     return undefined;
   }

@@ -65,6 +65,7 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
   switch (code) {
     // Read, either kind.
     case 'malformed':
+    case 'cut-off':
     case 'room-changed':
     case 'turn-not-found':
     case 'not-visible':
@@ -210,6 +211,7 @@ export function workshopHighlightFrameReason(
   }
   switch (code) {
     case 'malformed':
+    case 'cut-off':
     case 'misplaced':
     case 'extra':
     case 'unavailable':

@@ -46,6 +46,7 @@ type Malformed = `malformed:${string}`;
 
 /** Every memory rejection the extractor makes that is not a `malformed:*`. */
 const MEMORY_READ: Record<Exclude<WorkshopReplyMemoryRejection, Malformed>, WorkshopMemoryTrailerDropReason> = {
+  'cut-off': 'cut-off',
   misplaced: 'misplaced',
   duplicate: 'duplicate',
   'over-cap': 'over-cap',
@@ -54,6 +55,7 @@ const MEMORY_READ: Record<Exclude<WorkshopReplyMemoryRejection, Malformed>, Work
 
 /** Every file-edit rejection the extractor makes that is not a `malformed:*`. */
 const FILE_EDIT_READ: Record<Exclude<WorkshopReplyFileEditRejection, Malformed>, WorkshopFileEditTrailerDropReason> = {
+  'cut-off': 'cut-off',
   misplaced: 'misplaced',
   duplicate: 'duplicate',
   'over-cap': 'over-cap',
@@ -63,6 +65,7 @@ const FILE_EDIT_READ: Record<Exclude<WorkshopReplyFileEditRejection, Malformed>,
 
 /** Every to-do status code that is not a `malformed:*` (ADR 2026-11-19 D7). */
 const TODO: Record<Exclude<WorkshopTodoStatusDropCode, Malformed>, WorkshopTodoTrailerDropReason> = {
+  'cut-off': 'cut-off',
   misplaced: 'misplaced',
   duplicate: 'duplicate',
   'over-cap': 'over-cap',
@@ -171,6 +174,7 @@ describe('from a verdict to its recorded reason (D13)', () => {
 
   it('maps every context-paths code, and reaches every locations reason (ADR 2026-11-19 D27)', () => {
     const LOCATIONS: Record<Exclude<WorkshopLocationsDropCode, `malformed:${string}`>, WorkshopLocationsTrailerDropReason> = {
+      'cut-off': 'cut-off',
       misplaced: 'misplaced',
       duplicate: 'duplicate',
       'nothing-kept': 'nothing-kept',

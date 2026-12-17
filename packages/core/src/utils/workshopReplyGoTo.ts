@@ -5,7 +5,7 @@ import { workshopReplyTrailerStructureRejection, type WorkshopReplyTrailerFrame 
 export const WORKSHOP_GO_TO_TAG = 'prose-minion-go-to-turn';
 export interface WorkshopReplyGoToControl {
   ref?: string;
-  rejections: ('malformed' | 'misplaced' | 'duplicate')[];
+  rejections: ('malformed' | 'cut-off' | 'misplaced' | 'duplicate')[];
 }
 
 /**
@@ -19,7 +19,7 @@ export function judgeWorkshopReplyGoTo(frames: readonly {frame: WorkshopReplyTra
     const structural = workshopReplyTrailerStructureRejection(frame, atTail);
     const ref = frame.inner?.trim() ?? '';
     if (structural || !(parseWorkshopCurrentTurnRef(ref) ?? parseWorkshopSavedTurnRef(ref))) {
-      control.rejections.push(structural === 'misplaced' ? 'misplaced' : 'malformed');
+      control.rejections.push(structural === 'misplaced' || structural === 'cut-off' ? structural : 'malformed');
     } else if (control.ref) {
       control.rejections.push('duplicate');
     } else {

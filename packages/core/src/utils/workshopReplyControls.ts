@@ -107,7 +107,9 @@ import {
 } from '@/utils/workshopNoFileEditProtocol';
 import {
   findWorkshopReplyTrailerFramesFolded,
+  markWorkshopReplyCutOffFrame,
   removeWorkshopReplyTrailerFrames,
+  workshopReplyCutTagFragment,
   workshopReplyTrailerFramesAtTail,
   workshopReplyTrailerStructureRejection,
   type WorkshopReplyTrailerFrame
@@ -149,6 +151,7 @@ import {
 import { workshopReaction, type WorkshopReactionId } from '@shared/constants/workshopReactions';
 import { sanitizeWorkshopWidgetRecommendationForRetention } from '@/utils/workshopWidgetRecommendationProtocol';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { AGENT_RUN_TRUNCATED_SUFFIX } from '@shared/constants/agentRunTruncation';
 
 export const WORKSHOP_MEMORY_PROPOSAL_REDACTION = '[project memory proposal removed]';
 
@@ -277,6 +280,7 @@ export type WorkshopReplyMemoryRejection =
   | 'duplicate'
   | 'over-cap'
   | 'memory-off'
+  | 'cut-off'
   | `malformed:${'unclosed' | 'unopened' | 'nested' | 'tag' | WorkshopMemoryProposalFault}`;
 
 export type WorkshopReplyMemoryControl =
@@ -321,6 +325,13 @@ export interface WorkshopReplyControls {
   readonly trailers: WorkshopTrailerKinds;
   /** Every trailer frame found, in reply order, with whether it stands at the tail (ADR 2026-12-04 D4). Absent with none. */
   readonly trailerFrames?: ReadonlyArray<{ readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean }>;
+  /**
+   * The engine's truncation notice, set aside from the reply's end before
+   * its frames were found (amendment 2026-12-17b): `rest` and `redacted`
+   * leave it out, and a reader that shows or keeps the reply puts it back
+   * with `withWorkshopTruncationNotice`.
+   */
+  readonly truncationNotice?: string;
 }
 
 export interface WorkshopReplyControlsOptions {
@@ -334,6 +345,11 @@ export interface WorkshopReplyControlsOptions {
   readonly todoStatus?: WorkshopReplyTodoStatusOptions;
   /** Whether suggestions are on and this run may carry one (addendum 2026-12-09, N2, N3). Absent reads as off. */
   readonly nextPrompt?: WorkshopReplyNextPromptOptions;
+  /**
+   * The run stopped at its output ceiling (`workshopReplyCutOff`, from its finish reason): the frame the ceiling cut
+   * reads `cut-off`, never `malformed` (amendment 2026-12-17b). Absent or false: an ordinary reply.
+   */
+  readonly cutOff?: boolean;
 }
 
 /** Every trailer kind the tail holds, found in one pass. */
@@ -377,13 +393,19 @@ type Frame = WorkshopReplyTrailerFrame;
 
 /** Split a reply into its prose (and any widget control) and its memory frames. */
 export function extractWorkshopReplyControls(
-  reply: string,
+  whole: string,
   options: WorkshopReplyControlsOptions
 ): WorkshopReplyControls {
+  // The engine's notice is host text, never a frame's: set aside before the frames are found, for every reader,
+  // so an unclosed frame never swallows it and a closed one before it stays at the tail (amendment 2026-12-17b).
+  const truncationNotice = whole.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? AGENT_RUN_TRUNCATED_SUFFIX : undefined;
+  const untrimmed = truncationNotice ? whole.slice(0, whole.length - truncationNotice.length) : whole;
+  const notice = truncationNotice ? { truncationNotice } : {};
   // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
-  const frames = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
+  const found = findWorkshopReplyTrailerFramesFolded(untrimmed, TRAILER_TAGS);
+  const { reply, frames } = cutTail(untrimmed, found, options.cutOff === true, truncationNotice !== undefined);
   if (frames.length === 0) {
-    return { rest: reply, redacted: reply, memory: { kind: 'none' }, trailers: NO_TRAILERS };
+    return { rest: reply, redacted: withWorkshopTruncationNotice(reply, truncationNotice), memory: { kind: 'none' }, trailers: NO_TRAILERS, ...notice };
   }
   const atTail = workshopReplyTrailerFramesAtTail(reply, frames);
   const placed = frames.map((frame, index) => ({ frame, atTail: atTail[index] }));
@@ -417,7 +439,10 @@ export function extractWorkshopReplyControls(
   const fileEdits = fileEditFrames.length > 0 ? judgeWorkshopReplyFileEdits(fileEditFrames, options.fileEditsOpen === true) : undefined;
   return {
     rest,
-    redacted: removeWorkshopReplyTrailerFrames(reply, frames, (frame) => REDACTIONS[frame.tag] ?? WORKSHOP_MEMORY_PROPOSAL_REDACTION),
+    redacted: withWorkshopTruncationNotice(
+      removeWorkshopReplyTrailerFrames(reply, frames, (frame) => REDACTIONS[frame.tag] ?? WORKSHOP_MEMORY_PROPOSAL_REDACTION),
+      truncationNotice
+    ),
     memory: memoryFrames.length > 0 ? judge(memoryFrames, options) : { kind: 'none' },
     ...(fileEdits ? { fileEdits } : {}),
     ...(editOfferFrames.length > 0
@@ -445,6 +470,7 @@ export function extractWorkshopReplyControls(
       ? { nextPrompt: judgeWorkshopReplyNextPrompt(nextPromptFrames, options.nextPrompt ?? { open: false, allowedRun: false }) }
       : {}),
     trailerFrames: placed,
+    ...notice,
     trailers: {
       memory: memoryFrames.length > 0,
       fileEdits: fileEditFrames.length > 0,
@@ -462,6 +488,45 @@ export function extractWorkshopReplyControls(
   };
 }
 
+/**
+ * A cut reply's tail (amendment 2026-12-17b). Told the run was cut off
+ * (`cutOff`, its finish reason), the frame the ceiling cut is marked
+ * `cut-off`. A cut inside a new trailer's tag name leaves a fragment no
+ * frame finder reads: wherever the engine's notice followed the reply, or
+ * the run said it was cut, that fragment is set aside, for every reader, so
+ * the frames before it stay at the tail and it never shows as prose; told
+ * the cut, a fragment that names one kind is that kind's cut frame.
+ */
+function cutTail(
+  reply: string,
+  found: readonly Frame[],
+  cutOff: boolean,
+  noticed: boolean
+): { readonly reply: string; readonly frames: Frame[] } {
+  const frames = cutOff ? markWorkshopReplyCutOffFrame(reply, found) : [...found];
+  const fragment = (cutOff || noticed) && !frames.some((frame) => frame.cutOff)
+    ? workshopReplyCutTagFragment(reply, frames, TRAILER_TAGS)
+    : undefined;
+  if (!fragment) {
+    return { reply, frames };
+  }
+  if (cutOff && fragment.tag) {
+    return { reply, frames: [...frames, { tag: fragment.tag, start: fragment.start, end: reply.length, inner: '', closed: false, cutOff: true }] };
+  }
+  return { reply: reply.slice(0, fragment.start).replace(/\s+$/, ''), frames };
+}
+
+/**
+ * A text the reply's truncation notice follows: after a rule, or alone when
+ * the text is empty. Unchanged when the reply had none.
+ */
+export function withWorkshopTruncationNotice(text: string, notice: string | undefined): string {
+  if (!notice) {
+    return text;
+  }
+  return text.trim() ? `${text}${notice}` : notice.replace(/^\s*---\s*/, '');
+}
+
 /** Whether a reply holds a passage-search request tag (a cheap check before the project's files are listed; ADR 2026-11-20 D17). */
 export function hasWorkshopPassageSearchText(reply: string): boolean {
   return reply.toLowerCase().includes(WORKSHOP_PASSAGE_SEARCH_TAG);
@@ -472,14 +537,29 @@ export function hasWorkshopLocationsProposalText(reply: string): boolean {
   return reply.toLowerCase().includes(WORKSHOP_LOCATIONS_PROPOSAL_TAG);
 }
 
+/**
+ * A quick check's answer for a kind whose staging or listing gives the reader its verdict: the reply holds the
+ * tag, or ends in a fragment of it, before any truncation notice (a cut inside the tag name, amendment
+ * 2026-12-17b), so a frame the ceiling cut there still reaches the reader that records its drop.
+ */
+function holdsTrailerTag(reply: string, tag: string): boolean {
+  const lower = reply.toLowerCase();
+  if (lower.includes(tag)) {
+    return true;
+  }
+  const body = reply.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? lower.slice(0, lower.length - AGENT_RUN_TRUNCATED_SUFFIX.length) : lower;
+  const fragment = /<([a-z][a-z0-9_-]*)$/.exec(body);
+  return fragment !== null && tag.startsWith(fragment[1]);
+}
+
 /** Whether a reply holds a file-edit tag (a cheap check before anything is staged; ADR 2026-11-05 D4). */
 export function hasWorkshopFileEditText(reply: string): boolean {
-  return reply.toLowerCase().includes(WORKSHOP_FILE_EDIT_TAG);
+  return holdsTrailerTag(reply, WORKSHOP_FILE_EDIT_TAG);
 }
 
 /** Whether a reply holds an edit-offer tag (a cheap check before a file is resolved; ADR 2026-11-10 D2). */
 export function hasWorkshopEditOfferText(reply: string): boolean {
-  return reply.toLowerCase().includes(WORKSHOP_EDIT_OFFER_TAG);
+  return holdsTrailerTag(reply, WORKSHOP_EDIT_OFFER_TAG);
 }
 
 /** Whether a reply holds a to-do status tag (a cheap check before a saved session is read; ADR 2026-11-19 D5). */
@@ -489,7 +569,7 @@ export function hasWorkshopTodoStatusText(reply: string): boolean {
 
 /** Whether a reply holds anything the extractor would remove (a cheap check before a listing is read). */
 export function hasWorkshopMemoryProposalText(reply: string): boolean {
-  return reply.toLowerCase().includes(WORKSHOP_MEMORY_PROPOSAL_TAG);
+  return holdsTrailerTag(reply, WORKSHOP_MEMORY_PROPOSAL_TAG);
 }
 
 /**
@@ -507,9 +587,10 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
     || trailers.locations || trailers.passageSearch || trailers.categorySearch || trailers.draftEditRun || trailers.reportBatch || controls.goTo || controls.highlights || controls.nextPrompt)
     && controls.rest.trim().length === 0) {
-    return { text: workshopTrailersOnlyReplyLine(trailers), hostLine: true };
+    return { text: withWorkshopTruncationNotice(workshopTrailersOnlyReplyLine(trailers), controls.truncationNotice), hostLine: true };
   }
-  return { text: controls.rest, hostLine: false };
+  // The engine's notice stays in retained history after the persona's own text, as it always did for prose.
+  return { text: withWorkshopTruncationNotice(controls.rest, controls.truncationNotice), hostLine: false };
 }
 
 export function stripWorkshopReplyTrailersForRetention(reply: string): string {

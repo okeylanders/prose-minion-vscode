@@ -35,6 +35,7 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 - If a Branch's new tab fails to open, the branch keeps its editable starting message or widget. Find it under **Unsaved Sessions** and reopen it; the text goes above anything you've typed.
 - When a suggested edit is too long, a warning names which part (the quote, the insertion, the replacement or the rewrite), so **Try again** fixes the right thing. Try again keeps the other edits of the same reply.
+- When a reply reaches the response limit in the middle of a suggestion (a new file, a rewrite or any other request), the warning says it was cut off at the response limit and that raising `proseMinion.maxTokens` lets a reply that long finish, instead of saying it couldn't be read. The reply keeps its "Response truncated" note, and the persona is told its request was cut off.
 - A quote a persona copied from a file read with escaped characters (such as `&amp;`) now matches the file.
 - When protected Markdown blocks an edit or a quote no longer matches, **Copy replacement** lets you paste the proposed text yourself.
 
