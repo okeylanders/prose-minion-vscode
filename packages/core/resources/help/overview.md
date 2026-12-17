@@ -98,6 +98,8 @@ Prose Minion reaches its models through OpenRouter, so it always needs an OpenRo
 
 BYOK needs an API key from the provider's developer platform: OpenAI's API platform or Anthropic's Console. A ChatGPT or Claude subscription is not an API key, and it can't be used this way.
 
+When a request runs on your own key, Prose Minion shows what the provider charged you, never "$0.00": for example **$0.04, billed to your OpenAI key**. OpenRouter reports that charge with the request. When it doesn't, Prose Minion estimates it from the request's tokens at the model's listed rates, cache reads and writes included, and marks it: **≈ $0.04, estimated, billed to your Anthropic key**. An estimate uses today's listed rates, so it can change when a price does. Without a listed rate it reads **Cost unavailable**, never a guess. If OpenRouter charged its own BYOK fee, the fee shows beside the provider's charge. OpenRouter can still serve a request from its own capacity, for example a model only another host offers, and that request shows as billed by OpenRouter. A reply that mixes both shows each part and their total. Apart from that fee, requests on your own key don't draw on your OpenRouter balance.
+
 Then choose that provider's models in Prose Minion's Settings as usual, such as an `anthropic/…` or `openai/…` model ID.
 
 ## Speed, price and reasoning

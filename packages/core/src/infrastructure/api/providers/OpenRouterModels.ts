@@ -4,6 +4,7 @@
  */
 
 import { LogSink } from '@/platform';
+import type { InferenceTokenRates } from '@shared/utils/inferenceCost';
 
 export interface OpenRouterModel {
   id: string;
@@ -17,6 +18,12 @@ export interface OpenRouterModel {
   pricing: {
     prompt: string;
     completion: string;
+    /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter catalog field names. */
+    /** Read only through `getCachedTokenRates`; absent for a model with no cache pricing. */
+    input_cache_read?: string;
+    input_cache_write?: string;
+    input_cache_write_1h?: string;
+    /* eslint-enable @typescript-eslint/naming-convention */
   };
   context_length: number;
   // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter catalog field names.
@@ -1491,6 +1498,33 @@ export class OpenRouterModels {
     return prompt !== undefined && completion !== undefined
       ? { promptUsdPerToken: prompt, completionUsdPerToken: completion }
       : undefined;
+  }
+
+  /**
+   * A model's live rates for pricing a call from its tokens after the fact
+   * (#88; ADR 2026-11-29 addendum D6c): prompt and completion, and the cache
+   * rates the catalog lists. A cache rate it doesn't list is absent, never
+   * zero. Undefined for the offline fallback and for unparseable prices.
+   */
+  static getCachedTokenRates(model: string): InferenceTokenRates | undefined {
+    const live = this.findCachedModel(model);
+    if (!live || live.isFallback) {
+      return undefined;
+    }
+    const prompt = parseOpenRouterTokenPrice(live.pricing?.prompt);
+    const completion = parseOpenRouterTokenPrice(live.pricing?.completion);
+    if (prompt === undefined || completion === undefined) {
+      return undefined;
+    }
+    const cacheRead = parseOpenRouterTokenPrice(live.pricing.input_cache_read);
+    const cacheWrite = parseOpenRouterTokenPrice(live.pricing.input_cache_write);
+    const cacheWrite1h = parseOpenRouterTokenPrice(live.pricing.input_cache_write_1h);
+    return {
+      prompt, completion,
+      ...(cacheRead !== undefined && { cacheRead }),
+      ...(cacheWrite !== undefined && { cacheWrite }),
+      ...(cacheWrite1h !== undefined && { cacheWrite1h })
+    };
   }
 
   /** Live input price alone, for an estimate that excludes output. */

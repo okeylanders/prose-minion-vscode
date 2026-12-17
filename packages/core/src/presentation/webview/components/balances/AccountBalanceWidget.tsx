@@ -1,3 +1,4 @@
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 /**
  * Account-balance UI — OpenRouter (single provider).
  *
@@ -13,7 +14,7 @@ import * as React from 'react';
 import { OpenRouterBalance, OpenRouterKeyLimit } from '@messages';
 import { UseAccountBalanceReturn } from '@hooks/domain/useAccountBalance';
 import { Icon } from '@components/shared/Icon';
-import { fmtUsd, fmtUsdPrecise, openRouterHeadline } from './balanceFormat';
+import { fmtUsd, openRouterHeadline } from './balanceFormat';
 
 const RESET_LABELS: Record<OpenRouterKeyLimit['resetWindow'], string> = {
   daily: 'Daily remaining',
@@ -32,14 +33,14 @@ const dotClassFor = (status: OpenRouterBalance['status'] | undefined): string =>
 
 interface AccountBalancePillProps {
   balance: UseAccountBalanceReturn;
-  lastRequestCostUsd?: number;
+  lastRequestCost?: InferenceCostView;
   expanded: boolean;
   onToggle: () => void;
 }
 
 export const AccountBalancePill: React.FC<AccountBalancePillProps> = ({
   balance,
-  lastRequestCostUsd,
+  lastRequestCost,
   expanded,
   onToggle
 }) => {
@@ -64,9 +65,9 @@ export const AccountBalancePill: React.FC<AccountBalancePillProps> = ({
             {headline.text}
           </span>
         </span>
-        {typeof lastRequestCostUsd === 'number' && (
+        {lastRequestCost && (
           <span className="pm-balance-sub">
-            Last request in this window <b>{fmtUsdPrecise(lastRequestCostUsd)}</b>
+            Last request in this window <b>{lastRequestCost.text}</b>
           </span>
         )}
       </span>

@@ -44,7 +44,7 @@ const makeProps = (
   },
   tokens: {
     usage: { promptTokens: 1200, completionTokens: 345, totalTokens: 1545 },
-    lastRequestCostUsd: 0.0123
+    lastRequestCost: { text: '$0.0123', figure: '$0.0123', payer: 'OpenRouter', totalUsd: 0.0123, approximate: false, complete: true, byok: false, parts: [], estimatedCalls: 0, unavailableCalls: 0 }
   },
   balance: { openrouter: okBalance },
   ...overrides
@@ -203,12 +203,12 @@ describe('fullTabBalanceTitle', () => {
   it('says when no key is configured', () => {
     expect(fullTabBalanceTitle(null, undefined))
       .toBe('OpenRouter balance — no API key configured');
-    expect(fullTabBalanceTitle({ ...okBalance, status: 'no_key' }, 0.5))
+    expect(fullTabBalanceTitle({ ...okBalance, status: 'no_key' }, { text: '$0.50', figure: '$0.50', payer: 'OpenRouter', totalUsd: 0.5, approximate: false, complete: true, byok: false, parts: [], estimatedCalls: 0, unavailableCalls: 0 }))
       .toBe('OpenRouter balance — no API key configured');
   });
 
   it('lists the credits left and the last request cost', () => {
-    expect(fullTabBalanceTitle(okBalance, 0.0123))
+    expect(fullTabBalanceTitle(okBalance, { text: '$0.0123', figure: '$0.0123', payer: 'OpenRouter', totalUsd: 0.0123, approximate: false, complete: true, byok: false, parts: [], estimatedCalls: 0, unavailableCalls: 0 }))
       .toBe('Credits remaining: $12.00 · Last request in this window: $0.0123');
   });
 

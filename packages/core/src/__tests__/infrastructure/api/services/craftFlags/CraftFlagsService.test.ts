@@ -93,7 +93,8 @@ describe('CraftFlagsService.flag', () => {
     expect(result).toEqual({
       kind: 'completed',
       calls: [{ kind: 'read', findings: [expect.objectContaining({ category: 'cliche', kind: 'cliche' })], malformed: 0, notesWithheld: 0 }],
-      usage: expect.objectContaining(USAGE)
+      usage: expect.objectContaining(USAGE),
+      charges: { calls: 1, openRouter: { usd: 0.02, unknownCalls: 0 } }
     });
   });
 
@@ -238,7 +239,8 @@ describe('CraftFlagsService.flag', () => {
       return { usedGuides: [], requestedResources: [], artifacts: [], finishReason: 'stop', usage: USAGE, content: '', cancelled: true };
     });
     await expect(service.flag({ ...request, signal: controller.signal }))
-      .resolves.toEqual({ kind: 'cancelled', usage: expect.objectContaining(USAGE) });
+      .resolves.toEqual({ kind: 'cancelled', usage: expect.objectContaining(USAGE),
+        charges: { calls: 1, openRouter: { usd: 0.02, unknownCalls: 0 } } });
   });
 
   it('sends nothing for a run cancelled before it began', async () => {
