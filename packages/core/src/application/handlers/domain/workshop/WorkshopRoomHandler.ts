@@ -402,7 +402,9 @@ export class WorkshopRoomHandler {
     private readonly images?: WorkshopImagePorts,
     draftEditRunStarter?: WorkshopSliceCompositionDependencies['draftEditRunStarter'],
     reportBatch?: WorkshopSliceCompositionDependencies['reportBatch'],
-    private readonly creation?: WorkshopSliceCompositionDependencies['creation']
+    private readonly creation?: WorkshopSliceCompositionDependencies['creation'],
+    /** The Reports tab (ADR 2026-12-15 addendum R1): the window's one `SavedReports`, built in `extension.ts`. */
+    savedReports?: WorkshopSliceCompositionDependencies['savedReports']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -445,6 +447,7 @@ export class WorkshopRoomHandler {
         ...(closeWorkshopRoom ? { closeWorkshopRoom } : {}),
         workshopHighlights: this.workshopHighlights,
         ...(this.images && { images: this.images }),
+        ...(savedReports && { savedReports }),
         outputChannel: this.outputChannel
       },
       {

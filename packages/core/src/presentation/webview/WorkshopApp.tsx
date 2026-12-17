@@ -102,10 +102,12 @@ import { useWorkshopBookmarkBrowser } from '@hooks/domain/workshop/useWorkshopBo
 import { WorkshopTodoBrowserMount } from '@components/workshop/todos/WorkshopTodoBrowserMount';
 import { useWorkshopTodoBrowser } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
 import { useWorkshopReactionBrowser } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
+import { useWorkshopReportBrowser } from '@hooks/domain/workshop/useWorkshopReportBrowser';
 import { useWorkshopSavedScreenReveal, type WorkshopSavedScreenRevealTarget } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import { useWorkshopSavedScreen } from '@hooks/domain/workshop/controllers/useWorkshopSavedScreen';
 import { WorkshopSavedScreenTabs } from '@components/workshop/savedScreens/WorkshopSavedScreenTabs';
 import { WorkshopReactionBrowserMount } from '@components/workshop/reactions/WorkshopReactionBrowserMount';
+import { WorkshopReportBrowserMount } from '@components/workshop/reports/WorkshopReportBrowserMount';
 import { useWorkshopImages } from '@hooks/domain/workshop/useWorkshopImages';
 import { useWorkshopImageViewer } from '@hooks/domain/workshop/useWorkshopImageViewer';
 import { WorkshopImageViewer } from '@components/workshop/WorkshopImageViewer';
@@ -349,7 +351,8 @@ export const WorkshopApp: React.FC = () => {
   const todoBrowser = useWorkshopTodoBrowser();
   // The Reactions tab, and the one screen's three tabs (ADR 2026-12-04 D9, D10).
   const reactionBrowser = useWorkshopReactionBrowser();
-  const savedScreen = useWorkshopSavedScreen({ bookmarks: bookmarkBrowser, todos: todoBrowser, reactions: reactionBrowser });
+  const reportBrowser = useWorkshopReportBrowser();
+  const savedScreen = useWorkshopSavedScreen({ bookmarks: bookmarkBrowser, todos: todoBrowser, reactions: reactionBrowser, reports: reportBrowser });
   // Open at message, and an in-tab Open of a room with work (#74): another tab or a new one, never this room.
   // What it came to is told through the thread's jump and the toast, defined below, so it reaches them by a ref.
   const savedScreenSettledRef = React.useRef<(target: WorkshopSavedScreenRevealTarget, result: WorkshopSavedScreenRevealResultPayload) => void>();
@@ -622,6 +625,7 @@ export const WorkshopApp: React.FC = () => {
     todoBrowser,
     revealTurn,
     reactionBrowser,
+    reportBrowser,
     savedScreenReveal,
     projectMemory,
     memoryManager,
@@ -674,6 +678,7 @@ export const WorkshopApp: React.FC = () => {
     ...selectedText.persistedState,
     ...todoBrowser.persistedState,
     ...reactionBrowser.persistedState,
+    ...reportBrowser.persistedState,
     ...chrome.persistedState,
     ...railTabs.persistedState,
     ...railCollapse.persistedState,
@@ -1515,6 +1520,7 @@ export const WorkshopApp: React.FC = () => {
         onBrowseBookmarks={() => savedScreen.openTab('bookmarks')}
         onBrowseTodos={() => savedScreen.openTab('todos')}
         onBrowseReactions={() => savedScreen.openTab('reactions')}
+        onBrowseReports={() => savedScreen.openTab('reports')}
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
@@ -2072,6 +2078,7 @@ export const WorkshopApp: React.FC = () => {
         loadEarlierThrough={showInThreadThroughEarlier}
         cancelEarlierJump={cancelEarlierJump}
       />
+      <WorkshopReportBrowserMount browser={reportBrowser} tabs={savedScreenTabs} />
       {/* The ONE Edit/Preview sheet for excerpt paste, Add text, editing a
           text note, editing a wizard-generated brief, and reading a project file
           (Sprint 13A §5–§7). */}
