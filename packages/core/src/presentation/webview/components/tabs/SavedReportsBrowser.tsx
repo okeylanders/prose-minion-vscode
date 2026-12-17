@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
-import { formatUsd } from '@shared/utils/inferenceCost';
 import { SavedItemBrowserModal } from '@components/fulltab/SavedItemBrowserModal';
 import type { SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
@@ -8,25 +6,19 @@ import { Icon } from '@components/shared/Icon';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import { SAVED_REPORT_PAGE_SIZE, type SavedReportRow } from '@messages';
 import type { SavedReportsController } from '@hooks/domain/useSavedReports';
+import {
+  SAVED_REPORT_ORIGIN_WORDS, SAVED_REPORT_SESSION_HINT, SAVED_REPORT_STANDING_WORDS, savedReportCostWords, savedReportSpanWords
+} from '@utils/savedReportWords';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const origins = { assistant: 'Assistant', workshop: 'Workshop', batch: 'Batch' };
-const sessionHint = {
-  folders: 'Open a single project folder to keep new reports on disk.',
-  remote: 'Remote workspaces keep reports in this window.',
-  linked: 'The project path contains a link. Open its real folder to keep new reports on disk.',
-  volume: 'Prose Minion couldn’t verify safe storage on this drive.',
-  provider: 'This workspace doesn’t support safe report storage.'
-};
-const standing = { current: 'Current', unsaved: 'From unsaved text', earlier: 'From an earlier version', unavailable: 'Saved source unavailable' };
+const origins = SAVED_REPORT_ORIGIN_WORDS;
+const sessionHint = SAVED_REPORT_SESSION_HINT;
+const standing = SAVED_REPORT_STANDING_WORDS;
 const titleId = 'assistant-reports-title';
 type Props = { reports: SavedReportsController };
 
 function caption(row: SavedReportRow): string {
-  const lines = row.selection;
-  const location = !lines ? 'Whole file' : lines.startLine === lines.endLine
-    ? 'Line ' + lines.startLine : 'Lines ' + lines.startLine + '–' + lines.endLine;
-  return [date.format(new Date(row.createdAt)), origins[row.origin], location].join(' · ');
+  return [date.format(new Date(row.createdAt)), origins[row.origin], savedReportSpanWords(row.selection)].join(' · ');
 }
 
 // An external replacement of a report must cancel any open confirmation.
@@ -67,20 +59,9 @@ export const ActiveFileReports: React.FC<Props> = ({ reports }) => {
   );
 };
 
-/**
- * A row's cost (#88): the host's words from its stored charges, which say whose
- * key paid; a report saved before them reads its OpenRouter figure as before.
- */
-function savedReportCost(row: SavedReportRow): string {
-  if (row.cost) {
-    return row.cost.text;
-  }
-  return row.costUsd === undefined ? INFERENCE_COST_WORDS.costUnavailable : formatUsd(row.costUsd);
-}
-
 function reportRow(reports: SavedReportsController, row: SavedReportRow, controls: SavedItemRowControls) {
   const title = reportTitle(row);
-  const cost = savedReportCost(row);
+  const cost = savedReportCostWords(row);
   return (
     <article className="report-row">
       <div className="report-flex">

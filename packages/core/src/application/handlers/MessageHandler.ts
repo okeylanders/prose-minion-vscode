@@ -414,7 +414,8 @@ export class MessageHandler {
         room.workshopImageAssets && { assets: room.workshopImageAssets, stagedFiles: room.workshopImageStagedFiles },
         room.draftEditRunStarter,
         room.reportBatch,
-        room.projectFileCreateService
+        room.projectFileCreateService,
+        room.savedReports
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }

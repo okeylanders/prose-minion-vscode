@@ -1,0 +1,1688 @@
+{
+  "dark-760-by-file": {
+    "rows": [
+      "Stock & Signature",
+      "Stock & Signature, 11 Dec 2026 at 19:18",
+      "Stock & Signature, 2 Dec 2026 at 08:51",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "2 earlier versions"
+  },
+  "dark-760-by-date-delete-confirm": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Stock & Signature",
+      "Scansion",
+      "Stock & Signature",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Keep Fresh"
+  },
+  "dark-760-by-tool-current": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Tool"
+  },
+  "dark-760-search-text-and-coverage": {
+    "rows": [
+      "Fresh",
+      "Stock & Signature"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version"
+    ],
+    "heads": [
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current"
+    ],
+    "status": [
+      "Read 40 of 112 files with reports.",
+      "Searched the reports on 64 of 112 files. Search further",
+      "File and tool names are matched in the 40 files read so far. Load more"
+    ],
+    "snippets": [
+      "…the Duchess sneezes, and the cook throws the pepper at the baby before anyone speaks…"
+    ],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-760-moved-file": {
+    "rows": [
+      "Fresh"
+    ],
+    "badges": [
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 12 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-760-session-only": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current"
+    ],
+    "status": [
+      "Session only. Open a single project folder to keep new reports on disk. Closing this window clears these reports.",
+      "Read all 1 file with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-760-empty": {
+    "rows": [],
+    "badges": [],
+    "heads": [],
+    "status": [],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-760-open-report": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh, 12 Dec 2026 at 10:17",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Close saved report"
+  },
+  "dark-1240-by-file": {
+    "rows": [
+      "Stock & Signature",
+      "Stock & Signature, 11 Dec 2026 at 19:18",
+      "Stock & Signature, 2 Dec 2026 at 08:51",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "2 earlier versions"
+  },
+  "dark-1240-by-date-delete-confirm": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Stock & Signature",
+      "Scansion",
+      "Stock & Signature",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Keep Fresh"
+  },
+  "dark-1240-by-tool-current": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Tool"
+  },
+  "dark-1240-search-text-and-coverage": {
+    "rows": [
+      "Fresh",
+      "Stock & Signature"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version"
+    ],
+    "heads": [
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current"
+    ],
+    "status": [
+      "Read 40 of 112 files with reports.",
+      "Searched the reports on 64 of 112 files. Search further",
+      "File and tool names are matched in the 40 files read so far. Load more"
+    ],
+    "snippets": [
+      "…the Duchess sneezes, and the cook throws the pepper at the baby before anyone speaks…"
+    ],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-1240-moved-file": {
+    "rows": [
+      "Fresh"
+    ],
+    "badges": [
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 12 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-1240-session-only": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current"
+    ],
+    "status": [
+      "Session only. Open a single project folder to keep new reports on disk. Closing this window clears these reports.",
+      "Read all 1 file with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-1240-empty": {
+    "rows": [],
+    "badges": [],
+    "heads": [],
+    "status": [],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "dark-1240-open-report": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh, 12 Dec 2026 at 10:17",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Close saved report"
+  },
+  "light-760-by-file": {
+    "rows": [
+      "Stock & Signature",
+      "Stock & Signature, 11 Dec 2026 at 19:18",
+      "Stock & Signature, 2 Dec 2026 at 08:51",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "2 earlier versions"
+  },
+  "light-760-by-date-delete-confirm": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Stock & Signature",
+      "Scansion",
+      "Stock & Signature",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Keep Fresh"
+  },
+  "light-760-by-tool-current": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Tool"
+  },
+  "light-760-search-text-and-coverage": {
+    "rows": [
+      "Fresh",
+      "Stock & Signature"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version"
+    ],
+    "heads": [
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current"
+    ],
+    "status": [
+      "Read 40 of 112 files with reports.",
+      "Searched the reports on 64 of 112 files. Search further",
+      "File and tool names are matched in the 40 files read so far. Load more"
+    ],
+    "snippets": [
+      "…the Duchess sneezes, and the cook throws the pepper at the baby before anyone speaks…"
+    ],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-760-moved-file": {
+    "rows": [
+      "Fresh"
+    ],
+    "badges": [
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 12 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-760-session-only": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current"
+    ],
+    "status": [
+      "Session only. Open a single project folder to keep new reports on disk. Closing this window clears these reports.",
+      "Read all 1 file with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-760-empty": {
+    "rows": [],
+    "badges": [],
+    "heads": [],
+    "status": [],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-760-open-report": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh, 12 Dec 2026 at 10:17",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Close saved report"
+  },
+  "light-1240-by-file": {
+    "rows": [
+      "Stock & Signature",
+      "Stock & Signature, 11 Dec 2026 at 19:18",
+      "Stock & Signature, 2 Dec 2026 at 08:51",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "2 earlier versions"
+  },
+  "light-1240-by-date-delete-confirm": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Stock & Signature",
+      "Scansion",
+      "Stock & Signature",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Keep Fresh"
+  },
+  "light-1240-by-tool-current": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Tool"
+  },
+  "light-1240-search-text-and-coverage": {
+    "rows": [
+      "Fresh",
+      "Stock & Signature"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version"
+    ],
+    "heads": [
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current"
+    ],
+    "status": [
+      "Read 40 of 112 files with reports.",
+      "Searched the reports on 64 of 112 files. Search further",
+      "File and tool names are matched in the 40 files read so far. Load more"
+    ],
+    "snippets": [
+      "…the Duchess sneezes, and the cook throws the pepper at the baby before anyone speaks…"
+    ],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-1240-moved-file": {
+    "rows": [
+      "Fresh"
+    ],
+    "badges": [
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 12 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-1240-session-only": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current"
+    ],
+    "status": [
+      "Session only. Open a single project folder to keep new reports on disk. Closing this window clears these reports.",
+      "Read all 1 file with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-1240-empty": {
+    "rows": [],
+    "badges": [],
+    "heads": [],
+    "status": [],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "light-1240-open-report": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh, 12 Dec 2026 at 10:17",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Close saved report"
+  },
+  "hc-760-by-file": {
+    "rows": [
+      "Stock & Signature",
+      "Stock & Signature, 11 Dec 2026 at 19:18",
+      "Stock & Signature, 2 Dec 2026 at 08:51",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "2 earlier versions"
+  },
+  "hc-760-by-date-delete-confirm": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Stock & Signature",
+      "Scansion",
+      "Stock & Signature",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Keep Fresh"
+  },
+  "hc-760-by-tool-current": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Tool"
+  },
+  "hc-760-search-text-and-coverage": {
+    "rows": [
+      "Fresh",
+      "Stock & Signature"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version"
+    ],
+    "heads": [
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current"
+    ],
+    "status": [
+      "Read 40 of 112 files with reports.",
+      "Searched the reports on 64 of 112 files. Search further",
+      "File and tool names are matched in the 40 files read so far. Load more"
+    ],
+    "snippets": [
+      "…the Duchess sneezes, and the cook throws the pepper at the baby before anyone speaks…"
+    ],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-760-moved-file": {
+    "rows": [
+      "Fresh"
+    ],
+    "badges": [
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 12 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-760-session-only": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current"
+    ],
+    "status": [
+      "Session only. Open a single project folder to keep new reports on disk. Closing this window clears these reports.",
+      "Read all 1 file with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-760-empty": {
+    "rows": [],
+    "badges": [],
+    "heads": [],
+    "status": [],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-760-open-report": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh, 12 Dec 2026 at 10:17",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Close saved report"
+  },
+  "hc-1240-by-file": {
+    "rows": [
+      "Stock & Signature",
+      "Stock & Signature, 11 Dec 2026 at 19:18",
+      "Stock & Signature, 2 Dec 2026 at 08:51",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "2 earlier versions"
+  },
+  "hc-1240-by-date-delete-confirm": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Stock & Signature",
+      "Scansion",
+      "Stock & Signature",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Keep Fresh"
+  },
+  "hc-1240-by-tool-current": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Tool"
+  },
+  "hc-1240-search-text-and-coverage": {
+    "rows": [
+      "Fresh",
+      "Stock & Signature"
+    ],
+    "badges": [
+      "Current",
+      "From an earlier version"
+    ],
+    "heads": [
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current"
+    ],
+    "status": [
+      "Read 40 of 112 files with reports.",
+      "Searched the reports on 64 of 112 files. Search further",
+      "File and tool names are matched in the 40 files read so far. Load more"
+    ],
+    "snippets": [
+      "…the Duchess sneezes, and the cook throws the pepper at the baby before anyone speaks…"
+    ],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-1240-moved-file": {
+    "rows": [
+      "Fresh"
+    ],
+    "badges": [
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 12 files with reports.",
+      "2 report files couldn’t be read and aren’t listed. They were left as they are."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-1240-session-only": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Dialogue & Beats"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "Current"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current"
+    ],
+    "status": [
+      "Session only. Open a single project folder to keep new reports on disk. Closing this window clears these reports.",
+      "Read all 1 file with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-1240-empty": {
+    "rows": [],
+    "badges": [],
+    "heads": [],
+    "status": [],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model"
+    ],
+    "overflowX": false,
+    "focused": "Search saved reports"
+  },
+  "hc-1240-open-report": {
+    "rows": [
+      "Stock & Signature",
+      "Fresh",
+      "Fresh, 12 Dec 2026 at 10:17",
+      "Dialogue & Beats",
+      "Fresh",
+      "Stock & Signature",
+      "Scansion",
+      "Fresh"
+    ],
+    "badges": [
+      "Current",
+      "Current",
+      "From an earlier version",
+      "Current",
+      "Current",
+      "From an earlier version",
+      "From an earlier version",
+      "Saved source unavailable"
+    ],
+    "heads": [
+      "chapters/book-1/07-a-mad-tea-party.md6 reports · 3 current",
+      "chapters/book-1/06-pig-and-pepper.md2 reports · 1 current",
+      "chapters/book-1/05-advice-from-a-caterpillar.md1 report",
+      "chapters/book-1/03-a-caucus-race.md1 report"
+    ],
+    "status": [
+      "Read all 4 files with reports."
+    ],
+    "snippets": [],
+    "tabs": [
+      "Bookmarks",
+      "To-dos",
+      "Reactions",
+      "Reports *"
+    ],
+    "renameButtons": 0,
+    "offOpenFile": [
+      "Pin this session to the current Workshop model",
+      "Open file chapters/book-1/03-a-caucus-race.md"
+    ],
+    "overflowX": false,
+    "focused": "Close saved report"
+  }
+}

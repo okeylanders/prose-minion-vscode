@@ -180,6 +180,7 @@ packages/core/src/
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
                 ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
+                ├── reportBrowser.ts        # The Reports tab: every saved report a page of files at a time, open, delete, open file (ADR 2026-12-15 addendum)
                 ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
@@ -1241,9 +1242,11 @@ call cost, who billed it, or any surface that shows a spent amount:
   from before the field (`saved-report-v1-before-charges.json`,
   `workshop-session-v2-before-{batch,draft-edit}-charges{,-rolling}.json`,
   `board-v1.json`), and a webview's words (`cost` on a receipt, a Draft Edit
-  result, a saved-report row or a board row) are derived on the host and
-  refused by every codec. A Lightbox `sumUsage` leaves a cost unknown when a
-  call reported none, never zero.
+  result, a saved-report row, a Reports tab row or a board row) are derived on
+  the host and refused by every codec. A saved report's cost line, in the
+  sidebar list, the Reports tab and its sheet, is drawn only by
+  `savedReportCostWords` (`utils/savedReportWords.ts`). A Lightbox `sumUsage`
+  leaves a cost unknown when a call reported none, never zero.
 - **Logs** carry flags and counts (BYOK or not, estimates unavailable), never
   an amount beside a turn id, report or text.
 
@@ -3647,6 +3650,46 @@ anything the three tabs share:
 - **Logs** carry request ids and counts; never a message's text or a title.
 - **Personas read reactions through `transcript.reactions`** (D11), never the
   tab's routes: the tab is the writer's own view. See **Workshop Session Recall**.
+
+### Workshop Reports Tab
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md)'s addendum of
+2026-12-16 (R1–R12; #86 phase 1) when touching **Sessions → Saved
+reports…**, the saved-items screen's fourth tab:
+
+- **One route owner per panel, the window's one service.**
+  `WorkshopReportBrowserHandler` (composed by `WorkshopSliceComposition`)
+  answers `WORKSHOP_REPORT_BROWSER_REQUEST` (`page`, `open`, `delete`,
+  `open-file`, `search`, `cancel`) over `CoreServices.savedReports`. No
+  room revision and no session gate: a report belongs to a file, not a
+  room. The sidebar's `SavedReportsHandler` is separate and unchanged.
+- **A walk is the host's** (`savedReports/SavedReportWalk`). It lists
+  `prose-minion/reports/files/` once (`SavedReportTree`), snapshots a
+  folder's record names when first reached, and reads records from a
+  folder-and-record position. Pages and searches stop strictly before the
+  record that would cross `PROMPT_BUDGETS.savedReportsBrowser`, always move
+  one record, and take turns. What stays fixed until Refresh is R3's rule.
+- **Issued is the only authority.** The webview names a walk, a file key,
+  and a row's id and revision the walk sent; Open, Delete (D5's claim,
+  through `SavedReports.deleteAt`) and Open file resolve their address from
+  the walk. No answer carries a root, a path, a URI, a session key, a digest
+  or, but for `open`, Markdown.
+- **Records are decoded against the path they claim** and kept only in that
+  path's folder; anything else is counted, never named or touched.
+- **The text search runs on the host** over the walk's whole listing:
+  folded substring (`findFoldedMatches`), never a pattern; the query clipped
+  to `queryCharacters`; ids and `foldedSnippet` snippets
+  (`shared/utils/foldedSnippet.ts`, shared with the dictionary history's
+  search); a hit in a file no page has read brings its row; `continueFrom`
+  resumes. The webview takes only the newest answer. The name filter covers
+  only the rows the webview holds.
+- **Shared parts, opt-in.** `SavedItemRow`'s `noRename` and
+  `SavedItemBrowserModal`'s `renderGroupLabel`; without them the other tabs'
+  markup is unchanged. The tab's rules live in `savedScreens.css`.
+- **The cost line is `savedReportCostWords`** (`utils/savedReportWords.ts`),
+  shared with the Assistant's browser: one call site for cost words.
+- **Logs** carry the action, counts and closed outcomes; never a query, a
+  snippet, a path, a label or report text.
 
 ### Workshop File History
 

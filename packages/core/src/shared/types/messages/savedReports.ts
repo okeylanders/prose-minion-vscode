@@ -56,7 +56,7 @@ export type SavedReportsResult =
   | { kind: 'unavailable' | 'failed' };
 
 export type SavedReportsReply =
-  | { kind: 'refresh'; reason: 'source-changed' | 'saved' | 'save-failed'; sourceKey?: string }
+  | { kind: 'refresh'; reason: 'source-changed' | 'saved' | 'save-failed' | 'deleted'; sourceKey?: string }
   | (SavedReportsResult & { requestId: string });
 
 export interface SavedReportsReplyMessage extends MessageEnvelope<SavedReportsReply> {

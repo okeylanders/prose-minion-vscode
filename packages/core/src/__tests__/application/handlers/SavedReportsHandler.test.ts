@@ -261,6 +261,22 @@ describe('Saved reports in the Assistant', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('repeats the lookup when another surface deletes a report of the same file mid-lookup (PR #504 review)', async () => {
+    const { source, reports, store, seed } = setup();
+    await seed(1);
+    const read = reports.browserSource.bind(reports);
+    const lookup = jest.spyOn(reports, 'browserSource').mockImplementationOnce(async uri => {
+      const first = await read(uri);
+      expect(first?.total).toBe(1);
+      const [entry] = (await reports.list(chapter))!.entries;
+      const workshopTab = {};
+      expect(await reports.deleteAt(store.address(chapter)!, entry.id, entry.revision, () => true, workshopTab)).toBe(true);
+      return first;
+    });
+    expect(await source(sourceUri)).toMatchObject({ displayPath: 'tea.md', total: 0 });
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
   it('does not repeat a lookup for a concurrent save on another source', async () => {
     const { source, reports, post } = setup();
     const read = reports.browserSource.bind(reports);

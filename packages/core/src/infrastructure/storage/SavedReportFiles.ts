@@ -36,6 +36,22 @@ export async function checkReportRoot(fs: FileSystem, root: string): Promise<voi
   }
 }
 
+/**
+ * A regular file within the record bound, read whole; anything else reads as
+ * nothing. With `limit` below the record bound, a file past it is `over`: not
+ * read when its stat says so, and refused when it grew between the stat and
+ * the read, so a caller's byte budget binds the read itself (PR #503 P2-2).
+ */
+export async function readBoundedReport(fs: FileSystem, name: string, limit = MAX_REPORT_BYTES): Promise<Uint8Array | 'over' | undefined> {
+  const stat = await fs.stat(name);
+  if (stat.type !== FileType.File || !Number.isSafeInteger(stat.size) || stat.size < 1 || stat.size > MAX_REPORT_BYTES) { return undefined; }
+  const cap = Math.min(limit, MAX_REPORT_BYTES);
+  if (stat.size > cap) { return 'over'; }
+  const bytes = await (fs.readFileBounded?.(name, cap) ?? fs.readFile(name));
+  if (bytes === 'too-large' || bytes.byteLength > cap) { return cap < MAX_REPORT_BYTES ? 'over' : undefined; }
+  return bytes.byteLength === stat.size ? bytes : undefined;
+}
+
 export class SavedReportFiles {
   constructor(private readonly fs: FileSystem) {}
 
@@ -63,10 +79,8 @@ export class SavedReportFiles {
   }
 
   private async bounded(name: string): Promise<Uint8Array | undefined> {
-    const stat = await this.fs.stat(name);
-    if (stat.type !== FileType.File || !Number.isSafeInteger(stat.size) || stat.size < 1 || stat.size > MAX_REPORT_BYTES) { return undefined; }
-    const bytes = await (this.fs.readFileBounded?.(name, MAX_REPORT_BYTES) ?? this.fs.readFile(name));
-    return bytes !== 'too-large' && bytes.byteLength === stat.size ? bytes : undefined;
+    const bytes = await readBoundedReport(this.fs, name);
+    return bytes instanceof Uint8Array ? bytes : undefined;
   }
 
   private async read(name: string, file: ProjectReportFile, id: string): Promise<ReportVersion | undefined> {

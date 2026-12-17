@@ -1,10 +1,10 @@
 /**
- * The saved-item screen's tabs (ADR 2026-12-04 D9): which of Bookmarks,
- * To-dos and Reactions is open, and moving between them. Each tab keeps its
+ * The saved-item screen's tabs (ADR 2026-12-04 D9; #86 phase 1): which of
+ * Bookmarks, To-dos, Reactions and Reports is open, and moving between them. Each tab keeps its
  * own transport hook; opening one closes the others, so one screen shows at
  * a time and each tab reads afresh when it opens, as each screen did.
  *
- * A controller: it posts nothing; the three tabs' open and close are injected.
+ * A controller: it posts nothing; the four tabs' open and close are injected.
  */
 
 import * as React from 'react';

@@ -35,6 +35,7 @@ import type { UseWorkshopReactionsReturn } from '@hooks/domain/workshop/useWorks
 import type { UseWorkshopBookmarkBrowserReturn } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
 import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
 import type { UseWorkshopReactionBrowserReturn } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
+import type { UseWorkshopReportBrowserReturn } from '@hooks/domain/workshop/useWorkshopReportBrowser';
 import type { UseWorkshopSavedScreenRevealReturn } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import type {
   UseWorkshopExcerptVerifyReturn
@@ -119,6 +120,8 @@ export interface WorkshopAppMessageRouterDeps {
   revealTurn?: (turnId: string, part?: number) => void;
   /** The Reactions tab's answers (ADR 2026-12-04 D10); absent reads as none. */
   reactionBrowser?: Pick<UseWorkshopReactionBrowserReturn, 'handleSessionState' | 'handleReactionPage' | 'handleLiveReactions'>;
+  /** The Reports tab's answers and pushes (ADR 2026-12-15 addendum R2); absent reads as none. */
+  reportBrowser?: Pick<UseWorkshopReportBrowserReturn, 'handleReply'>;
   /** Whether another tab showed a saved session's message for the saved-item screen (D6); absent reads as none. */
   savedScreenReveal?: Pick<UseWorkshopSavedScreenRevealReturn, 'handleRevealResult'>;
   /** Project memory's write answers and the sheet's reads (Project Memory Slice 3). */
@@ -189,6 +192,7 @@ export function buildWorkshopAppMessageRoutes(
     todoBrowser,
     revealTurn,
     reactionBrowser,
+    reportBrowser,
     savedScreenReveal,
     projectMemory,
     memoryManager,
@@ -303,6 +307,7 @@ export function buildWorkshopAppMessageRoutes(
       [MessageType.WORKSHOP_REACTION_PAGE]: reactionBrowser.handleReactionPage,
       [MessageType.WORKSHOP_LIVE_REACTIONS]: reactionBrowser.handleLiveReactions
     } : {}),
+    ...(reportBrowser ? { [MessageType.WORKSHOP_REPORT_BROWSER_REPLY]: reportBrowser.handleReply } : {}),
     ...(savedScreenReveal ? { [MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT]: savedScreenReveal.handleRevealResult } : {}),
     ...(revealTurn ? { [MessageType.WORKSHOP_REVEAL_TURN]: (message: WorkshopRevealTurnMessage) => revealTurn(message.payload.turnId, message.payload.part) } : {}),
     // Slice 3's answers reach both hooks; each takes only its own requests.
