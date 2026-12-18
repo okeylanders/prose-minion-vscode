@@ -1,6 +1,6 @@
 # D · An untouched Workshop tab leaves nothing behind
 
-**2.21 · Small · Release PR #513 in review** · `fix/workshop-empty-tab` → `release/v2.21.0`
+**2.21 · Small · Merged into release (#513, `624b985`)** · `fix/workshop-empty-tab` → `release/v2.21.0`
 
 Okey, 2026-12-17: "when I close a turnless workshop tab it still saves to unsaved sessions. Sessions should be deleted when the tab closes if there is no interaction. And when I open an existing session from a tab with no turns it still loads in a new tab (I think that's what happened). Can we add this to 2.21"
 
