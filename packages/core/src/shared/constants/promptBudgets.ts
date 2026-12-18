@@ -202,6 +202,13 @@ export interface PromptBudgets {
     catalogItems: number;
     readSections: number;
   }>;
+  /** Saved evidence is indivisible. Unknown input windows share one fallback per participant turn. */
+  readonly workshopSaved: Readonly<{
+    catalogItems: number;
+    readItems: number;
+    itemBytes: number;
+    fallbackTokens: number;
+  }>;
   /** Bounds for a page of current file diagnostics. Text limits use UTF-16 code units. */
   readonly workshopProblems: Readonly<{
     rowsPerPage: number;
@@ -302,8 +309,16 @@ export interface PromptBudgets {
   readonly workshopFileEdits: Readonly<{
     /** Frames one reply may carry: past it, dropped and counted (Q4). */
     proposalsPerReply: number;
-    /** One frame's inside: a longer frame is dropped whole, unread past it. */
+    /** One ordinary edit frame's inside, including its target and markup. */
     frameCharacters: number;
+    /**
+     * Absolute read bound, checked before decoding: room for a whole file's
+     * text (a standalone rewrite's accepted text, or a new file's) plus its
+     * target, reason and markup. Only those two operations get it.
+     */
+    wholeFileFrameCharacters: number;
+    /** Entire text of a proposed new project file, told and accepted alike (File Edits D14). */
+    createCharacters: number;
     /** The one-line `<why>`. */
     whyCharacters: number;
     /** `<find>` / `<replace-with>` pairs one frame may carry. */
@@ -316,7 +331,9 @@ export interface PromptBudgets {
     insertWords: number;
     /** Every append and prepend, in characters: the codec's. */
     insertCharacters: number;
-    /** A `<rewrite>`'s new text. */
+    /** The limit the persona sees, including in retry feedback. */
+    rewritePromptCharacters: number;
+    /** New text accepted by the host and session codec, allowing for estimation error. */
     rewriteCharacters: number;
     /** A landed record's `before` and `after` (D10); past it, only their hashes. */
     revertCharacters: number;
@@ -811,6 +828,8 @@ export interface PromptBudgets {
     concurrency: number;
     /** Output ceiling per chunk; a reply that reaches it is rejected, never salvaged. */
     outputTokens: number;
+    /** Typical reply tokens per chunk for the Workshop price, before reasoning. */
+    typicalOutputTokens: number;
     /** A whole-file run over this many words asks first; a selection never does. */
     confirmWholeFileWords: number;
     /** A reply longer than this is refused before it is read. */
@@ -1138,6 +1157,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   },
   workshopCapabilityPaging: { pageDigits: 9 },
   workshopLens: { catalogItems: 50, readSections: 7 },
+  workshopSaved: { catalogItems: 20, readItems: 8, itemBytes: 256 * 1024, fallbackTokens: 16_000 },
   workshopProblems: { rowsPerPage: 16, sourceCharacters: 80, messageCharacters: 800, quoteCharacters: 240 },
   workshopHistory: {
     logPageCommits: 20,
@@ -1195,13 +1215,22 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopFileEdits: {
     proposalsPerReply: 5,
     frameCharacters: 24_000,
+    // A whole file's text (64K, 2026-12-17) never fits the ordinary frame:
+    // `rewriteCharacters` plus 2,000 for the envelope, as before.
+    wholeFileFrameCharacters: 90_000,
+    // 64K (Okey, 2026-12-17): a new file's whole text, front matter included.
+    createCharacters: 65_536,
     whyCharacters: 200,
     editReplaces: 8,
     findCharacters: 2_000,
     replaceWithCharacters: 4_000,
     insertWords: 400,
     insertCharacters: 4_000,
-    rewriteCharacters: 16_000,
+    // 64K (Okey, 2026-12-17), the limit the persona is taught.
+    rewritePromptCharacters: 65_536,
+    // About a third above the taught limit, the slack 32,000 gave 24,000:
+    // a model's count of its own characters errs in proportion to length.
+    rewriteCharacters: 88_000,
     revertCharacters: 4_000,
     landedContextCharacters: 80,
     // D5: prose replaces may change at most 60% of the touched paragraphs' characters, past a 300-character floor.
@@ -1209,8 +1238,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     rewriteFloorCharacters: 300,
     // resource.read's source ceiling: a file a persona cannot read whole is never edited.
     fileBytes: 2 * 1024 * 1024,
-    // D5: a notes rewrite replaces at most 32 KiB.
-    rewriteFileBytes: 32 * 1024
+    // D5: a notes rewrite replaces at most 64 KiB (2026-12-17; was 32 KiB).
+    rewriteFileBytes: 64 * 1024
   },
   workshopEditOffers: {
     offersPerReply: 2,
@@ -1451,6 +1480,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     chunkWords: 1_200,
     concurrency: 3,
     outputTokens: 4_000,
+    typicalOutputTokens: 750,
     confirmWholeFileWords: 15_000,
     responseCharacters: 40_000,
     quoteCharacters: 300,

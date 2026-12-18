@@ -116,12 +116,28 @@ describe('app-shell provider assembly', () => {
     const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
     expect(source).toContain([
       "const { services, ready } = opening?.purpose === 'branch'",
-      '      ? this.rooms.acquire(roomId, opening.checkpoint)',
+      '      ? opening.acquired',
       '      : this.rooms.acquire(roomId);'
     ].join('\n'));
+    expect(source.match(/\bthis\.rooms\.acquire\(/g)).toHaveLength(1);
     expect(source).toMatch(/new WorkshopPanelTab\(\s*roomId, panel, this\.extensionUri, services, ready/);
     const extension = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(extension).toMatch(/new WorkshopPanelProvider\(\s*context\.extensionUri,\s*workshopRooms,/);
+  });
+
+  it('acquires the reserved Branch room once before creating its panel and passes that acquisition to the tab', () => {
+    // docs/adr/2026-11-25-workshop-tabs.md D8. The failure and reopen cases live in workshopTabs.integration.test.ts.
+    const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
+    expect(source).toMatch(/await openWorkshopBranch\(this\.rooms, destinationId, checkpoint, drafts,\s*opening => this\.createPanel\(destinationId, opening, column\), \(\) => this\.tabs\.get\(destinationId\)\)/);
+    const branch = fs.readFileSync(path.join(PROVIDERS_ROOT, 'openWorkshopBranch.ts'), 'utf8');
+    const acquire = branch.indexOf('const acquired = rooms.acquire(roomId, checkpoint);');
+    const create = branch.indexOf("const tab = create({ purpose: 'branch', checkpoint, acquired });");
+    expect(branch.match(/\brooms\.acquire\(/g)).toHaveLength(1);
+    expect(branch.match(/\bcreate\(/g)).toHaveLength(1);
+    expect(acquire).toBeGreaterThan(-1);
+    expect(create).toBeGreaterThan(acquire);
+    expect(branch.indexOf('await tab.ready;')).toBeGreaterThan(create);
+    expect(branch).toContain('await rooms.release(roomId)');
   });
 
   it('WorkshopPanelProvider seeds excerpts through the webview workshop source convention', () => {
@@ -620,6 +636,21 @@ describe('app-shell provider assembly', () => {
     }
   });
 
+  it('shares one saved report store across the sidebar and every room, and drains it at shutdown', () => {
+    const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
+    expect(source.match(/new SavedReportStore\(/g)).toHaveLength(1);
+    expect(source.match(/new SavedReports\(/g)).toHaveLength(1);
+    expect(source.match(/new DictionaryHistoryStore\(/g)).toHaveLength(1);
+    expect(source).toMatch(/onDidChangeWorkspaceFolders\(\(\) => \{\s*savedReports\.workspaceChanged\(\);\s*dictionaryHistoryStore\.workspaceChanged\(\);/);
+    const room = source.indexOf('const createRoomServices');
+    expect(room).toBeGreaterThan(0);
+    expect(source.slice(0, room)).toMatch(/const savedReports = new SavedReports\(\s*new SavedReportStore\(/);
+    expect(source.slice(0, room)).toMatch(/const windowServices: WindowServices = \{[\s\S]*?\bsavedReports,/);
+    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.savedReports,\s*windowServices\.dictionaryHistoryStore\s*\)/);
+    expect(source).toContain('savedReportsForShutdown = savedReports;');
+    expect(source).toContain('savedReports: savedReportsForShutdown');
+  });
+
   it('builds one project measure adapter per window and shares it with each room (ADR 2026-11-30 D2)', () => {
     const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     const construction = /\bnew ProjectWorkshopMeasures\s*\(/g;
@@ -648,7 +679,7 @@ describe('app-shell provider assembly', () => {
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceSnapshots,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadencePronunciations,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceListen,?$/m);
-    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair\s*\)/);
+    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair,\s*windowServices\.savedReports,\s*windowServices\.dictionaryHistoryStore\s*\)/);
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file =>
       file !== EXTENSION_ENTRY && fs.readFileSync(file, 'utf8').match(construction)
     )).toEqual([]);
@@ -683,7 +714,7 @@ describe('app-shell provider assembly', () => {
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file => file !== EXTENSION_ENTRY
       && /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
     // Both private read families receive their shared reader from the composition root.
-    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair\s*$/);
+    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair,\s*windowServices\.savedReports,\s*windowServices\.dictionaryHistoryStore\s*$/);
     // Try again's helper for a rejected call is the window's one helper agent (ADR 2026-12-04 D9).
     expect(source).toMatch(/const workshopCapabilityRepair = \{\s*helper: helperAgentService,\s*settings: platform\.settings,/);
     // One scan, checker and writer serve Settings, a persona's calls and her card (ADR 2026-11-19 D18, D26, D27).

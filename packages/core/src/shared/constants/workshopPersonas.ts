@@ -116,6 +116,9 @@ export const WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH =
 export const WORKSHOP_LENS_CAPABILITY_PROMPT_PATH =
   'workshop-personas/lens-capability.md';
 
+export const WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH =
+  'workshop-personas/saved-capability.md';
+
 /**
  * The stable `history.*` grammar (ADR 2026-11-19 D11; G1: no setting): a
  * file's git history, read-only. In the system prompt for host and guest
@@ -156,6 +159,10 @@ export const WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH =
 /** A separately billed Category Search that a host or guest can ask the writer to run. */
 export const WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH =
   'workshop-personas/category-search-request.md';
+
+/** A writer may approve a priced flag-only pass on one file (ADR 2026-11-19 D29). */
+export const WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH =
+  'workshop-personas/draft-edit-run-capability.md';
 
 /** The ask-only highlights trailer for an excerpt’s source or a configured project file. */
 export const WORKSHOP_HIGHLIGHTS_PROMPT_PATH =
@@ -313,12 +320,13 @@ export function workshopPersonaSystemPromptPaths(
     // And may ask for a passage search, which only the writer runs (ADR 2026-11-20 D16).
     ...(participant
       ? [WORKSHOP_TODO_STATUS_PROMPT_PATH, WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
-        WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
+        WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
       : []),
     // Unconditional capability grammars for host and guest alike (ADR 2026-11-17 D16).
     ...(participant
       ? [WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH, WORKSHOP_HELP_CAPABILITY_PROMPT_PATH, WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
-        WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH, WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH, WORKSHOP_LENS_CAPABILITY_PROMPT_PATH]
+        WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH, WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH, WORKSHOP_LENS_CAPABILITY_PROMPT_PATH]
       : []),
     WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
     WORKSHOP_INTERACTION_MODE_PROMPT_PATHS[behavior.interactionMode],

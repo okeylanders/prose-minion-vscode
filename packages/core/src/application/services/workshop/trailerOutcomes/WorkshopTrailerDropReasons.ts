@@ -65,6 +65,7 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
   switch (code) {
     // Read, either kind.
     case 'malformed':
+    case 'cut-off':
     case 'room-changed':
     case 'turn-not-found':
     case 'not-visible':
@@ -121,6 +122,16 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
     case 'pinned-budget':
       return 'pinned-budget';
     // A file edit, at staging and at completion.
+    case 'provider-limit':
+    case 'one-folder':
+    case 'exists':
+    case 'not-in-group':
+    case 'unsafe-path':
+    case 'wrong-type':
+    case 'too-long':
+    case 'folder-is-file':
+    case 'link':
+      return code;
     case 'duplicate-identity':
       return 'duplicate';
     case 'not-staged':
@@ -177,7 +188,18 @@ export function workshopMemoryTrailerDropReason(drop: WorkshopMemoryProposalDrop
 
 /** The recorded reason for a file-edit frame's drop, whichever step dropped it. */
 export function workshopFileEditTrailerDropReason(drop: WorkshopFileEditProposalDrop): WorkshopFileEditTrailerDropReason {
-  return workshopTrailerDropReason(drop.reason);
+  // The decoder groups size faults with syntax errors. A retry needs to
+  // shorten the specific field, even when the rest of the frame was valid.
+  switch (drop.reason) {
+    case 'malformed:unsafe-path': return 'unsafe-path';
+    case 'malformed:wrong-type': return 'wrong-type';
+    case 'malformed:too-long': return 'too-long';
+    case 'malformed:rewrite-too-long': return 'rewrite-too-long';
+    case 'malformed:find-too-long': return 'find-too-long';
+    case 'malformed:replace-with-too-long': return 'replace-with-too-long';
+    case 'malformed:insert-too-long': return 'insert-too-long';
+    default: return workshopTrailerDropReason(drop.reason);
+  }
 }
 
 /** The one recorded frame reason for each highlight parse or settlement verdict. */
@@ -189,6 +211,7 @@ export function workshopHighlightFrameReason(
   }
   switch (code) {
     case 'malformed':
+    case 'cut-off':
     case 'misplaced':
     case 'extra':
     case 'unavailable':

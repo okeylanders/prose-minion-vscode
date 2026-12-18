@@ -98,6 +98,7 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
     open,
     fallbackName: suggestedTitle,
     heldTopics: description?.topics,
+    draftStatus: description?.draftStatus,
     askOnOpen: askDraftOnOpen,
     answer: draftAnswer,
     ask: onAskDraft,

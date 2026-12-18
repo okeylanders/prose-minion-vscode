@@ -9,9 +9,8 @@
  *   as a request on its own).
  * - **A kind of several cards** (memory notes, file edits, to-do changes):
  *   with none landed, every frame of the kind; with some landed beside
- *   drops, none. Telling which frame of a mixed reply dropped would mean
- *   mapping each settlement's drops back to frames; the retry asks with the
- *   reason and the counts instead (a stated limit).
+ *   drops, keep only file edits that fail the reader on their own. A valid
+ *   frame may have landed or failed later at settlement.
  * - **Highlights keep no frame:** a highlight set is placed against the
  *   writer's own message, so a retry cannot place it (D1's view offers none
  *   for highlights alone).
@@ -27,11 +26,14 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { WorkshopReplyTrailerFrame } from '@/utils/workshopReplyTrailerFrames';
 import { judgeWorkshopReplyPassageSearch, WORKSHOP_PASSAGE_SEARCH_TAG } from '@/utils/workshopReplyPassageSearch';
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
+import { judgeWorkshopReplyDraftEditRun, WORKSHOP_DRAFT_EDIT_RUN_TAG } from '@/utils/workshopReplyDraftEditRun';
+import { judgeWorkshopReplyReportBatch, WORKSHOP_REPORT_BATCH_TAG } from '@/utils/workshopReplyReportBatch';
 import { judgeWorkshopReplyLocations, WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsProposal';
 import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG } from '@/utils/workshopReplyGoTo';
 import { judgeWorkshopReplyNextPrompt, WORKSHOP_NEXT_PROMPT_TAG } from '@/utils/workshopReplyNextPrompt';
 import { WORKSHOP_MEMORY_PROPOSAL_TAG } from '@/utils/workshopMemoryProposalProtocol';
 import { WORKSHOP_FILE_EDIT_TAG } from '@/utils/workshopFileEditProtocol';
+import { judgeWorkshopReplyFileEdits } from '@/utils/workshopReplyFileEdits';
 import { WORKSHOP_TODO_STATUS_TAG } from '@/utils/workshopReplyTodoStatus';
 
 type Placed = { readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean };
@@ -61,6 +63,16 @@ const RULES: Readonly<Record<string, KindRule>> = Object.freeze({
     kind: 'category-search',
     counts: (o) => o.categorySearch && { kept: o.categorySearch.cards, dropped: dropped(o.categorySearch) },
     keepsAlone: (placed) => judgeWorkshopReplyCategorySearch([placed]).request !== undefined
+  },
+  [WORKSHOP_DRAFT_EDIT_RUN_TAG]: {
+    kind: 'draft-edit-run',
+    counts: (o) => o.draftEditRun && { kept: o.draftEditRun.cards, dropped: dropped(o.draftEditRun) },
+    keepsAlone: (placed) => judgeWorkshopReplyDraftEditRun([placed]).request !== undefined
+  },
+  [WORKSHOP_REPORT_BATCH_TAG]: {
+    kind: 'report-batch',
+    counts: (o) => o.reportBatch && { kept: o.reportBatch.cards, dropped: dropped(o.reportBatch) },
+    keepsAlone: (placed) => judgeWorkshopReplyReportBatch([placed]).request !== undefined
   },
   [WORKSHOP_LOCATIONS_PROPOSAL_TAG]: {
     kind: 'locations',
@@ -118,7 +130,11 @@ export function workshopDroppedTrailerFrames(
         continue;
       }
     } else if (counts.kept > 0) {
-      continue;
+      // A malformed edit can never be a sibling's accepted card. Keep its
+      // bounded text so Try again knows which file the writer is missing.
+      if (rule.kind !== 'file-edit' || judgeWorkshopReplyFileEdits([placed], true).proposals.length > 0) {
+        continue;
+      }
     }
     const text = reply.slice(placed.frame.start, placed.frame.end).trim();
     kept.push(text.length > frameCharacters

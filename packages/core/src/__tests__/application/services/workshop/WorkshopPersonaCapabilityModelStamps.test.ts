@@ -89,7 +89,7 @@ describe('persona capability model stamps', () => {
     listResources = jest.fn().mockReturnValue([]);
   });
 
-  const capability = () => {
+  const capability = (record = jest.fn().mockResolvedValue(undefined), signal = new AbortController().signal) => {
     const log = { appendLine: jest.fn() } as unknown as LogSink;
     const assistant = {
       analyzeWritingTools,
@@ -110,14 +110,15 @@ describe('persona capability model stamps', () => {
       noProjectLenses,
       unavailableHelpReference,
       unavailableFileHistory,
-      unavailableProjectLocations
+      unavailableProjectLocations, undefined, undefined, undefined, undefined, undefined,
+      { record, snapshot: jest.fn(), get: jest.fn(), searchDefinitions: jest.fn() }
     ).create({
       requestId: 'host-request',
       excerptVersion: session.getExcerptVersion(),
       personaId: 'jill',
       owner: { kind: 'host' },
       excerpt: session.getExcerpt()!,
-      signal: new AbortController().signal,
+      signal,
       events: { status: jest.fn(), turnCompleted: jest.fn(), sessionChanged: jest.fn() }
     });
   };
@@ -215,6 +216,64 @@ describe('persona capability model stamps', () => {
     await capability().fulfill(FULL_ENTRY);
 
     expect(turnsWithArtifact('dictionary_full_entry')[0].model).toBeUndefined();
+  });
+
+  it('records one adopted entry per paid call with actual context, options and served model ids', async () => {
+    const record = jest.fn().mockResolvedValue(undefined);
+    const adapter = capability(record);
+    const prepared = await adapter.prepareEvidence(LOOKUP);
+    expect(record).not.toHaveBeenCalled();
+    prepared.settle();
+    prepared.settle();
+    await adapter.fulfill(FULL_ENTRY);
+    expect(record).toHaveBeenCalledTimes(2);
+    const base = {
+      word: 'liminal', context: 'threshold\n\nLookup purpose: tone', includeEncyclopedia: false, includePalettes: false
+    };
+    expect(record.mock.calls.map(([entry]) => entry)).toEqual([
+      { origin: 'workshop', request: { ...base, mode: 'standard' }, toolName: 'dictionary_lookup',
+        modelIds: ['vendor/dictionary-served'], result: '# liminal\nThreshold-toned.' },
+      { origin: 'workshop', request: { ...base, mode: 'fast' }, toolName: 'dictionary_fast_generate',
+        modelIds: ['vendor/dictionary-served'], result: '# Full entry' }
+    ]);
+  });
+
+  it('keeps incomplete paid blocks in the room as partial results and out of dictionary history', async () => {
+    const record = jest.fn().mockResolvedValue(undefined);
+    dictionary.generateParallelDictionary.mockResolvedValueOnce({
+      incomplete: true, word: 'liminal', result: 'Partial marker', modelIds: ['reader'],
+      metadata: { totalDuration: 1, blockDurations: {}, partialFailures: [], successCount: 2, totalBlocks: 2 }
+    });
+    const outcome = await capability(record).fulfill(FULL_ENTRY);
+    expect(outcome.evidence).toContain('Partial marker');
+    expect(turnsWithArtifact('dictionary_full_entry')[0].capability?.status).toBe('partial');
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('omits cancelled, refused, failed, incomplete and fallback results without sacrificing a paid answer on storage failure', async () => {
+    const record = jest.fn().mockRejectedValue(new Error('private failure'));
+    const cancel = new AbortController();
+    const staged = await capability(record, cancel.signal).prepareEvidence(LOOKUP);
+    cancel.abort();
+    staged.settle();
+    (await capability(record).prepareEvidence(LOOKUP)).settle('No room.');
+    for (const invalid of [
+      { outcome: 'failed' }, { finishReason: 'content_filter' }, { finishReason: 'length' }, { replySource: 'host-fallback' }
+    ]) {
+      dictionary.lookupWordStreaming.mockResolvedValueOnce({
+        toolName: 'dictionary_lookup', outcome: 'entry', replySource: 'provider', content: 'Cut short.', ...invalid
+      } as never);
+      await capability(record).fulfill(LOOKUP);
+    }
+    dictionary.generateParallelDictionary.mockResolvedValueOnce({
+      word: 'liminal', result: 'Some blocks', metadata: {
+        totalDuration: 1, blockDurations: {}, partialFailures: ['definition'], successCount: 1, totalBlocks: 2
+      }, modelIds: []
+    });
+    await capability(record).fulfill(FULL_ENTRY);
+    expect(record).not.toHaveBeenCalled();
+    expect((await capability(record).fulfill(LOOKUP)).evidence).toContain('Threshold-toned');
+    expect(record).toHaveBeenCalledTimes(1);
   });
 
   it('leaves capability turns no provider made unstamped', async () => {

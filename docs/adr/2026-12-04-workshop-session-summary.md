@@ -98,6 +98,14 @@ What exists on `release/v2.18.0`:
 - **One draft serves the room as it stands.** The host keeps the last drafted result for the open room by room revision and ledger length; a request for the same state (Export after Save) answers from it, with no call.
 - **A named room drafts nothing on opening** (`named`), and nor does a room without an exchange (`nothing-to-draft`).
 
+#### D7 amendment, 2026-12-15 · Rooms that start in Tools
+
+A writer can start a conversation by pressing **Run** without typing a message. Count a public writer message or an explicit Tools run on the writer’s side. A public persona reply, including a synthesis, or a visible tool report supplies the reply. Private instrument exchanges, persona capability evidence, empty messages and other events supply neither side.
+
+Save and Export use the same pure rule as the host. Carry its full-ledger result in the open room’s summary view so paging older turns out of the thread cannot hide an exchange. The host checks again when asked, including for a saved row. A `nothing-to-draft` reply carries a reason so the topics field can explain what is missing and keep **Suggest a draft**. These are display facts only. No file format, consent or cache rule changes.
+
+See [helper D7](2026-11-05-helper-agent.md#d7-a-third-task-session-draft-automatic-on-opening-and-on-a-press) for the sample. Check a Tools run with either reply, both together, a clipped thread, a private-only room and a retry that succeeds.
+
 ### D8. Logs
 
 Ids, counts, outcomes and provenance only: never the topics, the name, a path or a turn's text.

@@ -1,3 +1,9 @@
+import { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
+import { SavedReportFileSystem } from '@/__tests__/mocks/SavedReportFileSystem';
+import { createFakeEditorContext, createFakeSettings, createFakeShellService, createFakeWorkspace } from '@/__tests__/mocks/platform';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
+import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
+import { SavedReports } from '@/application/services/savedReports/SavedReports';
 import * as fs from 'fs';
 import { unavailableHelpReference } from '@/__tests__/application/services/workshop/help/unavailableHelpReference';
 import { unavailableProjectLocations } from '@/__tests__/application/services/workshop/locations/unavailableProjectLocations';
@@ -109,7 +115,11 @@ describe('WorkshopPersonaCapability', () => {
     };
   });
 
-  const capability = (help: WorkshopHelpReferencePort = unavailableHelpReference, scansionFiles?: { resolve: jest.Mock }) => new WorkshopPersonaCapabilityFactory(
+  const capability = (
+    help: WorkshopHelpReferencePort = unavailableHelpReference,
+    analysisFiles?: { resolve: jest.Mock },
+    reports?: Pick<SavedReports, 'workshop' | 'completed'>
+  ) => new WorkshopPersonaCapabilityFactory(
     dictionary,
     analysis,
     resourceProviderFactory,
@@ -120,7 +130,7 @@ describe('WorkshopPersonaCapability', () => {
     noProjectLenses,
     help,
     unavailableFileHistory,
-    unavailableProjectLocations, undefined, undefined, scansionFiles
+    unavailableProjectLocations, undefined, undefined, analysisFiles, undefined, reports
   ).create({
     requestId: 'host-request',
     excerptVersion: session.getExcerptVersion(),
@@ -254,6 +264,26 @@ describe('WorkshopPersonaCapability', () => {
     expect(JSON.stringify(input)).not.toContain('Verbatim continuity report');
   });
 
+  it.each(['adopted', 'refused', 'too large', 'cancelled'])('stores a prepared analysis only after adoption (%s)', async outcome => {
+    const reports = { workshop: jest.fn().mockResolvedValue({ toolId: 'continuity' }), completed: jest.fn() };
+    const prepared = await capability(undefined, undefined, reports).prepareEvidence(inheritedAnalysisRequest);
+    expect(reports.completed).not.toHaveBeenCalled();
+    if (outcome === 'refused') { analysis.adoptPersonaReport.mockReturnValueOnce(undefined); }
+    if (outcome === 'cancelled') { controller.abort(); }
+    prepared.settle(outcome === 'too large' ? 'Too large' : undefined);
+    expect(reports.completed).toHaveBeenCalledTimes(outcome === 'adopted' ? 1 : 0);
+  });
+
+  it('checks the active run after provenance verification and before paying', async () => {
+    const reports = { workshop: jest.fn().mockImplementation(async () => {
+      session.abandonRun('host-request');
+      return undefined;
+    }), completed: jest.fn() };
+    await capability(undefined, undefined, reports).fulfill(inheritedAnalysisRequest);
+    expect(analysis.runWithInputs).not.toHaveBeenCalled();
+    expect(reports.completed).not.toHaveBeenCalled();
+  });
+
   it('corrects a bundle of calls before executing the model’s single retry', async () => {
     const call = '<prose-minion-tool-call name="dictionary.lookup"><word>liminal</word><context>Threshold scene.</context><purpose>Check tone.</purpose></prose-minion-tool-call>';
     const bundle = `${call} stray text\n${call}\n${call}\n${call}`;
@@ -357,6 +387,37 @@ describe('WorkshopPersonaCapability', () => {
     kind: 'files', leftOut: [], files: [{ displayPath: 'novel/chapters/one.md', text }]
   });
 
+  it.each(WORKSHOP_TOOL_CATALOG.map(tool => tool.id))('resolves, adopts and stores configured %s under its real file', async toolId => {
+    const absolutePath = '/novel/chapters/one.md';
+    const text = 'Alice counted the jars.';
+    const fileSystem = new SavedReportFileSystem();
+    await fileSystem.writeFile(absolutePath, new TextEncoder().encode(text));
+    const workspace = createFakeWorkspace({ workspaceFolders: () => [{ name: 'novel', path: '/novel' }] });
+    const editor = createFakeEditorContext();
+    const files = new ProjectScopeFiles({
+      fileSystem, workspace, editor, limits: PROMPT_BUDGETS.passageSearch,
+      listing: {
+        listGroupFiles: async () => [{ group: 'chapters', workspaceFolderPath: '/novel', relativePath: 'chapters/one.md',
+          absolutePath, sizeBytes: text.length }],
+        listPatternFiles: jest.fn(), matchPatterns: jest.fn()
+      }
+    });
+    const store = new SavedReportStore(fileSystem, workspace, log);
+    const reports = new SavedReports(store, { fileSystem, workspace, editor, shell: createFakeShellService(),
+      settings: createFakeSettings() }, () => undefined);
+    analysis.runWithInputs.mockImplementationOnce(async (_, inputs) => ({ toolName: toolId, timestamp: new Date(), content: 'Jars.',
+      inputProvenance: inputs.provenance,
+      model: { scope: 'assistant', requestedModelId: 'requested', servedModelIds: ['served'] },
+      replySource: 'provider', finishReason: 'stop' }));
+    const resolve = jest.fn(files.resolve.bind(files));
+    const prepared = await capability(undefined, { resolve }, reports).prepareEvidence({ ...scansion, toolId });
+    expect(analysis.runWithInputs).toHaveBeenCalledWith(toolId, expect.objectContaining({ excerptText: text }), expect.anything());
+    expect((await store.list(store.address(absolutePath)!))?.entries).toHaveLength(0);
+    prepared.settle();
+    expect((await store.list(store.address(absolutePath)!))?.entries).toMatchObject([{ toolId, origin: 'workshop' }]);
+    expect(fileSystem.readFileCalls.filter(name => name === absolutePath)).toHaveLength(1);
+  });
+
   it('runs the configured file in isolation with line one, its catalog key and its actual display label', async () => {
     const pinned = session.getExcerpt();
     const resolve = jest.fn().mockResolvedValue(roomFile());
@@ -385,11 +446,21 @@ describe('WorkshopPersonaCapability', () => {
     expect(analysis.runWithInputs).not.toHaveBeenCalled();
   });
 
+  it('runs Fresh above the Scansion limit, still refusing a file over its own limit', async () => {
+    const resolve = jest.fn().mockResolvedValueOnce(roomFile('Alice '.repeat(PROMPT_BUDGETS.cadence.scansion.passageWords + 1)))
+      .mockResolvedValueOnce(roomFile('Alice '.repeat(PROMPT_BUDGETS.personaExcerpt.words + 1)));
+    const fresh = { ...scansion, toolId: 'fresh' as const };
+    const adapter = capability(undefined, { resolve });
+    expect((await adapter.fulfill(fresh)).deliveredItems).toEqual(['analysis.run:success']);
+    expect((await adapter.fulfill(fresh)).deliveredItems).toEqual(['analysis.run:rejected']);
+    expect(analysis.runWithInputs).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects invalid selectors before reading and avoids charging a report for a refusal', async () => {
     const resolve = jest.fn().mockResolvedValue(roomFile());
     const adapter = capability(undefined, { resolve });
     for (const request of [
-      { ...scansion, toolId: 'editor' as const },
+      { ...scansion, toolId: 'unknown' as never },
       { ...scansion, excerpt: { mode: 'replace' as const, text: 'forged source' } },
       { ...scansion, path: { group: 'chapters' as const, path: '../other.md' } },
       { ...scansion, path: { group: 'chapters' as const, path: 'a'.repeat(PROMPT_BUDGETS.workshopResource.pathCharacters + 1) } }

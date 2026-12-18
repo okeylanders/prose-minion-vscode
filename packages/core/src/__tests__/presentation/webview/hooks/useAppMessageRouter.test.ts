@@ -19,6 +19,7 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.SELECTION_UPDATED,
   MessageType.SELECTION_DATA,
   MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+  MessageType.SAVED_REPORTS_REPLY,
   MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT,
   MessageType.ANALYSIS_RESULT,
   MessageType.METRICS_RESULT,
@@ -104,6 +105,7 @@ const makeDeps = () => {
       takeScopeSource: jest.fn(() => false), abandonScopeSource: jest.fn(),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
+    savedReports: { handleReply: jest.fn() },
     selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn(), filePicker: {handleReply: jest.fn()} },
     publishingSettings: { handlePublishingStandardsData: jest.fn() },
     wordSearchSettings: { handleSettingsData: jest.fn() },
@@ -148,6 +150,14 @@ describe('buildAppMessageRoutes', () => {
       timestamp: 1, payload: {requestId: 'pending', kind: 'cancelled'} } as const;
     buildAppMessageRoutes(deps)[MessageType.ASSISTANT_EXCERPT_FILE_REPLY]!(message);
     expect(deps.selection.filePicker.handleReply).toHaveBeenCalledWith(message);
+  });
+
+  it('delivers saved report replies to the current sidebar controller', () => {
+    const deps = makeDeps();
+    const message = { type: MessageType.SAVED_REPORTS_REPLY, source: 'extension.analysis', timestamp: 1,
+      payload: { requestId: 'report-1', kind: 'unavailable' } } as const;
+    buildAppMessageRoutes(deps)[MessageType.SAVED_REPORTS_REPLY]!(message);
+    expect(deps.savedReports?.handleReply).toHaveBeenCalledWith(message);
   });
 
   it('ANALYSIS_RESULT delegates to analysis and clears the error', () => {

@@ -58,6 +58,8 @@ export enum MessageType {
 
   // Results messages
   ANALYSIS_RESULT = 'analysis_result',
+  SAVED_REPORTS_REQUEST = 'saved_reports_request',
+  SAVED_REPORTS_REPLY = 'saved_reports_reply',
   METRICS_RESULT = 'metrics_result',
 
   CADENCE_SOURCE_REQUEST = 'cadence_source_request',
@@ -252,6 +254,16 @@ export enum MessageType {
   WORKSHOP_PASSAGE_SEARCH_OPEN_REPORT = 'workshop_passage_search_open_report',
   WORKSHOP_PASSAGE_SEARCH_RESULT = 'workshop_passage_search_result',
   WORKSHOP_PASSAGE_SEARCH_PROGRESS = 'workshop_passage_search_progress',
+  WORKSHOP_DRAFT_EDIT_ESTIMATE = 'workshop_draft_edit_estimate',
+  WORKSHOP_DRAFT_EDIT_RUN = 'workshop_draft_edit_run',
+  WORKSHOP_DRAFT_EDIT_STOP = 'workshop_draft_edit_stop',
+  WORKSHOP_DRAFT_EDIT_CANCEL = 'workshop_draft_edit_cancel',
+  WORKSHOP_DRAFT_EDIT_RESULT = 'workshop_draft_edit_result',
+  WORKSHOP_REPORT_BATCH_ESTIMATE = 'workshop_report_batch_estimate',
+  WORKSHOP_REPORT_BATCH_RUN = 'workshop_report_batch_run',
+  WORKSHOP_REPORT_BATCH_STOP = 'workshop_report_batch_stop',
+  WORKSHOP_REPORT_BATCH_CANCEL = 'workshop_report_batch_cancel',
+  WORKSHOP_REPORT_BATCH_RESULT = 'workshop_report_batch_result',
   WORKSHOP_RECOVER_NAMED_SESSION = 'workshop_recover_named_session',
   WORKSHOP_NAMED_SESSION_RECOVERY_RESULT = 'workshop_named_session_recovery_result',
   WORKSHOP_SET_TURN_BOOKMARK = 'workshop_set_turn_bookmark',
@@ -412,6 +424,8 @@ export enum MessageType {
   WORKSHOP_SEED_CLAIM = 'workshop_seed_claim',
   WORKSHOP_SEED_CLAIM_RESULT = 'workshop_seed_claim_result',
   WORKSHOP_SEED_ANSWER = 'workshop_seed_answer',
+  WORKSHOP_BRANCH_EDIT_OFFERED = 'workshop_branch_edit_offered',
+  WORKSHOP_BRANCH_EDIT_SETTLED = 'workshop_branch_edit_settled',
   WORKSHOP_SEED_RECEIVER = 'workshop_seed_receiver',
   // A Lightbox tile staged above the composer, through seed delivery (Lightbox Slice 4)
   WORKSHOP_STAGE_LIGHTBOX_TILE = 'workshop_stage_lightbox_tile',

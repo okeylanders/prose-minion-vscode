@@ -31,9 +31,29 @@
  */
 
 import { MessageEnvelope, MessageType } from '../base';
+import type { WorkshopWidgetConfigSnapshot } from './widgets';
 
 /** What a seed opens in the Workshop. */
-export type WorkshopSeedKind = 'lexical-gravity-build' | 'lightbox-tile' | 'selected-text';
+export type WorkshopSeedKind = 'lexical-gravity-build' | 'lightbox-tile' | 'selected-text' | 'branch-edit';
+
+/** A retry keeps the edit id. Each delivery has its own grant (Tabs D8). */
+export type WorkshopBranchEditContent =
+  | { kind: 'composer'; text: string }
+  | { kind: 'widget'; widgetConfigId: string };
+
+export interface WorkshopBranchEditOfferedMessage extends MessageEnvelope<{
+  editId: string; deliveryId: string; roomRevision: number; receiver: string;
+  content: Extract<WorkshopBranchEditContent, {kind: 'composer'}> |
+    { kind: 'widget'; widgetConfigId: string; config: WorkshopWidgetConfigSnapshot };
+}> {
+  type: MessageType.WORKSHOP_BRANCH_EDIT_OFFERED;
+}
+
+export interface WorkshopBranchEditSettledMessage extends MessageEnvelope<{
+  deliveryId: string; receiver: string; roomRevision: number; consumed: boolean;
+}> {
+  type: MessageType.WORKSHOP_BRANCH_EDIT_SETTLED;
+}
 
 /**
  * Why the Workshop did not open a granted seed:

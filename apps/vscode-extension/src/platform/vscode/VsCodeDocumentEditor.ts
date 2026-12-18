@@ -103,6 +103,18 @@ export class VsCodeDocumentEditor implements DocumentEditor, vscode.Disposable {
       : undefined;
   }
 
+  peekBounded(uri: string, maximumBytes: number): DocumentSnapshot | 'too-large' | undefined {
+    if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 0) { throw new RangeError('Invalid document byte limit.'); }
+    const document = this.find(uri);
+    if (!document || document.isClosed) { return undefined; }
+    // positionAt clamps to the document end. Count UTF-16 units without copying even a single very long line.
+    const length = document.offsetAt(document.positionAt(Number.MAX_SAFE_INTEGER));
+    if (!Number.isSafeInteger(length) || length < 0 || length > maximumBytes) { return 'too-large'; }
+    const text = document.getText();
+    if (text.length !== length || Buffer.byteLength(text, 'utf8') > maximumBytes) { return 'too-large'; }
+    return { uri: document.uri.toString(), version: document.version, text, languageId: document.languageId };
+  }
+
   async reveal(uri: string): Promise<boolean> {
     const document = this.find(uri);
     if (!document || document.isClosed) {

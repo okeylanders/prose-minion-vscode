@@ -1,3 +1,5 @@
+import { reportBatchEvent } from '../reportBatch/WorkshopReportBatchRecords';
+import { draftEditEvent } from '@/application/services/workshop/draftEdit/WorkshopDraftEditReport';
 /**
  * The Workshop transcript: what a reader sees in the thread, as data.
  *
@@ -77,6 +79,7 @@ import {
   citationDisplayLabel,
   type ModelScope,
   type WorkshopFileEditState,
+  type WorkshopCreationState,
   workshopFileEditDisplayPath,
   type WorkshopTurn,
   type WorkshopTurnModel
@@ -133,7 +136,7 @@ export interface WorkshopTranscriptReplyEntry {
 export interface WorkshopTranscriptFileEdit {
   path: string;
   why: string;
-  state: WorkshopFileEditState;
+  state: WorkshopFileEditState | WorkshopCreationState | 'removing' | 'removed';
 }
 
 /** A card's file in words: its display path. */
@@ -210,7 +213,13 @@ export function projectWorkshopTranscript(
     }
     const marked = meta.bookmarkedTurnIds?.has(turn.id) ? { ...entry, bookmarked: true as const } : entry;
     return [...pending.splice(0), withFileEdits(withModel(marked, turn), turn), ...todoReceipt(entry, turn), ...locationsCard(entry, turn),
-      ...paidSearchCard(entry, turn), ...highlightSet(entry, turn)];
+      ...paidSearchCard(entry, turn), ...highlightSet(entry, turn),
+      ...(entry.kind === 'reply' && turn.reportBatch
+        ? [{ kind: 'event' as const, turnId: turn.id, timestamp: turn.timestamp, text: reportBatchEvent(turn.reportBatch) }]
+        : []),
+      ...(entry.kind === 'reply' && turn.draftEditRun
+        ? [{ kind: 'event' as const, turnId: turn.id, timestamp: turn.timestamp, text: draftEditEvent(turn.draftEditRun) }]
+        : [])];
   });
   // A slice whose turns all print nothing still closes the transcript.
   entries.push(...pending);
@@ -276,7 +285,7 @@ function withFileEdits(entry: WorkshopTranscriptEntry, turn: WorkshopTurn): Work
     fileEdits: turn.fileEditProposals.map((proposal) => ({
       path: workshopFileEditDisplayPath(proposal),
       why: proposal.why,
-      state: proposal.state
+      state: proposal.creation?.removal ?? proposal.state
     }))
   };
 }

@@ -100,6 +100,23 @@ describe('WorkshopSessionStore', () => {
   const roomIdB = '23345678-1234-4123-8123-123456789abc';
   const rollingPath = (id: string) => path.join(sessionsDirectory, `current-${id}.json`);
 
+  it('refuses a copied branch on the wrong slot and strips the edit on named and recovery copies', async () => {
+    const storage = createStore();
+    const branchEdit = { kind: 'composer' as const, editId: roomIdB, roomId, sessionId: 'branch', text: 'Alice asks again.' };
+    const checkpoint = session('branch', 'Alice — branch', { branchEdit });
+    const slot = storage.forRoom(roomId);
+    await slot.writeCurrent(checkpoint);
+    expect((await slot.readCurrent())?.branchEdit).toEqual(branchEdit);
+    const elsewhere = storage.forRoom(roomIdB);
+    await expect(elsewhere.writeCurrent(checkpoint)).rejects.toThrow();
+    await fileSystem.writeFile(rollingPath(roomIdB), await fileSystem.readFile(rollingPath(roomId)));
+    await expect(elsewhere.readCurrent()).rejects.toThrow(/another slot/);
+    const named = await storage.saveNamed({ ...checkpoint, savedAt: checkpoint.updatedAt });
+    expect(fileSystem.json(path.join(sessionsDirectory, named.fileName))).not.toHaveProperty('branchEdit');
+    const keptId = await storage.keepClosedRoom(checkpoint);
+    expect((await storage.forRoom(keptId).readCurrent())?.branchEdit).toBeUndefined();
+  });
+
   it('finds contentful index-less and legacy rooms, ignores startup metadata and never trusts a stale summary', async () => {
     const store = createStore();
     const room = new WorkshopSessionService();

@@ -6,14 +6,14 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 
 describe('persona analysis prompt ↔ validator budgets', () => {
-  it('decodes the documented configured-file Scansion call as a catalog reference', () => {
+  it.each(['scansion', 'fresh'])('decodes the documented configured-file %s call as a catalog reference', toolId => {
     const prompt = fs.readFileSync(path.resolve(__dirname,
       '../../../resources/system-prompts/workshop-personas/analysis-capability.md'), 'utf8');
     const examples = Array.from(prompt.matchAll(/```xml\s*([\s\S]*?)```/g), match => match[1].trim());
-    const example = examples.find(call => call.includes('<toolId>scansion</toolId>'));
+    const example = examples.find(call => call.includes(`<toolId>${toolId}</toolId>`));
     expect(example).toBeDefined();
     expect(new WorkshopCapabilityXmlCodec().inspect(example!)).toEqual({
-      kind: 'request', request: { capability: 'analysis.run', toolId: 'scansion', excerpt: { mode: 'inherit' },
+      kind: 'request', request: { capability: 'analysis.run', toolId, excerpt: { mode: 'inherit' },
         path: { group: 'chapters', path: 'chapters/Alice.md' }, context: { mode: 'omit' } }
     });
   });

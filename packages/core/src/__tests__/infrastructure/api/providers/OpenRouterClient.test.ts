@@ -1273,3 +1273,31 @@ describe('OpenRouterClient model hot-swap', () => {
     }
   });
 });
+
+describe('malformed successful provider responses with billed evidence', () => {
+  const original = global.fetch;
+  afterEach(() => { global.fetch = original; });
+  it.each([
+    { choices: [], cost: 0.12 },
+    { choices: [{ 'finish_reason': 'error' }], cost: 0.13 },
+    { choices: [], cost: 0 },
+    { choices: [{}], cost: undefined }
+  ])('fails once and retains reported cost $cost without inventing an answer', async ({ choices, cost }) => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    global.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices, model, usage: { cost }, privateText: 'Alice hidden'
+    }), { status: 200 }));
+    try {
+      const outcome = await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.assistantWithoutResources, options: { model }
+      }).catch(error => ({ error, calls: inferenceCallsFromError(error) }));
+      if (!('error' in outcome)) { throw new Error('Expected a failed provider response.'); }
+      expect(outcome.calls).toHaveLength(1);
+      expect(outcome.calls?.[0].billedCostUsd).toBe(cost);
+      expect(JSON.stringify(outcome)).not.toContain('Alice hidden');
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally { engine.dispose(); }
+  });
+});

@@ -4,6 +4,7 @@
  * Wires injected services into domain-specific handlers.
  */
 
+import { SavedReportsHandler } from './domain/SavedReportsHandler';
 import { LogSink, Platform } from '@/platform';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { prepareWorkshopModelCapabilities } from '@/application/services/workshop/WorkshopEffectiveModel';
@@ -80,6 +81,7 @@ export class MessageHandler {
 
   // Domain handlers
   private readonly analysisHandler: AnalysisHandler;
+  private readonly savedReportsHandler?: SavedReportsHandler;
   private readonly dictionaryHandler: DictionaryHandler;
   private readonly contextHandler: ContextHandler;
   private readonly metricsHandler: MetricsHandler;
@@ -229,7 +231,8 @@ export class MessageHandler {
       assistantToolService,
       this.postMessage.bind(this),
       this.platform.settings,
-      services.cadenceSnapshots
+      services.cadenceSnapshots,
+      services.savedReports
     );
 
     this.dictionaryHandler = new DictionaryHandler(
@@ -408,7 +411,10 @@ export class MessageHandler {
         this.uiActions.openSavedWorkshopSession,
         workshopSessionFiles,
         this.uiActions.closeWorkshopRoom,
-        room.workshopImageAssets && { assets: room.workshopImageAssets, stagedFiles: room.workshopImageStagedFiles }
+        room.workshopImageAssets && { assets: room.workshopImageAssets, stagedFiles: room.workshopImageStagedFiles },
+        room.draftEditRunStarter,
+        room.reportBatch,
+        room.projectFileCreateService
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
@@ -471,6 +477,10 @@ export class MessageHandler {
 
     // Domain handlers self-register their routes (Strategy pattern)
     this.analysisHandler.registerRoutes(this.router);
+    if (this.uiActions.surface === 'sidebar' && services.savedReports) {
+      this.savedReportsHandler = new SavedReportsHandler(services.savedReports, platform.editor, this.postMessage.bind(this));
+      this.savedReportsHandler.registerRoutes(this.router);
+    }
     this.dictionaryHandler.registerRoutes(this.router);
     this.contextHandler.registerRoutes(this.router);
     this.metricsHandler.registerRoutes(this.router);
@@ -1013,6 +1023,7 @@ export class MessageHandler {
       this.metricsHandler.dispose();
       this.uiHandler.dispose();
       this.analysisHandler.dispose();
+      this.savedReportsHandler?.dispose();
       this.workshopHandler?.dispose();
       this.lightboxReadingHandler.dispose();
     } catch {

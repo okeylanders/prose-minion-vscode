@@ -2,6 +2,51 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
+## [2.20.0] - 2026-12-15
+
+### Updating from 2.19.0
+
+- **Before updating, close VS Code and copy the entire `prose-minion/sessions/` folder**, including any `assets/` folder. Update every installation that shares sessions: a session saved in 2.20.0 with one of its new cards may not open in 2.19.0. To go back, keep newer work separately and restore the pre-upgrade copy with VS Code closed.
+- The Workshop startup tour opens again after this update, with the 2.20.0 pages first.
+
+### Added: saved reports
+
+- **Saved reports.** The Assistant and the Workshop keep a copy of each completed analysis of a file or a verified selection. In the Assistant, select **Saved reports** beside the file name to see them: **Newest per tool** or **All versions**, with **Open** to read a report without running the tool again and **Delete** to remove one. A report is marked current while the file, or the selected lines, still match the text that was analyzed. In a single local project folder, each report is its own file under `prose-minion/reports/files/`, so reports can travel with the project. Reports can quote your manuscript, so check them before sharing the project. Turn off **Reports: Save Automatically** (`proseMinion.reports.saveAutomatically`) to stop new copies; Copy and the Assistant's dated Save work as before.
+- **Personas check saved results first.** Ask a host or guest for the latest report on a chapter, or an earlier version, or ask about a previous dictionary entry by word, definition or file. Only the persona you ask sees those records, and checking them costs no lookup or analysis. A dictionary lookup a persona requests now joins the dictionary history, marked **Workshop**.
+- **A persona can run an Assistant tool on a project file.** Ask for an analysis such as Fresh on a chapter from your configured files, and the tool reads the whole file if it fits.
+- **Run a batch of reports.** Ask a persona to run one or more Assistant tools on a group of files, a chapter or a whole pinned file, such as Fresh on each chapter. The card shows the files, tools, what it skips, where the results are kept and an estimated price. **Run** approves the calls and saves each result, even with automatic saving off. **Stop** keeps the results already saved. The receipt shows results by tool, gaps and reported charges, and the persona that asked hears a short summary with your next message.
+
+### Added: personas create files and start editor passes
+
+- **A persona can propose a new file.** Ask for a character note, a theme document or a chapter. The card shows the group, the path, any new folders and the proposed contents (up to 65,536 characters). **Create** saves the file and opens it beside the conversation; **Decline** leaves the project alone. A file that already holds the name is never replaced. **Remove** moves the file to the Trash after you confirm, while it is still unchanged; folders stay. **Suggested file edits** controls these suggestions too. Create and Remove need VS Code desktop on macOS or Linux with exactly one trusted local project folder; on Windows they are unavailable for now.
+- **A persona can ask for Proofread or Craft Flags.** Try "Proofread the file behind this excerpt" or "Check Chapter 7 for gestures and continuity." The card shows the file, the whole file or a pinned selection's lines, the model, the requests and an estimated price. **Run** opens the file beside the Workshop and starts the pass; flags appear in the editor and **Problems**, and you choose what to fix. **Stop** on the card cancels it. Once the pass has started, it finishes even if you close the Workshop; use **Cancel** in VS Code's progress notification to stop it then. Your next message to the persona carries the counts.
+- **A persona's project search pages through every match.** A search of your project files returns 20 matches at a time, with the total and how many files matched, and says "at least" when it couldn't read everything.
+- **Line numbers on a file read.** When you refer to a line in a to-do, a Problem or a search result, a persona can read the file with its real line numbers. Quotes for edits and highlights still use the text without numbers.
+- **Search results choose their sections.** A persona's Word Search returns a summary and counts by file unless it asks for context or clusters; a Category Search returns a summary and examples unless it asks for counts by file. The Category Search card shows the sections the persona will receive.
+
+### Changed
+
+- **Context files are full-width rows.** In **Material → Context**, each file takes its own row with its count, Pin and × at the right. Removing a file moves focus to the next ×, so you can click the same spot or press Enter repeatedly to remove several.
+- A whole file chosen as the Assistant's excerpt now covers the text behind its name with a soft scrim (solid in High Contrast), so the file name and **Saved reports** read clearly.
+- **Save session** and **Export…** suggest a name and topics after a Tools run, even if you never typed a message. A public report or a persona's take on it counts; private messages with an instrument stay out of what the helper reads.
+- A persona may ask for a whole-note rewrite of up to 65,536 characters (64K), of a note up to 64 KiB. A rewrite up to 88,000 characters is accepted, so a persona that slightly overshoots isn't refused. A new file or rewrite that long needs a higher `proseMinion.maxTokens` than the 10,000 default.
+
+### Fixed
+
+- If a Branch's new tab fails to open, the branch keeps its editable starting message or widget. Find it under **Unsaved Sessions** and reopen it; the text goes above anything you've typed.
+- When a suggested edit is too long, a warning names which part (the quote, the insertion, the replacement or the rewrite), so **Try again** fixes the right thing. Try again keeps the other edits of the same reply.
+- When a reply reaches the response limit in the middle of a suggestion (a new file, a rewrite or any other request), the warning says it was cut off at the response limit and that raising `proseMinion.maxTokens` lets a reply that long finish, instead of saying it couldn't be read. The reply keeps its "Response truncated" note, and the persona is told its request was cut off.
+- A quote a persona copied from a file read with escaped characters (such as `&amp;`) now matches the file.
+- When protected Markdown blocks an edit or a quote no longer matches, **Copy replacement** lets you paste the proposed text yourself.
+
+### Upgrade notes
+
+- Existing Workshop sessions remain readable. A session saved with a Proofread or Craft Flags card, a batch of reports, a created-file card, a persona's saved-report or dictionary read, Category Search sections, a whole-note rewrite longer than 16,000 characters, an edit dropped for its size, or a request cut off at the response limit requires 2.20.0 or later. Update every installation that opens shared sessions, and back up `prose-minion/sessions/` before downgrading.
+- **Create and Remove are unavailable on Windows** until they are verified there, including on cards in saved conversations. **Decline** still works, and you can copy the proposed contents into a file yourself.
+- **Saved reports on Remote, WSL and dev containers stay in the window.** With no folder, several folders, a remote or WSL workspace, a linked folder or a drive where a safe save can't be verified, reports are kept for this window only (**Session only**) and are gone when you close it or change folders. Open the real project folder on a local drive to keep them on disk.
+- Automatic saved reports are on by default. A report is one small file per analysis under `prose-minion/reports/files/`; add `prose-minion/reports/files/*/.stage-*/` and `prose-minion/reports/files/*/.claim-*/` to your `.gitignore` to keep temporary and recovery folders out of Git.
+- A batch, a Proofread or Craft Flags pass, and a persona's Assistant tool each make paid model calls only when you press **Run**.
+
 ## [2.19.0] - 2026-12-14
 
 ### Updating from 2.17.0

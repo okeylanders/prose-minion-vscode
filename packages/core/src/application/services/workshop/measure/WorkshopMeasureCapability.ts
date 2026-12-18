@@ -1,3 +1,4 @@
+import { WORKSHOP_WORD_SEARCH_DEFAULT_SECTIONS, WORKSHOP_RESULT_SECTIONS, type WorkshopResultSection } from '@shared/constants/workshopResultSections';
 import { randomUUID } from 'crypto';
 import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -20,6 +21,7 @@ interface ClippedSelection {
 }
 
 interface Measurement {
+  readonly sections?: readonly WorkshopResultSection[];
   readonly clippedExcerpt?: WorkshopMeasureContext['excerptTruncation'];
   readonly clippedSelections: readonly ClippedSelection[];
   readonly id: string;
@@ -74,6 +76,7 @@ export class WorkshopMeasureCapability {
       if (outcome.kind === 'refused') return { ...header, status: 'rejected', error: outcome.reason };
       const measurement = {
         id: randomUUID(), operation: capability, table: outcome,
+        ...(request.capability === 'measure.search' && { sections: [...(request.sections ?? WORKSHOP_WORD_SEARCH_DEFAULT_SECTIONS)] }),
         clippedExcerpt: usesExcerpt ? this.context.excerptTruncation : undefined,
         clippedSelections: usesSelections ? this.clippedSelections : []
       };
@@ -84,11 +87,16 @@ export class WorkshopMeasureCapability {
     const { rows, sources, omitted } = measurement.table;
     const { clippedExcerpt, clippedSelections } = measurement;
     const remaining = rows.length - offset;
+    const { sections } = measurement;
+    const omittedSections = sections ? WORKSHOP_RESULT_SECTIONS.filter(section => !sections.includes(section)) : [];
+    const noRows = sections
+      ? `No result rows. No matching ${sections.includes('files') || sections.includes('context') ? 'occurrences' : 'clusters'} in the measured sources.`
+      : 'No result rows.';
     const render = (count: number) => {
       const end = offset + count;
       const more = end < rows.length;
       const lines = [
-        rows.length ? `Rows ${offset + 1}–${end} of ${rows.length}.` : 'No result rows.',
+        rows.length ? `Rows ${offset + 1}–${end} of ${rows.length}.` : noRows,
         `Sources measured: ${sources}. Unreadable sources omitted: ${omitted}.`,
         ...(clippedExcerpt ? [
           `The excerpt contributes only its pinned slice (the first ${clippedExcerpt.pinnedWords} of ${clippedExcerpt.totalWords} words). ` +
@@ -101,12 +109,17 @@ export class WorkshopMeasureCapability {
       if (more) {
         lines.push('Continue with this call:', `<prose-minion-tool-call name="${capability}"><cursor>${measurement.id}.${end + 1}</cursor></prose-minion-tool-call>`);
       }
+      if (omittedSections.length) {
+        lines.push(`For omitted sections (${omittedSections.join(', ')}), start a new measure.search. ` +
+          'List every section you want. An explicit list replaces the defaults.');
+      }
       const result: WorkshopCapabilityResult = {
         ...header,
         status: more || omitted || clippedExcerpt || clippedSelections.length ? 'partial' : 'success',
         content: lines.join('\n'),
         metadata: {
           sources, omitted, rows: rows.length, shown: count,
+          ...(sections && { sections: [...sections] }),
           ...(clippedExcerpt ? { clippedExcerpt } : {}),
           ...(clippedSelections.length ? { clippedSelections } : {})
         }

@@ -3,9 +3,8 @@
  * epic Slice 4b): its file's display path and class, the why, each
  * operation, and the host's words for its state.
  *
- * - **Actions only while `pending`:** Apply, Review in editor… and Decline.
- *   Every other state offers nothing (D8: no blind retry); the writer asks
- *   the persona again.
+ * - Apply, Review in editor… and Decline only while pending. A blocked
+ *   replacement can still be copied by the writer (D8: no blind retry).
  * - **Busy** while its request is out or the host holds it `applying`
  *   (`aria-busy`). A busy button stays focusable (`aria-disabled`) and
  *   presses nothing, so focus is never dropped mid-action.
@@ -27,6 +26,7 @@ import { WorkshopFileEditOperation } from './WorkshopFileEditOperation';
 
 /** What the thread can ask of a file-edit card; WorkshopApp wires the hook in. */
 export interface WorkshopFileEditControls {
+  readonly roomRevision?: number;
   /** True while the room's mutation lock is held. */
   disabled: boolean;
   /** Why the buttons wait, in the host's words, when they do. */
@@ -34,6 +34,7 @@ export interface WorkshopFileEditControls {
   busyCards: ReadonlySet<string>;
   cardFeedback: ReadonlyMap<string, WorkshopFileEditCardFeedback>;
   previews: ReadonlyMap<string, WorkshopFileEditPreviewView>;
+  onProjectFile?: (turnId: string, index: number, action: 'create' | 'open' | 'remove' | 'reveal') => void;
   onApply: (turnId: string, index: number) => void;
   onReview: (turnId: string, index: number) => void;
   onDecline: (turnId: string, index: number) => void;
@@ -45,12 +46,13 @@ export interface WorkshopFileEditCardProps {
   index: number;
   proposal: WorkshopFileEditProposal;
   controls: WorkshopFileEditControls;
+  onCopy?: (text: string) => void;
   /** "fixes" or "rewrites" on a card that answers an edit offer (ADR 2026-11-10 U4). */
   mark?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopFileEditCard: React.FC<WorkshopFileEditCardProps> = ({ turnId, index, proposal, controls, mark }) => {
+export const WorkshopFileEditCard: React.FC<WorkshopFileEditCardProps> = ({ turnId, index, proposal, controls, mark, onCopy }) => {
   const key = workshopFileEditCardKey(turnId, index);
   const view = React.useMemo(() => workshopFileEditCardView(proposal), [proposal]);
   const requestOut = controls.busyCards.has(key);
@@ -104,6 +106,7 @@ export const WorkshopFileEditCard: React.FC<WorkshopFileEditCardProps> = ({ turn
           <WorkshopFileEditOperation
             key={at}
             view={operation}
+            onCopy={onCopy}
             pending={view.actionable}
             preview={controls.previews.get(key)}
             onOpenPreview={() => controls.onRequestPreview(turnId, index)}

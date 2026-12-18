@@ -1,3 +1,4 @@
+import { WORKSHOP_CATEGORY_DEFAULT_SECTIONS, type WorkshopCategorySection } from '@shared/constants/workshopResultSections';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { createHash } from 'crypto';
 import type {
@@ -46,6 +47,7 @@ export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort
   ) {}
 
   async plan(card: WorkshopCategorySearchRequest, excerpt: string | undefined): Promise<WorkshopCategorySearchPlan | Refusal> {
+    const sections = [...(card.sections ?? WORKSHOP_CATEGORY_DEFAULT_SECTIONS)];
     const scopes = workshopPaidSearchScopes(card.scopes, excerpt);
     if (scopes === 'no-excerpt') return { reason: 'plan-refused', message: 'This room has no excerpt to search.' };
     const resolved = await this.files.resolve(scopes, this.files.editorNow(), PROMPT_BUDGETS.passageSearch);
@@ -64,7 +66,7 @@ export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort
     const skipped = resolved.leftOut.length;
     const filesPlanned = resolved.files.length + skipped;
     // An unreadable file joining or leaving a narrowed catalog also changes what the writer agreed to.
-    const planKey = createHash('sha256').update(JSON.stringify([plan.key, card.scopes, resolved.leftOut])).digest('hex');
+    const planKey = createHash('sha256').update(JSON.stringify([plan.key, card.scopes, resolved.leftOut, sections])).digest('hex');
     return {
       estimate: {
         planKey, calls: plan.calls, files: filesPlanned, model: plan.modelId, organizes: false,
@@ -75,12 +77,12 @@ export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort
         const result = await this.service.run(plan, {
           signal, onBatchProgress: (done, planned, found) => progress({ done, planned, found })
         });
-        return this.hold(result, filesPlanned, skipped);
+        return this.hold(result, filesPlanned, skipped, sections);
       }
     };
   }
 
-  private hold(result: CategorySearchRunResult, filesPlanned: number, filesLeftOut: number): WorkshopCategorySearchHeldResult {
+  private hold(result: CategorySearchRunResult, filesPlanned: number, filesLeftOut: number, sections: readonly WorkshopCategorySection[]): WorkshopCategorySearchHeldResult {
     const { planned, answered, failed, cut, cancelled, unsent } = result.calls;
     const targets = result.wordSearchResult.targets.filter(target => target.totalOccurrences > 0);
     const matchedFiles = new Set(targets.flatMap(target => target.perFile.filter(file => file.count > 0).map(file => file.file)));
@@ -93,7 +95,7 @@ export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort
     return {
       counts, partial, finishedLine,
       message: '(The category search you asked for has finished. Explain the results in the evidence frame to the writer.)',
-      frame: window => fitWorkshopCategorySearchDirective(result, counts, partial, window),
+      frame: window => fitWorkshopCategorySearchDirective(result, counts, partial, window, sections),
       openReport: () => this.reports.openCategory(filesLeftOut ? {
         ...result,
         warnings: [...(result.warnings ?? []), `${filesLeftOut} of ${filesPlanned} planned file(s) could not be read.`]

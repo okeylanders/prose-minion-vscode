@@ -85,6 +85,7 @@ import {
   samePath,
   type FileEditExcerptPort
 } from './fileEditIdentity';
+import { fileEditLineEndings } from './fileEditLineEndings';
 import { changedCharacters, freshnessFaults, intentFaults, passesRewriteCeiling, policyFaults, type OperationFault } from './fileEditPolicyChecks';
 
 export type { FileEditApplyOutcome, FileEditApplyState, FileEditOperationOutcome, FileEditPreview } from '@/domain/models/FileEdit';
@@ -230,7 +231,10 @@ export class ProjectFileEditGateway implements FileEditApplyPort {
 
     // From here to the applier's call nothing is awaited.
     // 4. Plan, then freshness and the policy.
-    const operations = staged.operations.map((operation) => inLineEndings(operation, document.text));
+    const inDocument = fileEditLineEndings(document.text);
+    const operations = staged.operations.map<TextEditOperation>(operation => operation.op === 'replace'
+      ? { op: 'replace', find: inDocument(operation.find), with: inDocument(operation.with) }
+      : { ...operation, text: inDocument(operation.text) });
     // The intent's policy reads only the operations, so it is checked before the plan: a rewrite it refuses is its fault.
     const beyondIntent = intentFaults(operations, intent);
     if (beyondIntent.length > 0) {
@@ -239,7 +243,7 @@ export class ProjectFileEditGateway implements FileEditApplyPort {
     const plan = planTextEdits(document.text, operations, {
       allowsRewrite: policy.allowsRewrite,
       skipLeading: fileEditSkipLeading(document.text, fsPath),
-      separator: usesCrlf(document.text) ? '\r\n\r\n' : '\n\n'
+      separator: inDocument('\n\n')
     });
     if (plan.kind === 'faulted') {
       return faulted(staged, plan.faults);
@@ -338,21 +342,6 @@ export class ProjectFileEditGateway implements FileEditApplyPort {
       return false;
     }
   }
-}
-
-function usesCrlf(text: string): boolean {
-  return text.includes('\r\n');
-}
-
-/** A model writes `\n`; in a document whose lines end `\r\n`, so does the edit. */
-function inLineEndings(operation: TextEditOperation, text: string): TextEditOperation {
-  if (!usesCrlf(text)) {
-    return operation;
-  }
-  const crlf = (value: string) => value.replace(/\r?\n/g, '\r\n');
-  return operation.op === 'replace'
-    ? { op: 'replace', find: crlf(operation.find), with: crlf(operation.with) }
-    : { ...operation, text: crlf(operation.text) };
 }
 
 /** One state for the whole proposal: every operation shares it. */

@@ -19,9 +19,10 @@
  *     (prose's `insertWords` is the gateway's policy, D5).
  *   A frame with no operation is refused (`empty-edit`).
  * - **`<why>`:** required, one line within `whyCharacters`.
- * - **Each element's text** is trimmed, and held to its own bound. A frame
- *   longer than `frameCharacters` never reaches this: the reply reader drops
- *   it whole, unread.
+ * - **Create** stands alone. Its raw path and untrimmed body are checked before target decoding.
+ *   Other operations trim their text and use their own bound. The reply
+ *   reader checks `wholeFileFrameCharacters` before decoding. After decoding,
+ *   it applies `frameCharacters` to frames other than a standalone rewrite or create.
  *
  * The target is only what the frame named: the host stages it to an
  * identity (D4). Whether the class allows an operation (prose takes no
@@ -33,6 +34,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isContextPathGroup } from '@shared/types/context';
 import type {
+  WorkshopCreateOperation,
   WorkshopFileEditOperation,
   WorkshopFileEditRequestedTarget
 } from '@shared/types/messages/workshop/fileEdits';
@@ -50,7 +52,7 @@ const BUDGETS = PROMPT_BUDGETS.workshopFileEdits;
 
 /** Every element the frame reads; `excerpt` alone may close itself. */
 export const WORKSHOP_FILE_EDIT_ELEMENTS = [
-  'group', 'path', 'excerpt', 'why', 'rewrite', 'find', 'replace-with', 'append', 'prepend'
+  'group', 'path', 'excerpt', 'why', 'create', 'rewrite', 'find', 'replace-with', 'append', 'prepend'
 ] as const;
 
 export const WORKSHOP_FILE_EDIT_FAULTS = [
@@ -74,7 +76,8 @@ export const WORKSHOP_FILE_EDIT_FAULTS = [
   'rewrite-too-long',
   'find-too-long',
   'replace-with-too-long',
-  'insert-too-long'
+  'insert-too-long',
+  'unsafe-path', 'too-long', 'wrong-type'
 ] as const;
 export type WorkshopFileEditFault = typeof WORKSHOP_FILE_EDIT_FAULTS[number] | WorkshopTrailerReadFault;
 
@@ -83,7 +86,15 @@ export type WorkshopFileEditTargetFault = Extract<WorkshopFileEditFault,
   'missing-target' | 'conflicting-target' | 'missing-group' | 'missing-path' | 'unknown-group' | 'invalid-path' | 'path-too-long' | 'excerpt-not-empty'>;
 
 /** What a valid frame carries; staging adds the identity, class and baseline, and the host its state. */
-export interface WorkshopFileEditDraft {
+export type WorkshopFileEditDraft = WorkshopExistingFileEditDraft | {
+  readonly create: true;
+  readonly target: Extract<WorkshopFileEditRequestedTarget, { kind: 'resource' }>;
+  readonly operations: readonly [WorkshopCreateOperation];
+  readonly why: string;
+};
+
+export interface WorkshopExistingFileEditDraft {
+  readonly create?: never;
   readonly target: WorkshopFileEditRequestedTarget;
   readonly operations: readonly WorkshopFileEditOperation[];
   readonly why: string;
@@ -93,7 +104,7 @@ export type WorkshopFileEditDecode =
   | { readonly kind: 'edit'; readonly edit: WorkshopFileEditDraft }
   | { readonly kind: 'rejected'; readonly fault: WorkshopFileEditFault };
 
-const ONCE: readonly string[] = ['group', 'path', 'excerpt', 'why', 'rewrite', 'append', 'prepend'];
+const ONCE: readonly string[] = ['group', 'path', 'excerpt', 'why', 'create', 'rewrite', 'append', 'prepend'];
 const NOT_ONE_LINE = /[\p{Cc}\u2028\u2029]/u;
 
 /** Decode a frame's inside (between its opening and closing tags). */
@@ -110,6 +121,17 @@ export function decodeWorkshopFileEdit(inner: string): WorkshopFileEditDecode {
     }
     seen.add(name);
   }
+  const create = elements.find(element => element.name === 'create');
+  if (create) {
+    if (elements.some(field => !['create', 'group', 'path', 'why'].includes(field.name))) { return reject('conflicting-operations'); }
+    const raw = elements.find(field => field.name === 'path')?.content;
+    if (!raw || raw !== raw.trim() || NOT_ONE_LINE.test(raw) || raw.includes('~') || !isSafeConfiguredResourcePath(raw)) { return reject('unsafe-path'); }
+    if (!/\.(?:md|txt)$/iu.test(raw)) { return reject('wrong-type'); }
+    if (raw.length > PROMPT_BUDGETS.workshopResource.pathCharacters || create.content.length > BUDGETS.createCharacters) {
+      return reject('too-long');
+    }
+    if (!create.content.trim()) { return reject('empty-edit'); }
+  }
   const target = decodeWorkshopFileEditTarget(elements);
   if (typeof target === 'string') {
     return reject(target);
@@ -121,11 +143,33 @@ export function decodeWorkshopFileEdit(inner: string): WorkshopFileEditDecode {
   if (whyFault) {
     return reject(whyFault);
   }
+  if (create) {
+    if (target.kind !== 'resource') { return reject('unsafe-path'); }
+    return { kind: 'edit', edit: { create: true, target, operations: [{ op: 'create', text: create.content }], why } };
+  }
   const operations = decodeOperations(elements);
   if (typeof operations === 'string') {
     return reject(operations);
   }
   return { kind: 'edit', edit: { target, operations, why } };
+}
+
+const OPERATION_ELEMENTS: readonly string[] = ['create', 'rewrite', 'find', 'replace-with', 'append', 'prepend'];
+
+/**
+ * Whether a frame's operations are a whole file's text alone: every
+ * operation element is `<create>`, or every one is `<rewrite>`. The reply
+ * reader gives such a frame the whole-file envelope whatever its decode
+ * fault, so a long create or rewrite with a bad group or `<why>` is told
+ * that fault, not "too long". A frame whose elements cannot be read is not.
+ */
+export function isWorkshopFileEditWholeFileFrame(inner: string): boolean {
+  const read = readWorkshopTrailerElements(inner, { elements: WORKSHOP_FILE_EDIT_ELEMENTS, empty: ['excerpt'] });
+  if (read.kind === 'fault') {
+    return false;
+  }
+  const operations = read.elements.filter(({ name }) => OPERATION_ELEMENTS.includes(name)).map(({ name }) => name);
+  return operations.length > 0 && (operations.every(name => name === 'create') || operations.every(name => name === 'rewrite'));
 }
 
 /**

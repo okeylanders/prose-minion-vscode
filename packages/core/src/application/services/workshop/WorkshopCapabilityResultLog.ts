@@ -23,6 +23,8 @@ export function workshopCapabilityResultLogSummary(result: WorkshopCapabilityRes
       return recallMetrics(result);
     case 'memory':
       return memoryMetrics(result);
+    case 'saved':
+      return 'savedRows=' + (typeof result.metadata?.shown === 'number' ? result.metadata.shown : 0);
     case 'lens':
       return lensMetrics(result);
     case 'help': {

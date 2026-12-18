@@ -10,6 +10,8 @@
 
 **2026-12-03, B1 and B2.** Branch opens the live cut in a fresh, unsaved Workshop tab. The operation writes no file. The destination owns its session, private rolling slot and any restored draft. This amendment supersedes the saved-source and named-branch procedures in the historical sprint notes below. [Workshop tab ownership](2026-11-25-workshop-tabs.md)
 
+**2026-12-15, shipped in 2.20.0.** The retry in [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) reopens that same unsaved destination. [Workshop tabs D8](2026-11-25-workshop-tabs.md#d8-keep-the-edit-with-the-branch-until-the-editor-accepts-it) governs an edit that has yet to reach its composer or widget. Rewind in place keeps §6's delivery.
+
 ## Context
 
 Writers want two per-bubble actions in the Workshop thread:
@@ -193,11 +195,11 @@ Rewind is also cheap to run. A cut history is a byte-identical prefix of what wa
 
 ### 7. Branch installs the live cut in an unsaved tab
 
-1. Bind a fresh destination slot in the source editor group at the gesture, before the first await. Serialize the source operation and check its room revision, run state and cut eligibility. Recheck the source’s accepted workspace after assistant setup, immediately before export. The reserved native tab verifies the window’s root list again before acquiring the destination slot. Release a provisional destination on failure.
+1. Reserve a fresh destination id and the source editor group at the gesture, before the first await. Serialize the source operation and check its room revision, run state and cut eligibility. Recheck the source’s accepted workspace after assistant setup, immediately before export. The panel provider verifies the source and window’s root list again before handing the cut to the registry. Release a provisional reservation on failure.
 2. Export the live room and transform it with `rewindWorkshopSession` (§5). Saved, unnamed and memory-only rooms use this same path. Branch has no named-file read, write or claim.
 3. Assign a fresh session identity and temporal start. Keep the source timezone, cut history, working set, pin and routing cache key. Drop named-file identity and source-specific ownership. Label the destination “<source title> — branch, unsaved”.
-4. Install the cut in that slot and focus the new editor. Send a restored writer draft or released widget only to that room. The source retains its history, held search results, claims and composer. An installation failure leaves the source intact.
-5. Ordinary tab checkpoint, close and reopen rules apply to the destination. With zero or several roots the room stays in memory. An explicit Save can promote it to a named session.
+4. Hand the cut and its edit together to the reserved slot before opening the panel. For a writer message the edit carries its text. For a widget commit it points to the released config. The transform has already restaged the attachments. A reply cut carries no edit. The source retains its history, held search results, claims and composer.
+5. Focus the new editor. Once the registry accepts the cut, a failed opening keeps it under **Unsaved Sessions**. A retry resumes that destination through D8 without cutting again. Its ordinary rolling checkpoint carries any pending edit. With zero or several roots the room stays in memory. An explicit Save can promote it to a named session.
 
 ### 8. Why this is not the fork ADR 2026-07-25 rejected
 

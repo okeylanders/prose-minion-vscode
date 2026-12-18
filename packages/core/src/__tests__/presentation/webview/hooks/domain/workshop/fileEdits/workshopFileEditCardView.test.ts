@@ -4,7 +4,7 @@
  * while pending, outcomes by operation and the tally. *Alice*.
  */
 
-import { WORKSHOP_FILE_EDIT_STATES, type WorkshopFileEditProposal } from '@messages';
+import { WORKSHOP_FILE_EDIT_STATES, type WorkshopExistingFileEditProposal } from '@messages';
 import { WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS, workshopFileEditCardWords } from '@shared/constants/workshopFileEditWords';
 import {
   workshopFileEditCardKey,
@@ -12,7 +12,7 @@ import {
   workshopFileEditStackLabel
 } from '@hooks/domain/workshop/fileEdits/workshopFileEditCardView';
 
-const card = (change: Partial<WorkshopFileEditProposal> = {}): WorkshopFileEditProposal => ({
+const card = (change: Partial<WorkshopExistingFileEditProposal> = {}): WorkshopExistingFileEditProposal => ({
   requested: { kind: 'resource', group: 'chapters', path: 'chapters/one.md' },
   target: { kind: 'file', relativePath: 'chapters/one.md' },
   class: 'prose',

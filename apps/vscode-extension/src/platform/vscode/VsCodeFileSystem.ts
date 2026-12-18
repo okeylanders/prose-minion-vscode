@@ -3,8 +3,8 @@
  *
  * File operations go through `vscode.workspace.fs` for virtual/remote
  * providers. Local rolling claims can release their own token when VS Code closes
- * the RPC channel during window reload. The other methods are
- * pass-throughs of the prior inline calls, on plain string paths.
+ * the RPC channel during window reload. Owners of an authorized local
+ * stage use publishExclusive for one synchronous native publication.
  *
  * CAVEAT (string-path port boundary): each call reconstructs a URI via
  * `vscode.Uri.file(path)`, which forces the `file:` scheme. So this faithfully
@@ -24,14 +24,19 @@
  * explicitly so a future shape-drift is caught by the compiler instead of
  * suppressed.
  */
+import { linkExclusive } from './linkExclusive';
 import * as fs from 'node:fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { prepareLocalFile } from './prepareLocalFile';
+import { reportSourceSpelling, reportStorage } from './reportStorage';
 import type { FileStat, FileSystem, FileType, LocalRollingClaim } from '@prose-minion/core';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 export class VsCodeFileSystem implements FileSystem {
+  readonly reportStorage = (root: string, allowProbe: boolean) => reportStorage(root, allowProbe, this.publishExclusive);
+  readonly reportSourceSpelling = reportSourceSpelling;
   prepareRollingClaim(filePath: string, token: string): LocalRollingClaim | undefined {
     const folders = vscode.workspace.workspaceFolders;
     if (vscode.env?.remoteName || folders?.length !== 1 || !uuid.test(token)) {
@@ -81,6 +86,27 @@ export class VsCodeFileSystem implements FileSystem {
     };
   }
 
+  async preparePrivateFile(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete') {
+    return prepareLocalFile(filePath, bytes, action, () => this.requireLocalDirectory(filePath), this.publishExclusive);
+  }
+
+  private requireLocalDirectory(filePath: string): void {
+    const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath))?.uri;
+    if (vscode.env?.remoteName || root?.scheme !== 'file' || root.authority) {
+      throw new Error('Exclusive publication needs a local file provider.');
+    }
+    const parent = path.dirname(filePath);
+    const relative = path.relative(root.fsPath, parent);
+    if (path.isAbsolute(relative) || relative.split(path.sep).includes('..')) {
+      throw new Error('The publication directory is outside the workspace.');
+    }
+    for (let dir = parent; path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+      if (!fs.lstatSync(dir).isDirectory()) {
+        throw new Error('The publication directory is unavailable.');
+      }
+    }
+  }
+
   readFile(filePath: string): Promise<Uint8Array> {
     return Promise.resolve(vscode.workspace.fs.readFile(vscode.Uri.file(filePath)));
   }
@@ -121,6 +147,9 @@ export class VsCodeFileSystem implements FileSystem {
     await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(filePath)));
     await vscode.workspace.fs.writeFile(vscode.Uri.file(filePath), data);
   }
+
+  /** The owning adapter has validated both local paths and keeps the private stage. */
+  readonly publishExclusive = (stagedPath: string, targetPath: string): void => linkExclusive(stagedPath, targetPath);
 
   rename(fromPath: string, toPath: string, options?: { overwrite?: boolean }): Promise<void> {
     return Promise.resolve(

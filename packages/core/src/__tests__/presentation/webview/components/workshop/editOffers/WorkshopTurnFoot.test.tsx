@@ -18,7 +18,7 @@ jest.mock('marked', () => {
   return { marked };
 });
 
-import type { WorkshopEditOffer, WorkshopEditOfferStatus, WorkshopFileEditProposal, WorkshopTurn } from '@messages';
+import type { WorkshopEditOffer, WorkshopEditOfferStatus, WorkshopExistingFileEditProposal, WorkshopTurn } from '@messages';
 import { WorkshopTurnBubble } from '@components/workshop/WorkshopTurnBubble';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import type { WorkshopFileEditControls } from '@components/workshop/fileEdits/WorkshopFileEditCard';
@@ -332,7 +332,7 @@ describe('waiting and blocked (U5)', () => {
 describe('the press and its answer in the thread (U3, U4)', () => {
   const REQUEST = 'Asked Jill to suggest the fixes from their reply as file edits.';
   const ANSWER = `Suggested 3 fixes to ${PATH}, from the 2:02 pm reply.`;
-  const card = (change: Partial<WorkshopFileEditProposal> = {}): WorkshopFileEditProposal => ({
+  const card = (change: Partial<WorkshopExistingFileEditProposal> = {}): WorkshopExistingFileEditProposal => ({
     requested: { kind: 'resource', group: 'chapters', path: PATH },
     target: { kind: 'file', relativePath: PATH },
     class: 'prose',

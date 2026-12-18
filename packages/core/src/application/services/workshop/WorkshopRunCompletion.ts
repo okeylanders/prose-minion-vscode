@@ -12,6 +12,7 @@ import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
  * webview and always leaves a log trail (reviews #5/#10).
  */
 
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
 import { AnalysisResult } from '@/domain/models/AnalysisResult';
 import {
   WorkshopSessionService,
@@ -44,6 +45,7 @@ import {
 } from '@/utils/workshopWidgetRecommendationProtocol';
 import {
   extractWorkshopReplyControls,
+  withWorkshopTruncationNotice,
   workshopTrailersOnlyReplyLine
 } from '@/utils/workshopReplyControls';
 import { reportWorkshopEditOffers, settleWorkshopReplyEditOffers, type WorkshopReplyEditsContext } from '@/application/services/workshop/fileEdits/WorkshopReplyEditOffers';
@@ -69,6 +71,8 @@ import { settleWorkshopReplyLocations, type WorkshopReplyLocationsContext } from
 import { settleWorkshopReplyGoTo, type WorkshopReplyGoToContext } from './WorkshopReplyGoTo';
 import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
+import { settleWorkshopReplyDraftEdit, type WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
+import { settleWorkshopReplyReportBatch, type WorkshopReplyReportBatchContext } from './reportBatch/WorkshopReplyReportBatch';
 import { settleWorkshopReplyPassageSearch, type WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { displayCommittedWorkshopHighlights, type WorkshopHighlightChoice } from './highlights/WorkshopReplyHighlights';
 import { isAgentRunIncomplete } from '@orchestration/AgentRunContracts';
@@ -201,6 +205,8 @@ export interface WorkshopRunCompletionInput {
   passageSearch?: WorkshopReplyPassageSearchContext;
   goTo?: WorkshopReplyGoToContext;
   categorySearch?: WorkshopReplyCategorySearchContext;
+  draftEditRun?: WorkshopReplyDraftEditContext;
+  reportBatch?: WorkshopReplyReportBatchContext;
   /**
    * What a run that is not adopted does with its writer turn (ADR 2026-11-20 D19a): `abandon` (the default) keeps
    * it; `rollback` removes it, where the run is given up and while it is still the active run. Names no feature.
@@ -271,8 +277,12 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     nextPrompt: {
       open: input.nextPromptOpen === true,
       allowedRun: session.isPersonaReplyRun(requestId) && !input.passageSearchDelivery && !input.categorySearchDelivery
-    }
+    },
+    // A reply cut at its ceiling (amendment 2026-12-17b): the frame it cut is `cut-off`, and the engine's notice is kept.
+    cutOff: workshopReplyCutOff(result.finishReason)
   });
+  // The engine's notice, set aside before the trailers were read, follows whatever the bubble shows.
+  const withNotice = (text: string): string => withWorkshopTruncationNotice(text, controls.truncationNotice);
   const memory = settleWorkshopMemoryProposals(controls.memory, memoryContext, input.memoryAutoSave && {
     webResearchAttached: result.webResearchAttached === true,
     autoSavesInRoom: input.memoryAutoSavesInRoom ?? (() => countWorkshopRoomAutoSaves(session.readRoomLedger()))
@@ -285,6 +295,14 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   const todos = settleWorkshopReplyTodoStatus(controls.todoStatus, todoContext, (id) => session.findTodo(id));
   const locations = settleWorkshopReplyLocations(controls.locations, input.locations?.reply === result.content ? input.locations : undefined);
   const categorySearch = settleWorkshopReplyCategorySearch(controls.categorySearch, input.categorySearch?.reply === result.content ? input.categorySearch : undefined);
+  const reportBatch = controls.reportBatch && settleWorkshopReplyReportBatch(
+    controls.reportBatch, input.reportBatch?.reply === result.content ? input.reportBatch : undefined,
+    session.isPersonaReplyRun(requestId), session.draftEditExcerptVersion(requestId)
+  );
+  const draftEditRun = controls.draftEditRun && settleWorkshopReplyDraftEdit(
+    controls.draftEditRun, input.draftEditRun?.reply === result.content ? input.draftEditRun : undefined,
+    session.isPersonaReplyRun(requestId), session.draftEditExcerptVersion(requestId)
+  );
   const passageSearch = settleWorkshopReplyPassageSearch(controls.passageSearch, input.passageSearch?.reply === result.content ? input.passageSearch : undefined);
   for (const line of [...memory.logs, ...fileEdits.logs, ...(controls.reaction?.rejections ?? []).map(workshopReplyReactionDropLog), ...todos.logs,
     ...locations.logs, ...passageSearch.logs, ...categorySearch.logs]) {
@@ -346,7 +364,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
   const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
-    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined || controls.goTo !== undefined
+    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || trailers.draftEditRun === true || trailers.reportBatch === true || controls.highlights !== undefined || controls.goTo !== undefined
     || controls.nextPrompt !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
@@ -366,29 +384,32 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     locations: locations.card !== undefined,
     passageSearch: passageSearch.card !== undefined,
     categorySearch: categorySearch.card !== undefined,
+    draftEditRun: draftEditRun?.card !== undefined,
+    reportBatch: reportBatch?.card !== undefined,
     nextPrompt: controls.nextPrompt?.text !== undefined
   };
   const landedAny = kinds.goTo || kinds.highlights || kinds.memory || kinds.fileEdits || kinds.todos || kinds.locations
-    || kinds.passageSearch || kinds.categorySearch || kinds.nextPrompt;
+    || kinds.passageSearch || kinds.categorySearch || kinds.draftEditRun || kinds.reportBatch || kinds.nextPrompt;
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
   const hostLine = hostWritesDisplay && widgetRecommendation.outcome === 'absent';
   const reaction = controls.reaction && {
     reaction: kept,
-    only: hostLine && !landedAny,
-    ...(hostLine ? { unlandedContent: workshopTrailersOnlyReplyLine(kinds) } : {}),
+    // A cut-off reply is never drawn as a slim reaction line: its notice must show.
+    only: hostLine && !landedAny && !controls.truncationNotice,
+    ...(hostLine ? { unlandedContent: withNotice(workshopTrailersOnlyReplyLine(kinds)) } : {}),
     outcome: (outcome: WorkshopPersonaReactionOutcome) => input.log(outcome === 'added'
       ? `Persona reaction kept (reaction=${kept}; ${label})`
       : `Persona reaction dropped (reason=${outcome}; reaction=${kept}; ${label})`)
   };
-  const displayContent = !hostWritesDisplay
+  const displayContent = withNotice(!hostWritesDisplay
     ? strippedDisplayContent
     : widgetRecommendation.outcome === 'absent'
       ? workshopTrailersOnlyReplyLine({ ...kinds, ...(kept ? { reaction: kept } : {}) })
       : recommendationRejected
         ? `${label}'s widget setup could not be displayed on that pass. Ask ${label} to try again.`
-        : `${label} returned a widget setup without an accompanying note.`;
+        : `${label} returned a widget setup without an accompanying note.`);
   // An offer says what the reply's prose holds (ADR 2026-11-10 D1): settled once the display is known.
   const editOffers = settleWorkshopReplyEditOffers(controls.editOffers, fileEdits.editOffers,
     { content: displayContent, hostWritten: hostWritesDisplay }, (line) => input.log(`${line} (${label})`));
@@ -418,6 +439,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       goTo: goTo && { kept: goTo.target || goTo.savedTarget ? 1 : 0, drops: goTo.drops, saved: goToSaved },
       nextPrompt: controls.nextPrompt && { kept: controls.nextPrompt.text === undefined ? 0 : 1, drops: controls.nextPrompt.rejections },
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
+      draftEditRun: draftEditRun && { cards: draftEditRun.card ? 1 : 0, drops: draftEditRun.drops },
+      reportBatch: reportBatch && { cards: reportBatch.card ? 1 : 0, drops: reportBatch.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
     todos.commit,
@@ -429,7 +452,9 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     hostWritesDisplay ? undefined : parts.replyPartStarts,
     { request: categorySearch.card, delivery: input.categorySearchDelivery },
     goTo?.target,
-    goTo?.savedTarget
+    goTo?.savedTarget,
+    draftEditRun?.card,
+    reportBatch?.card
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {
@@ -448,6 +473,9 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     && session.recordTrailerRetryAnswer(turn.id, { sourceTurnId: input.trailerRetryAnswer.sourceTurnId, trailersOnly: hostWritesDisplay })) || turn;
   // The suggestion, in the reply's own commit (N4); its log is counts and reasons, never the text (N12).
   turn = (controls.nextPrompt?.text !== undefined && session.recordNextPrompt(turn.id, controls.nextPrompt.text)) || turn;
+  if (turn.trailerOutcomes?.draftEditRun) {
+    input.log(`Workshop Draft Edit turn=${turn.id} pass=${turn.draftEditRun?.pass ?? 'none'} ${JSON.stringify(turn.trailerOutcomes.draftEditRun)}`);
+  }
   if (turn.trailerOutcomes?.nextPrompt) {
     input.log(`Workshop next prompt: ${JSON.stringify(turn.trailerOutcomes.nextPrompt)} (turn=${turn.id}; ${label})`);
   }

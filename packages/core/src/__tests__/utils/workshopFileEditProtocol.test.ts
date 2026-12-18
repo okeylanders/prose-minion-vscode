@@ -65,7 +65,7 @@ describe('decodeWorkshopFileEdit', () => {
 
   it('the operations are the shared planner\'s, so a card plans exactly as written', () => {
     const decoded = decode(`${TARGET}${WHY}${PAIR}<append>She follows the Rabbit.</append>`);
-    if (decoded.kind !== 'edit') {
+    if (decoded.kind !== 'edit' || decoded.edit.create) {
       throw new Error('expected an edit');
     }
     const plan = planTextEdits('Alice is seven.', workshopFileEditTextOperations(decoded.edit.operations), { allowsRewrite: true });

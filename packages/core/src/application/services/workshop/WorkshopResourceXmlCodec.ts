@@ -132,7 +132,7 @@ function catalogRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elemen
 
 function searchRequest(fields: ReadonlyMap<string, string>): WorkshopResourceInspection {
   const operation = 'resource.search';
-  const fieldError = validateFields(operation, fields, ['query'], ['group']);
+  const fieldError = validateFields(operation, fields, ['query'], ['group', 'page']);
   if (fieldError) {
     return fieldError;
   }
@@ -143,16 +143,24 @@ function searchRequest(fields: ReadonlyMap<string, string>): WorkshopResourceIns
   if (group !== undefined && !isContextPathGroup(group)) {
     return reject(operation, 'unknown-resource-group', 'group');
   }
+  const written = fields.get('page');
+  const page = written === undefined ? undefined : workshopCapabilityPage(written);
+  if (page?.kind === 'invalid') {
+    return reject(operation, 'invalid-page', 'page');
+  }
   return {
     kind: 'request',
-    request: { capability: operation, query: fields.get('query')!, group: group as ContextPathGroup | undefined }
+    request: {
+      capability: operation, query: fields.get('query')!, group: group as ContextPathGroup | undefined,
+      ...(page ? { page: page.page } : {})
+    }
   };
 }
 
 function readRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'>): WorkshopResourceInspection {
   const operation = 'resource.read';
   const { fields } = call;
-  const fieldError = validateFields(operation, fields, ['group', 'path'], ['startLine', 'endLine']);
+  const fieldError = validateFields(operation, fields, ['group', 'path'], ['startLine', 'endLine', 'lineNumbers']);
   if (fieldError) {
     return fieldError;
   }
@@ -187,7 +195,11 @@ function readRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'
   if (files.length > 1 && lineField) {
     return reject(operation, 'ambiguous-lines', lineField);
   }
-  return { kind: 'request', request: { capability: operation, files, ...lines } };
+  const numbering = fields.get('lineNumbers');
+  if (numbering !== undefined && !/^(on|true)$/i.test(numbering)) {
+    return reject(operation, 'invalid-line-numbers', 'lineNumbers');
+  }
+  return { kind: 'request', request: { capability: operation, files, ...lines, ...(numbering && { lineNumbers: true }) } };
 }
 
 /** One `<path>`: its own `group` attribute or the call's, and a safe, bounded path. */

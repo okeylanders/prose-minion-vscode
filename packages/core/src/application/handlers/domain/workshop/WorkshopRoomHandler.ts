@@ -17,8 +17,12 @@
  * in-flight one, reset aborts, and zombie completions are refused + logged.
  */
 
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
+import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
 import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
+import { pendingReportBatches } from '@/application/services/workshop/reportBatch/WorkshopReportBatchRecords';
+import { pendingDraftEditReports } from '@/application/services/workshop/draftEdit/WorkshopDraftEditReport';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import {
   resolveWorkshopReplyLocations,
@@ -396,7 +400,10 @@ export class WorkshopRoomHandler {
     /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
     closeWorkshopRoom?: WorkshopSliceCompositionDependencies['closeWorkshopRoom'],
     /** The window's image files and which a removed pill may take (ADR 2026-12-09 D5, P10), built in `extension.ts`. */
-    private readonly images?: WorkshopImagePorts
+    private readonly images?: WorkshopImagePorts,
+    draftEditRunStarter?: WorkshopSliceCompositionDependencies['draftEditRunStarter'],
+    reportBatch?: WorkshopSliceCompositionDependencies['reportBatch'],
+    private readonly creation?: WorkshopSliceCompositionDependencies['creation']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -432,8 +439,9 @@ export class WorkshopRoomHandler {
         pinnedContext,
         bookmarkBrowser,
         fileEditApply,
+        creation,
         memoryDrafts,
-        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
+        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, draftEditRunStarter, reportBatch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         ...(sessionFiles ? { sessionFiles } : {}),
         ...(closeWorkshopRoom ? { closeWorkshopRoom } : {}),
         workshopHighlights: this.workshopHighlights,
@@ -587,10 +595,12 @@ export class WorkshopRoomHandler {
         this.sendError('workshop.widget_recommendation', errorMessage, details),
       memoryAutoSave: (turn, indexes) => this.sliceComposition.autoSaveMemoryProposals(turn, indexes, controller.signal),
       memoryAutoSavesInRoom: () => this.sliceComposition.memoryAutoSavesInRoom(),
-      fileEdits: (reply, signal) => this.replyFileEdits(reply, signal), todoStatus: (reply) => this.sliceComposition.replyTodoStatus(reply),
+      fileEdits: (reply, signal, cutOff) => this.replyFileEdits(reply, signal, undefined, true, cutOff), todoStatus: (reply) => this.sliceComposition.replyTodoStatus(reply),
       locations: (reply, signal) => this.replyLocations(reply, signal),
       passageSearch: (reply, signal) => this.sliceComposition.replyPassageSearch(reply, signal),
       categorySearch: (reply, signal) => this.sliceComposition.replyCategorySearch(reply, signal),
+      draftEditRun: (reply, signal) => this.sliceComposition.replyDraftEditRun(reply, signal),
+      reportBatch: (reply, signal) => this.sliceComposition.replyReportBatch(reply, signal),
       reactionsOpen: () => this.conversationSettingsService.personaReactionsOpen(),
       nextPromptOpen: () => this.conversationSettingsService.optionalInstructions().nextPrompt,
       settled: (requestId) => this.settleActiveRun(requestId)
@@ -1004,7 +1014,7 @@ export class WorkshopRoomHandler {
         const pendingMemory = this.replyMemory(result.content, controller.signal);
         const replyMemory = pendingMemory && await pendingMemory;
         const [fileEdits, todoStatus, locations] = await Promise.all([
-          this.replyFileEdits(result.content, controller.signal),
+          this.replyFileEdits(result.content, controller.signal, undefined, true, workshopReplyCutOff(result.finishReason)),
           this.sliceComposition.replyTodoStatus(result.content),
           this.replyLocations(result.content, controller.signal)
         ]);
@@ -1024,6 +1034,8 @@ export class WorkshopRoomHandler {
           fileEdits, todoStatus, locations,
           passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
           categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
+          draftEditRun: await this.sliceComposition.replyDraftEditRun(result.content, controller.signal),
+          reportBatch: await this.sliceComposition.replyReportBatch(result.content, controller.signal),
           highlights: await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
@@ -1501,6 +1513,12 @@ export class WorkshopRoomHandler {
     }
     // A persona's run measures what it writes (ADR 2026-11-18 D6); a tool sidecar's does not.
     const contextTally = roomReader ? new WorkshopContextTallyRecorder() : undefined;
+    const batches = roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
+      ? pendingReportBatches(this.session.readRoomLedger(), roomReader, personaId)
+      : [];
+    const reports = roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
+      ? pendingDraftEditReports(this.session.readRoomLedger(), roomReader, personaId)
+      : [];
     const threadArtifactFrames = tallyWorkshopThreadFrames(contextTally, {
       // A Selected Text frame reads its lines from its attachment's meta (ADR 2026-11-14 D13).
       attachments: roomThreadArtifacts.map((artifact) =>
@@ -1513,7 +1531,11 @@ export class WorkshopRoomHandler {
       reminders: this.editOfferReminder(roomReader !== undefined, directedRun !== undefined, excerpt),
       // What became of the persona's last reply's trailers (ADR 2026-11-17 D14, D15): keyed to the ledger's latest
       // reply, so a fresh conversation's first message carries it too (PR #276 F-01). Never a press, never a tool.
-      trailerOutcomes: workshopTrailerOutcomeFrames(directedRun && !delivery ? undefined : roomReader, () => this.session.readRoomLedger(), this.logLine)
+      trailerOutcomes: [
+        ...workshopTrailerOutcomeFrames(directedRun && !delivery ? undefined : roomReader, () => this.session.readRoomLedger(), this.logLine),
+        ...reports.map(report => report.line),
+        ...(batches.length ? ['Batch reports were saved. Use reports.catalog and reports.read to check the available results.'] : [])
+      ]
     });
     const widgetCommitRef: WorkshopTurnWidgetCommit | undefined = widgetArtifact
       ? {
@@ -1666,7 +1688,8 @@ export class WorkshopRoomHandler {
       const pendingMemory = this.replyMemory(result.content, controller.signal);
       const replyMemory = pendingMemory && await pendingMemory;
       const [fileEdits, todoStatus, locations] = await Promise.all([
-        this.replyFileEdits(result.content, controller.signal, directedRun?.boundExcerpt),
+        this.replyFileEdits(result.content, controller.signal, directedRun?.boundExcerpt, !directedRun?.editOfferRequest,
+          workshopReplyCutOff(result.finishReason)),
         this.sliceComposition.replyTodoStatus(result.content),
         this.replyLocations(result.content, controller.signal)
       ]);
@@ -1686,6 +1709,8 @@ export class WorkshopRoomHandler {
         fileEdits, todoStatus, locations,
         passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
         categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
+        draftEditRun: await this.sliceComposition.replyDraftEditRun(result.content, controller.signal),
+        reportBatch: await this.sliceComposition.replyReportBatch(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
           ? await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,
@@ -1708,6 +1733,10 @@ export class WorkshopRoomHandler {
         // Everything this commit changes about the participant settles here,
         // before completion records its retained-history mark.
         settleCommittedRun: () => {
+          if (batches.length) { this.session.commitReportBatchHints(userTurn.id, batches); }
+          if (reports.length) {
+            this.session.commitDraftEditReports(userTurn.id, reports);
+          }
           if (roomDelivery) {
             try {
               this.roomDelivery.commit(roomDelivery);
@@ -1933,11 +1962,19 @@ export class WorkshopRoomHandler {
    * D11), and its edit offers, resolved (ADR 2026-11-10 D2): the setting is
    * read now, when the reply is read. A reply holding neither tag costs no await.
    */
-  private replyFileEdits(reply: string, signal: AbortSignal, boundExcerpt?: WorkshopDirectedRun['boundExcerpt']): Promise<WorkshopReplyEditsContext | undefined> {
+  private replyFileEdits(
+    reply: string,
+    signal: AbortSignal,
+    boundExcerpt?: WorkshopDirectedRun['boundExcerpt'],
+    allowCreation = true,
+    cutOff = false
+  ): Promise<WorkshopReplyEditsContext | undefined> {
     return resolveWorkshopReplyEdits({
       reply,
+      ...(cutOff ? { cutOff } : {}),
       open: this.conversationSettingsService.fileEditsOpen(),
       staging: this.fileEditStaging,
+      creation: allowCreation ? this.creation : undefined,
       ...(boundExcerpt ? { boundExcerpt } : {}),
       signal
     });
@@ -2052,12 +2089,15 @@ export class WorkshopRoomHandler {
   private editOfferRoomView(): WorkshopEditOfferRoomView {
     return {
       fileEditsOpen: this.conversationSettingsService.getFileEditsMode() === 'ask',
+      creationLimited: this.creation?.providerLimited(),
       nextPromptOpen: this.conversationSettingsService.optionalInstructions().nextPrompt,
       runActive: this.activeRun !== undefined,
       pendingSentAttachmentTurnId: this.session.pendingSentAttachmentTurnId(),
       ledger: () => this.session.readRoomLedger(),
       authorPresent: (turn) => workshopEditOfferAuthorTarget(this.session, turn) !== undefined,
       liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+      runningReportBatch: (turnId) => this.sliceComposition.runningReportBatch(turnId),
+      runningDraftEdit: (turnId) => this.sliceComposition.runningDraftEdit(turnId),
       passageSearch: (turnId) => this.sliceComposition.passageSearchWindowCard(turnId)
     };
   }
@@ -2220,12 +2260,13 @@ export class WorkshopRoomHandler {
   // Reads that never throw mid-run: the full ledger and the snapshot's to-dos, never the committed export.
   private roomDescriptionView(todos: WorkshopSessionSnapshot['todos']): WorkshopSessionDescriptionView {
     const topics = this.sessionPersistence.roomDescription()?.topics;
+    const turns = this.session.readRoomLedger();
     const changes = workshopSessionChanges({
-      turns: this.session.readRoomLedger(),
+      turns,
       todos,
       startedAt: this.roomStart().startedAt
     });
-    return { ...(topics ? { topics: { ...topics } } : {}), changes };
+    return { ...(topics ? { topics: { ...topics } } : {}), changes, draftStatus: workshopSessionDraftStatus(turns) };
   }
 
   private roomStart(): WorkshopRoomStart {

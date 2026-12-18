@@ -18,6 +18,7 @@ import type { WorkshopFileEditPreviewView } from '@hooks/domain/workshop/useWork
 
 export interface WorkshopFileEditOperationProps {
   view: WorkshopFileEditOperationView;
+  onCopy?: (text: string) => void;
   /** Whether the card is pending: only then is a rewrite's before read from the file. */
   pending: boolean;
   preview?: WorkshopFileEditPreviewView;
@@ -32,19 +33,27 @@ const HEADINGS: Readonly<Record<WorkshopFileEditOperationView['kind'], string>> 
 });
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopFileEditOperation: React.FC<WorkshopFileEditOperationProps> = ({ view, pending, preview, onOpenPreview }) => (
-  <li className="pm-ws-file-edit-op">
-    <div className="pm-ws-file-edit-op-head">
-      <span className="pm-ws-file-edit-op-label">{HEADINGS[view.kind]}</span>
-      {view.outcome && (
-        <span className={`pm-ws-file-edit-outcome pm-ws-file-edit-outcome-${view.outcome}`}>
-          {WORKSHOP_FILE_EDIT_OUTCOME_LABELS[view.outcome]}
-        </span>
-      )}
-    </div>
-    <OperationBody view={view} pending={pending} preview={preview} onOpenPreview={onOpenPreview} />
-  </li>
-);
+export const WorkshopFileEditOperation: React.FC<WorkshopFileEditOperationProps> = ({ view, pending, preview, onOpenPreview, onCopy }) => {
+  const replacement = view.kind === 'replace' && view.copyText;
+  return (
+    <li className="pm-ws-file-edit-op">
+      <div className="pm-ws-file-edit-op-head">
+        <span className="pm-ws-file-edit-op-label">{HEADINGS[view.kind]}</span>
+        {replacement && onCopy && (
+          <button type="button" className="pm-ws-file-edit-ghost" onClick={() => onCopy(replacement)}>
+            Copy replacement
+          </button>
+        )}
+        {view.outcome && (
+          <span className={`pm-ws-file-edit-outcome pm-ws-file-edit-outcome-${view.outcome}`}>
+            {WORKSHOP_FILE_EDIT_OUTCOME_LABELS[view.outcome]}
+          </span>
+        )}
+      </div>
+      <OperationBody view={view} pending={pending} preview={preview} onOpenPreview={onOpenPreview} />
+    </li>
+  );
+};
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 const OperationBody: React.FC<WorkshopFileEditOperationProps> = ({ view, pending, preview, onOpenPreview }) => {
@@ -130,7 +139,7 @@ const PendingRewrite: React.FC<{ preview?: WorkshopFileEditPreviewView; onOpenPr
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 const RewritePreview: React.FC<{ preview?: WorkshopFileEditPreviewView }> = ({ preview }) => {
-  if (!preview || preview.status === 'loading') {
+  if (!preview || preview.status === 'loading' || preview.status === 'creation') {
     return <p className="pm-ws-file-edit-note">Reading the file…</p>;
   }
   if (preview.status === 'ready') {

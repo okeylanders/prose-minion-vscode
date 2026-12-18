@@ -14,6 +14,8 @@ import { Icon } from '../shared/Icon';
 import { ProjectResourcePickerModal } from '@components/fulltab/ProjectResourcePickerModal';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopLauncher } from './WorkshopLauncher';
+import type { SavedReportsController } from '@hooks/domain/useSavedReports';
+import { ActiveFileReports, SavedReportsBrowser, SavedReportsButton } from './SavedReportsBrowser';
 import { AssistantExcerptFileOverlay } from './AssistantExcerptFileOverlay';
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from '../../hooks/domain/useWorkshopSessions';
 import { AllToolsModal } from './AllToolsModal';
@@ -29,6 +31,7 @@ import { createCancelRequestMessage } from '@shared/streamingCancelMessages';
 interface AnalysisTabProps {
   vscode: VSCodeAPI;
   analysis: UseAnalysisReturn;
+  savedReports?: SavedReportsController;
   context: UseContextReturn;
   selection: UseSelectionReturn;
   modelsSettings: UseModelsSettingsReturn;
@@ -45,6 +48,7 @@ interface AnalysisTabProps {
 export const AnalysisTab = React.memo<AnalysisTabProps>(({
   vscode,
   analysis,
+  savedReports,
   context,
   selection,
   modelsSettings,
@@ -57,6 +61,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
 }) => {
   const { selectedText: text, excerptSource, sourceChoices } = selection;
   const wholeFileSource = selection.excerptIsWholeFile ? excerptSource : undefined;
+  const reportButton = savedReports && <SavedReportsButton reports={savedReports} />;
   const picker = selection.filePicker;
   const closeFilePicker = picker?.close;
   const invalidateFileRead = picker?.invalidateRead;
@@ -296,6 +301,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
 
   return (
     <div className="tab-content">
+      {savedReports?.open && <SavedReportsBrowser reports={savedReports} />}
       <div className="assistant-title-row">
         <h2 className="text-lg font-semibold mb-4">Prose Excerpt Assistant</h2>
         <div className="surface-launch-buttons">
@@ -337,8 +343,10 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             onPick={picker.pick} onExplore={picker.explore} onClose={picker.close} />
         </div>}
         {picker?.notice && <p role="status" className="excerpt-meta">{picker.notice}</p>}
+        {savedReports && !excerptSource && <ActiveFileReports reports={savedReports} />}
+        {savedReports?.notice && !savedReports.open && <p role="status" className="excerpt-meta">{savedReports.notice}</p>}
         {excerptSource && !wholeFileSource && (
-          <div className="excerpt-meta assistant-excerpt-source">
+          <div className="excerpt-meta assistant-excerpt-source reports-entry">
             <span>Source: {excerptSource.displayPath}{excerptSource.startLine !== undefined && (
               excerptSource.endLine !== undefined && excerptSource.endLine !== excerptSource.startLine
                 ? ` · lines ${excerptSource.startLine}–${excerptSource.endLine}`
@@ -346,6 +354,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             )}{selection.sourceFound && ' · found'}</span>
             <button type="button" className="icon-button" aria-label="Clear excerpt source"
               title="Clear excerpt source" onClick={selection.clearExcerptSource}>×</button>
+            {reportButton}
           </div>
         )}
         {selection.findingSource && <div className="excerpt-meta assistant-excerpt-source">
@@ -370,7 +379,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             onPaste={handleExcerptNativePaste}
             placeholder="Select text in your editor or paste text here..."
           />
-          {wholeFileSource && <AssistantExcerptFileOverlay source={wholeFileSource} onClear={selection.clearExcerptSource} />}
+          {wholeFileSource && <AssistantExcerptFileOverlay source={wholeFileSource} onClear={selection.clearExcerptSource} reports={reportButton} />}
         </div>
         <WordCounter
           text={text}

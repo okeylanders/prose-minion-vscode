@@ -25,6 +25,7 @@ import {
   AgentNativeToolCall,
   AGENT_FINAL_REPLY_REFUSED,
   AGENT_RUN_INTERRUPTED_FINISH_REASON,
+  AGENT_RUN_TRUNCATED_SUFFIX,
   isAgentRunIncomplete,
   AgentRunOptions,
   AnyAgentCapability,
@@ -1410,7 +1411,7 @@ export class AgentRunEngine {
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     if (finishReason === 'length') {
-      return `${cleaned}\n\n---\n\n⚠️ Response truncated. Increase Max Tokens in settings.`;
+      return `${cleaned}${AGENT_RUN_TRUNCATED_SUFFIX}`;
     }
     if (finishReason === AGENT_RUN_INTERRUPTED_FINISH_REASON) {
       return `${cleaned}\n\n---\n\n⚠️ The provider interrupted this response. The answer above was retained and may be incomplete.`;

@@ -17,6 +17,8 @@ Declare only what the reply's prose really holds. Never declare an offer as an i
 
 Never put an offer and a file-edit trailer in the same reply. When you suggest an edit outright, there is nothing left to offer, and the offer is dropped.
 
+Exclude protected passages from offers. In particular, give changes inside fenced dialogue examples as text the writer can copy by hand.
+
 ### Alternative versions
 
 When your rewrites are alternatives the writer picks between, name each one in the `rewrites` offer with an `<option>`: one for each version, labeled as your prose labels it (`Version 1`, `The quieter one`). The writer sees a button for each version, and pressing one asks you for that version only.

@@ -70,6 +70,16 @@ describe('today\'s words', () => {
   });
 });
 
+it.each(['reports.catalog', 'reports.read', 'dictionary.history', 'dictionary.entry'])(
+  'keeps a rejected %s request away from the repair helper and omits caller-supplied names', async operation => {
+    const call = '<prose-minion-tool-call name="' + operation + '"><secret-name>private snippet</secret-name></prose-minion-tool-call>';
+    const { subject, helper, logs } = correction(drafted(CORRECTED));
+    const instruction = await subject.instruction(rejectionOf(call), call);
+    expect(instruction).toContain('unexpected-field');
+    expect(helper.run).not.toHaveBeenCalled();
+    expect(JSON.stringify([logs, instruction])).not.toMatch(/secret-name|private snippet/);
+  });
+
 describe('a trailer written as a call (D10)', () => {
   it('shows the trailer\'s form in host words, asks no model and never echoes the name', async () => {
     const candidate = '<prose-minion-tool-call name="passage.search"><question>Where does Alice fall?</question></prose-minion-tool-call>';

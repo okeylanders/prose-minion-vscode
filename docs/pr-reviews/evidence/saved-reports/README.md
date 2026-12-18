@@ -1,0 +1,27 @@
+# Saved reports in the Assistant sidebar
+
+Select **Saved reports (3)** beside the excerpt source. With no excerpt source, the label names the active editor file. A whole file chosen through **Choose file** has the same button over the excerpt. The list opens over the Assistant.
+
+| State | 300 px dark | 300 px light | 440 px dark | 440 px light |
+| --- | --- | --- | --- | --- |
+| Selected lines | [View](entry-dark-300.png) | [View](entry-light-300.png) | [View](entry-dark-440.png) | [View](entry-light-440.png) |
+| Active file after Clear | [View](active-dark-300.png) | [View](active-light-300.png) | [View](active-dark-440.png) | [View](active-light-440.png) |
+| Whole file | [View](whole-dark-300.png) | [View](whole-light-300.png) | [View](whole-dark-440.png) | [View](whole-light-440.png) |
+| Newest per tool | [View](latest-dark-300.png) | [View](latest-light-300.png) | [View](latest-dark-440.png) | [View](latest-light-440.png) |
+| All versions | [View](all-dark-300.png) | [View](all-light-300.png) | [View](all-dark-440.png) | [View](all-light-440.png) |
+| Open | [View](open-dark-300.png) | [View](open-light-300.png) | [View](open-dark-440.png) | [View](open-light-440.png) |
+| Delete confirmation | [View](delete-dark-300.png) | [View](delete-light-300.png) | [View](delete-dark-440.png) | [View](delete-light-440.png) |
+| Session only and unsaved input | [View](session-dark-300.png) | [View](session-light-300.png) | [View](session-dark-440.png) | [View](session-light-440.png) |
+
+## Reproduce
+
+Run from the repository root with Playwright available to Node and Chromium installed. Set `CHROMIUM_BIN` for a system browser. The optional final argument selects the capture directory.
+
+```sh
+npm run build
+node docs/pr-reviews/evidence/saved-reports/sidebar.cjs
+```
+
+[The harness](sidebar.cjs) loads the production webview bundle with an invented Alice excerpt, local VS Code colors and simulated host replies. It drives the real picker, filters and dialogs. Newest per tool shows two of three versions. All versions shows three. The checks cover focus in both Tab directions, focus after refresh, Escape from a snapshot and a confirmation, Cancel, one confirmed delete and a count of two on returning to the opener. Saved reports requests must carry neither an absolute URI nor a file path.
+
+The 300 px captures also show the existing title and OpenRouter status touching above the sidebar tabs. The report controls wrap inside the available width. Storage and extension dispatch have separate automated tests. The [Extension Development Host pass](../../../../.todo/epics/epic-saved-reports-2026-12-15/live-pass.md) covers a running VS Code window.

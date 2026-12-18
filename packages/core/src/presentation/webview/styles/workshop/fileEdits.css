@@ -224,3 +224,77 @@
   color: var(--pm-dim);
   font-size: 11px;
 }
+
+/* The new file is reviewed as literal text. Long paths and prose wrap inside a narrow Workshop. */
+[data-pm-surface="workshop"] .pm-ws-create-card {
+  min-width: 0;
+  gap: 11px;
+  overflow-wrap: anywhere;
+  color: var(--pm-text);
+  font: 12px/1.5 var(--pm-sans);
+}
+[data-pm-surface="workshop"] .pm-ws-create-target,
+[data-pm-surface="workshop"] .pm-ws-create-card pre,
+[data-pm-surface="workshop"] .pm-ws-create-recovery {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-button);
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-create-card summary {
+  cursor: pointer;
+  color: var(--pm-text-2);
+}
+[data-pm-surface="workshop"] .pm-ws-create-card pre {
+  display: block;
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--pm-text);
+  font: 12px/1.55 var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-create-recovery {
+  border-left: 3px solid var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-create-recovery strong,
+[data-pm-surface="workshop"] .pm-ws-create-card .pm-ws-file-edit-status {
+  color: var(--pm-text-2);
+}
+[data-pm-surface="workshop"] .pm-ws-create-card .pm-ws-file-edit-apply {
+  color: var(--pm-primary-text);
+  background: var(--pm-primary);
+}
+[data-pm-surface="workshop"] .pm-ws-create-card .pm-ws-create-danger {
+  color: var(--pm-red);
+  border-color: currentColor;
+}
+[data-pm-surface="workshop"] .pm-ws-create-card dialog {
+  max-width: min(470px, 85vw);
+  max-height: 85vh;
+  padding: 20px;
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-2);
+  color: var(--pm-text);
+  font: 13px/1.5 var(--pm-sans);
+}
+[data-pm-surface="workshop"] .pm-ws-create-card dialog h3 {
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-create-card dialog p {
+  margin: 12px 0;
+}
+[data-pm-surface="workshop"] .pm-ws-create-card dialog::backdrop {
+  background: color-mix(in srgb, var(--pm-inset) 70%, transparent);
+}
+[data-pm-surface="workshop"] .pm-ws-create-card dialog .pm-ws-file-edit-foot {
+  justify-content: flex-end;
+  margin-top: 16px;
+}

@@ -5,6 +5,61 @@ All notable changes to the Prose Minion VSCode extension will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.20.0] - 2026-12-15 — Saved reports, persona-created files, persona-started editor passes, and paged reads and search
+
+### Overview
+
+`release/v2.20.0` was cut from `main` at `7b3859a` (2.19.0's merge) and synced with `main` at `edec0cd` after the `v2.19.0` tag (`8918a2b`). Five epics were cut from it at `a53fb108a`. Ten PRs merged into it: nine approved by the release reviewer at their merged heads with CI green, and Okey's standalone fix #465 ([review queue](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.20.0/.todo/releases/v2.20.0-review-queue.md), [orchestrator handoff](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.20.0/.todo/releases/v2.20.0-bundle-handoff.md)). No dependency was added; #482's native lock module was removed before merge. `WORKSHOP_STARTUP_NOTICE_VERSION` moves to `v17`.
+
+### Saved reports (#81)
+
+- [ADR 2026-12-15](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.20.0/docs/adr/2026-12-15-saved-reports.md) D1–D13. One `SavedReportStore` and `SavedReports` per window, built in `extension.ts`, shared by the sidebar and every room, drained at deactivation even when the Workshop checkpoint fails.
+- New setting `proseMinion.reports.saveAutomatically` (boolean, default `true`, window scope; a User `false` wins over a Workspace `true`). Provenance is verified before dispatch: an exact file or selection, the sent text hashed with its line endings, the saved span re-checked on read. A label or a prepended excerpt's `workshopSource` establishes nothing.
+- Storage is one immutable file per version under `prose-minion/reports/files/`, published through the shared [exclusive publication operation](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.20.0/docs/adr/2026-12-15-exclusive-file-publication.md) (`FileSystem.publishExclusive`, private stage, no provider-rename retry). Zero or several folders, Remote, WSL, a linked ancestor, or an unsupported provider or volume selects **Session only**; the window store's decision governs producers, reads and batch planning.
+- `SavedReportsHandler` (sidebar) binds the excerpt source first, then the active editor; pages and replies are correlated to that binding; Open and Delete check the observed row revision. The list composes `SavedItemBrowserModal`.
+- `WorkshopAnalysisPath` admits one configured file for any catalog tool; XML and native forms share the exclusive path-or-excerpt choice. Scansion keeps its stricter bounds.
+- Private persona reads `reports.catalog`, `reports.read`, `dictionary.history` and `dictionary.entry` (`workshop/saved/`): host and guest only, never sidecars, publication, manifests or Read in; bounded by `PROMPT_BUDGETS.workshopSaved`. Group listings are re-read per operation and re-verified before delivery. The window's one `DictionaryHistoryStore` records an adopted paid persona lookup once with `origin: 'workshop'` (older rows have no field).
+- Batches (`WorkshopReportBatchHandler`, D9–D13): Passage Search scopes plus a verified whole-file pin; one request per eligible file and tool; replanned at Run against frozen Assistant requests, route limits and tier; one call at a time, no retry; the shared `WorkshopPaidRunSlot` with Draft Edit and paid searches. The turn field `reportBatch` (request, receipt, delivery state) is optional and exact. Merged through #468, #475, #483, #487, #488, #490 and #492. [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494)
+
+### A persona proposes a new project file (#85)
+
+- File Edits ADR [D14–D20](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.20.0/docs/adr/2026-11-05-workshop-persona-file-edits.md): one standalone `<create>` operation in the file-edit trailer, up to 65,536 characters including front matter (inside the whole-file frame a rewrite uses), under `proseMinion.workshop.fileEdits` and the prospective group resolver. The window's `ProjectFileCreateService` owns every filesystem effect; publication is exclusive, so a competing file wins untouched.
+- Create and Remove are the writer's presses; each attempt is checkpointed in every recoverable session first, and an in-flight attempt reads back as unknown, never replayed. Remove verifies the receipt, identity, bytes and live editors before moving the file to the Trash. Folders are retained whenever ownership or empty-only cleanup is uncertain. Recovery paths stay private; a verified recovered item can be revealed.
+- Requires one trusted local folder on VS Code desktop. **Windows is refused** at staging and Create, including restored cards, until verified (design check P2-6). The partial macOS D20 run passed 488 tests, Restricted Mode and 125 APFS write races; the Finder recovery and reveal checks are open for the live pass.
+- Optional, exact creation records on `fileEditProposals` (`WorkshopCreationRecords`); fixtures `workshop-session-v2-before-creation{,-rolling}.json`. Merged through #473, #479 and #484. [#498](https://github.com/okeylanders/prose-minion-vscode/pull/498)
+
+### A persona starts Proofread or Craft Flags (#82)
+
+- Draft Edit ADR and persona tools addenda (#466). A host or guest trailer names one configured file or the excerpt's file; the card offers the whole file or a verified selection's lines, Craft Flags' enabled categories, the model, requests and price. Every action is bound to the card rendered for the writer (#485), so a repriced or rescoped plan needs a fresh press.
+- The shared editor gesture, document watch and price binding (#471); one paid slot per room. After dispatch the pass detaches into the document lifetime: closing or switching the room lets it finish, and the VS Code progress notification's Cancel reaches that pass (#486). A durable claim without a confirmed outcome never replays.
+- Optional, exact turn field `draftEditRun` (`WorkshopDraftEditRecords`, `WorkshopPaidRunRecords`); the receipt rides the next committed writer message to the same persona. Merged through #466, #471, #477, #485 and #486. [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481)
+
+### Persona reads and search (#84, #77, #83)
+
+- `resource.search` pages 20 live matches by `workshopCapabilityPageOf`, a file's name match before its lines, each line once, with totals and distinct files; incomplete coverage reports lower bounds with reasons (100 files, 256 KiB per file, 2 MiB overall). Skipped input never creates a continuation. (#470)
+- `resource.read` takes `<lineNumbers>`: real, padded file numbers and tabs counted in window need, shares, minimum, packing, fit and solo retries; width recomputed per file at the last delivered line. Fingerprints, manifest rows, Read in and exact quotes stay unprefixed. The native translator accepts a JSON boolean for this field only. (#474)
+- Result sections: `measure.search` defaults to summary and files, Category Search to summary and context; an explicit list replaces the defaults, canonicalized and duplicate-free against `WORKSHOP_RESULT_SECTIONS`. Cursors freeze the choice. Category Search's optional exact `sections` is bound to the estimate and Rewind identity (fixtures `workshop-session-v2-before-search-sections{,-rolling}.json`). (#476) [#480](https://github.com/okeylanders/prose-minion-vscode/pull/480)
+- The default Word Search result's omission hint names plain section names and says an explicit list replaces the defaults (design check P3-9). [#493](https://github.com/okeylanders/prose-minion-vscode/pull/493)
+
+### File-edit recovery and Try again
+
+- Whole-note rewrites ask at most 65,536 characters (64K) and accept up to 88,000 UTF-16 code units, of a note up to 64 KiB; a rewrite or a create gets a 90,000-character frame (`wholeFileFrameCharacters`, 2,000 above the accepted text for the envelope), and other edits keep the 24,000-character frame (raised from 24,000 asked / 32,000 accepted / 16,000 created, ADR 2026-11-05 amendment of 2026-12-17). Overlong quotes, insertions, replacements and rewrites each have their own reason, and bounded retry evidence keeps independently rejected edits beside accepted cards. A quote is tried literally first, then with one layer of resource escaping undone when it matches exactly once. **Copy replacement** for edits blocked by protected Markdown or an exact-match failure. An older strict reader can reject the new size reason or a rewrite longer than 16,000 characters. [#465](https://github.com/okeylanders/prose-minion-vscode/pull/465)
+- A trailer frame the response limit cut (finish reason `length`; `workshopReplyCutOff`) is the closed reason `cut-off` on every side, never `malformed`: `markWorkshopReplyCutOffFrame` marks only the last unclosed, un-nested frame running to the end. The extractor sets the engine's `AGENT_RUN_TRUNCATED_SUFFIX` aside first for every reader, so the notice is no longer swallowed, a closed frame before it stays at the tail, and completion and retention show it after the reply. The writer's warning names `proseMinion.maxTokens`; Try again stays. 2.19.0's reader refuses a session holding the reason (ADR 2026-11-05, amendment 2026-12-17b).
+
+### Workshop tabs: Branch retry (item 0b)
+
+- A failed opening leaves the editable draft with its unsaved Branch destination: optional `branchEdit` on the destination's version 2 rolling checkpoint (never named saves), retried with the same edit id and settled once by a committed receipt (Tabs ADR D8). Item 1, the primary room's stale-lock recovery, is deferred (D9, D9a); no takeover, guard or native module ships. Merged through #469, #472, #478 and #491. [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482)
+
+### Smaller fixes
+
+- Save session and Export draft after a Tools run: one shared eligibility rule for the sheet, Export and the handler, read from the full ledger; the helper sees a run label and public synthesis, never private instrument turns or report bodies. [#496](https://github.com/okeylanders/prose-minion-vscode/pull/496)
+- Context files are full-width rows with the × column aligned; focus follows the next surviving × across combined host updates. Presentation only. [#497](https://github.com/okeylanders/prose-minion-vscode/pull/497)
+- The Assistant's whole-file overlay is a scrim (86% inset colour, `blur(3px)`; solid in High Contrast and forced colours), `pointer-events: none` unchanged; the excerpt textarea is `display: block`. [#499](https://github.com/okeylanders/prose-minion-vscode/pull/499)
+
+### Session compatibility
+
+All additions are optional, exact and forward-only on `schemaVersion: 2`: `draftEditRun`, `reportBatch`, creation records on `fileEditProposals`, Category Search `sections`, the saved-read capability card kinds, #465's size reason and longer rewrites, #512's `cut-off` trailer outcome, and `branchEdit` on unsaved rolling checkpoints. A 2.19.0 reader can refuse a session holding any of them.
+
 ## [2.19.0] - 2026-12-14 — Images, the full-tab theme, drawings, next-prompt suggestions and session-file sync
 
 ### Overview

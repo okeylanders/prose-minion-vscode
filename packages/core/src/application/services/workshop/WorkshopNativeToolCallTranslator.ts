@@ -33,10 +33,13 @@
 import {
   WORKSHOP_CAPABILITY_OPERATIONS,
   WORKSHOP_MEASURE_OPERATIONS,
+  workshopCapabilityFamily,
   type WorkshopCapabilityOperation
 } from '@shared/types/workshopCapabilities';
 
 export interface WorkshopNativeCallFieldRule {
+  /** Only resource.read lineNumbers may spell a JSON boolean as XML text. */
+  readonly booleanText?: true;
   /** The field may appear more than once: an argument may be a list. */
   readonly repeatable?: boolean;
   /** Another argument name read as this field (a repeating field's plural). */
@@ -72,18 +75,23 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
 >> = {
   'dictionary.lookup': DICTIONARY_FIELDS,
   'dictionary.full-entry': DICTIONARY_FIELDS,
+  'dictionary.history': { query: TEXT, file: TEXT, page: TEXT },
+  'dictionary.entry': { id: { repeatable: true, plural: 'ids' } },
+  'reports.catalog': { group: TEXT, path: { attributes: ['group'], textKeys: ['text'] }, versions: TEXT, page: TEXT },
+  'reports.read': { id: { repeatable: true, plural: 'ids' } },
   'analysis.run': {
     toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT,
     path: { attributes: ['group'], textKeys: ['text'] }
   },
   // A narrowing's `<match>` repeats (ADR 2026-11-20 S47): a native array maps to one element per list.
   'resource.catalog': { group: TEXT, page: TEXT, match: { repeatable: true, plural: 'matches' } },
-  'resource.search': { query: TEXT, group: TEXT },
+  'resource.search': { query: TEXT, group: TEXT, page: TEXT },
   'resource.read': {
     group: TEXT,
     path: { repeatable: true, plural: 'paths', attributes: ['group'] },
     startLine: TEXT,
-    endLine: TEXT
+    endLine: TEXT,
+    lineNumbers: { booleanText: true }
   },
   'transcript.catalog': { persona: TEXT, match: TEXT, cursor: TEXT },
   'transcript.search': { query: TEXT, session: TEXT, persona: TEXT, match: TEXT, scope: TEXT, page: TEXT, cursor: TEXT },
@@ -124,7 +132,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   'measure.stats': { ...MEASURE_FIELDS, view: TEXT },
   'measure.flags': MEASURE_FIELDS,
   'measure.frequency': MEASURE_FIELDS,
-  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' } },
+  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' }, section: { repeatable: true, plural: 'sections' } },
   'measure.cadence': { ...MEASURE_FIELDS, view: TEXT, sentence: { repeatable: true, plural: 'sentences' } },
   'problems.read': { group: TEXT, path: TEXT, start: TEXT },
   'locations.current': {},
@@ -202,7 +210,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 /** One element from one value: text, or for a field with attributes an object of its text and attributes. */
 function element(name: string, rule: WorkshopNativeCallFieldRule, value: unknown): Element {
   if (!isPlainObject(value)) {
-    return { name, attributes: [], text: scalar(value) };
+    return { name, attributes: [], text: rule.booleanText && typeof value === 'boolean' ? String(value) : scalar(value) };
   }
   const allowedAttributes = rule.attributes ?? [];
   if (allowedAttributes.length === 0) {
@@ -283,6 +291,11 @@ function elementsOf(
 /** A native scopes array writes heterogeneous XML siblings in their original order. */
 function operationElements(operation: WorkshopCapabilityOperation, args: Record<string, unknown>): Element[] {
   const fields = WORKSHOP_NATIVE_CALL_FIELDS[operation];
+  if (workshopCapabilityFamily(operation) === 'saved' && Object.values(args).some(value =>
+    value === null || (isPlainObject(value) && Object.values(value).includes(null)))) {
+    // Dropping a narrowing could widen a private read to a whole group or the full ledger.
+    throw new Untranslatable('unmappable-value');
+  }
   if (!Object.prototype.hasOwnProperty.call(args, 'scopes') || !WORKSHOP_MEASURE_OPERATIONS.some(name => name === operation)) {
     return elementsOf(fields, args);
   }
@@ -317,10 +330,13 @@ function parseArguments(raw: string): Record<string, unknown> {
   return parsed;
 }
 
+const fieldText = (operation: WorkshopCapabilityOperation, text: string) =>
+  workshopCapabilityFamily(operation) === 'saved' ? escapeText(text).replace(/\r/g, '&#13;') : escapeText(text);
+
 const render = (operation: WorkshopCapabilityOperation, elements: readonly Element[]): string => [
   `<prose-minion-tool-call name="${escapeAttribute(operation)}">`,
   ...elements.map(({ name, attributes, text }) =>
-    `  <${name}${attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')}>${escapeText(text)}</${name}>`),
+    `  <${name}${attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')}>${fieldText(operation, text)}</${name}>`),
   '</prose-minion-tool-call>'
 ].join('\n');
 

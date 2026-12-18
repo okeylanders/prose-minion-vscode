@@ -43,6 +43,8 @@ import {
   AssistantToolService,
   DictionaryService,
   DictionaryHistoryStore,
+  SavedReportStore,
+  SavedReports,
   ContextAssistantService,
   WordSearchService,
   CategorySearchService,
@@ -97,6 +99,7 @@ import {
   DraftEditApplier,
   FileEditStagingService,
   ProjectFileEditGateway,
+  ProjectFileCreateService,
   workshopExcerptFileEditDocument,
   workshopHistoryExcerptFile,
   WorkshopHistoryDiffCache,
@@ -110,6 +113,7 @@ import {
   ContextPathSuggestionService,
   CraftFlagsUseCase,
   liveCatalogPrices,
+  draftEditPriceCurrent,
   liveCatalogFacts,
   PassageSearchService,
   PassageSearchModelOrganizer,
@@ -150,11 +154,14 @@ import {
 import { VsCodeEditorContext } from './platform/vscode/VsCodeEditorContext';
 import { VsCodeDocumentEditor } from './platform/vscode/VsCodeDocumentEditor';
 import { VsCodeFileEditAuthorityEpoch } from './platform/vscode/VsCodeFileEditAuthorityEpoch';
+import { VsCodeProjectFileHost } from './platform/vscode/fileCreation/VsCodeProjectFileHost';
 import { VsCodeWorkshopHighlightDocuments } from './platform/vscode/VsCodeWorkshopHighlightDocuments';
 import { VsCodeWorkshopProblemsReader } from './platform/vscode/VsCodeWorkshopProblemsReader';
 import { CRAFT_FLAGS, WORKSHOP_HIGHLIGHTS, VsCodeIssueAnnotator } from './platform/vscode/VsCodeIssueAnnotator';
 import { OpenFileInLightboxHost, openFileInLightbox } from './application/commands/openFileInLightbox';
 import { shutDownExtension, workshopPersistenceLog, type ExtensionShutdownParts } from './application/extensionShutdown';
+import { PricedDraftEditRuns } from './application/commands/pricedDraftEditRuns';
+import { VsCodeDraftEditBuffers } from './platform/vscode/VsCodeDraftEditBuffers';
 import { runRenamedSettingMigration } from './application/settings/renamedSettingMigration';
 import { VsCodeSettingLevels } from './platform/vscode/VsCodeSettingLevels';
 import {
@@ -188,6 +195,7 @@ let workshopPanelProvider: WorkshopPanelProvider | undefined;
 let lightboxPanelProvider: LightboxPanelProvider | undefined;
 let workshopRoomsForShutdown: WorkshopRoomRegistry | undefined;
 let lightboxBoardLibrary: LightboxBoardLibrary | undefined;
+let savedReportsForShutdown: SavedReports | undefined;
 let workshopPinnedContextStoreForShutdown: WorkshopPinnedContextStore | undefined;
 let sessionIndexBackfillForShutdown: WorkshopSessionIndexBackfill | undefined;
 
@@ -324,6 +332,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform.workspace,
     outputChannel
   );
+  // All analysis producers in this window share the same report queue (ADR 2026-12-15).
+  const savedReports = new SavedReports(
+    new SavedReportStore(platform.fileSystem, platform.workspace, outputChannel),
+    platform,
+    (uri, maximumBytes) => documentEditor.peekBounded(uri, maximumBytes)
+  );
+  savedReportsForShutdown = savedReports;
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    savedReports.workspaceChanged();
+    dictionaryHistoryStore.workspaceChanged();
+  }));
   const contextAssistantService = new ContextAssistantService(
     aiResourceManager,
     resourceLoader,
@@ -523,9 +542,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Draft Edit (ADR 2026-10-21): the Proofread pass on the manager-owned
   // `proofread` scope, the applier (the one door to the writer's document),
   // and the one run per document that places its flags or makes its fixes.
-  // Built here and used by the editor commands below; it joins CoreServices
-  // when a webview handler first needs it (the Workshop, Slice 4). Both passes
-  // read the live catalog's reasoning marks at reasoning off (PR #181 F-01).
+  // The command and Workshop start the same watched run. Only the
+  // flag-only starter enters CoreServices (2026-12-15 addendum).
   const reasoningCatalog = liveCatalogReasoning(outputChannel);
   const proofreadService = new ProofreadService(
     aiResourceManager,
@@ -547,6 +565,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // the resolver's every-candidate read and the room's excerpt.
   const fileEditAuthorityEpoch = new VsCodeFileEditAuthorityEpoch();
   context.subscriptions.push(fileEditAuthorityEpoch);
+  const projectFileCreateService = new ProjectFileCreateService({
+    resolver: contextResourceResolver,
+    settings: platform.settings,
+    epoch: fileEditAuthorityEpoch,
+    host: new VsCodeProjectFileHost(platform.fileSystem),
+    memory: context.workspaceState
+  });
   // Craft Flags (Slice 3c): one call per category on the manager-owned `craft` scope, priced from the live
   // catalog before a run; its run takes no applier, so it only ever flags.
   const craftFlags = new CraftFlagsUseCase(
@@ -563,6 +588,61 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform.craftAnnotations,
     outputChannel
   );
+
+  // Proofread (Draft Edit Slices 1 to 3): the target is captured at the
+  // gesture, in one synchronous read of the editor (ADR 2026-10-21 D5).
+  const readProofreadDocument = (document: vscode.TextDocument, selection?: vscode.Selection): ProofreadEditorSnapshot => ({
+    uri: document.uri.toString(),
+    version: document.version,
+    text: document.getText(),
+    languageId: document.languageId,
+    label: document.isUntitled ? document.fileName : vscode.workspace.asRelativePath(document.uri, false),
+    ...(!selection || selection.isEmpty ? {} : { selection: { start: document.offsetAt(selection.start), end: document.offsetAt(selection.end) } })
+  });
+  const proofreadCommandHost: ProofreadCommandHost = {
+    activeEditor: () => {
+      const editor = vscode.window.activeTextEditor;
+      return editor ? readProofreadDocument(editor.document, editor.selection) : undefined;
+    },
+    document: (uri) => {
+      const document = vscode.workspace.textDocuments.find((each) => each.uri.toString() === uri);
+      return document && !document.isClosed ? readProofreadDocument(document) : undefined;
+    },
+    fixReview: () =>
+      vscode.workspace.getConfiguration('proseMinion').get<string>('proofread.fixReview') === 'apply' ? 'apply' : 'preview',
+    spellingConvention: () => vscode.workspace.getConfiguration('proseMinion').get<string>('proofread.spellingConvention'),
+    wordList: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('proofread.wordList'),
+    proofreadReasoning: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('proofread.reasoning'),
+    confirm: async (message, action) =>
+      (await vscode.window.showWarningMessage(message, { modal: true }, action)) === action,
+    withProgress: (title, task) => vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title, cancellable: true },
+      (progress, token) => {
+        const controller = new AbortController();
+        token.onCancellationRequested(() => controller.abort());
+        return task(controller.signal, (message) => progress.report({ message }));
+      }
+    ),
+    showInformation: (message, ...actions) => vscode.window.showInformationMessage(message, ...actions),
+    showWarning: (message, ...actions) => vscode.window.showWarningMessage(message, ...actions),
+    executeCommand: (command) => void vscode.commands.executeCommand(command)
+  };
+  // Craft Flags (Slice 3c): Proofread's editor and window, and its own categories, read at the gesture.
+  const craftFlagsCommandHost: CraftFlagsCommandHost = {
+    ...proofreadCommandHost,
+    craftFlagCategories: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('craftFlags.categories'),
+    craftFlagsReasoning: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('craftFlags.reasoning')
+  };
+
+  const draftEditBuffers = new VsCodeDraftEditBuffers(readProofreadDocument);
+  context.subscriptions.push(draftEditBuffers);
+  const draftEditRunStarter = new PricedDraftEditRuns({
+    ...proofreadCommandHost,
+    ...craftFlagsCommandHost,
+    canonicalUri: (uri) => vscode.Uri.parse(uri, true).toString(),
+    openBuffer: (uri, beside) => draftEditBuffers.open(uri, beside),
+    priceCurrent: (scope, quote) => draftEditPriceCurrent(aiResourceManager, platform.settings, scope, quote)
+  }, draftEdit, craftFlags);
 
   // The helper agent (ADR 2026-11-05 D4): small model jobs on the manager-owned `helper` scope, each a policy.
   const helperAgentService = new HelperAgentService(
@@ -632,6 +712,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
     dictionaryHistoryStore,
+    savedReports,
     contextAssistantService,
     proseStatsService,
     workshopMeasures,
@@ -810,7 +891,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { intake: fileAuthority, reader: workshopProblemsReader },
       windowServices.workshopMeasures,
       projectScopeFiles,
-      workshopCapabilityRepair
+      workshopCapabilityRepair,
+      windowServices.savedReports,
+      windowServices.dictionaryHistoryStore
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,
@@ -863,10 +946,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     });
     const coreServices: CoreServices = {
       ...windowServices,
+      draftEditRunStarter,
+      reportBatch: { files: projectScopeFiles, reports: windowServices.savedReports, assistant: assistantToolService },
       assistantToolService,
       workshopSessionService,
       workshopHighlights: workshopHighlights.forRoom(),
       projectFileEditGateway,
+      projectFileCreateService,
       fileEditStaging,
       workshopRoomDeliveryService,
       workshopPersonaCapabilityFactory,
@@ -1135,51 +1221,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     lightboxPanelProvider?.seedSource(payload);
   };
 
-  // Proofread (Draft Edit Slices 1 to 3): the target is captured at the
-  // gesture, in one synchronous read of the editor (ADR 2026-10-21 D5).
-  const readProofreadDocument = (document: vscode.TextDocument, selection?: vscode.Selection): ProofreadEditorSnapshot => ({
-    uri: document.uri.toString(),
-    version: document.version,
-    text: document.getText(),
-    languageId: document.languageId,
-    label: document.isUntitled ? document.fileName : vscode.workspace.asRelativePath(document.uri, false),
-    ...(!selection || selection.isEmpty ? {} : { selection: { start: document.offsetAt(selection.start), end: document.offsetAt(selection.end) } })
-  });
-  const proofreadCommandHost: ProofreadCommandHost = {
-    activeEditor: () => {
-      const editor = vscode.window.activeTextEditor;
-      return editor ? readProofreadDocument(editor.document, editor.selection) : undefined;
-    },
-    document: (uri) => {
-      const document = vscode.workspace.textDocuments.find((each) => each.uri.toString() === uri);
-      return document && !document.isClosed ? readProofreadDocument(document) : undefined;
-    },
-    fixReview: () =>
-      vscode.workspace.getConfiguration('proseMinion').get<string>('proofread.fixReview') === 'apply' ? 'apply' : 'preview',
-    spellingConvention: () => vscode.workspace.getConfiguration('proseMinion').get<string>('proofread.spellingConvention'),
-    wordList: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('proofread.wordList'),
-    proofreadReasoning: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('proofread.reasoning'),
-    confirm: async (message, action) =>
-      (await vscode.window.showWarningMessage(message, { modal: true }, action)) === action,
-    withProgress: (title, task) => vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title, cancellable: true },
-      (progress, token) => {
-        const controller = new AbortController();
-        token.onCancellationRequested(() => controller.abort());
-        return task(controller.signal, (message) => progress.report({ message }));
-      }
-    ),
-    showInformation: (message, ...actions) => vscode.window.showInformationMessage(message, ...actions),
-    showWarning: (message, ...actions) => vscode.window.showWarningMessage(message, ...actions),
-    executeCommand: (command) => void vscode.commands.executeCommand(command)
-  };
-  // Craft Flags (Slice 3c): Proofread's editor and window, and its own categories, read at the gesture.
-  const craftFlagsCommandHost: CraftFlagsCommandHost = {
-    ...proofreadCommandHost,
-    craftFlagCategories: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('craftFlags.categories'),
-    craftFlagsReasoning: () => vscode.workspace.getConfiguration('proseMinion').get<unknown>('craftFlags.reasoning')
-  };
-
   const handleWordLookupSelection = () => {
     const payload = getSelectionPayload();
     if (!payload) {
@@ -1236,6 +1277,7 @@ export async function deactivate(): Promise<void> {
     lightboxPanel: lightboxPanelProvider,
     workshopSessions: workshopRoomsForShutdown,
     lightboxBoards: lightboxBoardLibrary,
+    savedReports: savedReportsForShutdown,
     projectMemory: undefined, // Each room drains its pending memory writes together with its checkpoint.
     pinnedContext: workshopPinnedContextStoreForShutdown,
     sessionIndexBackfill: sessionIndexBackfillForShutdown
@@ -1244,6 +1286,7 @@ export async function deactivate(): Promise<void> {
   lightboxPanelProvider = undefined;
   workshopRoomsForShutdown = undefined;
   lightboxBoardLibrary = undefined;
+  savedReportsForShutdown = undefined;
   workshopPinnedContextStoreForShutdown = undefined;
   sessionIndexBackfillForShutdown = undefined;
   await shutDownExtension(parts);

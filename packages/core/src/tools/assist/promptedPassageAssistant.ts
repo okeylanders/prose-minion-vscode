@@ -80,14 +80,29 @@ export class PromptedPassageAssistant {
     private readonly outputChannel?: LogSink
   ) {}
 
+  /** Render once so a priced request can bind and send the exact same messages. */
+  async render<Focus extends string>(
+    profile: PromptedPassageProfile<Focus>, input: PassageAssistantInput, selected?: Focus, log?: LogSink
+  ) {
+    const focus = selected ?? profile.defaultFocus;
+    const sharedPrompts = await this.promptLoader.loadSharedPrompts();
+    const toolPrompts = await this.loadToolPrompts(profile, focus, log);
+    // Each batch tool holds the same immutable source string in a private line list.
+    // Measurement, fingerprinting and the eventual handoff join the same parts on demand.
+    const lines = this.userMessageLines(profile, focus, input);
+    return {
+      toolName: profile.toolName(focus),
+      systemMessage: this.buildSystemMessage(profile, focus, sharedPrompts, toolPrompts),
+      get userMessage() { return lines.join('\n'); }
+    };
+  }
+
   async analyze<Focus extends string>(
     profile: PromptedPassageProfile<Focus>,
     input: PassageAssistantInput,
     options: PassageAssistantOptions<Focus> = {}
   ): Promise<ExecutionResult> {
-    const focus = options.focus ?? profile.defaultFocus;
-    const sharedPrompts = await this.promptLoader.loadSharedPrompts();
-    const toolPrompts = await this.loadToolPrompts(profile, focus);
+    const rendered = await this.render(profile, input, options.focus, this.outputChannel);
     const retained = options.retainConversation === true;
     const usesGuides = options.includeCraftGuides !== false;
     // Retained (Workshop) runs use the caller-minted composite catalog;
@@ -99,9 +114,7 @@ export class PromptedPassageAssistant {
       : usesGuides ? this.createGuideCapability() : undefined;
 
     return this.agentRunEngine.runInitial({
-      toolName: profile.toolName(focus),
-      systemMessage: this.buildSystemMessage(profile, focus, sharedPrompts, toolPrompts),
-      userMessage: this.buildUserMessage(profile, focus, input),
+      ...rendered,
       policy: resolvePassageRunPolicy(
         options.includeCraftGuides,
         options.retainConversation,
@@ -120,16 +133,16 @@ export class PromptedPassageAssistant {
 
   private async loadToolPrompts<Focus extends string>(
     profile: PromptedPassageProfile<Focus>,
-    focus: Focus
+    focus: Focus, log?: LogSink
   ): Promise<string> {
     const paths = profile.promptPaths(focus);
     try {
-      this.outputChannel?.appendLine(`[${profile.name}] Loading prompts:`);
-      paths.forEach((path, index) => this.outputChannel?.appendLine(`  ${index + 1}. ${path}`));
+      log?.appendLine(`[${profile.name}] Loading prompts:`);
+      paths.forEach((path, index) => log?.appendLine(`  ${index + 1}. ${path}`));
       return await this.promptLoader.loadPrompts([...paths]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.outputChannel?.appendLine(`[${profile.name}] Could not load prompts, using defaults: ${message}`);
+      log?.appendLine(`[${profile.name}] Could not load prompts, using defaults: ${message}`);
       return profile.fallbackInstructions(focus);
     }
   }
@@ -147,11 +160,11 @@ export class PromptedPassageAssistant {
     ].filter(Boolean).join('\n\n---\n\n');
   }
 
-  private buildUserMessage<Focus extends string>(
+  private userMessageLines<Focus extends string>(
     profile: PromptedPassageProfile<Focus>,
     focus: Focus,
     input: PassageAssistantInput
-  ): string {
+  ): readonly string[] {
     const lines = [
       profile.taskInstruction(focus),
       '',
@@ -175,6 +188,6 @@ export class PromptedPassageAssistant {
     if (closingInstruction) {
       lines.push(closingInstruction);
     }
-    return lines.join('\n');
+    return lines;
   }
 }

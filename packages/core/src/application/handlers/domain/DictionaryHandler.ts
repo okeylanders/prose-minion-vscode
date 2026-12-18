@@ -5,8 +5,8 @@
  * SPRINT 05 REFACTOR: Now injects DictionaryService directly (facade removed)
  * SPRINT 03 (Sub-Epic 4): Added streaming + cancellation support
  * ADR 2026-10-14: Records Dictionary-tab lookups in the shared history and
- * answers the history routes. Workshop persona lookups call DictionaryService
- * directly, never through this handler, so they never enter the history.
+ * answers the history routes. Workshop records its own successful paid
+ * lookups in the same ledger after their evidence is adopted.
  */
 
 import { DictionaryService } from '@services/dictionary/DictionaryService';
@@ -226,6 +226,7 @@ export class DictionaryHandler {
     }
 
     const entryOptions = resolveDictionaryEntryOptions(message.payload);
+    const historyVersion = this.history.workspaceVersion;
     const requestId = generateRequestId();
     const controller = new AbortController();
     this.activeRequests.set(requestId, controller);
@@ -254,7 +255,7 @@ export class DictionaryHandler {
       // signal.aborted detects cancellation (the orchestrator returns partial
       // content on abort instead of throwing).
       const historyEntryId = !controller.signal.aborted && result.outcome === 'entry'
-        ? await this.recordHistory({
+        ? await this.recordHistory(historyVersion, {
           request: buildHistoryRequest('standard', word, contextText, entryOptions, { sourceUri, relativePath }),
           // What the provider reported running, not a selection read before
           // or after: a hot swap can land while the prompt is still loading.
@@ -304,6 +305,7 @@ export class DictionaryHandler {
       const entryOptions = resolveDictionaryEntryOptions(message.payload);
       this.sendStatus(`🧪 Fast generating dictionary entry for "${word}"...`);
 
+      const historyVersion = this.history.workspaceVersion;
       // Generate parallel dictionary (progress sent via STATUS messages)
       const result = await this.dictionaryService.generateParallelDictionary(
         word,
@@ -315,7 +317,7 @@ export class DictionaryHandler {
       // exactly as rendered. No block means the API-key notice or total failure.
       let historyEntryId: string | undefined;
       if (result.metadata.successCount > 0) {
-        historyEntryId = await this.recordHistory({
+        historyEntryId = await this.recordHistory(historyVersion, {
           request: buildHistoryRequest('fast', word, context, entryOptions, { sourceUri, relativePath }),
           modelIds: result.modelIds,
           toolName: FAST_GENERATE_TOOL_NAME,
@@ -355,12 +357,17 @@ export class DictionaryHandler {
    * With a commit gate, a lookup cancelled before the store's commit point
    * is withdrawn and this resolves `undefined`.
    */
-  private async recordHistory(input: DictionaryHistoryRecordInput, beforeCommit?: () => boolean): Promise<string | undefined> {
+  private async recordHistory(
+    version: number, input: DictionaryHistoryRecordInput, beforeCommit?: () => boolean
+  ): Promise<string | undefined> {
+    // A lookup can still answer the writer after a folder change, but its
+    // result must never enter the new project's ledger.
+    if (version !== this.history.workspaceVersion) { return undefined; }
     try {
       const entry = beforeCommit
         ? await this.history.record(input, { beforeCommit })
         : await this.history.record(input);
-      return entry?.id;
+      return version === this.history.workspaceVersion ? entry?.id : undefined;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       this.outputChannel.appendLine(`[DictionaryHandler] Could not record ${input.request.mode} lookup in history: ${msg}`);
@@ -409,21 +416,25 @@ export class DictionaryHandler {
 
   /** The store's change event broadcasts the new list. */
   async handleDeleteHistoryEntry(message: DeleteDictionaryHistoryEntryMessage): Promise<void> {
+    if (message.payload?.workspaceVersion !== this.history.workspaceVersion) { return; }
     await this.history.delete(message.payload.id);
   }
 
   /** The store's change event broadcasts the new list. */
-  async handleClearHistory(_message: ClearDictionaryHistoryMessage): Promise<void> {
+  async handleClearHistory(message: ClearDictionaryHistoryMessage): Promise<void> {
+    if (message.payload?.workspaceVersion !== this.history.workspaceVersion) { return; }
     await this.history.clear();
   }
 
   private async sendHistory(): Promise<void> {
     try {
+      const workspaceVersion = this.history.workspaceVersion;
       const snapshot = await this.history.snapshot();
+      if (workspaceVersion !== this.history.workspaceVersion) { return; }
       const message: DictionaryHistoryMessage = {
         type: MessageType.DICTIONARY_HISTORY,
         source: 'extension.dictionary',
-        payload: snapshot,
+        payload: { ...snapshot, workspaceVersion },
         timestamp: Date.now()
       };
       void this.postMessage(message);

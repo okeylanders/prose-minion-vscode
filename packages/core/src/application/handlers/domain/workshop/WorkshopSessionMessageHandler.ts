@@ -251,7 +251,9 @@ export class WorkshopSessionMessageHandler {
       } else {
         this.outputChannel.appendLine(`[WorkshopSessionMessageHandler] Branch failed (turn=${turnId})`);
         this.postActionResult('branch', false, error instanceof WorkshopWorkspaceChangedError
-          ? error.message : 'Could not open the branch in a new Workshop tab.');
+          ? error.message : error instanceof Error && error.name === 'WorkshopBranchKeptError'
+            ? 'The tab could not open. Reopen the branch from Unsaved Sessions.'
+            : 'Could not open the branch in a new Workshop tab.');
       }
     }
   }

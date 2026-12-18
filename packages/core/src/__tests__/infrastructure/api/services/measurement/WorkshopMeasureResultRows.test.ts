@@ -87,7 +87,18 @@ describe('complete rows from the same services used by Metrics and Search', () =
     const search = new WordSearchService(new ToolOptionsProvider(settings), fileSystem, workspace);
     const query = { wordsOrPhrases: ['Alice', 'tea', 'tea Party', 'alice'] };
     const expected = (await search.searchWords('', ['F1', 'F2'], 'files', query)).metrics as WordSearchResult;
-    const rows = workshopSearchRows(search.searchFrozenWords(files, query).metrics as WordSearchResult);
+    const measured = search.searchFrozenWords(files, query).metrics as WordSearchResult;
+    const rows = workshopSearchRows(measured, ['clusters', 'context', 'files', 'summary']);
+    const summary = workshopSearchRows(measured, ['summary']);
+    const table = workshopSearchRows(measured, ['files']);
+    const context = workshopSearchRows(measured, ['context']);
+    const clusters = workshopSearchRows(measured, ['clusters']);
+    expect(rows).toEqual([...summary, ...table, ...context, ...clusters]);
+    expect(workshopSearchRows(measured)).toEqual([...summary, ...table]);
+    expect(summary[0]).toContain('Targets: Alice, tea, tea Party, alice');
+    expect(summary[1]).toContain('Case sensitive: yes');
+    expect(table.slice(2)).toEqual(expected.targets.flatMap(target => target.perFile.map(file =>
+      `| ${file.relative} | \`${target.target}\` | ${file.count} | ${file.clusters.length} | ${typeof file.averageGap === 'number' ? file.averageGap + ' words' : '—'} |`)));
     expect(rows).toContain('Alice: 4 occurrences in 2 sources');
     expect(rows).toContain('tea Party: 0 occurrences in 0 sources');
     expect(rows).toContain('alice: 0 occurrences in 0 sources');

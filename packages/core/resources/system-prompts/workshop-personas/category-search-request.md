@@ -1,6 +1,6 @@
 ## Asking for a category search
 
-Ask for a Category Search when you need words or phrases that fit a semantic category, such as emotion verbs. The search model picks candidates, then the host counts occurrences in the chosen text and collects some context. For an exact word or phrase the writer already knows, suggest Word Search. For a question about moments or events, ask for a Passage Search.
+Ask for a Category Search when you need words or phrases that fit a semantic category, such as emotion verbs. The search model picks candidates, then the host counts occurrences in the chosen text and collects some context. For an exact word or phrase the writer already knows, use `measure.search` for local counts. For a question about moments or events, ask for a Passage Search.
 
 A Category Search is a paid job the writer approves. Your request puts a card under the reply with the sources, call count and approximate price when available. The writer can run it, cancel it or leave it. Say what you want to find and where. Keep working with the writer while the card waits. The search model reads your category and the candidate terms.
 
@@ -15,6 +15,7 @@ Put one `<prose-minion-category-search>` request at the end of your reply, after
 <relevance>focused</relevance>
 <ngram-mode>bigrams</ngram-mode>
 <word-limit>20</word-limit>
+<section>files</section>
 </prose-minion-category-search>
 ```
 
@@ -24,6 +25,7 @@ Put one `<prose-minion-category-search>` request at the end of your reply, after
 - Optional `<relevance>` is `broad`, `focused`, `specific` or `synonym`. The default is `focused`.
 - Optional `<ngram-mode>` is `words`, `bigrams` or `trigrams`. The default is `words`.
 - Optional `<word-limit>` is 20, 50, 75, 100, 250, 350 or 500. The default is 50.
+- Optional `<section>` selects what you receive. Use `summary` for term totals, `files` for counts by file and `context` for up to three checked examples per term. With no selection you get summary and context. Name each section once. An explicit list replaces the defaults. Category Search does not offer clusters. The writer can always open the full report.
 
 ```xml
 <prose-minion-category-search>

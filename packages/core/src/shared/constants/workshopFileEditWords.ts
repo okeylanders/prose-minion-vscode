@@ -49,7 +49,7 @@ export const WORKSHOP_FILE_EDIT_REASON_WORDS = Object.freeze({
   'authority-changed': 'The workspace folders or configured project files changed, so nothing changed. Ask again.',
   'host-failed': 'The editor could not make the change.',
   // An operation's fault (FileEditOperationFault, the planner's TextEditFaultKind).
-  'not-found': 'The text to change is no longer in the file.',
+  'not-found': 'A quoted passage doesn’t match the file exactly. Ask the persona to reread the file and quote it again.',
   ambiguous: 'The text to change appears more than once in the file, so it is not clear which to change.',
   overlapping: 'The suggested changes overlap or conflict, so none was made.',
   'conflicting-operations': 'The suggested changes overlap or conflict, so none was made.',
@@ -64,7 +64,7 @@ export const WORKSHOP_FILE_EDIT_REASON_WORDS = Object.freeze({
   'not-the-offered-file': 'This edit is for a different file than the one the reply offered, so it can’t be applied.',
   // The applier's refusals (DraftEditRefusal; `overlapping` is above).
   changed: 'The text changed as the edit went out, so nothing more was changed.',
-  protected: 'This would change protected text (front matter, code, links or markup), so nothing changed.',
+  protected: 'This edit touches protected Markdown. Fenced examples count as code, even when they contain dialogue. Front matter, link targets and HTML are also protected.',
   'line-break': 'This would change a line break, so nothing changed.',
   markup: 'This would change the passage’s Markdown structure, so nothing changed.',
   // The gateway's own outcome reasons.
@@ -82,6 +82,12 @@ export const WORKSHOP_FILE_EDIT_REASON_WORDS = Object.freeze({
   'not-applying': 'The room changed before the change could start, so nothing changed.',
   'no-card': 'That message no longer holds this suggested edit.',
   'session-operation': 'Wait for the current session save or replacement to finish, then try again.',
+  'open-failed': 'Workshop couldn’t open the file. Check the project folder.',
+  'reveal-failed': 'Workshop couldn’t verify a recovered item. Check the project folder and Trash.',
+  'creation-unavailable': 'Check the file edits setting and wait for the current reply to finish.',
+  'provider-limit': 'Create and Remove need a supported local drive on macOS or Linux. These actions are unavailable on Windows.',
+  'creation-busy': 'Another file action is in progress.',
+  'creation-save-failed': 'Workshop couldn’t save the latest result. Check the project folder before continuing.',
   applying: 'This edit is being applied.'
 } as const);
 /* eslint-enable @typescript-eslint/naming-convention */
@@ -151,3 +157,55 @@ export function workshopFileEditCardWords(state: WorkshopFileEditState, reason?:
   }
   return workshopFileEditReasonWords(reason);
 }
+
+/** File Edits D18–D19. Both the card and the host use closed, content-free outcomes. */
+export const WORKSHOP_CREATION_LABELS = Object.freeze({
+  pending: 'Pending', creating: 'Creating', created: 'Created', exists: 'Already exists', refused: 'Refused', unknown: 'Unknown',
+  declined: 'Declined', removing: 'Removing', removed: 'Moved to Trash', interrupted: 'Removal unknown', recovered: 'Recovered item'
+});
+export const WORKSHOP_CREATION_WORDS = Object.freeze({
+  pending: 'Create saves a new file to disk and opens it beside Workshop. Existing files stay untouched.',
+  pendingFolders: 'Create makes the missing folders, saves the file and opens it beside Workshop. Folders stay in place even if Create stops partway through.',
+  declined: 'Nothing was created.',
+  creating: 'Checking the path and creating the file…',
+  created: 'Saved to disk. Remove moves the unchanged file to Trash and keeps the folders in place.',
+  exists: 'Another file took this name. Nothing was overwritten. Ask for an edit to the existing file.',
+  refused: 'The file could not be created.',
+  unknown: 'Workshop lost confirmation. Check the file in Explorer before asking again. This action will not repeat.',
+  removing: 'Checking the file before moving it to Trash…',
+  removed: 'The file went to Trash.',
+  interrupted: 'Workshop could not confirm removal. Check the project folder and Trash. Workshop will not try again.',
+  recovered: 'Inspect the held item before moving anything. It may belong to another writer.',
+  retained: 'We couldn’t verify which folders Workshop made, so we left them in the project.',
+  cleanup: 'Check hidden folders before committing or sharing this project. Draft text or other work may remain. See Suggested file edits in Help.',
+  proof: 'Workshop could not verify ownership. Use Explorer to inspect the file.',
+  confirm: 'Workshop checks the file again and moves it to Trash only if it’s unchanged.',
+  existing: 'Existing folders stay in place.',
+  keepNew: 'The folders stay in place because Workshop cannot verify which folders it made.',
+  restore: 'Restore may put the file in a hidden folder.',
+  recover: 'Recreate missing folders in your file manager first. If the name is taken, keep both files.'
+});
+
+/* eslint-disable @typescript-eslint/naming-convention -- persisted fault kinds. */
+export const WORKSHOP_CREATION_FAULT_WORDS: Readonly<Record<import('@messages').WorkshopCreationFault, string>> = Object.freeze({
+  exists: WORKSHOP_CREATION_WORDS.exists,
+  'not-in-group': 'This path falls outside the group. Ask for a project location first.',
+  'unsafe-path': 'Choose a path inside the project.',
+  'wrong-type': 'Choose a Markdown or plain-text file.',
+  'too-long': 'The path or new file is too long.',
+  'folder-is-file': 'A file occupies a folder name. Choose another folder.',
+  link: 'The path contains a link. Choose a folder inside the project.',
+  empty: 'The file has no contents.',
+  'provider-limit': WORKSHOP_FILE_EDIT_REASON_WORDS['provider-limit'],
+  'one-folder': 'Open one trusted local folder by itself in VS Code desktop to work with new files.',
+  ambiguous: 'This path matches more than one project location.',
+  unavailable: 'Workshop could not check the file. Open one trusted local folder in VS Code desktop.',
+  changed: 'The file or its location changed. Check it in Explorer.',
+  dirty: 'There are unsaved edits. Remove is unavailable to protect your work.',
+  busy: 'Another file action is in progress.',
+  off: 'Suggested file edits are turned off.',
+  checkpoint: 'The session could not be saved before the action.',
+  'no-trash': 'Trash is unavailable here. The file stays in place.',
+  ownership: WORKSHOP_CREATION_WORDS.proof
+});
+/* eslint-enable @typescript-eslint/naming-convention */

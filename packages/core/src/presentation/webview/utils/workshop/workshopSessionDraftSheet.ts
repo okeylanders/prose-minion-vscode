@@ -14,7 +14,14 @@
  *   text comes back if the call fails.
  */
 
-import type { WorkshopSessionDraftOutcome, WorkshopSessionTopics } from '@messages';
+import type {
+  WorkshopSessionDraftOutcome,
+  WorkshopSessionDraftReason,
+  WorkshopSessionDraftStatus,
+  WorkshopSessionTopics,
+  WorkshopTurn
+} from '@messages';
+import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
 import { workshopTopicsProvenance } from '@utils/workshop/workshopSessionSummaryView';
 
 // ---- The name line ---------------------------------------------------------
@@ -87,7 +94,18 @@ export function workshopNameLine(state: WorkshopNameDraftState): WorkshopNameLin
 
 // ---- The topics field ------------------------------------------------------
 
-export type WorkshopTopicsSettled = 'failed' | 'nothing-to-draft';
+export type WorkshopTopicsSettled = 'failed' | 'nothing-to-draft' | WorkshopSessionDraftReason;
+
+function draftReason(reason: Exclude<WorkshopTopicsSettled, 'failed'>): string {
+  switch (reason) {
+    case 'private-only': return 'Only private messages with an instrument so far. The helper skips those messages.';
+    case 'runs-only': return 'No public reply to your Tools run yet. Try again after a report or a persona’s reply.';
+    case 'needs-writer': return 'Send a message to a persona or run a tool to start a draft.';
+    case 'needs-reply': return 'Try again after a persona replies or a tool returns a report.';
+    case 'empty': return 'Send a message to a persona or run a tool, then wait for a reply.';
+    case 'nothing-to-draft': return 'Nothing to draft from yet. The helper needs a public message or Tools run and a reply.';
+  }
+}
 
 export interface WorkshopTopicsFieldState {
   readonly text: string;
@@ -103,8 +121,13 @@ export interface WorkshopTopicsFieldState {
   readonly announce: boolean;
 }
 
-export function workshopTopicsOpened(held: WorkshopSessionTopics | undefined, drafting = false): WorkshopTopicsFieldState {
-  return { text: held?.text ?? '', ...(held ? { held } : {}), drafting, announce: drafting };
+export function workshopTopicsOpened(
+  held: WorkshopSessionTopics | undefined,
+  drafting = false,
+  status?: WorkshopSessionDraftStatus
+): WorkshopTopicsFieldState {
+  const explain = !held && !drafting && (status === 'private-only' || status === 'runs-only');
+  return { text: held?.text ?? '', ...(held ? { held } : {}), drafting, announce: drafting, ...(explain ? { settled: status } : {}) };
 }
 
 function holdsMachineText(state: WorkshopTopicsFieldState): boolean {
@@ -133,7 +156,8 @@ export function workshopTopicsDraftLanded(state: WorkshopTopicsFieldState, topic
 
 export function workshopTopicsDraftSettled(
   state: WorkshopTopicsFieldState,
-  outcome: Exclude<WorkshopSessionDraftOutcome, 'drafted'> | 'stopped'
+  outcome: Exclude<WorkshopSessionDraftOutcome, 'drafted'> | 'stopped',
+  reason?: WorkshopSessionDraftReason
 ): WorkshopTopicsFieldState {
   if (!state.drafting) {
     return state;
@@ -142,8 +166,8 @@ export function workshopTopicsDraftSettled(
   const text = state.text === '' && restore !== undefined ? restore : state.text;
   const settled: WorkshopTopicsSettled | undefined = outcome === 'failed' || outcome === 'refused'
     ? 'failed'
-    : outcome === 'nothing-to-draft' ? 'nothing-to-draft' : undefined;
-  return { ...rest, text, drafting: false, ...(settled ? { settled } : {}), announce: settled === 'failed' };
+    : outcome === 'nothing-to-draft' ? reason ?? 'nothing-to-draft' : undefined;
+  return { ...rest, text, drafting: false, ...(settled ? { settled } : {}), announce: settled !== undefined };
 }
 
 export function workshopTopicsOfferUsed(state: WorkshopTopicsFieldState): WorkshopTopicsFieldState {
@@ -184,11 +208,8 @@ export function workshopTopicsLine(state: WorkshopTopicsFieldState, roomTurns: n
   if (state.settled === 'failed') {
     return { words: 'Couldn’t draft the topics.', control: 'try-again', placeholder };
   }
-  if (state.settled === 'nothing-to-draft' && state.text.trim() === '') {
-    return {
-      words: 'Nothing to draft from yet: the helper drafts once you and a persona have each said something.',
-      placeholder
-    };
+  if (state.settled) {
+    return { words: draftReason(state.settled), control: 'suggest', placeholder };
   }
   const text = state.text.trim();
   if (state.held && text === state.held.text) {
@@ -203,16 +224,7 @@ export function workshopTopicsLine(state: WorkshopTopicsFieldState, roomTurns: n
 
 // ---- When a sheet asks on opening ------------------------------------------
 
-/**
- * Whether the turns on screen hold an exchange (a writer's message and a
- * persona's reply), so a sheet asks on opening only when the host could
- * draft (design state 8). The host decides again from the full ledger.
- */
-export function workshopTurnsHoldExchange(
-  turns: readonly { readonly role: string; readonly kind?: string; readonly participant?: string }[]
-): boolean {
-  const writer = turns.some((turn) => turn.role === 'user' && turn.kind === 'message' && turn.participant === 'writer');
-  const reply = turns.some((turn) => turn.role === 'assistant' && turn.kind === 'message'
-    && (turn.participant === 'host' || turn.participant === 'guest'));
-  return writer && reply;
+/** Prefer the full ledger when the thread is windowed. Older snapshots carry only the visible turns. */
+export function workshopTurnsHoldExchange(turns: readonly WorkshopTurn[], status?: WorkshopSessionDraftStatus): boolean {
+  return (status ?? workshopSessionDraftStatus(turns)) === 'ready';
 }

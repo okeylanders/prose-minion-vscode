@@ -30,6 +30,16 @@ export const WORKSHOP_TRAILER_FORMS: Readonly<Record<WorkshopTrailerWarningKind,
     noun: 'category search',
     form: '<prose-minion-category-search>\n<category>Expressions that suggest hesitation</category>\n<excerpt/>\n</prose-minion-category-search>'
   },
+  'report-batch': {
+    tag: 'prose-minion-report-batch',
+    noun: 'report batch request',
+    form: '<prose-minion-report-batch>\n<toolId>fresh</toolId>\n<group>chapters</group>\n</prose-minion-report-batch>'
+  },
+  'draft-edit-run': {
+    tag: 'prose-minion-draft-edit-run',
+    noun: 'Draft Edit request',
+    form: '<prose-minion-draft-edit-run>\n<pass>proofread</pass>\n<group>excerpt</group>\n</prose-minion-draft-edit-run>'
+  },
   'file-edit': {
     tag: 'prose-minion-file-edit',
     noun: 'suggested file edit',

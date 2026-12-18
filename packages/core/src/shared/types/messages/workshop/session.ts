@@ -20,6 +20,8 @@ import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
 import type { WorkshopDroppedTrailerFrame, WorkshopTrailerRetryAnswer, WorkshopTrailerRetryRequest, WorkshopTrailerWarningView } from './trailerWarning';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
+import type { WorkshopReportBatchCard } from './reportBatch';
+import type { WorkshopDraftEditCard } from './draftEditRun';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
 import type { WorkshopSessionChanges, WorkshopSessionDescription, WorkshopSessionDescriptionView } from './sessionDescription';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
@@ -168,6 +170,10 @@ export const WORKSHOP_TURN_ARTIFACTS = [
   'direct_tool_response',
   'dictionary_lookup',
   'dictionary_full_entry',
+  'dictionary_history',
+  'dictionary_entry',
+  'reports_catalog',
+  'reports_read',
   'resource_catalog',
   'resource_search',
   'resource_read',
@@ -606,6 +612,10 @@ export interface WorkshopTurn {
    * commit. A card reads as delivered only from this.
    */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
+  /** The persona asks for flags on one file. Only the writer spends this card (ADR 2026-11-19 D29–D31). */
+  draftEditRun?: WorkshopDraftEditCard;
+  /** Paid reports stay in the window store. Only counts and named gaps belong to the receipt. */
+  reportBatch?: WorkshopReportBatchCard;
   categorySearchRequest?: WorkshopCategorySearchRequest;
   categorySearchResults?: { cardTurnId: string };
   categorySearchDelivery?: WorkshopCategorySearchDelivery;
@@ -971,7 +981,7 @@ export interface WorkshopBranchSessionMessage extends MessageEnvelope<{
 }
 
 /** Sent on webview mount: "give me the session as the host knows it". */
-export interface WorkshopRequestSessionMessage extends MessageEnvelope<Record<string, never>> {
+export interface WorkshopRequestSessionMessage extends MessageEnvelope<{ receiver?: string }> {
   type: MessageType.WORKSHOP_REQUEST_SESSION;
 }
 
