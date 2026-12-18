@@ -9,10 +9,8 @@
 import type { WorkshopTurn } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { buildSessionDraftInput } from '@services/helper/tasks/SessionDraftTask';
-import {
-  workshopSessionDraftInput,
-  workshopSessionHasExchange
-} from '@/application/services/workshop/sessionDraft/WorkshopSessionDraftInput';
+import { workshopSessionDraftStatus } from '@shared/utils/workshopSessionDraft';
+import { workshopSessionDraftInput } from '@/application/services/workshop/sessionDraft/WorkshopSessionDraftInput';
 
 let next = 0;
 const base = (extra: Partial<WorkshopTurn>): WorkshopTurn => ({
@@ -24,9 +22,9 @@ const margot = (content: string) => base({ role: 'assistant', participant: 'gues
 
 describe('the session draft’s sample (Q12)', () => {
   it('needs a writer message and a reply to draft at all', () => {
-    expect(workshopSessionHasExchange([])).toBe(false);
-    expect(workshopSessionHasExchange([writer('Does the fall land?')])).toBe(false);
-    expect(workshopSessionHasExchange([writer('Does the fall land?'), jill('It does.')])).toBe(true);
+    expect(workshopSessionDraftStatus([])).toBe('empty');
+    expect(workshopSessionDraftStatus([writer('Does the fall land?')])).toBe('needs-reply');
+    expect(workshopSessionDraftStatus([writer('Does the fall land?'), jill('It does.')])).toBe('ready');
   });
 
   it('sends the first two writer messages, the first reply and the latest exchange, in order; a guest’s reply counts', () => {

@@ -79,7 +79,7 @@ describe('whole Assistant excerpt file', () => {
     expect(await service.answer({action:'pick',fileKey:chosen.fsPath})).toMatchObject({kind:'refused'});
     expect(read).not.toHaveBeenCalled();
     expect(await service.answer({action:'pick',fileKey:key})).toEqual({kind: 'file', text: passage,
-      source: { uri: chosen.uri, displayPath: 'scene.md', startLine: 1, endLine: 4 }});
+      source: { uri: chosen.uri, displayPath: 'scene.md', wholeFile: true, startLine: 1, endLine: 4 }});
     entries.length = 0;
     expect(await service.answer({action:'pick',fileKey:key})).toMatchObject({kind:'refused'});
     expect(catalogs.openCatalog).toHaveBeenCalledTimes(4);

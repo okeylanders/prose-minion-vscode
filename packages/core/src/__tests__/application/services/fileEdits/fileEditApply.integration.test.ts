@@ -13,6 +13,7 @@ import { FileEditStagingService } from '@/application/services/fileEdits/FileEdi
 import { ProjectFileEditGateway } from '@/application/services/fileEdits/ProjectFileEditGateway';
 import { resolveWorkshopReplyFileEdits } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
 import { WorkshopFileEditHandler } from '@handlers/domain/workshop/WorkshopFileEditHandler';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   MessageType,
   type WorkshopFileEditAction,
@@ -42,6 +43,7 @@ function deferred<T = void>() {
 }
 
 interface Options {
+  text?: string;
   frame?: string;
   host?: HostBehavior;
   named?: boolean;
@@ -53,7 +55,7 @@ interface Options {
 
 async function harness(options: Options = {}) {
   const coordinated = setupCoordinator();
-  const documents = new FakeDocuments(NOTE_TEXT, uriOf(NOTE), 'markdown', 1, options.host ?? applyAll);
+  const documents = new FakeDocuments(options.text ?? NOTE_TEXT, uriOf(NOTE), 'markdown', 1, options.host ?? applyAll);
   const fakes = hostFakes({ roots: [HARNESS_ROOT], candidates: [candidate('characters', 'characters/alice.md', HARNESS_ROOT)] });
   const hostPorts = ports(fakes);
 
@@ -134,6 +136,90 @@ async function harness(options: Options = {}) {
   };
   return { ...coordinated, documents, gateway, gate, gates, reached, epoch, handler, act, card, results, savedCard, turn };
 }
+
+describe('whole-note rewrite headroom', () => {
+  const { frameCharacters, rewritePromptCharacters, rewriteCharacters } = PROMPT_BUDGETS.workshopFileEdits;
+  it.each([frameCharacters, frameCharacters + 1, rewritePromptCharacters, rewriteCharacters])('preserves all %i characters through review, save and Apply', async length => {
+    const replacement = 'a'.repeat(length - 4) + ' END';
+    const frame = fileEditFrame({ why: 'w'.repeat(200), body: [`<rewrite>${replacement}</rewrite>`] });
+    const fixture = await harness({ frame, named: true });
+    expect((await fixture.savedCard('named'))?.operations).toEqual([{ op: 'rewrite', text: replacement }]);
+    await fixture.act('apply', 'r1');
+    expect(fixture.card()?.state).toBe('applied');
+    expect(fixture.documents.text).toBe(`---\ntitle: Alice\n---\n\n${replacement}\n`);
+  });
+});
+
+describe('quotes copied from resource.read', () => {
+  const frame = fileEditFrame({ body: [
+    '<find>**Coat &amp; hat:** red</find><replace-with>**Coat &amp; hat:** blue</replace-with>',
+    '<find>Alice is seven.</find><replace-with>Alice is ten.</replace-with>'
+  ] });
+
+  it('shows, saves and applies the same unescaped text alongside the other replacements', async () => {
+    const fixture = await harness({ frame, text: '**Coat & hat:** red\nAlice is seven.' });
+    expect(fixture.card()?.operations[0]).toEqual({ op: 'replace', find: '**Coat & hat:** red', with: '**Coat & hat:** blue' });
+    expect((await fixture.savedCard())?.operations).toEqual(fixture.card()?.operations);
+    await fixture.act('apply', 'r1');
+    expect(fixture.documents.text).toBe('**Coat & hat:** blue\nAlice is ten.');
+  });
+
+  it('preserves an exact literal entity when both forms exist', async () => {
+    const fixture = await harness({ frame, text: '**Coat &amp; hat:** red\n**Coat & hat:** red\nAlice is seven.' });
+    await fixture.act('apply', 'r1');
+    expect(fixture.documents.text).toBe('**Coat &amp; hat:** blue\n**Coat & hat:** red\nAlice is ten.');
+  });
+
+  const multiline = fileEditFrame({ body: ['<find>Coat &amp; hat\nRed</find><replace-with>Coat &amp; hat\nBlue</replace-with>'] });
+  const literal = 'Coat &amp; hat\r\nRed';
+  const decoded = 'Coat & hat\r\nRed';
+
+  it('saves and reopens a decoded LF quote, then applies it with CRLF', async () => {
+    const fixture = await harness({ frame: multiline, text: decoded, named: true });
+    const operations = [{ op: 'replace', find: 'Coat & hat\nRed', with: 'Coat & hat\nBlue' }];
+    expect((await fixture.savedCard('named'))?.operations).toEqual(operations);
+    expect(fixture.card()?.operations).toEqual(operations);
+    await fixture.act('apply', 'r1');
+    expect(fixture.card()?.state).toBe('applied');
+    expect(fixture.documents.text).toBe('Coat & hat\r\nBlue');
+  });
+
+  it('prefers a multiline literal over the unique decoded quote on CRLF', async () => {
+    const fixture = await harness({ frame: multiline, text: [literal, decoded].join('\r\n') });
+    await fixture.act('apply', 'r1');
+    expect(fixture.documents.text).toBe(`Coat &amp; hat\r\nBlue\r\n${decoded}`);
+  });
+
+  const ambiguous = [{ form: 'literal', lines: [literal, literal, decoded] }, { form: 'decoded', lines: [decoded, decoded] }];
+  it.each(ambiguous)('keeps an ambiguous $form CRLF quote stale', async ({ lines }) => {
+    const fixture = await harness({ frame: multiline, text: lines.join('\r\n') });
+    expect(fixture.card()?.operations[0]).toMatchObject({ find: 'Coat &amp; hat\nRed' });
+    await fixture.act('apply', 'r1');
+    expect(fixture.card()?.state).toBe('stale');
+    expect(fixture.documents.applyCalls).toHaveLength(0);
+  });
+
+  const example = 'Tea & cake (HTML: Tea &amp; cake)';
+  it.each([
+    ['Tea &amp; cake', 'Tea &amp;amp; cake', 'Tea &amp;amp; cake &lt;today&gt;. Write &amp; here.', 'Tea &amp; cake &lt;today&gt;. Write &amp; here.'],
+    ['Tea & cake', 'Tea &amp; cake', example, example]
+  ])('preserves new literals beside %s through save, reopen and Apply', async (text, find, proposed, expected) => {
+    const escaped = fileEditFrame({ body: [`<find>${find}</find><replace-with>${proposed}</replace-with>`] });
+    const fixture = await harness({ frame: escaped, text, named: true });
+    const operations = [{ op: 'replace', find: text, with: expected }];
+    expect((await fixture.savedCard('named'))?.operations).toEqual(operations);
+    expect(fixture.card()?.operations).toEqual(operations);
+    await fixture.act('apply', 'r1');
+    expect(fixture.documents.text).toBe(expected);
+  });
+
+  it('leaves the whole card unapplied when the decoded quote is ambiguous', async () => {
+    const fixture = await harness({ frame, text: '**Coat & hat:** red\n**Coat & hat:** red\nAlice is seven.' });
+    await fixture.act('apply', 'r1');
+    expect(fixture.card()?.state).toBe('stale');
+    expect(fixture.documents.applyCalls).toHaveLength(0);
+  });
+});
 
 describe('Apply lands at most once (F-04)', () => {
   it('double Apply, with the same and with different request ids: one write, one outcome for each', async () => {

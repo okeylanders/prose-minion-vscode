@@ -1118,18 +1118,55 @@ select:focus {
 .assistant-excerpt-box {
   position: relative;
 }
+/* A block, so the box ends where the textarea does and the scrim below can
+   follow its border (an inline textarea leaves a baseline gap under it). */
+.assistant-excerpt-box textarea {
+  display: block;
+}
 .assistant-excerpt-box.is-whole-file textarea {
   color: var(--pm-muted);
   background-color: color-mix(in oklab, var(--pm-inset) 88%, var(--pm-surface));
 }
+/* The overlay is also the scrim (2.20, the overlay scrim feature): the box's
+   own inset at high opacity, blurred where supported, so the text behind reads
+   as covered rather than as text under the pill. It sits inside the
+   textarea's 1px border, so the border and its focus color still show. It
+   takes no pointer events, so a click or typing still reaches the box. */
 .assistant-excerpt-file-overlay {
   position: absolute;
-  inset: 0;
+  inset: 1px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 12px;
+  border-radius: calc(var(--pm-r-input) - 1px);
+  background-color: color-mix(in oklab, var(--pm-inset) 86%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   pointer-events: none;
+}
+/* High Contrast and forced colors: a solid layer, no blur, on the canvas
+   color, so the pill's border stands on it. */
+body.vscode-high-contrast .assistant-excerpt-file-overlay,
+body.vscode-high-contrast-light .assistant-excerpt-file-overlay {
+  background-color: var(--vscode-editor-background, Canvas);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.vscode-high-contrast .assistant-excerpt-file-pill,
+body.vscode-high-contrast-light .assistant-excerpt-file-pill {
+  border-color: var(--vscode-contrastBorder, CanvasText);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .assistant-excerpt-file-overlay {
+    background-color: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .assistant-excerpt-file-pill {
+    border-color: CanvasText;
+  }
 }
 .assistant-excerpt-file-pill {
   display: inline-flex;

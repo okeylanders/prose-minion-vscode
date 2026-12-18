@@ -52,12 +52,33 @@ export interface LocalRollingClaim {
   release(): boolean;
 }
 
+/** A pinned local file, held through the final authority check and native operation. */
+export interface PrivateFileOperation {
+  /** Publish without replacement, or remove the exact bytes inside a private claim. */
+  commit(): void;
+  /** Close the handle, recovering a failed claim if the original name is available. */
+  release(): Promise<void>;
+}
+
+/** Closed outcomes for storage of immutable reports. Deferred inspection can read existing history while auto-save is off. */
+export type ReportStorage = 'project' | 'remote' | 'linked' | 'provider' | 'volume' | 'deferred';
+
 export interface FileSystem {
+  /** No project writes. A host can prove same-volume publication outside the workspace if allowed. */
+  reportStorage?(root: string, allowProbe: boolean): ReportStorage;
+  /** Use the actual directory spelling. Undefined means the source is unsafe or ambiguous. */
+  reportSourceSpelling?(root: string, absolutePath: string): string | undefined;
   /**
    * Optional operations bound to the exact local rolling file and acquired writer token.
    * Keep remote/provider operations on the regular port. Release after publication settles.
    */
   prepareRollingClaim?(filePath: string, token: string): LocalRollingClaim | undefined;
+
+  /**
+   * Optional local support for immutable files. Hold the exact file identity until release.
+   * Unsupported providers must refuse the operation. Callers must always release.
+   */
+  preparePrivateFile?(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete'): Promise<PrivateFileOperation>;
 
   /** Read a file's bytes. Throws if missing (mirrors workspace.fs). */
   readFile(path: string): Promise<Uint8Array>;
@@ -67,9 +88,17 @@ export interface FileSystem {
   /** Write bytes, creating parent directories as needed (workspace.fs semantics). */
   writeFile(path: string, data: Uint8Array): Promise<void>;
   /**
+   * Publish an immutable staged local file under a new name in one synchronous
+   * operation. Callers validate paths and authority, then retain responsibility
+   * for cleaning up the stage. An occupied file throws EEXIST. Other errors
+   * propagate unchanged. Missing support never authorizes a rename fallback.
+   */
+  publishExclusive?(stagedPath: string, targetPath: string): void;
+  /**
    * Move a path to a new location. `overwrite` defaults to false, matching
    * VS Code's workspace.fs.rename behavior; callers that use a temp file to
-   * replace a checkpoint must opt in explicitly.
+   * replace a checkpoint must opt in explicitly. A provider may check first
+   * and then rename, so overwrite false cannot guarantee an exclusive create.
    */
   rename(fromPath: string, toPath: string, options?: { overwrite?: boolean }): Promise<void>;
   /**

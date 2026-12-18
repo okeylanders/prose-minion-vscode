@@ -184,6 +184,21 @@ describe('useWorkshopFileEdits', () => {
     expect(posted(MessageType.WORKSHOP_FILE_EDIT_ACTION)[1].payload.roomRevision).toBe(4);
   });
 
+  it('a callback retained by an earlier card cannot act on the replacement room’s copy of its ids', () => {
+    const { result: hook, rerender } = mount();
+    const previous = hook.current;
+    rerender({ roomKey: 'room:4', roomRevision: 4 });
+    act(() => {
+      previous.projectFile(TURN, 0, 'remove');
+      previous.projectFile(TURN, 1, 'create');
+      previous.apply(TURN, 2);
+      previous.review(TURN, 3);
+      previous.decline(TURN, 4);
+      previous.requestPreview(TURN, 0);
+    });
+    expect(vscode.postMessage).not.toHaveBeenCalled();
+  });
+
   it('before the first snapshot nothing posts', () => {
     const { result: hook } = mount({ roomKey: 'pending' });
     act(() => {

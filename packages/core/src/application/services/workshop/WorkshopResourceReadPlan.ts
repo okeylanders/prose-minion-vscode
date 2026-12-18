@@ -11,6 +11,7 @@
  */
 
 import { allocateWorkshopReadShares } from '@/application/services/workshop/reads/WorkshopReadShares';
+import { resourcePrefixBytes } from './WorkshopResourceReadFiles';
 import type {
   WorkshopResourceFaultedFile,
   WorkshopResourcePreparedFile,
@@ -93,19 +94,23 @@ export function planWorkshopResourceRead(
 
 /** As many whole lines of the selected window as the share holds, from its first. */
 function packWholeLines(file: WorkshopResourceReadyFile, share: number): WorkshopResourceDeliveredFile | WorkshopResourceLongLineFile {
-  let bytes = 0;
+  let sourceBytes = 0;
   let count = 0;
   for (const lineBytes of file.lineBytes) {
-    const next = bytes + lineBytes + (count > 0 ? 1 : 0);
-    if (next > share) {
+    const next = sourceBytes + lineBytes + (count > 0 ? 1 : 0);
+    // Crossing a power of ten changes the padding on every earlier line.
+    const prefixes = file.lineNumbers ? resourcePrefixBytes(file.startLine, file.startLine + count) : 0;
+    if (next + prefixes > share) {
       break;
     }
-    bytes = next;
+    sourceBytes = next;
     count += 1;
   }
   if (count === 0) {
-    return { kind: 'line-too-long', file, share, line: file.startLine, lineBytes: file.lineBytes[0] };
+    const prefix = file.lineNumbers ? resourcePrefixBytes(file.startLine, file.startLine) : 0;
+    return { kind: 'line-too-long', file, share, line: file.startLine, lineBytes: file.lineBytes[0] + prefix };
   }
   const endLine = file.startLine + count - 1;
+  const bytes = sourceBytes + (file.lineNumbers ? resourcePrefixBytes(file.startLine, endLine) : 0);
   return { kind: 'read', file, share, endLine, bytes, truncated: endLine < file.selectedEndLine };
 }

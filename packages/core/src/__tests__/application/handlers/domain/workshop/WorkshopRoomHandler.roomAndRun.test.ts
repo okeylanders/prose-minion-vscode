@@ -919,6 +919,22 @@ describe('WorkshopRoomHandler routing — room and run owner', () => {
     );
   });
 
+  it('keeps a Tools exchange eligible for a session draft when the request falls outside the snapshot', async () => {
+    await pin();
+    await runProse();
+    const full = session.getSnapshot();
+    const tail = full.turns.slice(-1);
+    expect(tail[0].artifact).toBe('persona_synthesis');
+    const snapshot = jest.spyOn(session, 'getSnapshot').mockReturnValue({
+      ...full, turns: tail, truncatedTurns: full.totalTurns - 1
+    });
+    await router.route(message(MessageType.WORKSHOP_REQUEST_SESSION, {}) as never);
+    snapshot.mockRestore();
+    const { session: view, description } = posted(MessageType.WORKSHOP_SESSION_STATE).at(-1).payload;
+    expect(view.turns).toHaveLength(1);
+    expect(description.draftStatus).toBe('ready');
+  });
+
   it('runs a side-pass during persona chat without replacing the host conversation', async () => {
     await pin();
     await router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Start host.' }) as any);

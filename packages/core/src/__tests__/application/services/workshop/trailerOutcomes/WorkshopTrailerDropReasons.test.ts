@@ -17,6 +17,8 @@ import {
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
   WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS,
   WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
+  WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS,
+  WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS,
   type WorkshopLocationsTrailerDropReason,
   type WorkshopFileEditTrailerDropReason,
   type WorkshopMemoryTrailerDropReason,
@@ -35,6 +37,7 @@ import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromp
 import type { WorkshopMemoryEditDropReason } from '@/application/services/workshop/memory/WorkshopReplyMemoryEdit';
 import type { WorkshopFileEditProposalDrop } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
 import { WORKSHOP_MEMORY_FIELD_FAULTS } from '@/utils/workshopMemoryProposalFields';
+import { WORKSHOP_FILE_EDIT_FAULTS } from '@/utils/workshopFileEditProtocol';
 import type { WorkshopReplyMemoryRejection } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
@@ -43,6 +46,7 @@ type Malformed = `malformed:${string}`;
 
 /** Every memory rejection the extractor makes that is not a `malformed:*`. */
 const MEMORY_READ: Record<Exclude<WorkshopReplyMemoryRejection, Malformed>, WorkshopMemoryTrailerDropReason> = {
+  'cut-off': 'cut-off',
   misplaced: 'misplaced',
   duplicate: 'duplicate',
   'over-cap': 'over-cap',
@@ -51,6 +55,7 @@ const MEMORY_READ: Record<Exclude<WorkshopReplyMemoryRejection, Malformed>, Work
 
 /** Every file-edit rejection the extractor makes that is not a `malformed:*`. */
 const FILE_EDIT_READ: Record<Exclude<WorkshopReplyFileEditRejection, Malformed>, WorkshopFileEditTrailerDropReason> = {
+  'cut-off': 'cut-off',
   misplaced: 'misplaced',
   duplicate: 'duplicate',
   'over-cap': 'over-cap',
@@ -60,6 +65,7 @@ const FILE_EDIT_READ: Record<Exclude<WorkshopReplyFileEditRejection, Malformed>,
 
 /** Every to-do status code that is not a `malformed:*` (ADR 2026-11-19 D7). */
 const TODO: Record<Exclude<WorkshopTodoStatusDropCode, Malformed>, WorkshopTodoTrailerDropReason> = {
+  'cut-off': 'cut-off',
   misplaced: 'misplaced',
   duplicate: 'duplicate',
   'over-cap': 'over-cap',
@@ -96,6 +102,15 @@ const MEMORY_EDIT: Record<WorkshopMemoryEditDropReason, WorkshopMemoryTrailerDro
 
 /** The file-edit drops staging and completion make. */
 const FILE_EDIT_SETTLEMENT: Record<Exclude<WorkshopFileEditProposalDrop, { at: 'read' }>['reason'], WorkshopFileEditTrailerDropReason> = {
+  'provider-limit': 'provider-limit',
+  'one-folder': 'one-folder',
+  exists: 'exists',
+  'not-in-group': 'not-in-group',
+  'unsafe-path': 'unsafe-path',
+  'wrong-type': 'wrong-type',
+  'too-long': 'too-long',
+  'folder-is-file': 'folder-is-file',
+  link: 'link',
   'duplicate-identity': 'duplicate',
   'not-staged': 'not-staged'
 };
@@ -142,7 +157,9 @@ describe('from a verdict to its recorded reason (D13)', () => {
 
   it('each side records only its own reasons, and every reason on its list can be reached', () => {
     const memory = new Set([...Object.values(MEMORY_READ), ...Object.values(MEMORY_EDIT), 'malformed']);
-    const fileEdits = new Set([...Object.values(FILE_EDIT_READ), ...Object.values(FILE_EDIT_SETTLEMENT), 'malformed']);
+    const decodedFaults = WORKSHOP_FILE_EDIT_FAULTS.map(fault =>
+      workshopFileEditTrailerDropReason({ at: 'read', reason: `malformed:${fault}` }));
+    const fileEdits = new Set([...Object.values(FILE_EDIT_READ), ...Object.values(FILE_EDIT_SETTLEMENT), ...decodedFaults]);
     expect([...memory].sort()).toEqual([...WORKSHOP_MEMORY_TRAILER_DROP_REASONS].sort());
     expect([...fileEdits].sort()).toEqual([...WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS].sort());
   });
@@ -157,6 +174,7 @@ describe('from a verdict to its recorded reason (D13)', () => {
 
   it('maps every context-paths code, and reaches every locations reason (ADR 2026-11-19 D27)', () => {
     const LOCATIONS: Record<Exclude<WorkshopLocationsDropCode, `malformed:${string}`>, WorkshopLocationsTrailerDropReason> = {
+      'cut-off': 'cut-off',
       misplaced: 'misplaced',
       duplicate: 'duplicate',
       'nothing-kept': 'nothing-kept',
@@ -184,6 +202,8 @@ describe('each recorded reason has one phrase (D14)', () => {
     ...WORKSHOP_TODO_TRAILER_DROP_REASONS,
     ...WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS,
     ...WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
+    ...WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS,
+    ...WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS,
     ...WORKSHOP_GO_TO_DROP_REASONS,
     ...WORKSHOP_NEXT_PROMPT_DROP_REASONS
   ])];

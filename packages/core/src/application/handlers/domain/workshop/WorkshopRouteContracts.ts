@@ -190,6 +190,8 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopStandingDirectiveHandler'
   | 'WorkshopTodoHandler'
   | 'WorkshopLocationsProposalHandler'
+  | 'WorkshopDraftEditHandler'
+  | 'WorkshopReportBatchHandler'
   | 'WorkshopPassageSearchHandler'
   | 'WorkshopBookmarkHandler'
   | 'WorkshopReactionHandler'
@@ -267,6 +269,7 @@ export interface WorkshopSliceCompositionDependencies {
   bookmarkBrowser: WorkshopBookmarkBrowserPort;
   /** Persona file edits' Apply and Preview (ADR 2026-11-05 D7–D9): the one gateway, built in extension.ts. */
   fileEditApply: FileEditApplyPort;
+  creation?: import('@/application/services/fileCreation/ProjectFileCreateService').ProjectFileCreation;
   /**
    * The helper agent, built in extension.ts, and the settings that turn its
    * tasks off: memory drafts (ADR 2026-11-05 D5), the session sheets' drafts
@@ -283,6 +286,8 @@ export interface WorkshopSliceCompositionDependencies {
   locationsProposals?: WorkshopLocationsProposalPorts;
   /** A persona's passage search (ADR 2026-11-20 D20): the one engine, the listing and the report file, built in extension.ts. */
   passageSearch?: WorkshopPassageSearchPorts;
+  draftEditRunStarter?: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
+  reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
   revealWorkshopRoom?: (roomId: string) => boolean;

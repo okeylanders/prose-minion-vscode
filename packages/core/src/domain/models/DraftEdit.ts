@@ -14,6 +14,7 @@
  */
 
 import type { ModelScope, TokenUsage } from '@messages';
+import type { ProofreadIssueCategory } from '@/domain/models/ProofreadIssue';
 import type { CraftFlagsPass } from '@/domain/models/CraftFlag';
 import { DEFAULT_CRAFT_FLAGS_REASONING, type ReasoningLevel } from '@/domain/models/ReasoningLevel';
 
@@ -172,6 +173,8 @@ export type DraftEditOutcome =
       readonly kind: 'completed';
       /** Issues shown. */
       readonly flagged: number;
+      /** The card's counts for this pass, excluding earlier flags the selection kept. */
+      readonly byCategory?: Partial<Record<ProofreadIssueCategory, number>>;
       /** Of those, the flag-only ones Fix never makes (tense, agreement, person; wrong, missing and extra words). */
       readonly judgmentCalls: number;
       readonly dropped: DraftEditDropCounts;

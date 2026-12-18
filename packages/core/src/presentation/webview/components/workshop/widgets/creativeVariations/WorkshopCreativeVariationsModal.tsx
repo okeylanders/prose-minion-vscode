@@ -63,6 +63,7 @@ export type WorkshopCreativeVariationsGenerationPhase =
 export type WorkshopCreativeVariationsCommitBlocker =
   | 'generation-in-flight'
   | 'commit-in-flight'
+  | 'branch-pending'
   | 'room-run-active'
   | 'tool-target'
   | 'no-workup'
@@ -156,6 +157,7 @@ const COUNTS: WorkshopCreativeVariationsRequestedCount[] = [3, 4, 5];
 const COMMIT_BLOCKER_COPY: Record<WorkshopCreativeVariationsCommitBlocker, string> = {
   'generation-in-flight': 'Generation is still running.',
   'commit-in-flight': 'Committing…',
+  'branch-pending': 'Wait for the branch draft to finish opening before committing.',
   'room-run-active': 'The room is mid-turn — commit when the current run settles.',
   'tool-target': 'Switch to a persona target — tool sidecars do not take creative directions.',
   'no-workup': 'Generate a workup before committing.',

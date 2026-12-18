@@ -1,3 +1,4 @@
+import { WORKSHOP_CATEGORY_DEFAULT_SECTIONS } from '@shared/constants/workshopResultSections';
 import type { WorkshopCategorySearchRequest } from '@messages';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import { WORKSHOP_CATEGORY_SEARCH_TAG, type WorkshopReplyCategorySearchControl } from '@/utils/workshopReplyCategorySearch';
@@ -31,6 +32,7 @@ export function settleWorkshopReplyCategorySearch(control?: WorkshopReplyCategor
   if (control?.request && !card) {
     drops.push(context?.reason ?? 'listing-not-read');
   }
-  const logs = control ? [`Category search request ${card ? 'shown' : 'dropped'} (scopes=${card?.scopes.length ?? 0}, dropped=${drops.length})`] : [];
+  const sections = card ? ` sections=${(card.sections ?? WORKSHOP_CATEGORY_DEFAULT_SECTIONS).join(',')}` : '';
+  const logs = control ? [`Category search request ${card ? 'shown' : 'dropped'} (scopes=${card?.scopes.length ?? 0}, dropped=${drops.length}${sections})`] : [];
   return { card, drops, logs };
 }

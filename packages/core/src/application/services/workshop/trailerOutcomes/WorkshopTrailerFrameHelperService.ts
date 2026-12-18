@@ -64,9 +64,12 @@ export interface WorkshopTrailerFrameHelperPorts {
   readonly log: (line: string) => void;
 }
 
-/** Reasons a corrected form cannot fix: asking the helper about them spends a call for nothing. */
+/**
+ * Reasons a corrected form cannot fix: asking the helper about them spends a call for nothing. A `cut-off` request
+ * is missing its own text, which no correction can restore (amendment 2026-12-17b).
+ */
 const NOT_FORM: ReadonlySet<WorkshopTrailerDropReason> = new Set<WorkshopTrailerDropReason>([
-  'catalog-unreadable', 'no-excerpt', 'extra', 'misplaced'
+  'catalog-unreadable', 'no-excerpt', 'extra', 'misplaced', 'cut-off'
 ]);
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the warning's kebab-case kinds. */

@@ -42,6 +42,7 @@ import {
   WorkshopTodoClosedBy,
   WorkshopEarlierTurnsPage,
   WorkshopTurn,
+  WorkshopReportBatchReceipt,
   type WorkshopDroppedTrailerFrame,
   type WorkshopTrailerRetryAnswer,
   WorkshopTurnModel,
@@ -53,6 +54,7 @@ import {
   WorkshopEditOffer,
   WorkshopEditOfferAnswer,
   WorkshopEditOfferRequest,
+  WorkshopCreateFileProposal,
   WorkshopFileEditProposal,
   WorkshopMemoryHold,
   WorkshopMemoryProposalState,
@@ -75,6 +77,8 @@ import {
 } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
 import type { WorkshopLocationsGroupAnswer, WorkshopLocationsProposalCard } from '@messages';
 import * as categorySearchRecords from './categorySearch/WorkshopCategorySearchRecords';
+import type { WorkshopDraftEditResult } from '@shared/types/messages/workshop/draftEditRun';
+import { claimDraftEdit, settleDraftEdit, stampDraftEditDelivery } from './draftEdit/WorkshopDraftEditRecords';
 import * as passageSearchRecords from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import * as todoRows from '@/application/services/workshop/todos/WorkshopTodoStatusRows';
 import { isContextPathGroup, TokenUsage } from '@shared/types';
@@ -185,6 +189,7 @@ import {
 import { cloneTurnModel } from '@/application/services/workshop/WorkshopTurnModel';
 import { cloneWorkshopMemoryProposal } from '@/application/services/workshop/session/WorkshopMemoryProposalRecords';
 import {
+  assertWorkshopFileEditProposalShape,
   cloneWorkshopFileEditProposal,
   settleWorkshopFileEditProposal,
   settleWorkshopFileEditProposalsOnReopen,
@@ -1730,6 +1735,10 @@ export class WorkshopSessionService {
         case 'analysis.run': return 'tool_report';
         case 'dictionary.lookup': return 'dictionary_lookup';
         case 'dictionary.full-entry': return 'dictionary_full_entry';
+        case 'dictionary.history': return 'dictionary_history';
+        case 'dictionary.entry': return 'dictionary_entry';
+        case 'reports.catalog': return 'reports_catalog';
+        case 'reports.read': return 'reports_read';
         case 'resource.catalog': return 'resource_catalog';
         case 'resource.search': return 'resource_search';
         case 'resource.read': return 'resource_read';
@@ -1960,7 +1969,9 @@ export class WorkshopSessionService {
     replyPartStarts?: readonly number[],
     categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
     goToTurn?: WorkshopTurn['goToTurn'],
-    goToSavedSession?: WorkshopTurn['goToSavedSession']
+    goToSavedSession?: WorkshopTurn['goToSavedSession'],
+    draftEditRun?: WorkshopTurn['draftEditRun'],
+    reportBatch?: WorkshopTurn['reportBatch']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2096,6 +2107,10 @@ export class WorkshopSessionService {
       turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
     }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
+    if ((isHost || isGuest) && reportBatch) { turn.reportBatch = reportBatch; }
+    if ((isHost || isGuest) && draftEditRun) {
+      turn.draftEditRun = draftEditRun;
+    }
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
     todoRows.commitWorkshopReplyTodoStatusOnReply(isHost || isGuest, todoStatus, turn, (id, status, closedBy) => this.setTodoStatus(id, status, closedBy));
@@ -2310,6 +2325,66 @@ export class WorkshopSessionService {
   answerLocationsProposal = (turnId: string, answers: readonly WorkshopLocationsGroupAnswer[]): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => answerWorkshopLocationsProposalOnTurn(turn, answers));
 
+  /** A terminal card records either one receipt or a cancellation before dispatch. */
+  settleReportBatch(turnId: string, result: WorkshopReportBatchReceipt | 'cancelled'): boolean {
+    let accepted = false;
+    this.turnLedger.update(turnId, turn => {
+      const card = turn.reportBatch;
+      if (card && !card.receipt && !card.cancelled) {
+        accepted = true;
+        turn.reportBatch = result === 'cancelled' ? { ...card, cancelled: true } : { ...card, receipt: result };
+      }
+    });
+    return accepted;
+  }
+
+  commitReportBatchHints(writerId: string, batches: readonly { turnId: string; receiptId: string }[]): void {
+    for (const { turnId, receiptId } of batches) {
+      this.turnLedger.update(turnId, turn => {
+        const card = turn.reportBatch;
+        const receipt = card?.receipt;
+        if (card && receipt?.id === receiptId && !receipt.consumed && !receipt.deliveredWith) {
+          turn.reportBatch = { ...card, receipt: { ...receipt, deliveredWith: writerId } };
+        }
+      });
+    }
+  }
+
+  commitDraftEditReports(writerId: string, reports: readonly { turnId: string; claimId: string }[]): void {
+    for (const report of reports) {
+      this.turnLedger.update(report.turnId, turn => {
+        if (turn.draftEditRun?.claim?.id === report.claimId) {
+          stampDraftEditDelivery(turn, writerId);
+        }
+      });
+    }
+  }
+
+  draftEditExcerptVersion(requestId: string): number | undefined {
+    const run = this.activeRun;
+    return run?.requestId === requestId && run.excerptVersion === this.getExcerpt()?.version ? run.excerptVersion : undefined;
+  }
+
+  cancelDraftEditRun(turnId: string): void {
+    this.turnLedger.update(turnId, turn => {
+      if (turn.draftEditRun && !turn.draftEditRun.claim) {
+        turn.draftEditRun = { ...turn.draftEditRun, cancelled: true };
+      }
+    });
+  }
+
+  claimDraftEditRun(turnId: string, claimId: string, scope: 'document' | 'selection'): WorkshopTurn | undefined {
+    let accepted = false;
+    const updated = this.turnLedger.update(turnId, turn => { accepted = claimDraftEdit(turn, claimId, scope); });
+    return accepted ? updated : undefined;
+  }
+
+  settleDraftEditRun(turnId: string, claimId: string, result: WorkshopDraftEditResult | 'unsent'): WorkshopTurn | undefined {
+    let accepted = false;
+    const updated = this.turnLedger.update(turnId, turn => { accepted = settleDraftEdit(turn, claimId, result); });
+    return accepted ? updated : undefined;
+  }
+
   /** A paid search: the writer's cancellation and the mark on a delivery's request turn (ADR 2026-11-20 D18, D20). */
   cancelCategorySearch = (turnId: string): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, categorySearchRecords.cancelWorkshopCategorySearchOnTurn);
@@ -2371,6 +2446,17 @@ export class WorkshopSessionService {
       throw Object.assign(new Error('That message no longer holds this suggested edit.'), { reason: 'no-card' });
     }
     return cloneTurn(turn);
+  }
+
+  /** D19. A claimed new-file card gets a complete, codec-checked replacement at its own index. */
+  setFileCreationProposal(turnId: string, index: number, card: WorkshopCreateFileProposal): void {
+    const turn = this.turnLedger.update(turnId, current => {
+      if (!current.fileEditProposals?.[index]?.creation) { throw new Error('Missing new file suggestion.'); }
+      const next = current.fileEditProposals.map((proposal, at) => at === index ? cloneWorkshopFileEditProposal(card) : proposal);
+      assertWorkshopFileEditProposalShape({ ...current, fileEditProposals: next }, 'turn', false);
+      current.fileEditProposals = next;
+    });
+    if (!turn) { throw new Error('Missing new file suggestion.'); }
   }
 
   /** An edit card whose Save found its note changed since it was suggested (Slice 6c): only Dismiss is offered now. */

@@ -18,6 +18,8 @@ import type { WorkshopHighlightFrameReason, WorkshopTrailerDropReason } from '..
 export const WORKSHOP_TRAILER_WARNING_KINDS = [
   'passage-search',
   'category-search',
+  'draft-edit-run',
+  'report-batch',
   'file-edit',
   'memory',
   'locations',

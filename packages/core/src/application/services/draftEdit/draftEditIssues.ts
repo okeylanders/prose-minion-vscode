@@ -124,3 +124,12 @@ function suggestionOf(issue: ProofreadIssue): string {
   }
   return issue.replacement.length === 0 ? ' Suggested: delete it.' : ` Suggested: “${issue.replacement}”.`;
 }
+
+/** Count only new flags the editor accepted. Kept flags belong to an earlier gesture. */
+export function shownByCategory<K extends string>(shown: readonly { category: K }[]): Partial<Record<K, number>> {
+  const counts: Partial<Record<K, number>> = {};
+  for (const { category } of shown) {
+    counts[category] = (counts[category] ?? 0) + 1;
+  }
+  return counts;
+}

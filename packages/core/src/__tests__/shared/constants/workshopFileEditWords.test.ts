@@ -44,6 +44,7 @@ const CARD_KINDS = [
   WORKSHOP_FILE_EDIT_NOT_THE_OFFERED_FILE
 ];
 const HANDLER_KINDS: WorkshopFileEditReasonKind[] = [
+  'open-failed', 'reveal-failed', 'creation-save-failed', 'creation-busy', 'creation-unavailable', 'provider-limit',
   'outcome-unknown', 'file-edits-off', 'run-active', 'room-changed', 'no-card', 'applying', 'session-operation',
   'document-changed', 'refused', 'not-a-rewrite'
 ];
@@ -89,7 +90,7 @@ describe('workshopFileEditWords', () => {
     for (const state of WORKSHOP_FILE_EDIT_STATES) {
       expect(WORKSHOP_FILE_EDIT_STATE_WORDS[state]).toMatch(/\S/);
     }
-    expect(workshopFileEditCardWords('stale', 'not-found')).toBe('The text to change is no longer in the file.');
+    expect(workshopFileEditCardWords('stale', 'not-found')).toContain('doesn’t match the file exactly');
     expect(workshopFileEditCardWords('partial', 'markup')).toMatch(/^Some of the changes were applied.*Markdown structure/);
     expect(workshopFileEditCardWords('pending')).toBe('Nothing changes until you apply it.');
   });

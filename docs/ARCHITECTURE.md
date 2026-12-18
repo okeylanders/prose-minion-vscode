@@ -305,6 +305,7 @@ workshop/
 ├── bookmarks.ts             # The writer's bookmarks: stored entry, summary, set and rename
 ├── bookmarkBrowser.ts       # The Bookmarks screen: saved pages by cursor, the open room's rows, a saved turn's preview (ADR 2026-11-05 D8)
 ├── reactions.ts             # Message reactions: stored entry, snapshot summary, the writer's set and Hide (ADR 2026-11-07 D2)
+├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
 ├── searched.ts              # The rail's Searched well: the snapshot's host-derived rows (ADR 2026-11-03 D11)
 ├── projectMemory.ts         # Project memory's proposal, receipt and write routes
 ├── memoryDraft.ts           # The helper's draft of a memory's title, summary and kind (Helper Agent Slice 2)
@@ -333,6 +334,7 @@ workshop/
 ├── highlights.ts             # Reply highlight Show and Clear, addressed by room revision and turn ID
 ├── passageSearch.ts         # A persona passage-search card: scopes, the derived view, the receipt, its routes (ADR 2026-11-20 D16–D21)
 ├── categorySearch.ts        # Category Search request, count-only receipt and derived card view
+├── draftEditRun.ts          # Flag-only request, durable claim and counts
 ├── sessionDescription.ts    # A session's summary: topics with provenance, and the derived changes performed (ADR 2026-12-04)
 ├── sessionDraft.ts          # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
 ├── sessionFileSync.ts       # A tab following its session file on disk: reloading, reloaded (ADR 2026-12-09 D8)

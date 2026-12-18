@@ -1,8 +1,11 @@
 /** Focused Sprint 06B use case: isolated tool report, then host synthesis. */
 
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
 import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
+import type { WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
+import type { WorkshopReplyReportBatchContext } from './reportBatch/WorkshopReplyReportBatch';
 import type { WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import {
   hasWorkshopMemoryProposalText
@@ -84,7 +87,7 @@ export interface WorkshopToolSidePassEvents {
   /** The room's automatic saves, landed and in flight, for the cap (PR #201 F-04). */
   memoryAutoSavesInRoom?: () => number;
   /** The synthesis's file edits, staged with the setting read now (ADR 2026-11-05 D4, D11); absent, none are staged. */
-  fileEdits?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyEditsContext | undefined>;
+  fileEdits?: (reply: string, signal: AbortSignal, cutOff?: boolean) => Promise<WorkshopReplyEditsContext | undefined>;
   /** Whether personas may react (ADR 2026-11-07 Q8); a synthesis answers no writer message, so its trailer is `no-target`. */
   reactionsOpen?: () => boolean;
   /** Whether suggested next messages are on (ADR 2026-12-04, addendum 2026-12-09, N3): the host's synthesis may carry one. */
@@ -95,6 +98,8 @@ export interface WorkshopToolSidePassEvents {
   locations?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyLocationsContext | undefined>;
   /** The synthesis's passage-search request, checked before completion (ADR 2026-11-20 D17). */
   categorySearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyCategorySearchContext | undefined>;
+  draftEditRun?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyDraftEditContext | undefined>;
+  reportBatch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyReportBatchContext | undefined>;
   passageSearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyPassageSearchContext | undefined>;
   settled: (requestId: string) => void;
 }
@@ -334,10 +339,12 @@ export class RunWorkshopToolSidePass {
           workshopWriterPreferredAddress(this.writerProfileService.getProfile())
         )
         : undefined;
-      const replyFileEdits = events.fileEdits && await events.fileEdits(synthesis.content, controller.signal);
+      const replyFileEdits = events.fileEdits && await events.fileEdits(synthesis.content, controller.signal, workshopReplyCutOff(synthesis.finishReason));
       const todoStatus = events.todoStatus && await events.todoStatus(synthesis.content);
       const locations = events.locations && await events.locations(synthesis.content, controller.signal);
       const categorySearch = events.categorySearch && await events.categorySearch(synthesis.content, controller.signal);
+      const draftEditRun = events.draftEditRun && await events.draftEditRun(synthesis.content, controller.signal);
+      const reportBatch = events.reportBatch && await events.reportBatch(synthesis.content, controller.signal);
       const passageSearch = events.passageSearch && await events.passageSearch(synthesis.content, controller.signal);
       let memorySave: Promise<void> | undefined;
       const synthesisTurn = completeWorkshopRun({
@@ -346,7 +353,7 @@ export class RunWorkshopToolSidePass {
         fileEdits: replyFileEdits,
         todoStatus,
         locations,
-        passageSearch, categorySearch,
+        passageSearch, categorySearch, draftEditRun, reportBatch,
         reactionsOpen: events.reactionsOpen?.(),
         nextPromptOpen: events.nextPromptOpen?.(),
         memoryAutoSave: events.memoryAutoSave && ((turn, indexes) => {

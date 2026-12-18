@@ -3,6 +3,7 @@
  * Formats word search results with criteria, statistics, and per-file breakdowns
  */
 
+import { wordSearchSummaryRows } from '@shared/utils/wordSearchSummaryRows';
 import { formatGap, escapePipes } from './helpers';
 import { WORD_SEARCH_DEFAULTS } from '@shared/constants/wordSearchDefaults';
 
@@ -71,16 +72,8 @@ export function formatSearchResultAsMarkdown(metrics: any): string {
   markdown += '| File | Word | Hits | Cluster Count |\n';
   markdown += '|:-----|:-----|-----:|--------------:|\n';
 
-  for (const target of report.targets || []) {
-    if (target.perFile && target.perFile.length > 0) {
-      for (const file of target.perFile) {
-        const fileName = file.relative || file.file || '—';
-        const word = target.target || '—';
-        const hits = file.count ?? 0;
-        const clusterCount = file.clusters?.length ?? 0;
-        markdown += `| ${fileName} | \`${word}\` | ${hits} | ${clusterCount} |\n`;
-      }
-    }
+  for (const row of wordSearchSummaryRows(report)) {
+    markdown += row + '\n';
   }
   markdown += '\n';
 

@@ -50,6 +50,16 @@ describe('useWorkshopSessionDraft', () => {
     expect(hook.result.current.answer).toBe(taken);
   });
 
+  it('passes a refusal reason back to the saved row that asked', () => {
+    const { hook } = setup();
+    let requestId = '';
+    act(() => { requestId = hook.result.current.ask('row:saved-tea', 'press', { sessionId: 'saved-tea' }); });
+    act(() => hook.result.current.handleDraftResult({
+      ...result(requestId), payload: { requestId, outcome: 'nothing-to-draft', reason: 'private-only' }
+    }));
+    expect(hook.result.current.answer).toMatchObject({ owner: 'row:saved-tea', outcome: 'nothing-to-draft', reason: 'private-only' });
+  });
+
   it('stops the request before it when another asks, and drops its late answer', () => {
     const { hook, posted } = setup();
     let first = '';

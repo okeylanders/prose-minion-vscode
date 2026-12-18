@@ -124,18 +124,265 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
-  /* 2.19.0 pages. */
+  /* 2.20.0 pages. */
   {
-    title: 'New: Show a persona a picture',
+    title: 'New: Saved reports, and a batch of them',
     tag: 'new',
     upgradeWarning: (
       <>
-        <b>Coming from 2.17? Back up your sessions before you continue.</b>{' '}
+        <b>Coming from 2.19? Back up your sessions before you continue.</b>{' '}
         Copy the entire <code>prose-minion/sessions/</code> folder, including <code>assets/</code>.
-        Update every installation that opens these sessions. Saving topics, images or suggested
-        messages can make a session unreadable in 2.17.
+        Update every installation that opens these sessions. A session holding one of
+        2.20&rsquo;s new cards can be unreadable in 2.19.
       </>
     ),
+    body: (
+      <>
+        Prose Minion now keeps a copy of each finished analysis of a file or a selection. In the
+        Assistant, select <b>Saved reports</b> beside the file name, then <b>Open</b> to read an
+        earlier report without running the tool again. Ask a persona to check saved reports, or a
+        past dictionary entry, before it runs anything.
+      </>
+    ),
+    note: (
+      <>
+        Ask a persona for a batch, such as Fresh on each chapter. The card shows the files, the
+        tools and an estimated price. <b>Run</b> approves the calls and saves each result;{' '}
+        <b>Stop</b> keeps what is already saved. Turn off <b>Reports: Save Automatically</b> to
+        stop new copies.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'saved-reports-list',
+        alt: 'The Saved reports list for chapters/alice-ch1.md: Newest per tool and All versions, and the newest Fresh report with Open and Delete',
+        maxWidthPx: 270,
+        ratio: '1260 / 780',
+        callouts: [
+          { label: '1', leftPercent: 2.6, topPercent: 31.2, widthPercent: 28.2, heightPercent: 14.2 },
+          { label: '2', leftPercent: 55.8, topPercent: 78.8, widthPercent: 18.8, heightPercent: 14.2 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'report-batch-card',
+        alt: 'The foot of a Workshop card, Save a batch of reports: one request per tool for each whole file, four requests, an estimated price, Run and Cancel',
+        maxWidthPx: 330,
+        ratio: '900 / 368',
+        callouts: [
+          { label: '3', leftPercent: 2.9, topPercent: 40.5, widthPercent: 40.6, heightPercent: 36.2 },
+          { label: '4', leftPercent: 62.2, topPercent: 52.3, widthPercent: 18.2, heightPercent: 21.7 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Newest per tool', detail: 'one report for each tool. All versions lists every earlier one.' },
+      { label: '2', term: 'Open', detail: 'reads the report without running the tool again.' },
+      { label: '3', term: 'Estimated cost', detail: 'the model, the requests and an estimated price.' },
+      { label: '4', term: 'Run', detail: 'approves the calls shown. Cancel sends nothing.' }
+    ]
+  },
+  {
+    title: 'New: A persona proposes a new file',
+    tag: 'new',
+    body: (
+      <>
+        Ask for a character note, a theme document, or a new chapter. The card shows the group,
+        the path, any new folders and the whole proposed file. <b>Create</b> saves it and opens it
+        beside the conversation; <b>Decline</b> leaves your project alone. A file already at that
+        path is never replaced.
+      </>
+    ),
+    note: (
+      <>
+        <b>Remove</b> moves the file to the Trash after you confirm, while it is still unchanged.
+        Create needs VS Code desktop on macOS or Linux with one trusted local project folder; on
+        Windows it is unavailable for now. <b>Suggested file edits</b> turns these suggestions
+        off too.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'create-file-card',
+        alt: 'A New file card, pending: the Characters group, the path characters/cheshire-cat.md, the new folder characters/, Proposed contents, Create and Decline',
+        maxWidthPx: 315,
+        ratio: '900 / 602',
+        callouts: [
+          { label: '1', leftPercent: 2.2, topPercent: 12.9, widthPercent: 95.6, heightPercent: 31.5 },
+          { label: '2', leftPercent: 2.2, topPercent: 61.5, widthPercent: 95.6, heightPercent: 8.6 },
+          { label: '3', leftPercent: 2.2, topPercent: 85.8, widthPercent: 19.3, heightPercent: 11.3 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'create-file-created',
+        alt: 'The foot of the same card after Create: Saved to disk, how to recover the file from the Trash, Open and Remove',
+        maxWidthPx: 315,
+        ratio: '900 / 464',
+        callouts: [
+          { label: '4', leftPercent: 2.2, topPercent: 81.5, widthPercent: 13.7, heightPercent: 14.6 },
+          { label: '5', leftPercent: 16, topPercent: 81.5, widthPercent: 16.4, heightPercent: 14.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'The file', detail: 'its group, its path and any new folders.' },
+      { label: '2', term: 'Proposed contents', detail: 'opens the whole file before anything is saved.' },
+      { label: '3', term: 'Create', detail: 'saves the file and opens it beside the conversation.' },
+      { label: '4', term: 'Open', detail: 'shows the new file again.' },
+      { label: '5', term: 'Remove', detail: 'moves the unchanged file to the Trash after you confirm.' }
+    ]
+  },
+  {
+    title: 'New: A persona asks for Proofread or Craft Flags',
+    tag: 'new',
+    body: (
+      <>
+        Try &ldquo;Proofread the file behind this excerpt&rdquo; or &ldquo;Check Chapter 7 for
+        gestures and continuity.&rdquo; The card shows the file, the whole file or your pinned
+        lines, the model and an estimated price. <b>Run</b> opens the file beside the Workshop and
+        starts the pass. Flags land in the editor and <b>Problems</b>, and you choose what to fix.
+      </>
+    ),
+    note: (
+      <>
+        <b>Stop</b> on the card cancels the run. Once it has started, it finishes even if you close
+        the Workshop; choose <b>Cancel</b> in VS Code&rsquo;s progress notification to stop it then.
+        Your next message to the persona carries the counts.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'draft-edit-card',
+        alt: 'A Craft Flags card for chapters/alice-ch2.md: Whole file or Excerpt, lines 12–40, Gesture and Continuity, two requests, an estimated price, Run and Cancel',
+        maxWidthPx: 290,
+        ratio: '900 / 640',
+        callouts: [
+          { label: '1', leftPercent: 3.4, topPercent: 25, widthPercent: 90.8, heightPercent: 11.4 },
+          { label: '2', leftPercent: 2.9, topPercent: 65.5, widthPercent: 40.5, heightPercent: 21.1 },
+          { label: '3', leftPercent: 62.2, topPercent: 72.5, widthPercent: 18.2, heightPercent: 12.5 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'draft-edit-result',
+        alt: 'The same card, complete: 7 flags in Problems, 5 gesture and 2 continuity, and what was spent',
+        maxWidthPx: 290,
+        ratio: '900 / 588',
+        callouts: [
+          { label: '4', leftPercent: 2.9, topPercent: 41, widthPercent: 94.2, heightPercent: 12.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Whole file or Excerpt', detail: 'the whole file, or only your pinned lines.' },
+      { label: '2', term: 'Estimated cost', detail: 'the model, the requests and an estimated price.' },
+      { label: '3', term: 'Run', detail: 'opens the file beside the Workshop and starts the pass.' },
+      { label: '4', term: 'The result', detail: 'how many flags landed in Problems. Your text is unchanged.' }
+    ]
+  },
+  {
+    title: 'New: Searches that page, and reads with line numbers',
+    tag: 'new',
+    body: (
+      <>
+        A persona&rsquo;s search of your project files now pages through every match, 20 at a
+        time, with the total and how many files matched. When you mention a line in a to-do, a
+        Problem or a search result, a persona can read the file with its real line numbers.
+      </>
+    ),
+    note: (
+      <>
+        Search results send only the sections a persona asks for: a summary and counts by file,
+        or context and clusters when it needs them. The Category Search card shows which
+        sections the persona will receive.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'numbered-read-card',
+        alt: 'A Project Resources card for alice-ch1.md, lines 21–26 of 148, delivered with line numbers: each line of the passage starts with its number',
+        maxWidthPx: 305,
+        ratio: '968 / 906',
+        callouts: [
+          { label: '1', leftPercent: 3, topPercent: 10.6, widthPercent: 91.7, heightPercent: 6.6 },
+          { label: '2', leftPercent: 5.4, topPercent: 59.5, widthPercent: 89.3, heightPercent: 38.7 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'category-search-sections',
+        alt: 'The top of a Category Search card for Clocks and time, with the row Sections for Jill: summary, context',
+        maxWidthPx: 400,
+        ratio: '988 / 290',
+        callouts: [
+          { label: '3', leftPercent: 1.5, topPercent: 72, widthPercent: 97, heightPercent: 25 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'With line numbers', detail: 'the card says which lines it holds, and that they are numbered.' },
+      { label: '2', term: 'Numbered lines', detail: 'each line starts with its number in the file.' },
+      { label: '3', term: 'Sections for Jill', detail: 'the parts of the result the persona will receive.' }
+    ]
+  },
+  {
+    title: 'New: Tidier context rows, and smaller touches',
+    tag: 'new',
+    body: (
+      <>
+        In <b>Material → Context</b>, each file takes its own row, with its × at the right. Remove
+        one and focus moves to the next ×, so you can click the same spot to clear several.
+      </>
+    ),
+    note: (
+      <>
+        <b>Save session</b> suggests a name after a Tools run, even before you type a message.
+        A whole file chosen as the Assistant&rsquo;s excerpt dims the text behind its name. When a
+        suggested edit is too long or can&rsquo;t be applied, the warning says why, and{' '}
+        <b>Copy replacement</b> lets you paste it yourself.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'context-rows',
+        alt: 'Material, Context: four files, each on its own row with its word count and an × at the right, the second × focused',
+        maxWidthPx: 330,
+        ratio: '702 / 452',
+        callouts: [
+          { label: '1', leftPercent: 86.9, topPercent: 39.4, widthPercent: 6.8, heightPercent: 54.6 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'assistant-whole-file-excerpt',
+        alt: 'The Assistant’s excerpt box holding a whole file: chapters/alice-ch1.md and Saved reports (3) over the dimmed text',
+        maxWidthPx: 330,
+        ratio: '1224 / 678',
+        callouts: [
+          { label: '2', leftPercent: 9, topPercent: 44.5, widthPercent: 46.5, heightPercent: 19 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: '×', detail: 'removes that file. Focus moves to the next ×, in the same spot.' },
+      { label: '2', term: 'A whole file', detail: 'its name sits over the dimmed text of the Assistant’s excerpt.' }
+    ]
+  },
+  /* 2.19.0 and 2.18.0 pages, now primers. */
+  {
+    title: 'Show a persona a picture',
+    tag: 'primer',
     body: (
       <>
         Attach a map, a marked-up page, or a screenshot to your next message. Choose{' '}
@@ -183,8 +430,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: The tabs follow your VS Code theme',
-    tag: 'new',
+    title: 'The tabs follow your VS Code theme',
+    tag: 'primer',
     body: (
       <>
         The Workshop and Lightbox tabs now draw in your VS Code theme, light, dark, or high
@@ -228,8 +475,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A suggested next message',
-    tag: 'new',
+    title: 'A suggested next message',
+    tag: 'primer',
     body: (
       <>
         When a persona sees a clear next step, it can suggest your next message as faint text in
@@ -274,8 +521,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Drawings in replies, and “What’s new?”',
-    tag: 'new',
+    title: 'Drawings in replies, and “What’s new?”',
+    tag: 'primer',
     body: (
       <>
         Turn on <b>Conversation settings → Advanced → Drawings in replies</b> and a persona can
@@ -319,8 +566,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A tab that keeps up with git pull',
-    tag: 'new',
+    title: 'A tab that keeps up with git pull',
+    tag: 'primer',
     body: (
       <>
         A Workshop tab follows its session file on disk. After a <code>git pull</code>, a
@@ -355,8 +602,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Hear how a passage moves with Cadence',
-    tag: 'new',
+    title: 'Hear how a passage moves with Cadence',
+    tag: 'primer',
     body: (
       <>
         Open <b>Metrics → Cadence</b> in the sidebar, choose <b>Selection</b> or{' '}
@@ -394,8 +641,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Listen, and a Scansion Report',
-    tag: 'new',
+    title: 'Listen, and a Scansion Report',
+    tag: 'primer',
     body: (
       <>
         On a measured passage, <b>Listen</b> shows an estimated price, then asks a model whether
@@ -433,8 +680,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Personas measure your prose',
-    tag: 'new',
+    title: 'Personas measure your prose',
+    tag: 'primer',
     body: (
       <>
         Ask a host or guest how often you use a word, where your sentences run long, or whether
@@ -469,8 +716,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Session names and summaries',
-    tag: 'new',
+    title: 'Session names and summaries',
+    tag: 'primer',
     body: (
       <>
         <b>Save session</b> starts with a name built from the excerpt&rsquo;s file, the host
@@ -509,8 +756,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: To-dos, Reactions, and Bookmarks on one screen',
-    tag: 'new',
+    title: 'To-dos, Reactions, and Bookmarks on one screen',
+    tag: 'primer',
     body: (
       <>
         <b>Sessions → To-dos…</b> lists every to-do in this conversation and your saved
@@ -561,8 +808,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: See a request that didn’t go through',
-    tag: 'new',
+    title: 'See a request that didn’t go through',
+    tag: 'primer',
     body: (
       <>
         When a persona&rsquo;s search, suggested edit, memory note, to-do change, link, or
@@ -611,8 +858,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Find in chat, and a Searched list',
-    tag: 'new',
+    title: 'Find in chat, and a Searched list',
+    tag: 'primer',
     body: (
       <>
         Press <b>Ctrl+F</b> (<b>⌘F</b> on macOS) in a Workshop tab to find a message anywhere
@@ -657,8 +904,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Rooms keep your work, and the Assistant takes a file',
-    tag: 'new',
+    title: 'Rooms keep your work, and the Assistant takes a file',
+    tag: 'primer',
     body: (
       <>
         Opening a saved session never loses an unsaved room. An Open from <b>Sessions</b>, the

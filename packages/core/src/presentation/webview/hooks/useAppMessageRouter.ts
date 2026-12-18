@@ -16,6 +16,7 @@ import { MessageType, TabId } from '@shared/types';
 import { useMessageRouter, MessageHandlerMap } from './useMessageRouter';
 
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from './domain/useWorkshopSessions';
+import type { SavedReportsController } from './domain/useSavedReports';
 import { UseAnalysisReturn } from './domain/useAnalysis';
 import type { UseCadenceReturn } from './domain/useCadence';
 import type { UseScansionReportReturn } from './domain/useScansionReport';
@@ -42,6 +43,7 @@ import { UseAccountBalanceReturn } from './domain/useAccountBalance';
 /** Everything the route map closes over: the domain hooks + the two UI setters. */
 export interface AppMessageRouterDeps {
   analysis: UseAnalysisReturn;
+  savedReports?: Pick<SavedReportsController, 'handleReply'>;
   recentSessions: RecentWorkshopSessions;
   unsavedSessions: UnsavedWorkshopSessions;
   metrics: UseMetricsReturn;
@@ -85,6 +87,7 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
   return {
     [MessageType.RECENT_WORKSHOP_SESSIONS_RESULT]: deps.recentSessions.receive,
     [MessageType.UNSAVED_WORKSHOP_SESSIONS_RESULT]: deps.unsavedSessions.receive,
+    [MessageType.SAVED_REPORTS_REPLY]: msg => deps.savedReports?.handleReply(msg),
     [MessageType.ASSISTANT_EXCERPT_FILE_REPLY]: msg => selection.filePicker.handleReply(msg),
     [MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT]: msg => selection.handleFoundSource(msg),
     [MessageType.SELECTION_UPDATED]: (msg) => selection.handleSelectionUpdated(msg, setActiveTab),

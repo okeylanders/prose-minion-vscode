@@ -18,7 +18,7 @@ jest.mock('marked', () => {
   return { marked };
 });
 
-import { WORKSHOP_FILE_EDIT_STATES, type WorkshopFileEditProposal, type WorkshopTurn } from '@messages';
+import { WORKSHOP_FILE_EDIT_STATES, type WorkshopExistingFileEditProposal, type WorkshopTurn } from '@messages';
 import { WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS, workshopFileEditCardWords } from '@shared/constants/workshopFileEditWords';
 import { WorkshopFileEditCard, type WorkshopFileEditControls } from '@components/workshop/fileEdits/WorkshopFileEditCard';
 import { WorkshopTurnBubble } from '@components/workshop/WorkshopTurnBubble';
@@ -27,7 +27,7 @@ import type { WorkshopFileEditPreviewView } from '@hooks/domain/workshop/useWork
 const TURN = 'turn-4-assistant-1008';
 const PATH = 'chapters/one.md';
 
-const card = (change: Partial<WorkshopFileEditProposal> = {}): WorkshopFileEditProposal => ({
+const card = (change: Partial<WorkshopExistingFileEditProposal> = {}): WorkshopExistingFileEditProposal => ({
   requested: { kind: 'resource', group: 'chapters', path: PATH },
   target: { kind: 'file', relativePath: PATH },
   class: 'prose',
@@ -38,7 +38,7 @@ const card = (change: Partial<WorkshopFileEditProposal> = {}): WorkshopFileEditP
   ...change
 });
 
-const rewriteCard = (change: Partial<WorkshopFileEditProposal> = {}) => card({
+const rewriteCard = (change: Partial<WorkshopExistingFileEditProposal> = {}) => card({
   target: { kind: 'file', relativePath: 'notes/cast.md' },
   class: 'notes',
   operations: [{ op: 'rewrite', text: 'Cast: Alice, the White Rabbit.' }],
@@ -58,7 +58,7 @@ const controls = (change: Partial<WorkshopFileEditControls> = {}): WorkshopFileE
   ...change
 });
 
-const draw = (proposal: WorkshopFileEditProposal, given = controls()) =>
+const draw = (proposal: WorkshopExistingFileEditProposal, given = controls()) =>
   render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={given} />);
 
 describe('WorkshopFileEditCard', () => {
@@ -252,6 +252,48 @@ describe('WorkshopFileEditCard', () => {
     const leaked = card({ target: { kind: 'file', relativePath: PATH, documentUri: 'file:///Users/alice/book/chapters/one.md' } });
     const { container } = draw(leaked);
     expect(container.innerHTML).not.toMatch(/file:|documentUri|Users\/alice/u);
+  });
+
+  it('copies the exact replacement from a protected example without offering another Apply', () => {
+    const onCopy = jest.fn();
+    const replacement = '"Alice walked."  (Chapter one)\n';
+    const proposal = card({
+      state: 'refused', reason: 'protected', class: 'notes',
+      operations: [{ op: 'replace', find: '"Alice ran."', with: replacement }]
+    });
+    render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={controls()} onCopy={onCopy} />);
+    expect(screen.getByRole('status').textContent).toContain('Fenced examples');
+    expect(screen.queryByRole('button', { name: /Apply/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy replacement' }));
+    expect(onCopy).toHaveBeenCalledWith(replacement);
+  });
+
+  it('copies only a nonempty replacement marked Not applied on a partial card', () => {
+    const onCopy = jest.fn();
+    const proposal = card({
+      state: 'partial',
+      operations: [
+        { op: 'replace', find: 'ran', with: 'walked' },
+        { op: 'replace', find: 'red', with: 'blue' },
+        { op: 'replace', find: 'Rabbit', with: 'Hatter' },
+        { op: 'replace', find: 'slowly', with: '' }
+      ],
+      outcomes: ['landed', 'not-applied', 'unknown', 'not-applied']
+    });
+    render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={controls()} onCopy={onCopy} />);
+    expect(screen.queryByRole('button', { name: /Apply/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy replacement' }));
+    expect(onCopy).toHaveBeenCalledWith('blue');
+  });
+
+  it('does not offer Copy replacement on an unknown card even for a known omission', () => {
+    const proposal = card({
+      state: 'unknown', reason: 'outcome-unknown',
+      operations: [{ op: 'replace', find: 'ran', with: 'walked' }, { op: 'append', text: 'The Rabbit was late.' }],
+      outcomes: ['not-applied', 'unknown']
+    });
+    render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={controls()} onCopy={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Copy replacement' })).toBeNull();
   });
 
   it('a bubble draws its turn\'s cards under a count, each acting on its own index', () => {

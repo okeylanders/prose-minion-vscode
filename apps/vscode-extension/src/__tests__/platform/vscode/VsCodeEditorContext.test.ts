@@ -129,6 +129,22 @@ describe('VsCodeEditorContext.currentSelection', () => {
     expect(context.currentSelection()).toBeUndefined();
   });
 
+  it('returns only live file identity even with a large selection, without reading the document', () => {
+    start();
+    const editor = editorOf('/novel/alice-ch3.md', range(0, 2));
+    Object.assign(editor.document.uri, { scheme: 'file' });
+    const getText = jest.spyOn(editor.document, 'getText').mockImplementation(() => { throw new Error('Unexpected read'); });
+    expect(context.currentFile()).toBeUndefined();
+    focus(editor);
+    expect(context.currentFile()).toEqual({ fsPath: '/novel/alice-ch3.md', uriString: 'file:///novel/alice-ch3.md' });
+    Object.assign(editor.document.uri, { scheme: 'untitled' });
+    expect(context.currentFile()).toBeUndefined();
+    Object.assign(editor.document.uri, { scheme: 'file' });
+    editor.document.isClosed = true;
+    expect(context.currentFile()).toBeUndefined();
+    expect(getText).not.toHaveBeenCalled();
+  });
+
   it('reads the focused editor at construction, with its lines', () => {
     start(editorOf('/novel/alice-ch3.md', range(0, 1)));
     expect(context.currentSelection()).toEqual(expect.objectContaining({

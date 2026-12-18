@@ -129,8 +129,14 @@ export type ProofreadCommandOutcome =
 /** Refactor Preview's own words: VS Code lists the fixes unticked. */
 export const REVIEW_HINT = 'Review the fixes in Refactor Preview: tick the file to take them all, or tick them one by one, then Apply. Discard keeps them as flags.';
 
+export type ProofreadPassSettings = Pick<ProofreadCommandHost, 'spellingConvention' | 'wordList' | 'proofreadReasoning'>;
+
+export function proofreadFlagPass(host: ProofreadPassSettings): Extract<ProofreadPass, { output: 'flag' }> {
+  return { kind: 'proofread', output: 'flag', ...settingsOf(host) };
+}
+
 export function proofreadAndFlag(host: ProofreadCommandHost, runner: ProofreadRunner): Promise<ProofreadCommandOutcome> {
-  return proofreadActiveEditor(host, runner, { kind: 'proofread', output: 'flag', ...settingsOf(host) });
+  return proofreadActiveEditor(host, runner, proofreadFlagPass(host));
 }
 
 export function proofreadAndFix(host: ProofreadCommandHost, runner: ProofreadRunner): Promise<ProofreadCommandOutcome> {
@@ -183,23 +189,7 @@ async function proofreadActiveEditor(host: ProofreadCommandHost, runner: Proofre
   if (!DRAFT_EDIT_LANGUAGE_IDS.includes(editor.languageId)) {
     return refuse(host, 'Proofread reads Markdown and plain-text files.');
   }
-  const target: DraftEditTarget = {
-    uri: editor.uri,
-    version: editor.version,
-    text: editor.text,
-    languageId: editor.languageId,
-    relativePath: editor.label,
-    ...(editor.selection ? { range: editor.selection } : {})
-  };
-
-  // Taken before anything is awaited: the gesture's document is watched from this read on (PR #183 F-02).
-  const begun = runner.begin(target, pass);
-  if (begun.kind !== 'gesture') {
-    present(host, begun, editor.label);
-    return { kind: 'ran', outcome: begun };
-  }
-  const { gesture, plan } = begun;
-  try {
+  const result = await withProofreadGesture<DraftEditOutcome | undefined>(editor, pass, runner, async ({ plan }, run) => {
     if (plan.needsConfirmation) {
       const words = plan.words.toLocaleString('en-US');
       const proceed = await host.confirm(
@@ -207,18 +197,47 @@ async function proofreadActiveEditor(host: ProofreadCommandHost, runner: Proofre
         PROOFREAD
       );
       if (!proceed) {
-        return { kind: 'declined' };
+        return undefined;
       }
     }
 
-    const outcome = await host.withProgress(
+    return host.withProgress(
       `Proofreading ${editor.label}${editor.selection ? ' (selection)' : ''}…`,
-      (signal, report) => runner.run(gesture, signal, { onReview: () => report(REVIEW_HINT) })
+      (signal, report) => run(signal, { onReview: () => report(REVIEW_HINT) })
     );
-    present(host, outcome, editor.label);
-    return { kind: 'ran', outcome };
+  });
+  if (!result) {
+    return { kind: 'declined' };
+  }
+  present(host, result, editor.label);
+  return { kind: 'ran', outcome: result };
+}
+
+export function draftEditTarget(editor: ProofreadEditorSnapshot): DraftEditTarget {
+  return {
+    uri: editor.uri,
+    version: editor.version,
+    text: editor.text,
+    languageId: editor.languageId,
+    relativePath: editor.label,
+    ...(editor.selection ? { range: editor.selection } : {})
+  };
+}
+
+/** Commands and the card take the same watch before any prompt or price can await. */
+export async function withProofreadGesture<T>(
+  editor: ProofreadEditorSnapshot, pass: ProofreadPass, runner: ProofreadRunner,
+  ready: (begun: Extract<DraftEditBegin, { kind: 'gesture' }>,
+    run: (signal: AbortSignal, hooks: DraftEditRunHooks) => Promise<DraftEditOutcome>) => Promise<T>
+): Promise<T | Exclude<DraftEditBegin, { kind: 'gesture' }>> {
+  const begun = runner.begin(draftEditTarget(editor), pass);
+  if (begun.kind !== 'gesture') {
+    return begun;
+  }
+  try {
+    return await ready(begun, (signal, hooks) => runner.run(begun.gesture, signal, hooks));
   } finally {
-    runner.release(gesture);
+    runner.release(begun.gesture);
   }
 }
 
@@ -231,7 +250,7 @@ function reviewOf(host: ProofreadCommandHost): DraftEditReview {
  * (`auto` leaves it to the passage), the word list, if any, and the reasoning
  * level, an unknown value read as the pass's default.
  */
-function settingsOf(host: ProofreadCommandHost): ProofreadSettings {
+function settingsOf(host: ProofreadPassSettings): ProofreadSettings {
   const spelling = host.spellingConvention();
   const wordList = proofreadWordList(host.wordList());
   return {

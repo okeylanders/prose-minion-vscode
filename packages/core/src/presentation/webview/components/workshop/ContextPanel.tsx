@@ -102,6 +102,30 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
   const used = attachments.reduce((total, attachment) => total + attachment.words, 0);
   const hasAttachments = attachments.length > 0;
   const pinnedCount = workshopPinnedPillsCountText(pinned?.pills);
+  // The host removes the row later. Follow the activated × only when it
+  // actually leaves the DOM, unless the writer has already moved focus.
+  const list = React.useRef<HTMLDivElement>(null);
+  const addFile = React.useRef<HTMLButtonElement>(null);
+  const follow = React.useRef<{ button: HTMLButtonElement; neighbors: HTMLButtonElement[] }>();
+  const removal = (index: number, action: () => void) => ({
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      // Keyed buttons survive earlier removals, even when two replies
+      // arrive together. Their old row numbers need not survive.
+      const buttons = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('.pm-ws-ctx-pill-remove') ?? []);
+      const neighbors = [...buttons.slice(index + 1), ...buttons.slice(0, index).reverse()];
+      follow.current = { button: event.currentTarget, neighbors };
+      action();
+    },
+    onBlur: () => { follow.current = undefined; }
+  });
+  React.useLayoutEffect(() => {
+    const pending = follow.current;
+    if (!pending || pending.button.isConnected) { return; }
+    follow.current = undefined;
+    const next = pending.neighbors.find(button => button.isConnected);
+    (next ?? addFile.current)?.focus();
+  });
+
   // PR #213 N01: the focus returns to a pill only when its own Pin button
   // held it as the button was removed. React detaches a removed node's ref
   // (calls it with null) before the node leaves the document, so the ref
@@ -162,8 +186,8 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
       ) : null}
 
       {hasAttachments ? (
-        <div className="pm-ws-ctx-pills">
-          {attachments.map((attachment) => {
+        <div ref={list} className="pm-ws-ctx-pills">
+          {attachments.map((attachment, index) => {
             const pill = pinned?.pills[attachment.id];
             const tipId = `pm-ws-ctx-pin-tip-${attachment.id}`;
             const refusalId = `pm-ws-ctx-pin-refusal-${attachment.id}`;
@@ -230,7 +254,7 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
                     className="pm-ws-ctx-pill-remove"
                     type="button"
                     aria-label={`Remove ${attachment.label}`}
-                    onClick={() => onRemove(attachment.id)}
+                    {...removal(index, () => onRemove(attachment.id))}
                     disabled={isRunning}
                   >
                     <Icon name="x" size={9} />
@@ -293,6 +317,7 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
             <button
               className="pm-ws-intake-btn"
               type="button"
+              ref={addFile}
               onClick={onAddFile}
               disabled={isRunning}
             >
@@ -330,7 +355,7 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
             className="pm-ws-ctx-pill-remove"
             type="button"
             aria-label="Cancel the Context wizard"
-            onClick={onCancelWizard}
+            {...removal(attachments.length, onCancelWizard)}
           >
             <Icon name="x" size={9} />
           </button>

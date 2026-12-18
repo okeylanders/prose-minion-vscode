@@ -10,6 +10,8 @@ import { WORKSHOP_TRAILER_FORMS, workshopTrailerWrittenAsCall } from '@shared/co
 import { WORKSHOP_TRAILER_WARNING_KINDS } from '@messages';
 import { WORKSHOP_PASSAGE_SEARCH_TAG } from '@/utils/workshopReplyPassageSearch';
 import { WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
+import { WORKSHOP_DRAFT_EDIT_RUN_TAG } from '@/utils/workshopReplyDraftEditRun';
+import { WORKSHOP_REPORT_BATCH_TAG } from '@/utils/workshopReplyReportBatch';
 import { WORKSHOP_FILE_EDIT_TAG } from '@/utils/workshopFileEditProtocol';
 import { WORKSHOP_MEMORY_PROPOSAL_TAG } from '@/utils/workshopMemoryProposalProtocol';
 import { WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsProposal';
@@ -21,6 +23,8 @@ import { WORKSHOP_NEXT_PROMPT_TAG } from '@/utils/workshopReplyNextPrompt';
 const TAGS = {
   'passage-search': WORKSHOP_PASSAGE_SEARCH_TAG,
   'category-search': WORKSHOP_CATEGORY_SEARCH_TAG,
+  'draft-edit-run': WORKSHOP_DRAFT_EDIT_RUN_TAG,
+  'report-batch': WORKSHOP_REPORT_BATCH_TAG,
   'file-edit': WORKSHOP_FILE_EDIT_TAG,
   memory: WORKSHOP_MEMORY_PROPOSAL_TAG,
   locations: WORKSHOP_LOCATIONS_PROPOSAL_TAG,
@@ -47,6 +51,8 @@ describe('the trailer forms (D10)', () => {
     const decoded = {
       'passage-search': () => [controls.passageSearch?.request, controls.passageSearch?.rejections],
       'category-search': () => [controls.categorySearch?.request, controls.categorySearch?.rejections],
+      'draft-edit-run': () => [controls.draftEditRun?.request, controls.draftEditRun?.rejections],
+      'report-batch': () => [controls.reportBatch?.request, controls.reportBatch?.rejections],
       'file-edit': () => [controls.fileEdits?.kind === 'frames' ? controls.fileEdits.proposals[0] : undefined, controls.fileEdits?.rejections],
       memory: () => controls.memory.kind === 'frames' ? [controls.memory.proposals[0], controls.memory.rejections] : [undefined, []],
       locations: () => [controls.locations?.proposal, controls.locations?.rejections],
@@ -65,6 +71,8 @@ describe('a trailer written as a call', () => {
     ['passage.search', 'passage-search'],
     ['prose_minion_passage_search', 'passage-search'],
     ['Category-Search', 'category-search'],
+    ['draft.edit.run', 'draft-edit-run'],
+    ['report.batch', 'report-batch'],
     ['file.edit', 'file-edit'],
     ['memory.proposal', 'memory'],
     ['go.to.turn', 'go-to'],

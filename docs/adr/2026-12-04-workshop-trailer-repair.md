@@ -221,6 +221,15 @@ drops back to the frame that made them, which nothing in slice 1 reads).
   keep none: a set is placed against the writer's message, so a retry
   cannot place it, and the view offers no Try again for highlights alone
   (`retry: 'not-retryable'`).
+- **File-edit amendment (2026-12-14).** In a reply with several edits,
+  keep the bounded text of each file edit that fails the production reader
+  on its own. This gives Try again the missing request even when other
+  cards landed. A frame that passes alone might already have a card, so
+  the retry omits it. A rewrite, quote, replacement or insertion over its
+  limit gets a distinct reason. For whole-note rewrites the writer sees
+  the host ceiling and the persona receives the lower prompt limit, both
+  from `workshopFileEdits`. Older `malformed` records retain their original
+  meaning. Older strict readers reject sessions containing the new reasons.
 
 ### D5. Try again is the third directed run (H9, decided)
 

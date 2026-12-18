@@ -402,6 +402,9 @@ export interface ExecutionResult {
 /** A provider ended a stream after user-visible prose had already arrived. */
 export const AGENT_RUN_INTERRUPTED_FINISH_REASON = 'provider-interrupted' as const;
 
+/** What the engine appends to a reply cut off at its output ceiling: a rule, then the notice. */
+export { AGENT_RUN_TRUNCATED_NOTICE, AGENT_RUN_TRUNCATED_SUFFIX } from '@shared/constants/agentRunTruncation';
+
 /** Presentation surfaces mark both token-ceiling and provider-interrupted replies as incomplete. */
 export function isAgentRunIncomplete(finishReason?: string): boolean {
   return finishReason === 'length' || finishReason === AGENT_RUN_INTERRUPTED_FINISH_REASON;

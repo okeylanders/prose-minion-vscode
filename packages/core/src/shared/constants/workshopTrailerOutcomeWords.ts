@@ -16,6 +16,17 @@
 
 import type { WorkshopHighlightFrameReason, WorkshopTrailerDropReason, WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTodoStatusChange, WorkshopTodoStatusWriteRefusal } from '@shared/types/messages/workshop/todoStatus';
+import { PROMPT_BUDGETS } from './promptBudgets';
+
+const EDIT = PROMPT_BUDGETS.workshopFileEdits;
+
+/**
+ * A frame the run's output ceiling cut before it closed (amendment
+ * 2026-12-17b): nothing of it was read, and the same reply would be cut the
+ * same way. The limit is the writer's setting, so the persona can ask for it.
+ */
+const CUT_OFF = 'cut off when your reply reached its response limit, so none of it was read. '
+  + 'Send it again with less before it, or shorter, or ask the writer to raise the response limit, the proseMinion.maxTokens setting';
 
 /** The frame's tag: reserved, so quoted text cannot forge one (`workshopPromptFrames`). */
 export const WORKSHOP_TRAILER_OUTCOMES_FRAME_TAG = 'workshop-trailer-outcomes';
@@ -30,11 +41,25 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'not-visible': 'the message is no longer visible to you',
   'not-delivered': 'you did not receive that link in a search or recall result',
   malformed: 'malformed',
+  'cut-off': CUT_OFF,
   misplaced: 'not at the end of the reply',
   duplicate: 'a repeat of another in the same reply',
   'over-cap': 'past the number one reply may carry',
   off: 'not open in this conversation just then',
   oversized: 'too long',
+  'provider-limit': 'this host cannot safely create new files. Offer the contents in the reply instead',
+  'one-folder': 'creating a file requires one trusted local folder. Ask the writer to open that project folder by itself',
+  exists: 'the file already exists. Suggest an edit instead',
+  'not-in-group': 'the path is outside the configured group. Suggest a project location first',
+  'unsafe-path': 'a new file needs a safe path relative to one project folder',
+  'wrong-type': 'use a Markdown or plain-text file ending in .md or .txt',
+  'too-long': `a new file must fit ${EDIT.createCharacters.toLocaleString('en-US')} characters and its project path must fit ${PROMPT_BUDGETS.workshopResource.pathCharacters}`,
+  'folder-is-file': 'a file occupies a required folder name',
+  link: 'the proposed path crosses a link',
+  'rewrite-too-long': `the whole-note rewrite exceeded ${EDIT.rewritePromptCharacters.toLocaleString('en-US')} characters. Condense it substantially and leave room below the limit`,
+  'find-too-long': `the find quote exceeded ${EDIT.findCharacters.toLocaleString('en-US')} characters. Use a shorter unique quote`,
+  'replace-with-too-long': `the replacement exceeded ${EDIT.replaceWithCharacters.toLocaleString('en-US')} characters. Shorten the replacement`,
+  'insert-too-long': `the append or prepend exceeded ${EDIT.insertCharacters.toLocaleString('en-US')} characters. Shorten the added passage`,
   'not-staged': 'the host could not prepare it',
   'notes-unreadable': 'the notes could not be read just then',
   'target-not-found': 'no readable note has the id it named',
@@ -55,6 +80,13 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'nothing-kept': 'no pattern it proposed was safe and found a file',
   'workspace-unavailable': 'the project\'s folders could not be checked just then',
   'too-large': 'a group\'s current context paths are too long to show on a card',
+  'extra-batch': 'one reply may ask for one report batch',
+  'unknown-tool': 'the batch named an unknown Assistant tool',
+  'repeated-tool': 'the batch repeated an Assistant tool',
+  'whole-file-required': 'a batch needs a complete pinned file or configured files',
+  'extra-run': 'one reply may ask for one Draft Edit run',
+  'pasted-excerpt': 'a pasted excerpt has no file to run on',
+  'excerpt-unreadable': 'the excerpt’s file could not be verified',
   extra: 'one reply may ask for one search',
   'unknown-group': 'a group it named is not a context group',
   'unknown-file': 'a file it named is not in the group it named',
@@ -70,6 +102,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
 /** The host's phrases for an entire highlight set that was refused. */
 export const WORKSHOP_HIGHLIGHT_FRAME_REASON_WORDS: Readonly<Record<WorkshopHighlightFrameReason, string>> = Object.freeze({
   malformed: 'malformed',
+  'cut-off': CUT_OFF,
   misplaced: 'misplaced',
   extra: 'extra',
   unavailable: 'unavailable',
@@ -199,6 +232,16 @@ export function workshopTrailerOutcomeLines(
     if (parts.length > 0) {
       lines.push(`Your last reply's ${kind}-search request: ${parts.join(', ')}.`);
     }
+  }
+  if (outcomes.draftEditRun) {
+    const { cards, dropped } = outcomes.draftEditRun;
+    const parts = [...(cards ? ['shown as a card for the writer to price and run'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply’s Draft Edit requests — ${parts.join(', ')}.`);
+  }
+  if (outcomes.reportBatch) {
+    const { cards, dropped } = outcomes.reportBatch;
+    const parts = [...(cards ? ['shown as a card for the writer to price and run'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply’s report batch requests — ${parts.join(', ')}.`);
   }
   if (outcomes.todos) {
     const parts = [...todoParts(outcomes.todos.changes, todoRows), ...outcomes.todos.dropped.map(droppedFor)];

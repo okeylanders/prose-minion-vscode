@@ -24,9 +24,14 @@ import type {
   WorkshopTrailerWarningView
 } from '@shared/types/messages/workshop/trailerWarning';
 import { WORKSHOP_MEMORY_EDIT_TRAILER_DROP_REASONS } from '@shared/types/workshopTrailerOutcomes';
+import { PROMPT_BUDGETS } from './promptBudgets';
+
+const EDIT = PROMPT_BUDGETS.workshopFileEdits;
 
 const MALFORMED = "the request wasn't written in a form Prose Minion can read";
 const MISPLACED = "it wasn't at the end of the reply";
+/** The one honest notice for a frame the response limit cut (amendment 2026-12-17b): the setting first, then Try again. */
+const CUT_OFF = 'it was cut off at the response limit before it finished. Raise proseMinion.maxTokens first, so a reply that long can finish';
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the recorded reasons' kebab-case words. */
 export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<WorkshopTrailerDropReason, string>> = Object.freeze({
@@ -35,11 +40,25 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'not-visible': "it pointed to a message that persona can't see",
   'not-delivered': "it used a link that didn't come from a search or recall result",
   malformed: MALFORMED,
+  'cut-off': CUT_OFF,
   misplaced: MISPLACED,
   duplicate: 'it repeated another in the same reply',
   'over-cap': 'it was past the number one reply can carry',
   off: 'that kind of suggestion is turned off',
   oversized: 'it was too long',
+  'provider-limit': 'creating files requires a supported local drive on macOS or Linux. Create is unavailable on Windows',
+  'one-folder': 'creating a file requires exactly one trusted local folder open in VS Code desktop',
+  exists: 'the file already exists. Suggest an edit instead',
+  'not-in-group': 'the path is outside the configured group. Suggest a project location first',
+  'unsafe-path': 'a new file needs a safe path relative to one project folder',
+  'wrong-type': 'use a Markdown or plain-text file ending in .md or .txt',
+  'too-long': `the new file exceeded the ${EDIT.createCharacters.toLocaleString('en-US')}-character limit or its path exceeded the ${PROMPT_BUDGETS.workshopResource.pathCharacters}-character limit`,
+  'folder-is-file': 'a file occupies a required folder name',
+  link: 'the proposed path crosses a link',
+  'rewrite-too-long': `the whole-note rewrite exceeded the ${EDIT.rewriteCharacters.toLocaleString('en-US')}-character limit`,
+  'find-too-long': `the quoted passage exceeded the ${EDIT.findCharacters.toLocaleString('en-US')}-character limit`,
+  'replace-with-too-long': `the replacement exceeded the ${EDIT.replaceWithCharacters.toLocaleString('en-US')}-character limit`,
+  'insert-too-long': `the added passage exceeded the ${EDIT.insertCharacters.toLocaleString('en-US')}-character limit`,
   'not-staged': "Prose Minion couldn't prepare it",
   'notes-unreadable': "the project's notes couldn't be read just then",
   'target-not-found': "it named a note that isn't there",
@@ -60,6 +79,13 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'nothing-kept': 'none of its patterns was safe and found a file',
   'workspace-unavailable': "the project's folders couldn't be checked just then",
   'too-large': "a group's current context paths are too long to show on a card",
+  'extra-batch': 'one reply may ask for one report batch',
+  'unknown-tool': 'the batch named an unknown Assistant tool',
+  'repeated-tool': 'the batch repeated an Assistant tool',
+  'whole-file-required': 'a batch needs a complete pinned file or configured files',
+  'extra-run': 'one reply can ask for only one Draft Edit run',
+  'pasted-excerpt': 'the excerpt was pasted and has no file',
+  'excerpt-unreadable': 'the file behind this excerpt could no longer be verified',
   extra: 'one reply can ask for only one search',
   'unknown-group': "it named a group that isn't one of your context groups",
   'unknown-file': "it named a file that isn't in the group it named",
@@ -75,6 +101,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
 /** A highlight set's reasons. `skipped` is the writer's own choice and never warns; it still has words. */
 export const WORKSHOP_HIGHLIGHT_FRAME_REASON_WRITER_WORDS: Readonly<Record<WorkshopHighlightFrameReason, string>> = Object.freeze({
   malformed: MALFORMED,
+  'cut-off': CUT_OFF,
   misplaced: MISPLACED,
   extra: 'one reply can propose only one set',
   unavailable: "the file wasn't open to highlight just then",
@@ -104,6 +131,8 @@ interface KindWords {
 const KIND_WORDS: Readonly<Record<WorkshopTrailerWarningKind, KindWords>> = Object.freeze({
   'passage-search': { one: 'passage search', many: 'passage searches', failed: "couldn't run" },
   'category-search': { one: 'category search', many: 'category searches', failed: "couldn't run" },
+  'draft-edit-run': { one: 'Draft Edit request', many: 'Draft Edit requests', failed: "couldn't be shown" },
+  'report-batch': { one: 'report batch request', many: 'report batch requests', failed: "couldn't be shown" },
   'file-edit': { one: 'suggested edit', many: 'suggested edits', failed: "couldn't be shown" },
   memory: { one: 'memory note', many: 'memory notes', failed: "couldn't be shown" },
   locations: { one: 'context-path suggestion', many: 'context-path suggestions', failed: "couldn't be shown" },

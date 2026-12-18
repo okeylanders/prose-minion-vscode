@@ -1,3 +1,4 @@
+import { type WorkshopCategorySection } from '@shared/constants/workshopResultSections';
 import type { CategoryRelevance, CategoryWordLimit, NGramMode } from '../search';
 import type { WorkshopPassageSearchProgress, WorkshopPassageSearchScope } from './passageSearch';
 
@@ -27,6 +28,7 @@ export interface WorkshopCategorySearchRequest {
   relevance: CategoryRelevance;
   ngramMode: NGramMode;
   wordLimit: CategoryWordLimit;
+  sections?: WorkshopCategorySection[];
   answer?: 'cancelled';
   /** Derived for the webview. */
   view?: WorkshopCategorySearchCardView;

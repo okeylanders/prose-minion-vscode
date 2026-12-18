@@ -1,3 +1,4 @@
+import { readWorkshopResultSections } from '@shared/constants/workshopResultSections';
 import { readContextGroupMatch } from '@/application/services/ContextGroupNarrowing';
 import type { WorkshopCapabilityRejectionReason } from '../WorkshopCapabilityXmlCodec';
 import type { WorkshopCapabilityXmlCall, WorkshopCapabilityXmlField, WorkshopCapabilityXmlFieldPolicy } from '../WorkshopCapabilityXmlDocument';
@@ -12,7 +13,7 @@ const measureOperations: ReadonlySet<string | undefined> = new Set(WORKSHOP_MEAS
 
 export const WORKSHOP_MEASURE_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy = {
   repeatable: (operation, field) => (measureOperations.has(operation) && (field === 'group' || field === 'path'))
-    || (operation === 'measure.search' && field === 'target')
+    || (operation === 'measure.search' && (field === 'target' || field === 'section'))
     || (operation === 'measure.cadence' && field === 'sentence'),
   attributes: (operation, field) => {
     if (!measureOperations.has(operation)) { return []; }
@@ -41,6 +42,7 @@ export function inspectWorkshopMeasureCall(operation: WorkshopMeasureOperation,
   }
   const scopes: WorkshopMeasureScope[] = [];
   const targets: string[] = [];
+  const selections: string[] = [];
   const sentences: string[] = [];
   let cadenceView: WorkshopCadenceView | undefined;
   let view: 'summary' | 'sentences' | undefined;
@@ -50,6 +52,8 @@ export function inspectWorkshopMeasureCall(operation: WorkshopMeasureOperation,
       if (!value) { return reject('empty-field', name); }
       if (targets.length >= limits.targets || value.length > limits.targetCharacters) { return reject('oversized-input', name); }
       targets.push(value);
+    } else if (name === 'section' && operation === 'measure.search') {
+      selections.push(value);
     } else if (name === 'sentence' && operation === 'measure.cadence') {
       if (sentences.length >= limits.cadenceSentences) { return reject('oversized-input', name); }
       sentences.push(value);
@@ -77,7 +81,9 @@ export function inspectWorkshopMeasureCall(operation: WorkshopMeasureOperation,
   }
   if (operation === 'measure.search') {
     if (!targets.length) { return reject('missing-field', 'target'); }
-    return { kind: 'request', request: { capability: operation, scopes, targets } };
+    const sections = readWorkshopResultSections(selections);
+    if (selections.length && !sections) { return reject('invalid-section', 'section'); }
+    return { kind: 'request', request: { capability: operation, scopes, targets, ...(sections && { sections }) } };
   }
   if (operation === 'measure.stats') {
     return { kind: 'request', request: { capability: operation, scopes, ...(view ? { view } : {}) } };

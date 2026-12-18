@@ -20,11 +20,13 @@ import {
   WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
   WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
   WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
+  WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
   WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
   WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
   WORKSHOP_TODO_STATUS_PROMPT_PATH,
   WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
   WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
+  WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH,
   workshopPersonaSystemPromptPaths,
   workshopPersonaLabel
 } from '@shared/constants/workshopPersonas';
@@ -115,11 +117,13 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_TODO_STATUS_PROMPT_PATH,
         WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
+        WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH,
         WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
         WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
@@ -148,11 +152,13 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_TODO_STATUS_PROMPT_PATH,
         WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
+        WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH,
         WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
         WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
@@ -184,11 +190,13 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_TODO_STATUS_PROMPT_PATH,
         WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
+        WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH,
         WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
         WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
+        WORKSHOP_SAVED_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LENS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,
@@ -269,6 +277,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
     expect(sharedList).toBeDefined();
     expect(guestBase).toContain('Resource, saved-session and project-note catalogs and searches stay private, and so does a bookmark or reaction list that ' +
       'holds a row from a turn the whole room could not see.');
+    expect(guestBase).toContain('Reading saved reports or dictionary history stays private to the requesting persona.');
     expect(guestBase).toContain('saved-session recall');
     expect(guestBase).toContain('the writer\'s lens library (`lens.*`)');
     expect(guestBase).toContain('What you read from the lens library and the Prose Minion reference stays private too, ' +
@@ -318,6 +327,10 @@ describe('Workshop persona catalog and packaged prompts', () => {
         case 'memory.catalog':
         case 'memory.search':
         // Private in v1, the read too (ADR 2026-11-17 D16).
+        case 'reports.catalog':
+        case 'reports.read':
+        case 'dictionary.history':
+        case 'dictionary.entry':
         case 'lens.catalog':
         case 'lens.read':
         case 'help.search':
@@ -345,7 +358,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         expect(sharedList).toContain(phrase);
       } else {
         // Private discovery, or a whole read-only family, which the charter says stays private whole (ADR 2026-11-17 D16).
-        expect(operation).toMatch(/\.(catalog|search)$|^(lens|help)\.|^history\.log$|^locations\.|^problems\.read$/);
+        expect(operation).toMatch(/\.(catalog|search)$|^(lens|help)\.|^reports\.(catalog|read)$|^dictionary\.(history|entry)$|^history\.log$|^locations\.|^problems\.read$/);
       }
     }
   });

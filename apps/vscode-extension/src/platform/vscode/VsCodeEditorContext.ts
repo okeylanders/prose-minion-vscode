@@ -217,6 +217,13 @@ export class VsCodeEditorContext implements EditorContext, CadenceEditor, vscode
     return this.lastSelection;
   }
 
+  currentFile(): Pick<ActiveSelectionInfo, 'fsPath' | 'uriString'> | undefined {
+    const document = this.lastEditor?.document;
+    if (!document || document.isClosed || document.isUntitled || document.uri.scheme === 'untitled' || (document.uri.scheme !== 'file'
+      && !vscode.workspace.getWorkspaceFolder(document.uri))) { return undefined; }
+    return { fsPath: document.uri.fsPath, uriString: document.uri.toString() };
+  }
+
   currentSelection(): ActiveSelectionInfo | undefined {
     const editor = this.lastEditor;
     // A closed document counts as nothing, whether or not its close event has been seen yet.

@@ -19,6 +19,7 @@ import * as React from 'react';
 import {
   MessageType,
   type WorkshopSessionDraftOutcome,
+  type WorkshopSessionDraftReason,
   type WorkshopSessionDraftResultMessage,
   type WorkshopSessionDraftTrigger,
   type WorkshopSessionTopics
@@ -33,6 +34,7 @@ export interface WorkshopSessionDraftAnswer {
   readonly requestId: string;
   readonly trigger: WorkshopSessionDraftTrigger;
   readonly outcome: WorkshopSessionDraftOutcome;
+  readonly reason?: WorkshopSessionDraftReason;
   readonly name?: string;
   readonly topics?: WorkshopSessionTopics;
 }
@@ -111,6 +113,7 @@ export function useWorkshopSessionDraft(): UseWorkshopSessionDraftReturn {
       requestId: pending.requestId,
       trigger: pending.trigger,
       outcome: payload.outcome,
+      ...(payload.reason ? { reason: payload.reason } : {}),
       ...(typeof payload.name === 'string' ? { name: payload.name } : {}),
       ...(payload.topics ? { topics: payload.topics } : {})
     });

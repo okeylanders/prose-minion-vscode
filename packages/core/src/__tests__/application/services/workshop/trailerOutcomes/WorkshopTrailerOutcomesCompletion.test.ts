@@ -33,6 +33,9 @@ import {
 import { workshopTrailerOutcomesFrameFor } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesFrame';
 import { workshopTrailerDropReason } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerDropReasons';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
+import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
+import { AGENT_RUN_TRUNCATED_NOTICE, AGENT_RUN_TRUNCATED_SUFFIX } from '@orchestration/AgentRunContracts';
+import { WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS } from '@shared/constants/workshopTrailerWarningWords';
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
 import type { FileEditStaging } from '@/domain/models/FileEditStaging';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -77,7 +80,10 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
   });
 
   /** One host exchange, completed as the room completes it. */
-  const reply = (content: string, options: { memory?: WorkshopReplyMemoryContext; fileEdits?: WorkshopReplyEditsContext } = {}): WorkshopTurn => {
+  const reply = (
+    content: string,
+    options: { memory?: WorkshopReplyMemoryContext; fileEdits?: WorkshopReplyEditsContext; finishReason?: string } = {}
+  ): WorkshopTurn => {
     sent += 1;
     const requestId = `req-${sent}`;
     session.beginPersonaMessage(requestId, `Message ${sent}.`);
@@ -91,7 +97,8 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
         conversationId: 'host-conv',
         timestamp: new Date(0),
         usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
-        replySource: 'provider'
+        replySource: 'provider',
+        ...(options.finishReason ? { finishReason: options.finishReason } : {})
       } as AnalysisResult,
       aborted: false,
       createsRetainedConversation: sent === 1,
@@ -218,9 +225,26 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
   });
 
   describe('a file-edit frame dropped as the reply was read', () => {
+    const bounds = PROMPT_BUDGETS.workshopFileEdits;
+    it('identifies the overlong rewrite for Try again when two other cards landed', async () => {
+      const rewrite = fileEditFrame({ path: 'characters/guide.md', body: [`<rewrite>${'x'.repeat(bounds.rewriteCharacters + 1)}</rewrite>`] });
+      const turn = await staged([fileEditFrame(), rewrite, fileEditFrame({ path: 'characters/hatter.md' })].join('\n'));
+      expect(turn.fileEditProposals).toHaveLength(2);
+      expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'rewrite-too-long', count: 1 }]);
+      expect(nextFrame()).toContain('rewrite exceeded 65,536 characters');
+      expect(nextFrame()).not.toMatch(/32,?000|34,?000/);
+      expectCountsOnly(turn);
+      expect(session.readRoomLedger().find(entry => entry.id === turn.id)?.droppedTrailerFrames).toEqual([
+        { kind: 'file-edit', text: rewrite.slice(0, PROMPT_BUDGETS.workshopTrailerRepair.frameCharacters), cut: true }
+      ]);
+    });
+
     const cap = PROMPT_BUDGETS.workshopFileEdits.proposalsPerReply;
     it.each<[WorkshopTrailerDropReason, string, number, boolean]>([
       ['malformed', fileEditFrame({ why: null }), 0, true],
+      ['find-too-long', fileEditFrame({ body: [`<find>${'x'.repeat(bounds.findCharacters + 1)}</find><replace-with>y</replace-with>`] }), 0, true],
+      ['replace-with-too-long', fileEditFrame({ body: [`<find>x</find><replace-with>${'y'.repeat(bounds.replaceWithCharacters + 1)}</replace-with>`] }), 0, true],
+      ['insert-too-long', fileEditFrame({ body: [`<append>${'x'.repeat(bounds.insertCharacters + 1)}</append>`] }), 0, true],
       ['misplaced', `${sentinelFileEditFrame()}\n\nAnd one more thought after it.`, 0, true],
       ['duplicate', `${fileEditFrame()}\n${fileEditFrame()}`, 1, true],
       ['over-cap', Array.from({ length: cap + 1 }, (_, index) => fileEditFrame({ path: `characters/p${index}.md` })).join('\n'), cap, true],
@@ -232,6 +256,99 @@ describe('what became of a reply\'s trailers, recorded and told (ADR 2026-11-17 
       expect(turn.fileEditProposals ?? []).toHaveLength(cards);
       expect(nextFrame()).toContain(phrase(reason));
       expectCountsOnly(turn);
+    });
+  });
+
+  describe('a reply cut off at its response limit (ADR 2026-11-05, amendment 2026-12-17b)', () => {
+    /** What the engine hands back when the provider stopped at `max_tokens`. */
+    const cut = (body: string): string => `${body}${AGENT_RUN_TRUNCATED_SUFFIX}`;
+    const stagedCut = async (content: string): Promise<WorkshopTurn> => reply(content, {
+      finishReason: 'length',
+      fileEdits: await resolveWorkshopReplyEdits({ reply: content, open: true, staging: fakeFileEditStaging(), cutOff: workshopReplyCutOff('length') })
+    });
+    const target = '<prose-minion-file-edit>\n<group>characters</group>\n<path>characters/alice.md</path>\n<why>Alice is ten now.</why>\n';
+    const createCut = `${target}<create># Alice\n\n${PASSAGE_SENTINEL} Tea at six, and the Hatter`;
+    const rewriteCut = `${target}<rewrite>${PASSAGE_SENTINEL} The Hatter keeps the clock at six`;
+    const closingCut = fileEditFrame({ body: [`<rewrite>${PASSAGE_SENTINEL} The Hatter</rewrite>`] }).replace(/>$/, '');
+
+    it.each([['a new file', createCut], ['a whole-note rewrite', rewriteCut], ['a rewrite cut inside its closing tag', closingCut]])(
+      '%s the ceiling cut is `cut-off`, never malformed, and the engine\'s notice still shows',
+      async (_, frame) => {
+        const turn = await stagedCut(cut(`Here it is.\n\n${frame}`));
+        expect(turn.trailerOutcomes).toEqual({ fileEdits: { cards: 0, refused: 0, dropped: [{ reason: 'cut-off', count: 1 }] } });
+        expect(turn.fileEditProposals ?? []).toHaveLength(0);
+        expect(turn.truncated).toBe(true);
+        expect(turn.content).toBe(`Here it is.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+        expect(nextFrame()).toContain(phrase('cut-off'));
+        expect(nextFrame()).not.toContain('malformed');
+        expectCountsOnly(turn);
+        expect(logged().join('\n')).toContain('File edit proposal dropped (reason=cut-off)');
+      }
+    );
+
+    it('a frame closed just before the ceiling still lands, and the notice follows the reply', async () => {
+      const turn = await stagedCut(cut(`Done.\n\n${fileEditFrame()}`));
+      expect(turn.fileEditProposals).toHaveLength(1);
+      expect(turn.trailerOutcomes).toEqual({ fileEdits: { cards: 1, refused: 0, dropped: [] } });
+      expect(turn.content).toBe(`Done.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+    });
+
+    it('a cut inside the tag name of the reply\'s only file edit is `cut-off`, never `not-staged`', async () => {
+      const turn = await stagedCut(cut('Here it is.\n\n<prose-minion-file-ed'));
+      expect(turn.trailerOutcomes).toEqual({ fileEdits: { cards: 0, refused: 0, dropped: [{ reason: 'cut-off', count: 1 }] } });
+      expect(turn.content).toBe(`Here it is.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+    });
+
+    it('a reply of the cut frame alone keeps the host\'s line, then the notice', async () => {
+      const turn = await stagedCut(cut(createCut));
+      expect(turn.content).toBe(`Replied without a message.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+      expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'cut-off', count: 1 }]);
+    });
+
+    it('an empty reply cut at once shows the notice alone', () => {
+      const turn = reply(cut(''), { finishReason: 'length' });
+      expect(turn.content).toBe(AGENT_RUN_TRUNCATED_NOTICE);
+      expect(turn.trailerOutcomes).toBeUndefined();
+    });
+
+    it('a frame malformed in its own right stays malformed beside the cut one, and every frame counts once', async () => {
+      const turn = await stagedCut(cut(`Two.\n\n${fileEditFrame({ why: null })}\n${createCut}`));
+      expect(turn.trailerOutcomes).toEqual({
+        fileEdits: { cards: 0, refused: 0, dropped: [{ reason: 'malformed', count: 1 }, { reason: 'cut-off', count: 1 }] }
+      });
+    });
+
+    it('a malformed marker before the cut is malformed, not cut off', async () => {
+      const turn = await stagedCut(cut(`One.\n\n<prose-minion-file-edit >\n<group>characters</group>\n<create>Tea`));
+      expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'malformed', count: 1 }]);
+    });
+
+    it('the same unclosed frame in a reply that was not cut off stays malformed', async () => {
+      const turn = await staged(`Here it is.\n\n${createCut}`);
+      expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'malformed', count: 1 }]);
+      expect(turn.content).toBe('Here it is.');
+    });
+
+    it('a provider that interrupted the stream is not a cut: raising the limit would not help', async () => {
+      const content = `Here it is.\n\n${createCut}`;
+      const turn = reply(content, {
+        finishReason: 'provider-interrupted',
+        fileEdits: await resolveWorkshopReplyEdits({ reply: content, open: true, staging: fakeFileEditStaging(), cutOff: workshopReplyCutOff('provider-interrupted') })
+      });
+      expect(turn.trailerOutcomes?.fileEdits?.dropped).toEqual([{ reason: 'malformed', count: 1 }]);
+    });
+
+    it('every trailer kind reads the cut the same way: a memory note', () => {
+      const turn = reply(cut(`Noted.\n\n${memoryFrame().replace(/<\/prose-minion-memory-proposal>$/, '').replace(/<\/body>[\s\S]*$/, '')}`),
+        { memory: OPEN, finishReason: 'length' });
+      expect(turn.trailerOutcomes).toEqual({ memory: { cards: 0, dropped: [{ reason: 'cut-off', count: 1 }] } });
+      expect(turn.content).toBe(`Noted.${AGENT_RUN_TRUNCATED_SUFFIX}`);
+    });
+
+    it('tells the writer the limit, never that the request could not be read', () => {
+      expect(WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS['cut-off']).toContain('proseMinion.maxTokens');
+      expect(WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS['cut-off']).toContain('cut off at the response limit');
+      expect(WORKSHOP_TRAILER_DROP_REASON_WORDS['cut-off']).toContain('response limit');
     });
   });
 

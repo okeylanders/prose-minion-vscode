@@ -6,6 +6,8 @@
  * SPRINT 03 (Sub-Epic 4): Added streaming + cancellation support
  */
 
+import type { AnalysisResult } from '@/domain/models/AnalysisResult';
+import type { ReportCapture, SavedReports } from '@/application/services/savedReports/SavedReports';
 import { SettingsStore } from '@/platform';
 import { AssistantToolService } from '@services/analysis/AssistantToolService';
 import {
@@ -36,6 +38,7 @@ const generateRequestId = (type: string) => `${type}-${Date.now()}-${++requestId
 
 /** What the Cadence tab's Scansion Report reads of a held measurement. */
 export interface CadencePassages {
+  reportSource?: import('@/application/services/cadence/CadenceSnapshots').CadenceSnapshots['reportSource'];
   lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string; readonly label: string; readonly startLine: number } } | undefined;
 }
 
@@ -50,7 +53,8 @@ export class AnalysisHandler {
     private readonly postMessage: MessageTransport,
     private readonly settings: SettingsStore,
     /** The window's measurements, for the Cadence tab's Scansion Report. Absent, that route refuses. */
-    private readonly cadencePassages?: CadencePassages
+    private readonly cadencePassages?: CadencePassages,
+    private readonly reports?: Pick<SavedReports, 'assistant' | 'completed'>
   ) {
     // Guide-loading status is forwarded ONLY while this handler has a run in
     // flight: the service is shared across webviews (sidebar + Workshop), and
@@ -214,6 +218,15 @@ export class AnalysisHandler {
     this.sendStatus('');
   }
 
+  /** The stream and compatibility message describe one completed analysis. Save one copy. */
+  private finish(requestId: string, result: AnalysisResult, cancelled: boolean, capture?: ReportCapture): void {
+    this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length',
+      cancelled ? result.finalizedScansion : undefined);
+    if (cancelled) { return; }
+    this.sendAnalysisResult(result.content, result.toolName, result.usedGuides);
+    if (capture) { void this.reports?.completed(capture, result); }
+  }
+
   // Message handlers
 
   async handleAnalyzeDialogue(message: AnalyzeDialogueMessage): Promise<void> {
@@ -241,7 +254,8 @@ export class AnalysisHandler {
 
       this.sendStatus('Streaming dialogue analysis...');
 
-      // Use streaming analysis
+      const capture = this.reports && await this.reports.assistant('dialogue', excerptSource, text);
+      if (controller.signal.aborted) { return this.sendStreamComplete(requestId, '', true); }
       const result = await this.assistantToolService.analyzeDialogue(
         text,
         contextText,
@@ -255,14 +269,7 @@ export class AnalysisHandler {
         }
       );
 
-      // Check if cancelled
-      const cancelled = controller.signal.aborted;
-      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length');
-
-      // Also send analysis result for backward compatibility
-      if (!cancelled) {
-        this.sendAnalysisResult(result.content, result.toolName, result.usedGuides);
-      }
+      this.finish(requestId, result, controller.signal.aborted, capture);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
 
@@ -305,7 +312,8 @@ export class AnalysisHandler {
 
       this.sendStatus('Streaming prose analysis...');
 
-      // Use streaming analysis
+      const capture = this.reports && await this.reports.assistant('prose', excerptSource, text);
+      if (controller.signal.aborted) { return this.sendStreamComplete(requestId, '', true); }
       const result = await this.assistantToolService.analyzeProse(
         text,
         contextText,
@@ -318,14 +326,7 @@ export class AnalysisHandler {
         }
       );
 
-      // Check if cancelled
-      const cancelled = controller.signal.aborted;
-      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length');
-
-      // Also send analysis result for backward compatibility
-      if (!cancelled) {
-        this.sendAnalysisResult(result.content, result.toolName, result.usedGuides);
-      }
+      this.finish(requestId, result, controller.signal.aborted, capture);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
 
@@ -372,12 +373,13 @@ export class AnalysisHandler {
       record.text,
       typeof contextText === 'string' && contextText.trim() ? contextText : undefined,
       record.source.fileName === 'Untitled' ? undefined : { displayPath: record.source.fileName, startLine: record.source.startLine },
-      'scansion'
+      'scansion', this.cadencePassages?.reportSource?.(snapshotId)
     );
   }
 
   private async runWritingTool(
-    text: string, contextText: string | undefined, excerptSource: Omit<AssistantExcerptSource, 'uri'> | undefined, focus: WritingToolsFocus
+    text: string, contextText: string | undefined, excerptSource: Omit<AssistantExcerptSource, 'uri'> | undefined, focus: WritingToolsFocus,
+    measured?: ReturnType<NonNullable<CadencePassages['reportSource']>>
   ): Promise<void> {
 
     const requestId = generateRequestId(`writing_tools_${focus}`);
@@ -413,7 +415,8 @@ export class AnalysisHandler {
       };
       this.sendStatus(`Streaming ${focusLabels[focus] || focus}...`);
 
-      // Use streaming analysis
+      const capture = this.reports && await this.reports.assistant(focus, excerptSource, text, measured);
+      if (controller.signal.aborted) { return this.sendStreamComplete(requestId, '', true); }
       const result = await this.assistantToolService.analyzeWritingTools(
         text,
         contextText,
@@ -427,15 +430,7 @@ export class AnalysisHandler {
         }
       );
 
-      // Check if cancelled
-      const cancelled = controller.signal.aborted;
-      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length',
-        cancelled ? result.finalizedScansion : undefined);
-
-      // Also send analysis result for backward compatibility
-      if (!cancelled) {
-        this.sendAnalysisResult(result.content, result.toolName, result.usedGuides);
-      }
+      this.finish(requestId, result, controller.signal.aborted, capture);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
 

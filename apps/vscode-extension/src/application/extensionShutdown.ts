@@ -49,6 +49,7 @@ export interface ExtensionShutdownParts {
   readonly workshopPanel: { dispose(): void } | undefined;
   readonly lightboxPanel: { dispose(): void } | undefined;
   readonly workshopSessions: { flush(): Promise<void> } | undefined;
+  readonly savedReports?: { shutDown(): Promise<void> } | undefined;
   readonly lightboxBoards: { shutDown(): Promise<void> } | undefined;
   readonly projectMemory: { shutDown(): Promise<void> } | undefined;
   readonly pinnedContext: { shutDown(): Promise<void> } | undefined;
@@ -59,6 +60,7 @@ export async function shutDownExtension(parts: ExtensionShutdownParts): Promise<
   parts.workshopPanel?.dispose();
   // Also a context subscription; disposing twice is a no-op.
   parts.lightboxPanel?.dispose();
+  const reportsDrained = parts.savedReports?.shutDown();
   const lightboxDrained = parts.lightboxBoards?.shutDown();
   const memoryDrained = parts.projectMemory?.shutDown();
   const pinnedDrained = parts.pinnedContext?.shutDown();
@@ -67,7 +69,7 @@ export async function shutDownExtension(parts: ExtensionShutdownParts): Promise<
     await parts.workshopSessions?.flush();
   } finally {
     // Every drain settles before any one's failure is raised.
-    const drained = await Promise.allSettled([lightboxDrained, memoryDrained, pinnedDrained, indexesDrained]);
+    const drained = await Promise.allSettled([lightboxDrained, memoryDrained, pinnedDrained, indexesDrained, reportsDrained]);
     for (const outcome of drained) {
       if (outcome.status === 'rejected') {
         throw outcome.reason;
