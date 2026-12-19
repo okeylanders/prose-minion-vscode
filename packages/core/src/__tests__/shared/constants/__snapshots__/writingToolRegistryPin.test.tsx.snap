@@ -1,0 +1,503 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`writing-tool registry: derived values keeps every "Streaming …" status label 1`] = `
+{
+  "choreography": "Streaming Choreography Analysis...",
+  "cliche": "Streaming Cliché Analysis...",
+  "continuity": "Streaming Continuity Check...",
+  "craft-steering": "Streaming Craft Steering Analysis...",
+  "decision-points": "Streaming Decision Points Analysis...",
+  "editor": "Streaming Editor...",
+  "fresh": "Streaming Fresh Check...",
+  "gestures": "Streaming Gesture & Choreographic Events...",
+  "placeholders": "Streaming Placeholder Analysis...",
+  "repetition": "Streaming Repetition Analysis...",
+  "scansion": "Streaming Scansion Report...",
+  "show-and-tell": "Streaming Show & Tell Analysis...",
+  "stock-and-signature": "Streaming Stock & Signature Analysis...",
+  "style": "Streaming Style Consistency...",
+}
+`;
+
+exports[`writing-tool registry: derived values keeps every saved-report tool name and file prefix 1`] = `
+{
+  "choreography": "writing_tools_choreography",
+  "cliche": "writing_tools_cliche",
+  "continuity": "writing_tools_continuity",
+  "craft-steering": "writing_tools_craft-steering",
+  "decision-points": "writing_tools_decision-points",
+  "dialogue": "dialogue_analysis",
+  "editor": "writing_tools_editor",
+  "fresh": "writing_tools_fresh",
+  "gestures": "writing_tools_gestures",
+  "placeholders": "writing_tools_placeholders",
+  "prose": "prose_analysis",
+  "repetition": "writing_tools_repetition",
+  "scansion": "writing_tools_scansion",
+  "show-and-tell": "writing_tools_show-and-tell",
+  "stock-and-signature": "writing_tools_stock-and-signature",
+  "style": "writing_tools_style",
+}
+`;
+
+exports[`writing-tool registry: derived values keeps every saved-report tool name and file prefix 2`] = `
+{
+  "dialogue_analysis": "excerpt-assistant-dialog-beats-",
+  "gesture_dictionary": "gesture-dictionary-",
+  "prose_analysis": "excerpt-assistant-prose-",
+  "workshop_persona": "workshop-persona-",
+  "writing_tools_choreography": "choreography-analysis-",
+  "writing_tools_cliche": "cliche-analysis-",
+  "writing_tools_continuity": "continuity-check-",
+  "writing_tools_craft-steering": "craft-steering-analysis-",
+  "writing_tools_decision-points": "decision-points-analysis-",
+  "writing_tools_editor": "editor-",
+  "writing_tools_fresh": "engagement-check-",
+  "writing_tools_gestures": "gesture-analysis-",
+  "writing_tools_placeholders": "placeholder-analysis-",
+  "writing_tools_repetition": "repetition-analysis-",
+  "writing_tools_scansion": "scansion-report-",
+  "writing_tools_show-and-tell": "show-and-tell-analysis-",
+  "writing_tools_stock-and-signature": "stock-signature-analysis-",
+  "writing_tools_style": "style-consistency-",
+}
+`;
+
+exports[`writing-tool registry: derived values keeps the Workshop catalog: ids, labels, groups, order and icons 1`] = `
+[
+  {
+    "group": "Primary",
+    "icon": "dialogue",
+    "id": "dialogue",
+    "label": "Dialogue & Beats",
+  },
+  {
+    "group": "Primary",
+    "icon": "pen",
+    "id": "prose",
+    "label": "Prose",
+  },
+  {
+    "group": "Primary",
+    "icon": "hand",
+    "id": "gestures",
+    "label": "Gestures",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "stamp",
+    "id": "cliche",
+    "label": "Cliché",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "repeat",
+    "id": "repetition",
+    "label": "Repetition",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "branch",
+    "id": "decision-points",
+    "label": "Decision Points",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "eye",
+    "id": "show-and-tell",
+    "label": "Show & Tell",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "move",
+    "id": "choreography",
+    "label": "Choreography",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "target",
+    "id": "stock-and-signature",
+    "label": "Stock & Signature",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "wave",
+    "id": "craft-steering",
+    "label": "Craft Steering",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "search",
+    "id": "placeholders",
+    "label": "Placeholders",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "wave",
+    "id": "scansion",
+    "label": "Scansion",
+  },
+  {
+    "group": "Technical",
+    "icon": "palette",
+    "id": "style",
+    "label": "Style",
+  },
+  {
+    "group": "Technical",
+    "icon": "list",
+    "id": "editor",
+    "label": "Editor",
+  },
+  {
+    "group": "Technical",
+    "icon": "link",
+    "id": "continuity",
+    "label": "Continuity",
+  },
+  {
+    "group": "Technical",
+    "icon": "sprout",
+    "id": "fresh",
+    "label": "Fresh",
+  },
+]
+`;
+
+exports[`writing-tool registry: derived values keeps the sidebar picker: groups, order, names and what each card runs 1`] = `
+[
+  {
+    "group": "Primary",
+    "icon": "0d6534fbe6e2",
+    "name": "Dialogue & Beats",
+    "runs": {
+      "dialogue": "both",
+    },
+  },
+  {
+    "group": "Primary",
+    "icon": "f748fe3df02d",
+    "name": "Prose",
+    "runs": "prose",
+  },
+  {
+    "group": "Primary",
+    "icon": "34ff896c4117",
+    "name": "Gestures",
+    "runs": {
+      "writingTool": "gestures",
+    },
+  },
+  {
+    "group": "Dialogue (focused)",
+    "icon": "0d6534fbe6e2",
+    "name": "Dialogue Only",
+    "runs": {
+      "dialogue": "dialogue",
+    },
+  },
+  {
+    "group": "Dialogue (focused)",
+    "icon": "5f2dc72c342c",
+    "name": "Microbeats Only",
+    "runs": {
+      "dialogue": "microbeats",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "5f1846b6e152",
+    "name": "Cliché",
+    "runs": {
+      "writingTool": "cliche",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "19e1a3cbdab0",
+    "name": "Repetition",
+    "runs": {
+      "writingTool": "repetition",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "b50b4769d254",
+    "name": "Decision Points",
+    "runs": {
+      "writingTool": "decision-points",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "93ce909a7a66",
+    "name": "Show & Tell",
+    "runs": {
+      "writingTool": "show-and-tell",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "7d7a9c8375e3",
+    "name": "Choreography",
+    "runs": {
+      "writingTool": "choreography",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "6aae787a17b6",
+    "name": "Stock & Signature",
+    "runs": {
+      "writingTool": "stock-and-signature",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "c61dab3a68bc",
+    "name": "Craft Steering",
+    "runs": {
+      "writingTool": "craft-steering",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "99adeced9044",
+    "name": "Placeholders",
+    "runs": {
+      "writingTool": "placeholders",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "c61dab3a68bc",
+    "name": "Scansion",
+    "runs": {
+      "writingTool": "scansion",
+    },
+  },
+  {
+    "group": "Technical",
+    "icon": "aa2fc75cafc0",
+    "name": "Style",
+    "runs": {
+      "writingTool": "style",
+    },
+  },
+  {
+    "group": "Technical",
+    "icon": "e420ff581d90",
+    "name": "Editor",
+    "runs": {
+      "writingTool": "editor",
+    },
+  },
+  {
+    "group": "Technical",
+    "icon": "ce7568e01a27",
+    "name": "Continuity",
+    "runs": {
+      "writingTool": "continuity",
+    },
+  },
+  {
+    "group": "Technical",
+    "icon": "4f608fdda997",
+    "name": "Fresh",
+    "runs": {
+      "writingTool": "fresh",
+    },
+  },
+]
+`;
+
+exports[`writing-tool registry: derived values keeps the type guards 1`] = `
+{
+  "": {
+    "workshopTool": false,
+    "writingTool": false,
+  },
+  "__proto__": {
+    "workshopTool": false,
+    "writingTool": false,
+  },
+  "both": {
+    "workshopTool": false,
+    "writingTool": false,
+  },
+  "choreography": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "cliche": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "continuity": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "craft-steering": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "decision-points": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "dialogue": {
+    "workshopTool": true,
+    "writingTool": false,
+  },
+  "editor": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "fresh": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "gestures": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "microbeats": {
+    "workshopTool": false,
+    "writingTool": false,
+  },
+  "placeholders": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "prose": {
+    "workshopTool": true,
+    "writingTool": false,
+  },
+  "repetition": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "scansion": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "show-and-tell": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "stock-and-signature": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "style": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
+  "toString": {
+    "workshopTool": false,
+    "writingTool": false,
+  },
+  "unknown": {
+    "workshopTool": false,
+    "writingTool": false,
+  },
+}
+`;
+
+exports[`writing-tool registry: descriptions (the only text this change may move) Workshop palette descriptions 1`] = `
+{
+  "choreography": "Spatial logic of movement through a scene.",
+  "cliche": "Surface tired phrasings and stock images.",
+  "continuity": "Contradictions against characters and prior chapters.",
+  "craft-steering": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft.",
+  "decision-points": "Moments where a character chooses — and the stakes.",
+  "dialogue": "Cadence, subtext, and the microbeats between lines.",
+  "editor": "Copyediting: grammar, spelling, dialogue punctuation, and mechanical consistency.",
+  "fresh": "Fresh-eyes reactions, as a first-time reader.",
+  "gestures": "Body language — variety, repetition, and intent.",
+  "placeholders": "Find TODOs, [brackets], and unfinished seams.",
+  "prose": "Line-level rewrite suggestions for flow and clarity.",
+  "repetition": "Echoed words, structures, and tics across the passage.",
+  "scansion": "How the passage sounds read aloud, read from measured syllables, stress and breath.",
+  "show-and-tell": "Where you summarize vs. dramatize on the page.",
+  "stock-and-signature": "Generic beats vs. your distinctive authorial moves.",
+  "style": "Weak verbs, adverbs, filler, and passive voice.",
+}
+`;
+
+exports[`writing-tool registry: descriptions (the only text this change may move) sidebar picker descriptions 1`] = `
+[
+  [
+    "Dialogue & Beats",
+    "Dialogue quality and action beats in equal measure — what's said and how it's embodied.",
+  ],
+  [
+    "Prose",
+    "Diction, imagery, and cadence — with creative sampling across multiple stylistic approaches.",
+  ],
+  [
+    "Gestures",
+    "Convert static conditions into live events — something happens, something changes, someone must respond.",
+  ],
+  [
+    "Dialogue Only",
+    "Just the spoken words — diction, character voice, subtext, and line rhythm. No beats.",
+  ],
+  [
+    "Microbeats Only",
+    "Physical grounding only — beat placement, density, and spatial choreography. No dialogue changes.",
+  ],
+  [
+    "Cliché",
+    "Dead metaphors, stock phrases, and over-elaborate purple prose — with priority triage.",
+  ],
+  [
+    "Repetition",
+    "Echo words, action-beat tics, metaphor clusters, and sentence structure ruts.",
+  ],
+  [
+    "Decision Points",
+    "Middle-gradient word defaults and semantic airlocks — where prose stayed safe instead of committing.",
+  ],
+  [
+    "Show & Tell",
+    "Dramatization balance — under-rendered peaks that should show; over-labored transitions that should tell.",
+  ],
+  [
+    "Choreography",
+    "Scene-wide movement audit — choreography defaults, zone-by-zone staging, and spatial continuity.",
+  ],
+  [
+    "Stock & Signature",
+    "Cognitive economy — maps functional stock, decorated stock, and signature beats at the peaks.",
+  ],
+  [
+    "Craft Steering",
+    "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft.",
+  ],
+  [
+    "Placeholders",
+    "Vague where it should commit (somethings, noun fog, weak gradients); over-precise where it should breathe (loud transitions, stacked modifiers).",
+  ],
+  [
+    "Scansion",
+    "How the passage sounds read aloud — measured syllables, stress, twins, sags and breath, read against the moment, with measured revisions.",
+  ],
+  [
+    "Style",
+    "Style consistency — tense drift, POV breaks, and register shifts within the passage.",
+  ],
+  [
+    "Editor",
+    "Copyediting pass — grammar, spelling, dialogue punctuation, and mechanical consistency.",
+  ],
+  [
+    "Continuity",
+    "Internal scene logic — spatial impossibilities, vanishing props, timeline breaks, and info the character couldn't know.",
+  ],
+  [
+    "Fresh",
+    "Engagement audit — character agency, stakes, and pacing calibrated to the scene's position in the story.",
+  ],
+]
+`;
