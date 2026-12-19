@@ -29,6 +29,12 @@ export interface WritingToolDefinition {
   readonly description: string;
   /** The sidebar's All tools picker, which has room for more. */
   readonly sidebarDescription: string;
+  /**
+   * Help's Workshop tool list reads "{label} for {helpPhrase}"
+   * (help/workshop.md, "Writing tools and private follow-ups"), which
+   * personas read. `writingToolHelpSync.test.ts` holds the two together.
+   */
+  readonly helpPhrase: string;
   /** Shown as "Streaming {statusLabel}..." while the sidebar's run streams. */
   readonly statusLabel: string;
   /** A saved report's file name starts with this. */
@@ -41,6 +47,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Primary',
     description: 'Static states turned into live events that change the scene.',
     sidebarDescription: 'Convert static conditions into live events — something happens, something changes, someone must respond.',
+    helpPhrase: 'turning static states into live events',
     statusLabel: 'Gesture & Choreographic Events',
     filePrefix: 'gesture-analysis-'
   },
@@ -49,6 +56,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Surface tired phrasings and stock images.',
     sidebarDescription: 'Dead metaphors, stock phrases, and over-elaborate purple prose — with priority triage.',
+    helpPhrase: 'stock phrasing',
     statusLabel: 'Cliché Analysis',
     filePrefix: 'cliche-analysis-'
   },
@@ -57,6 +65,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Echoed words, structures, and tics across the passage.',
     sidebarDescription: 'Echo words, action-beat tics, metaphor clusters, and sentence structure ruts.',
+    helpPhrase: 'echoes',
     statusLabel: 'Repetition Analysis',
     filePrefix: 'repetition-analysis-'
   },
@@ -65,6 +74,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Safe middle-gradient words and hedges, where the prose could commit.',
     sidebarDescription: 'Middle-gradient word defaults and semantic airlocks — where prose stayed safe instead of committing.',
+    helpPhrase: 'safe, hedged word choices',
     statusLabel: 'Decision Points Analysis',
     filePrefix: 'decision-points-analysis-'
   },
@@ -73,6 +83,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Where you summarize vs. dramatize on the page.',
     sidebarDescription: 'Dramatization balance — under-rendered peaks that should show; over-labored transitions that should tell.',
+    helpPhrase: 'where to summarize or dramatize',
     statusLabel: 'Show & Tell Analysis',
     filePrefix: 'show-and-tell-analysis-'
   },
@@ -81,6 +92,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Spatial logic of movement through a scene.',
     sidebarDescription: 'Scene-wide movement audit — choreography defaults, zone-by-zone staging, and spatial continuity.',
+    helpPhrase: 'movement',
     statusLabel: 'Choreography Analysis',
     filePrefix: 'choreography-analysis-'
   },
@@ -89,6 +101,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Generic beats vs. your distinctive authorial moves.',
     sidebarDescription: 'Cognitive economy — maps functional stock, decorated stock, and signature beats at the peaks.',
+    helpPhrase: 'stock beats and your signature moves',
     statusLabel: 'Stock & Signature Analysis',
     filePrefix: 'stock-signature-analysis-'
   },
@@ -97,6 +110,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft.',
     sidebarDescription: 'Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft.',
+    helpPhrase: 'sound and rhythm',
     statusLabel: 'Craft Steering Analysis',
     filePrefix: 'craft-steering-analysis-'
   },
@@ -105,6 +119,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'Vague words to sharpen at the peaks; over-precise ones to soften in the background.',
     sidebarDescription: 'Vague where it should commit (somethings, noun fog, weak gradients); over-precise where it should breathe (loud transitions, stacked modifiers).',
+    helpPhrase: 'language too vague at the peaks or too precise in the background',
     statusLabel: 'Placeholder Analysis',
     filePrefix: 'placeholder-analysis-'
   },
@@ -113,6 +128,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Craft & Voice',
     description: 'How the passage sounds read aloud, read from measured syllables, stress and breath.',
     sidebarDescription: 'How the passage sounds read aloud — measured syllables, stress, twins, sags and breath, read against the moment, with measured revisions.',
+    helpPhrase: 'a read-aloud report built on measured syllables and stress',
     statusLabel: 'Scansion Report',
     filePrefix: 'scansion-report-'
   },
@@ -121,6 +137,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Technical',
     description: 'Tense drift, POV breaks, and register shifts within the passage.',
     sidebarDescription: 'Style consistency — tense drift, POV breaks, and register shifts within the passage.',
+    helpPhrase: 'tense, point of view and register drift',
     statusLabel: 'Style Consistency',
     filePrefix: 'style-consistency-'
   },
@@ -129,6 +146,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Technical',
     description: 'Copyediting: grammar, spelling, dialogue punctuation, and mechanical consistency.',
     sidebarDescription: 'Copyediting pass — grammar, spelling, dialogue punctuation, and mechanical consistency.',
+    helpPhrase: 'copyediting',
     statusLabel: 'Editor',
     filePrefix: 'editor-'
   },
@@ -137,6 +155,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Technical',
     description: 'Logic inside the scene: positions, props, timeline, and what a character could know.',
     sidebarDescription: 'Internal scene logic — spatial impossibilities, vanishing props, timeline breaks, and info the character couldn\'t know.',
+    helpPhrase: 'logic inside a scene',
     statusLabel: 'Continuity Check',
     filePrefix: 'continuity-check-'
   },
@@ -145,6 +164,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     group: 'Technical',
     description: 'Will a reader keep going? Agency, stakes, and pacing for the scene’s place in the story.',
     sidebarDescription: 'Engagement audit — character agency, stakes, and pacing calibrated to the scene\'s position in the story.',
+    helpPhrase: 'reader engagement',
     statusLabel: 'Fresh Check',
     filePrefix: 'engagement-check-'
   }

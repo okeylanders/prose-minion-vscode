@@ -228,7 +228,8 @@ Placeholders, Decision Points, Style and Continuity described other tools.
   (`shared/constants/writingTools.ts`) is declared
   `satisfies Record<WritingToolsFocus, WritingToolDefinition>`. An entry holds
   the label, the group, the palette description (`description`), the
-  sidebar's longer one (`sidebarDescription`), the status label
+  sidebar's longer one (`sidebarDescription`), help's phrase
+  (`helpPhrase`, read as "{label} for {helpPhrase}"), the status label
   (`statusLabel`, shown as "Streaming {label}...") and the saved-file prefix
   (`filePrefix`). Its key order is the catalog's order.
 - **W2. `WritingToolsFocus` stays the union** in `messages/analysis.ts`;
@@ -262,15 +263,20 @@ Placeholders, Decision Points, Style and Continuity described other tools.
 - **W6. The descriptions are corrected** against each tool's prompt
   (`writing-tools-assistant/focus/{id}.md`) and the sidebar's copy:
   Placeholders, Decision Points, Style and Continuity, and Gestures and
-  Fresh, which also described something the tool doesn't do. The help line
-  that repeats them follows.
+  Fresh, which also described something the tool doesn't do. Help's
+  Workshop tool list (`help/workshop.md`, "Writing tools and private
+  follow-ups"), which personas read, had the same errors. It now names each
+  tool as "{label} for {helpPhrase}", under its group, in catalog order, and
+  `writingToolHelpSync.test.ts` holds it to the table. The section's heading,
+  and so its id, is unchanged.
 - **W7. The persona prompt's list is held by a test.**
   `analysis-capability.md` stays hand-written; a sync test holds its
   "Allowed tool ids" line to `WORKSHOP_TOOL_CATALOG`'s ids, in order.
 - **W8. Adding a writing tool** is one table entry, one `focus/{id}.md`, the
-  union member, the icon, the three prompt `Record`s and a help section. The
-  compiler points to the union's dependants and the `Record`s; the sync test
-  points to the persona prompt.
+  union member, the icon, the three prompt `Record`s, the tool in help's
+  Workshop list and a help section. The compiler points to the union's
+  dependants and the `Record`s; the sync tests point to the persona prompt
+  and help's list.
 
 ### Consequences
 
