@@ -1,7 +1,7 @@
 # Writing tools: one registry, and the Workshop's four wrong descriptions
 
 **Date:** 2026-12-19
-**Status:** Identified. **Planned for 2.21** (Okey, 2026-12-19: "File it for 2.21").
+**Status:** Resolved. [#514](https://github.com/okeylanders/prose-minion-vscode/pull/514) merged into `release/v2.21.0` as `1e1185a` (2026-12-19) after a release review with no findings: one `WRITING_TOOL_DEFINITIONS` table, six corrected Workshop descriptions, and a help list held to the registry. It ships in 2.21.0. Archived 2026-12-19.
 **Priority:** Medium. The engine is sound, but the catalog around it has already drifted in what writers see.
 **Found in:** Okey asked whether the Tools analyses are easy to extend (2026-12-19). Ada read `release/v2.21.0` at `ce1c457`.
 

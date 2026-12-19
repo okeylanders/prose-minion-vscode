@@ -162,7 +162,7 @@ elsewhere.
 | Low | [BYOK costs: settle what an upstream cost of exactly 0 reads](2026-12-17-byok-upstream-zero-wording.md) (#510 release review P3-4) | Identified |
 | Low | [BYOK costs: the checked-in evidence predates the per-key wording](2026-12-17-byok-evidence-predates-per-key-wording.md) (#510 release review P3-5) | Identified |
 | Low | [BYOK costs: files already over 500 lines grew](2026-12-17-byok-grew-files-over-500-lines.md) (#510 release review P3-6) | Identified |
-| Medium | [Writing tools: one registry, and the Workshop's four wrong descriptions](2026-12-19-writing-tool-registry.md) (Okey's extensibility question, 2026-12-19) | **Planned for 2.21** |
+| Medium | [Writing tools: one registry, and the Workshop's four wrong descriptions](../archive/tech-debt/2026-12-19-writing-tool-registry.md) (Okey's extensibility question, 2026-12-19) | Resolved in 2.21 by #514; archived |
 | Low | [The 2.20.0 lists of what needs 2.20.0 don't name a request cut off at the response limit](../archive/tech-debt/2026-12-17-cut-off-reason-missing-from-2-20-lists.md) (#512 release review P3-1) | Resolved in 2.20.0 release prep (`8fab3ac`); archived |
 | Medium | [Save session says "Nothing to draft from yet" in a room with a conversation](../archive/tech-debt/2026-12-15-session-draft-nothing-to-draft-with-turns.md) (Okey, 2026-12-15; confirmed: a room that began with a Tools run and had no typed message) | **Resolved** in 2.20 by #496 |
 | Low | [measure.search's omission hint is a fragment that invites dropping the defaults](../archive/tech-debt/2026-12-15-measure-search-omission-hint-fragment.md) (2.20 design check P3-9) | **Resolved** in 2.20 by #493 |

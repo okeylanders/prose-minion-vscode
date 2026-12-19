@@ -1,6 +1,6 @@
 # #89 Two new writing-tool reports: Restraint & Resonance, and Verbs & Vitality
 
-**Status:** Planned for 2.21 (Okey, 2026-12-19: "I want to add 2 more reports after that is completed"). Design can start now. The build waits for lane E (the [writing-tool registry](../../tech-debt/2026-12-19-writing-tool-registry.md)) to merge, so each report becomes one registry entry and one prompt file.
+**Status:** Planned for 2.21 (Okey, 2026-12-19: "I want to add 2 more reports after that is completed"). Design can start now. The build waits for lane E (the [writing-tool registry](../../archive/tech-debt/2026-12-19-writing-tool-registry.md)) to merge, so each report becomes one registry entry and one prompt file.
 **Priority:** Medium
 **Origin:** a Workshop persona's proposal, which Okey pasted on 2026-12-19. The persona built it from the bundled 2.20.0 help, applying six rules of good writing (strong verbs; question being and having; keep it active; stick with *said*; don't show off; arrange humble words beautifully) to the 16 existing reports.
 
