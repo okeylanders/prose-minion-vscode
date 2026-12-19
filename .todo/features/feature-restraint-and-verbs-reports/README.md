@@ -29,7 +29,7 @@ It isn't another weak-verb detector, since Style Flags already finds the candida
 
 ### Shared by both
 
-- **A preservation section:** an evidence-based inventory of constructions that look like violations of the report's criteria but should stay, each with what it accomplishes. Not a generic opening compliment. *Made-up example:* "Alice didn't hesitate the answer." is an intransitive verb used transitively. It treats the answer as something she controls, at the cost of brief grammatical friction. Preserve it if intended.
+- **A preservation section:** an evidence-based inventory of constructions that look like violations of the report's criteria but should stay, each with what it accomplishes. Not a generic opening compliment. *Made-up example:* in "Alice frowned the invitation back across the table," an intransitive verb takes an object. The frown itself refuses the invitation, at the cost of brief grammatical friction. Preserve it if intended.
 - **Never recommend changing preserved lines.** Rule-breaking that works is named as specifically as rule-breaking that doesn't.
 
 ## Overlap with what the existing prompts actually do
