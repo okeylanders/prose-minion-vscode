@@ -408,20 +408,20 @@ exports[`writing-tool registry: descriptions (the only text this change may move
 {
   "choreography": "Spatial logic of movement through a scene.",
   "cliche": "Surface tired phrasings and stock images.",
-  "continuity": "Contradictions against characters and prior chapters.",
+  "continuity": "Logic inside the scene: positions, props, timeline, and what a character could know.",
   "craft-steering": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft.",
-  "decision-points": "Moments where a character chooses — and the stakes.",
+  "decision-points": "Safe middle-gradient words and hedges, where the prose could commit.",
   "dialogue": "Cadence, subtext, and the microbeats between lines.",
   "editor": "Copyediting: grammar, spelling, dialogue punctuation, and mechanical consistency.",
-  "fresh": "Fresh-eyes reactions, as a first-time reader.",
-  "gestures": "Body language — variety, repetition, and intent.",
-  "placeholders": "Find TODOs, [brackets], and unfinished seams.",
+  "fresh": "Will a reader keep going? Agency, stakes, and pacing for the scene’s place in the story.",
+  "gestures": "Static states turned into live events that change the scene.",
+  "placeholders": "Vague words to sharpen at the peaks; over-precise ones to soften in the background.",
   "prose": "Line-level rewrite suggestions for flow and clarity.",
   "repetition": "Echoed words, structures, and tics across the passage.",
   "scansion": "How the passage sounds read aloud, read from measured syllables, stress and breath.",
   "show-and-tell": "Where you summarize vs. dramatize on the page.",
   "stock-and-signature": "Generic beats vs. your distinctive authorial moves.",
-  "style": "Weak verbs, adverbs, filler, and passive voice.",
+  "style": "Tense drift, POV breaks, and register shifts within the passage.",
 }
 `;
 

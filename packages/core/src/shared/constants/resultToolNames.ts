@@ -6,42 +6,29 @@
  * and host-side file naming cannot drift independently.
  */
 
-import type { WorkshopToolId } from '@messages';
-import { WORKSHOP_TOOL_CATALOG } from './workshopTools';
+import type { WorkshopToolId, WritingToolsFocus } from '@messages';
+import { WRITING_TOOL_DEFINITIONS, WRITING_TOOL_IDS, mapWritingTools } from './writingTools';
 
 export const PROSE_RESULT_TOOL_NAME = 'prose_analysis';
 export const DIALOGUE_RESULT_TOOL_NAME = 'dialogue_analysis';
 export const WORKSHOP_PERSONA_RESULT_TOOL_NAME = 'workshop_persona';
 export const GESTURE_DICTIONARY_RESULT_TOOL_NAME = 'gesture_dictionary';
 
-export const WORKSHOP_RESULT_TOOL_NAMES: Readonly<Record<WorkshopToolId, string>> =
-  WORKSHOP_TOOL_CATALOG.reduce((toolNames, tool) => {
-    toolNames[tool.id] =
-      tool.id === 'dialogue'
-        ? DIALOGUE_RESULT_TOOL_NAME
-        : tool.id === 'prose'
-          ? PROSE_RESULT_TOOL_NAME
-          : `writing_tools_${tool.id}`;
-    return toolNames;
-  }, {} as Record<WorkshopToolId, string>);
+/** A writing tool's saved-report tool name: a saved format, never changed. */
+const writingToolResultName = (id: WritingToolsFocus): string => `writing_tools_${id}`;
+
+export const WORKSHOP_RESULT_TOOL_NAMES: Readonly<Record<WorkshopToolId, string>> = {
+  dialogue: DIALOGUE_RESULT_TOOL_NAME,
+  prose: PROSE_RESULT_TOOL_NAME,
+  ...mapWritingTools((_definition, id) => writingToolResultName(id))
+};
 
 export const ASSISTANT_RESULT_FILE_PREFIXES: Readonly<Record<string, string>> = {
   [PROSE_RESULT_TOOL_NAME]: 'excerpt-assistant-prose-',
   [DIALOGUE_RESULT_TOOL_NAME]: 'excerpt-assistant-dialog-beats-',
-  [WORKSHOP_RESULT_TOOL_NAMES.cliche]: 'cliche-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES.choreography]: 'choreography-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES.continuity]: 'continuity-check-',
-  [WORKSHOP_RESULT_TOOL_NAMES['decision-points']]: 'decision-points-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES.editor]: 'editor-',
-  [WORKSHOP_RESULT_TOOL_NAMES.fresh]: 'engagement-check-',
-  [WORKSHOP_RESULT_TOOL_NAMES.gestures]: 'gesture-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES.placeholders]: 'placeholder-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES.repetition]: 'repetition-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES['show-and-tell']]: 'show-and-tell-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES['stock-and-signature']]: 'stock-signature-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES['craft-steering']]: 'craft-steering-analysis-',
-  [WORKSHOP_RESULT_TOOL_NAMES.scansion]: 'scansion-report-',
-  [WORKSHOP_RESULT_TOOL_NAMES.style]: 'style-consistency-',
+  ...Object.fromEntries(
+    WRITING_TOOL_IDS.map((id) => [writingToolResultName(id), WRITING_TOOL_DEFINITIONS[id].filePrefix])
+  ),
   [GESTURE_DICTIONARY_RESULT_TOOL_NAME]: 'gesture-dictionary-',
   [WORKSHOP_PERSONA_RESULT_TOOL_NAME]: 'workshop-persona-'
 };

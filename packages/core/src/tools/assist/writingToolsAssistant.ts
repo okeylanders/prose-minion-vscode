@@ -12,6 +12,7 @@ import { PromptLoader } from '../shared/prompts';
 import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { AgentCapabilityFactory, ExecutionResult, StreamingTokenCallback } from '@orchestration/AgentRunContracts';
 import { AssistantFocus, WritingToolsFocus } from '@messages';
+import { isWritingToolId } from '@shared/constants/writingTools';
 import {
   PassageAssistantInput,
   PassageAssistantOptions,
@@ -491,8 +492,9 @@ Put every revised passage in its own fenced markdown block.`
 }
 
 /**
- * Type guard to check if a focus is a WritingTools focus
+ * Type guard to check if a focus is a WritingTools focus: the registry's own
+ * keys (ADR 2026-07-03, addendum W3).
  */
 export function isWritingToolsFocus(focus: AssistantFocus): focus is WritingToolsFocus {
-  return ['cliche', 'continuity', 'style', 'editor', 'fresh', 'repetition', 'decision-points', 'show-and-tell', 'gestures', 'choreography', 'stock-and-signature', 'craft-steering', 'placeholders', 'scansion'].includes(focus);
+  return isWritingToolId(focus);
 }

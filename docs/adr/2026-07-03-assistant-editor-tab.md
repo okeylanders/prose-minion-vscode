@@ -278,5 +278,6 @@ Placeholders, Decision Points, Style and Continuity described other tools.
   table or the file prefixes.
 - The palette's and the sidebar's descriptions are now two fields of one
   entry, so a reviewer reads them side by side.
-- The one type assertion left is inside `mapWritingTools`, which iterates
-  the table's own keys; a test checks it covers every id.
+- The type assertions left are on the table's own keys (`WRITING_TOOL_IDS`
+  and inside `mapWritingTools`); `satisfies` holds those keys to the whole
+  union, and a test checks both cover every id.
