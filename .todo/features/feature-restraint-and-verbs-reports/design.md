@@ -781,12 +781,12 @@ Up to five entries: static, passive or bent constructions that a rule-follower w
 
 **Illustrative entry:**
 
-> Alice didn't hesitate the answer.
+> Alice frowned the invitation back across the table.
 
-- **Looks like:** A grammar slip. *Hesitate* takes no object; the standard forms are "hesitate over" or "hesitate before".
-- **What it does:** Without the preposition the answer becomes something she holds and could have withheld. The sentence is about her control, at the cost of a moment's friction.
+- **Looks like:** A grammar slip. *Frown* takes no object; the standard form is "frowned at".
+- **What it does:** With the frown taking an object, the frown itself returns the invitation: a refusal made in one motion, without a word. The cost is a moment's friction.
 - **Kind:** Bent by design.
-- **Guardrail:** "Didn't hesitate over the answer" is correct and says less. Keep the bend if it is meant.
+- **Guardrail:** "She frowned at the invitation and pushed it back" is correct, takes two actions and says less. Keep the bend if it is meant.
 
 ### 3. 🧭 **Agency Map**
 
