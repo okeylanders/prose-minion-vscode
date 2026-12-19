@@ -4,7 +4,7 @@
 
 The writing-tool catalog is copied in about eight places, and the Workshop palette's descriptions have drifted for Placeholders, Decision Points, Style and Continuity. One `WRITING_TOOL_DEFINITIONS` table, checked by the compiler, replaces the copies. Behavior is unchanged apart from the description text.
 
-[Spec](../../tech-debt/2026-12-19-writing-tool-registry.md) · [Kickoff](kickoff-prompt.md) · [Live pass](live-pass.md) · [Ground rules](../../releases/v2.21.0-bundle-ground-rules.md)
+[Spec](../../archive/tech-debt/2026-12-19-writing-tool-registry.md) · [Kickoff](kickoff-prompt.md) · [Live pass](live-pass.md) · [Ground rules](../../releases/v2.21.0-bundle-ground-rules.md)
 
 ## Acceptance
 

@@ -3,7 +3,7 @@
 You build lane E of 2.21 as a Claude session (Opus). Read first:
 - the [2.21 ground rules](../../releases/v2.21.0-bundle-ground-rules.md), including rule 4
 - this lane's [README](README.md)
-- [the spec](../../tech-debt/2026-12-19-writing-tool-registry.md)
+- [the spec](../../archive/tech-debt/2026-12-19-writing-tool-registry.md)
 - `AGENTS.md` on `release/v2.21.0`, in particular Saved reports and Workshop report batches, and the Scansion writing tool
 
 Work on one fix branch, `fix/writing-tool-registry`, cut from the latest `release/v2.21.0`. Commit the ADR first, then the change, then open a PR into `release/v2.21.0`.
