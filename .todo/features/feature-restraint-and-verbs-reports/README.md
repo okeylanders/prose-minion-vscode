@@ -2,6 +2,7 @@
 
 **Status:** Planned for 2.21 (Okey, 2026-12-19: "I want to add 2 more reports after that is completed"). Design can start now. The build waits for lane E (the [writing-tool registry](../../archive/tech-debt/2026-12-19-writing-tool-registry.md)) to merge, so each report becomes one registry entry and one prompt file.
 **Priority:** Medium
+**Design:** [design.md](design.md), drafted 2026-12-19 and awaiting Okey's approval. It records the defaults taken for the three questions below and the decisions still open.
 **Origin:** a Workshop persona's proposal, which Okey pasted on 2026-12-19. The persona built it from the bundled 2.20.0 help, applying six rules of good writing (strong verbs; question being and having; keep it active; stick with *said*; don't show off; arrange humble words beautifully) to the 16 existing reports.
 
 > **Writer-data rule:** Okey's proposal quoted his manuscript. None of it belongs in this public repository. Every example here, and in the design, prompts, tests and screenshots, uses *Alice* or made-up text.
