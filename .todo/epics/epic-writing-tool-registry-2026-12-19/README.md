@@ -1,6 +1,6 @@
 # E · Writing tools: one registry
 
-**2.21 · Medium · Release PR #514 open** · `fix/writing-tool-registry` → `release/v2.21.0`
+**2.21 · Medium · Merged into release (#514, `1e1185a`)** · `fix/writing-tool-registry` → `release/v2.21.0`
 
 The writing-tool catalog is copied in about eight places, and the Workshop palette's descriptions have drifted for Placeholders, Decision Points, Style and Continuity. One `WRITING_TOOL_DEFINITIONS` table, checked by the compiler, replaces the copies. Behavior is unchanged apart from the description text.
 
