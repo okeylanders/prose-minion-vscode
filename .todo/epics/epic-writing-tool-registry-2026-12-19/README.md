@@ -1,6 +1,6 @@
 # E · Writing tools: one registry
 
-**2.21 · Medium · Planned** · `fix/writing-tool-registry` → `release/v2.21.0`
+**2.21 · Medium · Release PR #514 open** · `fix/writing-tool-registry` → `release/v2.21.0`
 
 The writing-tool catalog is copied in about eight places, and the Workshop palette's descriptions have drifted for Placeholders, Decision Points, Style and Continuity. One `WRITING_TOOL_DEFINITIONS` table, checked by the compiler, replaces the copies. Behavior is unchanged apart from the description text.
 
@@ -17,3 +17,10 @@ The writing-tool catalog is copied in about eight places, and the Workshop palet
 
 | Implementation choice | Reason |
 |---|---|
+| The role, instruction and fallback prompts stay in `writingToolsAssistant.ts` as compiler-checked Records | Moving about 400 lines of prompt text into `shared/constants` would ship it in the webview bundle and push the module past 500 lines. |
+| The `WritingToolsFocus` union stays in `messages/analysis.ts`, and `satisfies` forces each entry | The messages barrel imports no constants. |
+| The sidebar's longer text is a second field, `sidebarDescription` | The sidebar's descriptions are longer by design. |
+| Two assertions remain, both over the table's own keys (`WRITING_TOOL_IDS`, `mapWritingTools`), and a test covers both | |
+| An unknown wire focus keeps its id as the status label | That was already the behavior. |
+| Gestures' and Fresh's Workshop descriptions were also wrong and are fixed | The kickoff asked for both to be checked. |
+| Help's tool list is checked against each entry's `helpPhrase` by a test, not generated | It is hand-written prose that needs "or" and "and". |
