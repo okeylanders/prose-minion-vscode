@@ -23,3 +23,4 @@ The writing-tool catalog is copied in about eight places, and the Workshop palet
 | Two assertions remain, both over the table's own keys (`WRITING_TOOL_IDS`, `mapWritingTools`), and a test covers both | |
 | An unknown wire focus keeps its id as the status label | That was already the behavior. |
 | Gestures' and Fresh's Workshop descriptions were also wrong and are fixed | The kickoff asked for both to be checked. |
+| Help's tool list is checked against each entry's `helpPhrase` by a test, not generated | It is hand-written prose that needs "or" and "and". |

@@ -7,4 +7,4 @@ Okey, use a disposable *Alice* workspace. Record the build, the result and any f
 - [ ] Run two writing tools from the sidebar. The "Streaming …" label and the saved file's name are the same as before.
 - [ ] Open a saved report, a session and a report batch receipt from before this build. Each opens unchanged.
 - [ ] Ask a persona to run an analysis by tool id. It runs.
-- [ ] Ask a persona "which writing tool checks stakes?" or "what does Placeholders do?". Its answer, from help, matches the corrected descriptions.
+- [ ] Ask a persona what Decision Points and Placeholders do. Its answer matches the palette, not "stakes" or "unfinished seams".
