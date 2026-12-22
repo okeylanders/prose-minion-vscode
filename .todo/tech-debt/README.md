@@ -163,7 +163,7 @@ elsewhere.
 | Low | [BYOK costs: the checked-in evidence predates the per-key wording](2026-12-17-byok-evidence-predates-per-key-wording.md) (#510 release review P3-5) | Identified |
 | Low | [BYOK costs: files already over 500 lines grew](2026-12-17-byok-grew-files-over-500-lines.md) (#510 release review P3-6) | Identified |
 | Low–Medium | [Decision Points flags *said*, *told* and *asked* as verbs to push](../archive/tech-debt/2026-12-22-decision-points-flags-said.md) (#89 design D6) | Resolved in 2.21 by #515; archived |
-| **High** | [With the default settings, thinking can spend an Assistant tool's whole reply limit](2026-12-22-thinking-spends-the-whole-reply-limit.md) (2.21 lane F's live check). The defaults are the same in the published 2.19.0 and 2.20.0 | **Planned for 2.21** (Okey, 2026-12-22) |
+| **High** | [With the default settings, thinking can spend an Assistant tool's whole reply limit](../archive/tech-debt/2026-12-22-thinking-spends-the-whole-reply-limit.md) (2.21 lane F's live check). The defaults are the same in the published 2.19.0 and 2.20.0 | Resolved in 2.21 by #517; archived |
 | Low | [Create is refused, with the wrong words, when a folder above the project reports no creation time](2026-12-22-create-refused-on-zero-creation-time.md) (#515 release review, separate P3) | Identified |
 | Medium | [The Dictionary saves an all-thinking result as a lookup](2026-12-22-dictionary-saves-all-thinking-result.md) (#517 release review P3-1) | Identified; 2.21 is Okey's call |
 | Medium | [The Workshop keeps an all-thinking reply's host line, and pays to synthesize it](2026-12-22-workshop-keeps-host-line-and-synthesizes-it.md) (#517 release review P3-2) | Identified; 2.21 is Okey's call |
