@@ -1,6 +1,6 @@
 # F · Two new writing-tool reports: Restraint & Resonance, Verbs & Vitality
 
-**2.21 · Medium · Release PR #516 in review** · `fix/restraint-and-verbs-reports` → `release/v2.21.0`
+**2.21 · Medium · Release PR #516, changes in progress** · `fix/restraint-and-verbs-reports` → `release/v2.21.0`
 
 Two Craft & Voice reports, built as two `WRITING_TOOL_DEFINITIONS` entries and their `focus/*.md` prompts, exactly as the approved design lays them out.
 
@@ -24,5 +24,5 @@ Also include the scoped `eslint-disable … naming-convention` line on the table
 
 | Implementation choice | Reason |
 |---|---|
-| No line is added for the Style boundary | On Haiku 5.5 both reports analysed a one-off inflated sentence that D7 gives to Style. The Verbs draft never states that rule. Two small wordings, ten runs in all, didn't fix it reliably. It's a live-pass check on a stronger model. |
+| D7's boundary is written into both prompts and both fallbacks, and held by a test (release review of #516, P2) | The approved drafts didn't carry design §3.3, so both reports could claim a one-off inflated sentence that belongs to Style. This restores D7. On Haiku 5.5, wording alone may not settle it: ten earlier runs with smaller changes didn't. |
 | Four corrections to the approved text, where it contradicted itself (`/code-review high`; accepted by the orchestrator, 2026-12-22) | **A.** The Volume Ladder's plainest rung keeps every preserved line heightened, not only one. **B.** The Gryphon example's Structural and Discovery lines now show what their definitions ask for. **C.** "Three to seven" candidates gains "(fewer, or none, if the passage supports fewer)" in three places. **D.** The "Show the quietest version" chip names the stretch chosen for the Volume Ladder, since the report ranks none. |
