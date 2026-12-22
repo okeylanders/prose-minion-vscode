@@ -6,7 +6,7 @@ import { WordSearchService, type FrozenWordSearchFile } from './WordSearchServic
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
-import { isAgentRunIncomplete, type AgentRunOptions } from '@orchestration/AgentRunContracts';
+import { isAgentRunIncomplete, type AgentRunOptions, type RunCompletionChoice } from '@orchestration/AgentRunContracts';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { getModelRunPricing } from '@providers/ModelRunCapabilities';
@@ -17,6 +17,7 @@ import {
   type CategorySearchResult, type CategorySearchOptions, type WordSearchResult, type NGramMode
 } from '@messages/search';
 import type { StatusEmitter } from '@messages/status';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const { itemsPerBatch, outputTokensPerBatch } = PROMPT_BUDGETS.categorySearch;
@@ -77,7 +78,7 @@ export interface CategorySearchRunResult extends CategorySearchResult {
 }
 
 type Pricing = ReturnType<typeof OpenRouterModels.getCachedPricing>;
-type CompletionOptions = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'temperature' | 'maxTokens'>;
+type CompletionOptions = RunCompletionChoice & Pick<AgentRunOptions, 'temperature' | 'maxTokens'>;
 interface PlannedRequests {
   query: string;
   options: Required<CategorySearchOptions>;
@@ -160,11 +161,12 @@ export class CategorySearchService {
     const promptTokens = batches.reduce((sum, { message: content }) => sum + estimateRequestTokens([
       { role: 'system', content: systemPrompt }, { role: 'user', content }
     ]), 0);
-    const estimateUsd = pricing && promptTokens * pricing.promptUsdPerToken + batches.length * outputTokensPerBatch * pricing.completionUsdPerToken;
+    const thinking = typicalThinkingTokens(completion.thinkingAllowance);
+    const estimateUsd = pricing && promptTokens * pricing.promptUsdPerToken + batches.length * (outputTokensPerBatch + thinking) * pricing.completionUsdPerToken;
     const usd = estimateUsd !== undefined && Number.isFinite(estimateUsd) && estimateUsd >= 0 ? estimateUsd : undefined;
     const key = createHash('sha256').update(JSON.stringify({
       query, files: files.map(({ relative, absolute, identity, text }) => [relative, absolute, identity, text]),
-      options, modelId, completion, systemPrompt, messages: batches.map(batch => batch.message), pricing, generation
+      options, modelId, completion, systemPrompt, messages: batches.map(batch => batch.message), pricing, thinking, generation
     })).digest('hex');
     const plan = Object.freeze({ key, modelId, calls: batches.length, items: items.length, files, ngramMode: options.ngramMode,
       ...(usd !== undefined && { usd }) });

@@ -101,6 +101,9 @@ export function formatLightboxCost(usd: number): string {
   return usd > 0 && usd < 0.005 ? '< $0.01' : `$${usd.toFixed(2)}`;
 }
 
+/** `THINKING_PRICE_NOTE` as a part of a cost line. */
+export const LIGHTBOX_THINKING_NOTE = 'thinking can cost more';
+
 /** The cost line for some calls: their count, then the estimate or why there is none. */
 export function lightboxCallsNote(calls: readonly LightboxCallEstimate[]): string {
   const count = pluralize(calls.length, 'call');
@@ -116,7 +119,9 @@ export function lightboxCallsNote(calls: readonly LightboxCallEstimate[]): strin
   const bound = calls.some((call) => call.inputBound === 'digest')
     ? calls.length === 1 ? ' · up to its digest bound' : ' · the Opinion up to its digest bound'
     : '';
-  return `${count} · ${cost}${unknown}${bound}`;
+  // The price counts typical thinking only (addendum 2026-12-22 T6).
+  const thinking = costs.every((value) => value !== undefined) ? ` · ${LIGHTBOX_THINKING_NOTE}` : '';
+  return `${count} · ${cost}${thinking}${unknown}${bound}`;
 }
 
 /**

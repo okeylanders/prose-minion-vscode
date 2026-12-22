@@ -128,7 +128,7 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
 import type { ModelRunPreferences } from '@messages';
-import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopAdmittedChoice, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
@@ -998,7 +998,7 @@ export class WorkshopRoomHandler {
       });
 
       try {
-        const choice = model.options instanceof Promise ? await model.options : model.options;
+        const choice = model.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model.options;
         assertWorkshopDispatchAvailable(model, controller.signal);
         const result = await this.assistantToolService.startWorkshopGuestConversation({
           personaId,
@@ -1648,7 +1648,7 @@ export class WorkshopRoomHandler {
     // A directed run's reply is never shown (ADR 2026-11-10 D5): its tokens go nowhere.
     const onToken = directedRun && !delivery && !retry ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
     try {
-      const choice = model?.options instanceof Promise ? await model.options : model?.options;
+      const choice = model?.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model?.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
       this.assertImagesStillAdmitted(sendImages, model);
       // From here the images go to a model: a session file may name them, so no removed pill takes their files (P10).

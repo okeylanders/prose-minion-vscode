@@ -30,8 +30,10 @@ import type { ModelRunCapabilities, ModelRunPreferences } from '@messages';
 import { SecretStorageService } from '@/infrastructure/secrets/SecretStorageService';
 import { ResourceLoaderService } from './ResourceLoaderService';
 import { resolveModelScopeSelections } from './ModelScopeSelections';
-import type { AgentRunOptions } from './AgentRunContracts';
-import { effectiveScopedModelRunPreferences, readModelRunPreferences } from './ModelRunPreferences';
+import { usesModelReasoningPreference } from '@messages';
+import type { RunCompletionChoice } from './AgentRunContracts';
+import { getCachedReasoningFacts } from '@providers/ModelReasoningFacts';
+import { effectiveScopedModelRunPreferences, readModelRunPreferences, reasoningChoice } from './ModelRunPreferences';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
@@ -58,11 +60,12 @@ export interface AIResourceBundle {
 
 function completionPreferences(
   scope: ModelScope, modelId: string, saved: ModelRunPreferences, capabilities: ModelRunCapabilities | undefined
-): Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
-  const effective = effectiveScopedModelRunPreferences(scope, modelId, saved, capabilities);
+): RunCompletionChoice {
+  const effective = effectiveScopedModelRunPreferences(scope, modelId, saved, capabilities, getCachedReasoningFacts(modelId));
   return {
     serviceTier: effective.serviceTier,
-    reasoning: effective.reasoningEffort === undefined ? undefined : { effort: effective.reasoningEffort },
+    // A pass or task that owns its reasoning gets no allowance here: it brings its own.
+    ...(usesModelReasoningPreference(scope) ? reasoningChoice(modelId, effective.reasoningEffort) : { reasoning: undefined }),
     ...(capabilities && saved.serviceTier && saved.serviceTier !== effective.serviceTier
       && { requestedServiceTier: saved.serviceTier })
   };
@@ -552,19 +555,23 @@ export class AIResourceManager {
     scope: ModelScope,
     modelId: string,
     explicitReasoning = false
-  ): Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>> {
+  ): Promise<RunCompletionChoice> {
+    // Captured before anything is awaited: a change during the read below belongs to the next run.
     const saved = readModelRunPreferences(this.settings, scope, modelId);
+    // What a request sends depends on the catalog: before it is read, an always-reasoning model would be
+    // sent nothing and think at the provider's own effort. The read is shared, bounded, and never rejects.
+    if (!explicitReasoning && usesModelReasoningPreference(scope)) {
+      await OpenRouterModels.fetchModels(this.outputChannel);
+    }
     const cached = getCachedModelRunCapabilities(modelId);
-    const requiresCapabilities = (saved.serviceTier !== undefined && saved.serviceTier !== 'standard')
-      || (!explicitReasoning && (saved.reasoningEffort !== undefined || OpenRouterModels.getCachedAlwaysReasons(modelId) === true));
-    // With no capability-dependent preference, Standard and provider-default reasoning
-    // are ready locally. Draft Edit's explicit pass policy likewise needs no discovery.
+    // Only a tier needs the endpoint listing. The catalog already says which efforts a model takes.
+    const requiresCapabilities = saved.serviceTier !== undefined && saved.serviceTier !== 'standard';
     const capabilities = cached ?? (requiresCapabilities ? await ensureModelRunCapabilities(modelId) : undefined);
     return completionPreferences(scope, modelId, saved, capabilities);
   }
 
   /** Recheck the options of a priced operation synchronously at its dispatch gate. */
-  cachedRunPreferences(scope: ModelScope, modelId: string): Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+  cachedRunPreferences(scope: ModelScope, modelId: string): RunCompletionChoice {
     return completionPreferences(scope, modelId, readModelRunPreferences(this.settings, scope, modelId), getCachedModelRunCapabilities(modelId));
   }
 

@@ -112,12 +112,12 @@ describe('LightboxApp: Re-analyze all beside Finish (Slice 4M)', () => {
     show(oneFailed());
     expect(finish().className).toContain('pm-lb-primary');
     expect(finish().querySelector('svg')?.innerHTML).toBe(sparkle);
-    expect(finish().textContent).toBe('Finish1 call · est. $0.04');
+    expect(finish().textContent).toBe('Finish1 call · est. $0.04 · thinking can cost more');
 
     const all = reanalyzeAll() as HTMLButtonElement;
     expect(all.className).toContain('pm-lb-button');
     expect(all.className).not.toContain('pm-lb-primary');
-    expect(all.textContent).toBe('Re-analyze all7 calls · est. $0.34 · the Opinion up to its digest bound');
+    expect(all.textContent).toBe('Re-analyze all7 calls · est. $0.34 · thinking can cost more · the Opinion up to its digest bound');
     // Right beside Finish, in the run line.
     expect(finish().nextElementSibling).toBe(all);
     expect(all.disabled).toBe(false);
@@ -125,7 +125,7 @@ describe('LightboxApp: Re-analyze all beside Finish (Slice 4M)', () => {
 
   it('names each press by its visible label first', () => {
     show(oneFailed());
-    expect(screen.getByRole('button', { name: /^Finish\s*1 call · est\. \$0\.04$/ })).toBe(finish());
+    expect(screen.getByRole('button', { name: /^Finish\s*1 call · est\. \$0\.04 · thinking can cost more$/ })).toBe(finish());
     expect(screen.getByRole('button', { name: /^Re-analyze all\s*7 calls · est\. \$0\.34/ })).toBe(reanalyzeAll());
   });
 

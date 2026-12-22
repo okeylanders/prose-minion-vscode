@@ -4,6 +4,9 @@ import {
   type ModelRunPreferences, type ModelScope
 } from '@messages';
 import { getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { getCachedReasoningFacts, type ModelReasoningFacts } from '@providers/ModelReasoningFacts';
+import type { RunCompletionChoice } from './AgentRunContracts';
+import { thinkingAllowanceFor } from './ReasoningRequest';
 import { resolveModelScopeSelections } from './ModelScopeSelections';
 
 export const MODEL_RUN_PREFERENCES_KEY = 'modelRunPreferences';
@@ -28,18 +31,27 @@ export function readModelRunPreferences(
   };
 }
 
-export function effectiveModelRunPreferences(saved: ModelRunPreferences, capabilities?: ModelRunCapabilities): ModelRunPreferences {
+/**
+ * The tier comes from the endpoint listing alone. The effort comes from the
+ * catalog (`facts`) when that listing couldn't be read, so a failed read never
+ * drops it (ADR 2026-07-10, addendum 2026-12-22 T3).
+ */
+export function effectiveModelRunPreferences(
+  saved: ModelRunPreferences, capabilities?: ModelRunCapabilities, facts?: ModelReasoningFacts
+): ModelRunPreferences {
   const serviceTier = saved.serviceTier && capabilities?.tiers.includes(saved.serviceTier) ? saved.serviceTier : 'standard';
-  const reasoningEffort = saved.reasoningEffort && capabilities?.reasoningEfforts.includes(saved.reasoningEffort)
-    ? saved.reasoningEffort : capabilities?.mandatoryReasoning ? capabilities.reasoningEfforts[0] : undefined;
+  const efforts = capabilities?.reasoningEfforts ?? facts?.efforts;
+  const reasoningEffort = saved.reasoningEffort && efforts?.includes(saved.reasoningEffort)
+    ? saved.reasoningEffort : capabilities?.mandatoryReasoning ?? facts?.mandatory ? efforts?.[0] : undefined;
   return { serviceTier, ...(reasoningEffort && { reasoningEffort }) };
 }
 
 /** Scope pickers default to Standard; an unedited routed alias keeps its curated tier admission. */
 export function effectiveScopedModelRunPreferences(
-  scope: ModelScope, modelId: string, saved: ModelRunPreferences, capabilities?: ModelRunCapabilities
+  scope: ModelScope, modelId: string, saved: ModelRunPreferences, capabilities?: ModelRunCapabilities,
+  facts?: ModelReasoningFacts
 ): ModelRunPreferences {
-  const { serviceTier, reasoningEffort } = effectiveModelRunPreferences(saved, capabilities);
+  const { serviceTier, reasoningEffort } = effectiveModelRunPreferences(saved, capabilities, facts);
   const automatic = scope !== 'assistant' && saved.serviceTier === undefined && /:(?:floor|nitro)$/.test(modelId.trim());
   return {
     ...(!automatic && { serviceTier }),
@@ -47,8 +59,10 @@ export function effectiveScopedModelRunPreferences(
   };
 }
 
-export function resolveModelRunPreferences(settings: Pick<SettingsStore, 'get'>, scope: ModelScope, modelId: string): ModelRunPreferences {
-  return effectiveScopedModelRunPreferences(scope, modelId, readModelRunPreferences(settings, scope, modelId), getCachedModelRunCapabilities(modelId));
+/** An effort as a run sends it, with the thinking room it needs: every scope's and a persona's one way to build the pair. */
+export function reasoningChoice(modelId: string, effort: ModelRunPreferences['reasoningEffort']): Pick<RunCompletionChoice, 'reasoning' | 'thinkingAllowance'> {
+  const reasoning = effort ? { effort } : undefined;
+  return { reasoning, thinkingAllowance: thinkingAllowanceFor(reasoning, getCachedReasoningFacts(modelId)) };
 }
 
 // Every panel has its own configuration handler. Their writes read/merge the same global map.

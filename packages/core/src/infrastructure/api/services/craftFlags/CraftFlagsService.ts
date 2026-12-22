@@ -42,7 +42,7 @@ import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { AgentRunOptions, ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
-import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { reasoningCeiling, reasoningRequest, typicalLevelThinking, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { approvedDraftEditCall, type DraftEditRates, type DraftEditPriceSource, type DraftEditModelEstimate } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -188,8 +188,8 @@ export class CraftFlagsService {
       return { calls, inputTokens, outputTokens: calls * typicalOutput };
     }
     const reasoningBudgeted = await this.shouldBudgetReasoning(model);
-    // Typical thinking is half the level's budget, an assumption for pricing.
-    const thinking = reasoningBudgeted ? Math.round(reasoningBudget(craftFlagsReasoningLevelOf(request.reasoning)) / 2) : 0;
+    const thinking = reasoningBudgeted
+      ? typicalLevelThinking(craftFlagsReasoningLevelOf(request.reasoning), await this.reasoningCatalog.facts(model)) : 0;
     const outputTokens = calls * (typicalOutput + thinking);
     const pricing = await this.pricingOf(model, speed?.serviceTier);
     return {
@@ -213,7 +213,7 @@ export class CraftFlagsService {
     const reasoningBudgeted = request.reasoningBudgeted ?? await this.shouldBudgetReasoning(request.model);
     const replyTokens = PROMPT_BUDGETS.craftFlags.outputTokens;
     const ask = reasoningBudgeted
-      ? reasoningRequest(craftFlagsReasoningLevelOf(request.reasoning), replyTokens)
+      ? reasoningRequest(craftFlagsReasoningLevelOf(request.reasoning), replyTokens, await this.reasoningCatalog.facts(request.model))
       : { maxTokens: replyTokens };
     const systemMessages = await Promise.all(request.categories.map((category) => this.systemMessage(category)));
     // The calls below start in this same turn, so this answers for every one of them.
@@ -244,7 +244,7 @@ export class CraftFlagsService {
       if (result.cancelled) {
         return { kind: 'unsent' };
       }
-      return this.read(result, ask.maxTokens, request.label, category, presenter);
+      return this.read(result, reasoningCeiling(ask), request.label, category, presenter);
     }));
 
     const thinking = reportedThinking(answered);
@@ -293,7 +293,7 @@ export class CraftFlagsService {
     }
   }
 
-  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly reasoning?: never }, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
+  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly thinkingAllowance?: never; readonly reasoning?: never }, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
     const { model, signal } = request;
     return engine.runInitial({
       toolName: 'craft-flags',
@@ -304,6 +304,7 @@ export class CraftFlagsService {
         model,
         temperature: CRAFT_FLAGS_TEMPERATURE,
         maxTokens: ask.maxTokens,
+        thinkingAllowance: ask.thinkingAllowance,
         serviceTier: speed.serviceTier,
         requestedServiceTier: speed.requestedServiceTier,
         ...(request.approvedCard ? { admitProviderRequest: approvedDraftEditCall(speed.serviceTier, request) } : {}),

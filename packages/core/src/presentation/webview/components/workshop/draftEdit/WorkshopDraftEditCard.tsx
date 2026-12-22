@@ -3,7 +3,7 @@ import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
 import { formatUsd } from '@shared/utils/inferenceCost';
 import type { WorkshopTurn, WorkshopDraftEditResult } from '@messages';
 import type { WorkshopDraftEditControls } from '@hooks/domain/workshop/useWorkshopDraftEdit';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/workshop/WorkshopPaidRunActions';
 
 const categoryLabel = (id: string) => id === 'cliche' ? 'Cliché' : id.charAt(0).toUpperCase() + id.slice(1);
@@ -108,7 +108,8 @@ export function WorkshopDraftEditCard({ turn, controls }: { turn: WorkshopTurn; 
           {state?.message && <div className="pm-de-warning" role="status">{state.message}</div>}
           <div className="pm-de-row pm-de-foot">
             {price && <div><div className="pm-de-muted">{price.model} · {plural(price.calls, 'request')}</div>
-              <strong className="pm-de-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-de-muted">Estimated cost</span></div>}
+              <strong className="pm-de-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-de-muted">Estimated cost</span>
+              <div className="pm-de-muted">{THINKING_PRICE_NOTE}</div></div>}
             <div className="pm-de-row pm-de-end">
               <WorkshopPaidRunActions disabled={disabled} starting={state?.action === 'run'}
                 onRun={price ? () => controls.run(id) : undefined} onCancel={() => controls.cancel(id)}

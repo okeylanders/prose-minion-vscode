@@ -10,6 +10,7 @@
  * never a cap (F-01); every accessible name starts with its visible label
  * (N-01).
  */
+import { LIGHTBOX_THINKING_NOTE } from '@hooks/domain/lightbox/lightboxRunLine';
 import type { LightboxBoard, LightboxCallEstimate, LightboxLensId, LightboxReadingGroup, LightboxRunEstimate } from '@messages';
 import { emptyLightboxReadingGroup, LIGHTBOX_READING_GROUPS } from '@shared/constants/lightbox';
 import { LIGHTBOX_OPINION_NOTHING_TO_WEIGH } from '@shared/constants/lightboxOpinion';
@@ -71,7 +72,7 @@ describe('a widget\'s Analyze', () => {
       scope: { mode: 'group', group: 'B', lens: 'voice' },
       label: 'Analyze',
       cost: '≈ $0.04',
-      name: 'Analyze, call B: Characters, Voice, Subtext · ≈ $0.04',
+      name: 'Analyze, call B: Characters, Voice, Subtext · ≈ $0.04 · thinking can cost more',
       blocked: false,
       inFlight: false,
       again: false
@@ -82,7 +83,7 @@ describe('a widget\'s Analyze', () => {
     const board = withGroup(makeBoard(8), readGroup('B'));
     expect(controls(board).lens.subtext).toMatchObject({
       label: 'Re-analyze', again: true, scope: { mode: 'group', group: 'B', lens: 'subtext' },
-      name: 'Re-analyze, call B: Characters, Voice, Subtext · ≈ $0.04'
+      name: 'Re-analyze, call B: Characters, Voice, Subtext · ≈ $0.04 · thinking can cost more'
     });
     expect(controls(board).lens.subtext.reason).toBeUndefined();
   });
@@ -92,10 +93,10 @@ describe('a widget\'s Analyze', () => {
     const all = controls(board, { running: true });
     expect(all.lens.voice).toMatchObject({ label: 'Analyzing…', inFlight: true, reason: 'Call B is running. Stop is on the run line.', blocked: false });
     expect(all.lens.voice.cost).toBe('≈ $0.04');
-    expect(all.lens.voice.name).toBe('Analyzing…, call B: Characters, Voice, Subtext · ≈ $0.04');
+    expect(all.lens.voice.name).toBe('Analyzing…, call B: Characters, Voice, Subtext · ≈ $0.04 · thinking can cost more');
     expect(all.lens.motif).toMatchObject({ label: 'Analyze', reason: 'An analysis is running. Stop it, or wait for it to finish.', blocked: false });
     expect(all.group.A).toMatchObject({ label: 'Run A', reason: 'An analysis is running. Stop it, or wait for it to finish.' });
-    expect(all.group.B).toMatchObject({ label: 'Running B…', inFlight: true, name: 'Running B…, call B: Characters, Voice, Subtext · ≈ $0.04' });
+    expect(all.group.B).toMatchObject({ label: 'Running B…', inFlight: true, name: 'Running B…, call B: Characters, Voice, Subtext · ≈ $0.04 · thinking can cost more' });
   });
 
   it('a tile\'s re-read of another lens in the same call leaves this widget waiting, not Analyzing…', () => {
@@ -150,9 +151,9 @@ describe('the Opinion\'s Analyze', () => {
     const analyze = controls(board).lens.opinion;
     expect(analyze.reason).toBeUndefined();
     expect(analyze.cost).toBe('≈ $0.05');
-    expect(analyze.name).toBe('Analyze, call F: Opinion · ≈ $0.05 · input at digest limit');
+    expect(analyze.name).toBe('Analyze, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more');
     // Run F says the same about the same call.
-    expect(controls(board).group.F).toMatchObject({ label: 'Run F', cost: '≈ $0.05', name: 'Run F, call F: Opinion · ≈ $0.05 · input at digest limit' });
+    expect(controls(board).group.F).toMatchObject({ label: 'Run F', cost: '≈ $0.05', name: 'Run F, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more' });
   });
 
   it('never presents its price as a maximum: a reply below the output ceiling can cost more than it shows (PR #166 F-01)', () => {
@@ -183,7 +184,7 @@ describe('the Opinion\'s Analyze', () => {
         expect(text).not.toMatch(/\bup to\b|\bat most\b|\bmax(imum)?\b|\bcap\b|\bceiling\b|≤/i);
       }
       // Its input bound is said apart from the price.
-      expect(control.name.endsWith(` · ≈ $0.05 · ${LIGHTBOX_DIGEST_INPUT_NOTE}`)).toBe(true);
+      expect(control.name.endsWith(` · ≈ $0.05 · ${LIGHTBOX_DIGEST_INPUT_NOTE} · ${LIGHTBOX_THINKING_NOTE}`)).toBe(true);
     }
   });
 
@@ -196,7 +197,7 @@ describe('the Opinion\'s Analyze', () => {
     expect(controls(board, { estimate: unpriced }).lens.opinion.cost).toBeUndefined();
     const tiny = estimate();
     tiny.groups = tiny.groups.map((entry) => (entry.group === 'F' ? { ...entry, costUsd: 0.001 } : entry));
-    expect(controls(board, { estimate: tiny }).group.F).toMatchObject({ cost: '< $0.01', name: 'Run F, call F: Opinion · < $0.01 · input at digest limit' });
+    expect(controls(board, { estimate: tiny }).group.F).toMatchObject({ cost: '< $0.01', name: 'Run F, call F: Opinion · < $0.01 · input at digest limit · thinking can cost more' });
   });
 
   it('counts only current readings: a board whose readings are all stale still has nothing to weigh', () => {
@@ -205,7 +206,7 @@ describe('the Opinion\'s Analyze', () => {
   });
 
   it('says Re-analyze once the Opinion has a reading', () => {
-    expect(controls(makeReadBoard()).lens.opinion).toMatchObject({ label: 'Re-analyze', again: true, name: 'Re-analyze, call F: Opinion · ≈ $0.05 · input at digest limit' });
+    expect(controls(makeReadBoard()).lens.opinion).toMatchObject({ label: 'Re-analyze', again: true, name: 'Re-analyze, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more' });
   });
 });
 
@@ -214,10 +215,10 @@ describe('a call\'s Run in the Lenses panel', () => {
     const before = controls(makeBoard(8)).group.A;
     expect(before).toMatchObject({
       label: 'Run A', scope: { mode: 'group', group: 'A' }, lenses: ['headline', 'motif', 'tension'],
-      cost: '≈ $0.07', name: 'Run A, call A: Headline, Theme & motif, Tension arc · ≈ $0.07', again: false
+      cost: '≈ $0.07', name: 'Run A, call A: Headline, Theme & motif, Tension arc · ≈ $0.07 · thinking can cost more', again: false
     });
     const after = controls(withGroup(makeBoard(8), readGroup('A'))).group.A;
-    expect(after).toMatchObject({ label: 'Rerun A', again: true, name: 'Rerun A, call A: Headline, Theme & motif, Tension arc · ≈ $0.07' });
+    expect(after).toMatchObject({ label: 'Rerun A', again: true, name: 'Rerun A, call A: Headline, Theme & motif, Tension arc · ≈ $0.07 · thinking can cost more' });
   });
 
   it('is disabled, with the reason shown, when every lens of its call is off', () => {

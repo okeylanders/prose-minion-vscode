@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { CadenceSnapshots, CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import type { CadenceListenReading, CadenceListenEstimateRefusal, CadenceListenFailure, CadenceListenSectionDiagnostics } from '@messages/cadenceListen';
+import { thinkingAllowanceFor, typicalThinkingTokens } from '@orchestration/ReasoningRequest';
+import { getCachedReasoningFacts } from '@providers/ModelReasoningFacts';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
@@ -59,22 +61,8 @@ function completionOf(options: PassageSearchCompletion): PassageSearchCompletion
 function modelLimits(model: string, completion: PassageSearchCompletion) {
   return {
     ...getModelRunTokenLimits(model, completion.serviceTier),
-    mandatoryReasoning: OpenRouterModels.getCachedAlwaysReasons(model) === true
+    facts: getCachedReasoningFacts(model)
   };
-}
-
-/** OpenRouter counts reasoning and visible output against the same max_tokens. Keep the
- * writer's effort on the wire. These reserves are planning allowances, not provider guarantees. */
-function reasoningReserve(reasoning: PassageSearchCompletion['reasoning'], mandatory: boolean): number {
-  const { light, standard, deep } = PROMPT_BUDGETS.reasoning;
-  if (!reasoning) { return mandatory ? standard : 0; }
-  if ('maxTokens' in reasoning) { return reasoning.maxTokens; }
-  switch (reasoning.effort) {
-    case 'none': return 0;
-    case 'minimal': case 'low': return light;
-    case 'medium': return standard;
-    default: return deep;
-  }
 }
 
 /** A route holds its one preview. Dropping a plan releases its passage and model request;
@@ -118,13 +106,13 @@ export class CadenceListenService {
       const requested = completion.reasoning;
       // The manager normally filters this combination. A mandatory reasoner cannot honor
       // 'none', even if stale endpoint preferences still contain it.
-      const reasoning = limits.mandatoryReasoning && requested && 'effort' in requested && requested.effort === 'none'
+      const reasoning = limits.facts?.mandatory && requested && 'effort' in requested && requested.effort === 'none'
         ? undefined : requested;
       if (reasoning && 'maxTokens' in reasoning && (!Number.isSafeInteger(reasoning.maxTokens) || reasoning.maxTokens <= 0)) {
         return refused('modelLimit');
       }
-      const thinking = reasoningReserve(reasoning, limits.mandatoryReasoning);
-      const maxTokens = Math.min(bounds.outputTokens + Math.min(thinking, PROMPT_BUDGETS.reasoning.deep),
+      const thinking = thinkingAllowanceFor(reasoning, limits.facts);
+      const maxTokens = Math.min(bounds.outputTokens + thinking,
         limits.output ?? Infinity, window?.freeInputTokens ?? Infinity);
       // An explicit numeric budget must fit as requested. Effort settings are adaptive, so
       // even a smaller model may still produce a useful short reading.
@@ -134,7 +122,7 @@ export class CadenceListenService {
       const rates = bounds.estimate;
       const typicalReply = Math.min(rates.maxTokens,
         rates.baseTokens + rates.perWord * record.source.words + rates.perSentence * record.sentences.length);
-      const estimatedOutputTokens = Math.min(maxTokens, typicalReply + Math.round(thinking / 2));
+      const estimatedOutputTokens = Math.min(maxTokens, typicalReply + typicalThinkingTokens(thinking));
       const usd = price && (inputTokens * price.promptUsdPerToken + estimatedOutputTokens * price.completionUsdPerToken);
       const plan = Object.freeze({ model, snapshotId, estimatedOutputTokens, planKey: randomUUID(), ...(usd !== undefined ? { usd } : {}) });
       this.plans.set(plan, { record, engine, lifetime, systemMessage, userMessage, options, completion, price, limits });

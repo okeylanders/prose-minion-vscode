@@ -102,6 +102,13 @@ describe('buildPassageSearchPlan', () => {
     expect(estimate.usd).toBeCloseTo(estimate.inputTokens * PRICING.promptUsdPerToken + estimate.outputTokens * PRICING.completionUsdPerToken, 12);
   });
 
+  it('prices typical thinking for every call, and its room is part of the key', () => {
+    const at = (thinkingAllowance?: number) => planOf(inputOf({ organize: true, facts: { pricing: PRICING, completion: { thinkingAllowance } } }));
+    const [none, some] = [at(), at(8_000)];
+    expect(some.estimate.outputTokens - none.estimate.outputTokens).toBe(some.estimate.calls * 2_000);
+    expect(some.planKey).not.toBe(none.planKey);
+  });
+
   it('has calls and tokens and no price when the catalog has none', () => {
     const { estimate } = planOf(inputOf({ facts: {} }));
     expect(estimate.calls).toBe(2);

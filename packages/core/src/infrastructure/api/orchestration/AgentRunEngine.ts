@@ -35,6 +35,7 @@ import {
   ContinuationRunRequest,
   ExecutionResult,
   InitialRunRequest,
+  RunCompletionChoice,
   RunPolicy
 } from './AgentRunContracts';
 import {
@@ -47,6 +48,10 @@ import { measureConversationWindow } from '@orchestration/ConversationWindowMeas
 import { agentUserContentExtraTokens } from '@orchestration/AgentUserContent';
 import type { AgentUserContentResolver, CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { findExecutableMarkerIndex } from './ResourceReadXmlCodec';
+import { trimmedAllowance } from '@orchestration/ReasoningRequest';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
+import { untilAborted } from '@/utils/untilAborted';
 import { wrapAgentFetchedArtifactEvidence } from '@/utils/workshopPromptFrames';
 import { coerceClaudeCacheTtl } from '@messages';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
@@ -317,7 +322,7 @@ export class AgentRunEngine {
     private tokenUsageCallback?: TokenUsageCallback,
     private readonly settings?: SettingsStore,
     initialModel?: string,
-    private readonly readRunPreferences?: (model: string, explicitReasoning: boolean) => Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>>
+    private readonly readRunPreferences?: (model: string, explicitReasoning: boolean) => Promise<RunCompletionChoice>
   ) {
     this.openRouterClient = openRouterClient;
     this.model = initialModel ?? (
@@ -447,12 +452,19 @@ export class AgentRunEngine {
     if (!model || !this.readRunPreferences || (explicitTier && explicitReasoning)) {
       return captured;
     }
-    const preferences = await this.readRunPreferences(model, explicitReasoning);
+    // The read can wait for the catalog. A Stop ends the wait, and the aborted turn then sends nothing.
+    const read = this.readRunPreferences(model, explicitReasoning);
+    const preferences = options.signal ? await untilAborted(read, options.signal) : await read;
+    if (preferences === 'aborted') {
+      return captured;
+    }
     return {
       ...captured,
       serviceTier: explicitTier ? captured.serviceTier : preferences.serviceTier,
       requestedServiceTier: explicitTier ? captured.requestedServiceTier : preferences.requestedServiceTier,
-      reasoning: explicitReasoning ? captured.reasoning : preferences.reasoning
+      reasoning: explicitReasoning ? captured.reasoning : preferences.reasoning,
+      // The allowance belongs to the reasoning it came with: a caller that sent its own brings its own.
+      thinkingAllowance: explicitReasoning ? captured.thinkingAllowance : preferences.thinkingAllowance
     };
   }
 
@@ -803,8 +815,13 @@ export class AgentRunEngine {
         last.visibleContent
       );
       const cancelled = last.cancelled || this.isAborted(runOptions.signal);
-      if (!visibleContent && !cancelled) {
-        visibleContent = 'The assistant returned no usable final response. Please try again.';
+      // A ceiling reached with no words written is not a report with a notice under it: the host says why.
+      const spent = !cancelled && last.finishReason === 'length'
+        && !this.toVisibleContent(last.content, undefined, capability, last.visibleContent);
+      if ((!visibleContent || spent) && !cancelled) {
+        visibleContent = spent
+          ? noReplyAtCeilingNotice({ outputTokens: last.usage?.completionTokens, reasoningTokens: last.reasoningTokens })
+          : 'The assistant returned no usable final response. Please try again.';
         last = { ...last, hostFallback: true };
         runOptions.onToken?.(visibleContent);
         this.outputChannel?.appendLine(`[AgentRunEngine] ${policy.id} completed with no visible final prose.`);
@@ -1094,12 +1111,14 @@ export class AgentRunEngine {
     options: AgentRunOptions
   ): Promise<CapabilityFulfillment> {
     const liveWindow = () => OpenRouterModels.getCachedContextLength(this.requestModel(options, provider));
-    const measure = (evidence: string, length: number) => {
+    const measure = (evidence: string, length: number, output = options.maxTokens) => {
       const messages = messagesWith(evidence);
-      return measureContextWindow(messages, length, options.maxTokens, options.tools, agentUserContentExtraTokens(messages, options.userContent));
+      return measureContextWindow(messages, length, output, options.tools, agentUserContentExtraTokens(messages, options.userContent));
     };
     const initialLength = liveWindow();
-    const readWindow: [] | [CapabilityContextWindow] = initialLength === undefined ? [] : [measure('', initialLength)];
+    // The room offered to a read leaves the thinking allowance out, so evidence isn't sized into it.
+    const readWindow: [] | [CapabilityContextWindow] = initialLength === undefined ? []
+      : [measure('', initialLength, (options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens) + (options.thinkingAllowance ?? 0))];
     const ready = capability.prepareEvidence
       ? await capability.prepareEvidence(request, ...readWindow)
       : await capability.fulfill(request, ...readWindow);
@@ -1171,12 +1190,17 @@ export class AgentRunEngine {
     if (this.openRouterClient !== provider) {
       throw new AgentRunUnavailableError('missing-credentials');
     }
+    if (this.isAborted(options.signal)) {
+      return { content: '', cancelled: true };
+    }
     const model = this.requestModel(options, provider);
     const contextLength = OpenRouterModels.getCachedContextLength(model);
+    let freeTokens: number | undefined;
     if (contextLength !== undefined) {
       this.contextPreflightUnavailableModel = undefined;
       try {
-        assertRequestFitsContext(messages, contextLength, options.maxTokens, options.tools, agentUserContentExtraTokens(messages, options.userContent));
+        // The reply's ceiling alone decides whether the request fits; thinking then takes what is left (addendum 2026-12-22 T5).
+        freeTokens = assertRequestFitsContext(messages, contextLength, options.maxTokens, options.tools, agentUserContentExtraTokens(messages, options.userContent)).freeInputTokens;
       } catch (error) {
         this.outputChannel?.appendLine(`[AgentRunEngine] Context preflight refused request: ${error instanceof Error ? error.message : String(error)}`);
         if (error instanceof AgentContextWindowExceededError) {
@@ -1188,9 +1212,18 @@ export class AgentRunEngine {
       this.outputChannel?.appendLine('[AgentRunEngine] Context preflight unavailable: no live model-window metadata; provider validation remains authoritative.');
       this.contextPreflightUnavailableModel = model;
     }
+    const replyTokens = options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
+    const allowance = trimmedAllowance(options.thinkingAllowance, {
+      replyTokens, freeTokens, outputLimit: OpenRouterModels.getCachedTopProviderLimits(model)?.max_completion_tokens ?? undefined
+    });
+    if (allowance < (options.thinkingAllowance ?? 0)) {
+      this.outputChannel?.appendLine(`[AgentRunEngine] Thinking room trimmed from ${options.thinkingAllowance} to ${allowance} tokens beside a ${replyTokens}-token reply.`);
+    }
+    // What a request reserves of the window is its reply: thinking takes only what is left, so the gauge never counts it.
+    const reserved = (observation: InferenceRequestObservation | undefined) => observation && { ...observation, requestedMaxOutputTokens: replyTokens };
     const completionOptions = {
       temperature: options.temperature,
-      maxTokens: options.maxTokens,
+      maxTokens: allowance > 0 ? replyTokens + allowance : options.maxTokens,
       signal: options.signal,
       tools: options.tools,
       reasoning: options.reasoning,
@@ -1219,7 +1252,7 @@ export class AgentRunEngine {
           finishReason: response.finishReason,
           usage: response.usage,
           ...(response.reasoningTokens !== undefined ? { reasoningTokens: response.reasoningTokens } : {}),
-          observation: response.observation,
+          observation: reserved(response.observation),
           inferenceUsage: response.inferenceUsage,
           ...(response.servedModelId ? { servedModelId: response.servedModelId } : {}),
           ...(response.servedServiceTier && { servedServiceTier: response.servedServiceTier }),
@@ -1264,7 +1297,7 @@ export class AgentRunEngine {
           usage = chunk.usage ?? usage;
           reasoningTokens = chunk.reasoningTokens ?? reasoningTokens;
           finishReason = chunk.finishReason ?? finishReason;
-          observation = chunk.observation ?? observation;
+          observation = reserved(chunk.observation) ?? observation;
           inferenceUsage = chunk.inferenceUsage ?? inferenceUsage;
           citations = chunk.citations ?? citations;
           nativeToolCalls = chunk.toolCalls ?? nativeToolCalls;

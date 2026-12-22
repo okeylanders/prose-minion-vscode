@@ -21,20 +21,20 @@ const completed = (extra: Partial<Extract<CraftFlagsOutcome, { kind: 'completed'
 describe('describeCraftFlagsPlan', () => {
   it('names the words, the requests, the model without its provider, and an estimated price', () => {
     expect(describeCraftFlagsPlan({ kind: 'ready', words: 3214, reads: 'document', selection: false, estimate: { ...ESTIMATE, usd: 0.0612 } }, 'chapter-03.md'))
-      .toBe('Craft Flags reads all 3,214 words of chapter-03.md. That is 1 request to claude-sonnet-5 (≈ $0.06).');
+      .toBe('Craft Flags reads all 3,214 words of chapter-03.md. That is 1 request to claude-sonnet-5 (≈ $0.06). Thinking can cost more than shown.');
   });
 
   it('says a price that rounds to nothing as under a cent, and an unknown one as unknown', () => {
     const plan = { kind: 'ready' as const, words: 400, reads: 'document' as const, selection: false };
-    expect(describeCraftFlagsPlan({ ...plan, estimate: { ...ESTIMATE, usd: 0.0012 } }, 'a.md')).toMatch(/\(< \$0\.01\)\.$/);
+    expect(describeCraftFlagsPlan({ ...plan, estimate: { ...ESTIMATE, usd: 0.0012 } }, 'a.md')).toMatch(/\(< \$0\.01\)\. Thinking can cost more than shown\.$/);
     expect(describeCraftFlagsPlan({ ...plan, estimate: ESTIMATE }, 'a.md')).toMatch(/\(price unknown: the model catalog has no live price for it\)\.$/);
   });
 
   it('says what a selection run reads: the chapter for context, or the selection alone over the ceiling', () => {
     expect(describeCraftFlagsPlan({ kind: 'ready', words: 3214, reads: 'document', selection: true, estimate: { ...ESTIMATE, usd: 0.06 } }, 'a.md'))
-      .toBe('Craft Flags reads all 3,214 words of a.md for context, and flags only the selection. That is 1 request to claude-sonnet-5 (≈ $0.06).');
+      .toBe('Craft Flags reads all 3,214 words of a.md for context, and flags only the selection. That is 1 request to claude-sonnet-5 (≈ $0.06). Thinking can cost more than shown.');
     expect(describeCraftFlagsPlan({ kind: 'ready', words: 2100, reads: 'selection', selection: true, estimate: { ...ESTIMATE, usd: 0.02 } }, 'a.md'))
-      .toBe('a.md is too long to read whole, so Craft Flags reads the selection alone: 2,100 words. That is 1 request to claude-sonnet-5 (≈ $0.02).');
+      .toBe('a.md is too long to read whole, so Craft Flags reads the selection alone: 2,100 words. That is 1 request to claude-sonnet-5 (≈ $0.02). Thinking can cost more than shown.');
   });
 });
 

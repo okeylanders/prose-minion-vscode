@@ -1545,12 +1545,15 @@ export class OpenRouterModels {
    * entry without a boolean `mandatory` (PR #181 F-01).
    */
   static getCachedAlwaysReasons(model: string): boolean | undefined {
-    const live = this.findCachedModel(model);
-    if (!live || live.isFallback || typeof live.reasoning !== 'object' || live.reasoning === null) {
-      return undefined;
-    }
-    const mandatory: unknown = (live.reasoning as { mandatory?: unknown }).mandatory;
+    const mandatory: unknown = this.getCachedReasoning(model)?.mandatory;
     return typeof mandatory === 'boolean' ? mandatory : undefined;
+  }
+
+  /** The live catalog's `reasoning` object as sent; read its fields only through `getCachedReasoningFacts`. */
+  static getCachedReasoning(model: string): Readonly<Record<string, unknown>> | undefined {
+    const live = this.findCachedModel(model);
+    return live && !live.isFallback && typeof live.reasoning === 'object' && live.reasoning !== null
+      ? live.reasoning as Record<string, unknown> : undefined;
   }
 
   /** Whether the live model advertises reasoning. Incomplete and offline metadata is unknown. */

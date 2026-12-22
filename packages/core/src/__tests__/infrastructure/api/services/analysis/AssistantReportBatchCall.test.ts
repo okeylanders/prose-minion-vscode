@@ -47,7 +47,7 @@ async function fixture() {
   const provider = { getModel: () => model, setModel: jest.fn(), createChatCompletion: complete };
   const engine = new AgentRunEngine(provider as unknown as OpenRouterClient, new ConversationManager());
   const start = jest.spyOn(engine, 'runInitial');
-  const preferences: { serviceTier: ModelServiceTier } = { serviceTier: 'economy' };
+  const preferences: { serviceTier: ModelServiceTier; thinkingAllowance?: number } = { serviceTier: 'economy' };
   const manager = {
     ensureInitialized: async () => undefined, setStatusCallback: jest.fn(),
     getGeneration: jest.fn(() => 1), getResolvedModel: jest.fn(() => model),
@@ -116,6 +116,18 @@ it.each(WORKSHOP_TOOL_CATALOG)('prices the complete $id prompt and sends it once
     expect(outcome.result?.content).toBe(reply);
     expect(outcome.result?.finalizedScansion).toBeUndefined();
   }
+});
+
+it('prices typical thinking beside the whole reply, sends all its room, and needs a new press when it changes', async () => {
+  const { prepare, preferences, complete, options, controller } = batch;
+  const without = await prepare();
+  preferences.thinkingAllowance = 40_000;
+  expect(without.current()).toBe(false);
+  const call = await prepare();
+  expect(call.usd! - without.usd!).toBeCloseTo(10_000 * rates.completionUsdPerToken, 10);
+  expect(call.fingerprint).not.toBe(without.fingerprint);
+  await call.send(controller.signal, () => true);
+  expect(complete.mock.calls[0][1]).toMatchObject({ maxTokens: options.maxTokens + 40_000 });
 });
 
 it('binds consent to tool, source and price even if two plans have the same charge', async () => {

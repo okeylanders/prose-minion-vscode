@@ -1,3 +1,4 @@
+import { noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
 import { gzipSync } from 'node:zlib';
 import { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { CadenceService } from '@services/measurement/CadenceService';
@@ -334,7 +335,9 @@ describe('file report provenance and adoption', () => {
     const { reports, analyze, run, handler } = setup();
     const capture = await reports.assistant('prose', source, text);
     for (const invalid of [{ finishReason: 'length' }, { hostRefusal: true as const },
-      { replySource: 'host-fallback' as const }, { content: '' }, { model: undefined }]) {
+      { replySource: 'host-fallback' as const },
+      // A reply that was all thinking: the host's line at the ceiling is never a report.
+      { replySource: 'host-fallback' as const, finishReason: 'length', content: noReplyAtCeilingNotice({ outputTokens: 18_000, reasoningTokens: 18_000 }) }, { content: '' }, { model: undefined }]) {
       expect(await reports.completed(capture, { ...reply, ...invalid })).toBeUndefined();
     }
     run.mockImplementationOnce(async () => { handler.dispose(); return reply; });

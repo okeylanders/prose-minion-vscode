@@ -7,7 +7,7 @@
  * `off` is never sent to a model that always reasons (the PR #181 F-01
  * rule): the live catalog is asked about the exact model the call goes to.
  * Where Draft Edit refuses such a model, the helper sends it the `light`
- * budget on top of its ceiling instead: drafting is automatic, and a
+ * level, with thinking room on top of its ceiling, instead: drafting is automatic, and a
  * refusal would only ever show the writer the quiet failure line. A catalog
  * that cannot say sends `off` as asked, as Draft Edit's does. No model
  * named (the provider's default) asks nothing and sends `off`, as Draft
@@ -26,8 +26,8 @@ export async function helperReasoningRequest(
   logPrefix: string
 ): Promise<ReasoningRequest> {
   if (model && await catalogAlwaysReasons(model, catalog, log, logPrefix) === true) {
-    log.appendLine(`${logPrefix}: the model catalog says ${model} always reasons, so it was sent the light thinking budget on top of its ceiling`);
-    return reasoningRequest('light', outputTokens);
+    log.appendLine(`${logPrefix}: the model catalog says ${model} always reasons, so it was sent the light level with thinking room on top of its ceiling`);
+    return reasoningRequest('light', outputTokens, await catalog.facts(model));
   }
-  return reasoningRequest('off', outputTokens);
+  return reasoningRequest('off', outputTokens, undefined);
 }

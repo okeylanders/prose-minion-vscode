@@ -1,7 +1,7 @@
 /** Focused Sprint 06B use case: isolated tool report, then host synthesis. */
 
 import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
-import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, workshopAdmittedChoice, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
@@ -299,7 +299,7 @@ export class RunWorkshopToolSidePass {
           sessionChanged: events.sessionChanged
         }
       });
-      const choice = model.options instanceof Promise ? await model.options : model.options;
+      const choice = model.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
       const synthesis = hostConversationId
         ? await this.assistantToolService.continueConversation(hostConversationId, hostMessage, {

@@ -38,6 +38,7 @@
 
 import { createHash } from 'crypto';
 import type { TokenUsage } from '@messages';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
@@ -110,7 +111,7 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
       this.log.appendLine(`[PassageSearch] Organize plan unavailable (no-room): ${result.instances.length} instance(s).`);
       return { kind: 'unavailable', message: NO_ROOM };
     }
-    const outputTokens = PROMPT_BUDGETS.passageSearch.organize.typicalOutputTokens;
+    const outputTokens = PROMPT_BUDGETS.passageSearch.organize.typicalOutputTokens + typicalThinkingTokens(facts.completion?.thinkingAllowance);
     const pricing = facts.pricing;
     const plan: PassageSearchOrganizePlan = {
       planKey: sha256(JSON.stringify({

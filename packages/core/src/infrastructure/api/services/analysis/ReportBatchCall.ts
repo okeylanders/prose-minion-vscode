@@ -8,6 +8,7 @@ import type { ProseAssistant } from '@/tools/assist/proseAssistant';
 import type { WritingToolsAssistant } from '@/tools/assist/writingToolsAssistant';
 import { AnalysisResultFactory, type AnalysisResult } from '@/domain/models/AnalysisResult';
 import { countWords } from '@/utils/textUtils';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import { inferenceCallsFromError, type AgentRunEngine } from '@orchestration/AgentRunEngine';
@@ -92,17 +93,19 @@ export async function prepareReportBatchCall(
     { role: 'system', content: request.systemMessage }, { role: 'user', content: request.userMessage }
   ], length, options.maxTokens);
   if (window && exceedsContextWindow(window)) { return 'too-large'; }
+  // The reply's whole ceiling, and thinking's typical share: a heavy run can cost more, and the card says so.
+  const thinking = typicalThinkingTokens(preferences.thinkingAllowance);
   const estimate = window && rates && valid(rates.promptUsdPerToken) && valid(rates.completionUsdPerToken)
-    ? window.requestTokens * rates.promptUsdPerToken + window.outputTokens * rates.completionUsdPerToken : undefined;
+    ? window.requestTokens * rates.promptUsdPerToken + (window.outputTokens + thinking) * rates.completionUsdPerToken : undefined;
   const usd = valid(estimate) ? estimate : undefined;
-  const basis = JSON.stringify([options, preferences, rates, route]);
+  const basis = JSON.stringify([options, preferences, thinking, rates, route]);
   const fingerprint = createHash('sha256').update(JSON.stringify([
     toolId, generation, model, request, basis, ceiling, bytes, limits.characters, measured?.section
   ])).digest('hex');
   const current = () => usd !== undefined && !lifetime.aborted && engine.providerDetached === lifetime
     && manager.getGeneration('assistant') === generation && manager.getEngine('assistant') === engine
     && manager.getResolvedModel('assistant') === model && engine.getModel() === model
-    && basis === JSON.stringify([optionsNow(), manager.cachedRunPreferences('assistant', model),
+    && basis === JSON.stringify([optionsNow(), manager.cachedRunPreferences('assistant', model), thinking,
       getModelRunPricing(model, preferences.serviceTier), getModelRunTokenLimits(model, preferences.serviceTier)]);
   let used = false;
   return {
@@ -126,7 +129,7 @@ export async function prepareReportBatchCall(
           ...request, policy: AGENT_RUN_POLICIES.assistantWithoutResources,
           options: {
             model, maxTokens: options.maxTokens, temperature: options.temperature, signal: abort,
-            serviceTier: preferences.serviceTier, requestedServiceTier: preferences.requestedServiceTier, reasoning: preferences.reasoning,
+            serviceTier: preferences.serviceTier, requestedServiceTier: preferences.requestedServiceTier, reasoning: preferences.reasoning, thinkingAllowance: preferences.thinkingAllowance,
             admitProviderRequest(actual) {
               if (sent || abort.aborted || !current() || actual !== preferences.serviceTier || !admit()) { return false; }
               sent = true;

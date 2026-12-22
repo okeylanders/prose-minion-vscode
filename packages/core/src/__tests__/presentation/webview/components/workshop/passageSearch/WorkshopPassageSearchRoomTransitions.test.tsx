@@ -88,6 +88,7 @@ describe('a pending passage-search card across a room change', () => {
 
     answer({ requestId: estimates()[0].requestId, outcome: 'done', estimate: estimate('key-5', 0.42) });
     expect(screen.getByText('23 calls · ≈ $0.42 · model/search')).toBeTruthy();
+    expect(screen.getByText('Thinking can cost more than shown.')).toBeTruthy();
     expect(buttons()).toEqual(['Run', 'Cancel']);
     // Asked once in this room: drawing the card again asks nothing more.
     rerender(<Room ready revision={5} turns={[card()]} />);

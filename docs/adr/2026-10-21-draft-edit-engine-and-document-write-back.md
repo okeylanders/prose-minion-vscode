@@ -1579,3 +1579,25 @@ settles. A late Cancel has no effect on a later run, even at the same URI.
 Exercise both passes with the tab closed and the room replaced. Check
 completion without intervention, cancellation from the notification alone,
 and an old Cancel while the replacement room is running.
+
+## Amendment 2026-12-22 · A level asks for an effort where the model lists one
+
+**Amends** the 2026-10-27 amendment's request shape. The levels, their
+defaults, Off's refusal on an always-reasoning model and Craft Flags' reading
+of a historical Off are unchanged.
+
+A level was sent as `reasoning.max_tokens`, on top of the reply's ceiling, so
+that thinking could not take the reply's room. The Claude 5.5 models don't
+hold to that number: on a writing tool's prompt, Haiku 5.5 thought for 9,703
+tokens on a budget of 1,024, and Sonnet 5.5 for 14,000 on 4,000. Neither pass
+was cut off in its own live runs, so this is preventive ([evidence and the
+shared rule](2026-07-10-agent-run-engine-and-resource-catalogs.md#addendum-2026-12-22-thinking-gets-its-own-allowance), T4).
+
+- `light`, `standard` and `deep` send the effort `low`, `medium` and `high`
+  when the catalog lists it, with that effort's allowance on top of the reply.
+- A model that lists no efforts, isn't in the catalog, or is stated to honor
+  a budget keeps the token budget exactly as before.
+- Every level now reads the catalog once before a run, not `off` alone.
+- An estimate counts the level's typical thinking: a quarter of an effort's
+  allowance, or half a budget as before. Its confirmation says that thinking
+  can cost more than shown.

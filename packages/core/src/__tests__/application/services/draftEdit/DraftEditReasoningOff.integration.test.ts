@@ -168,7 +168,8 @@ describe('Draft editing reasoning over the provider transport', () => {
       expect((await proofreadAt(light, 'light')).kind).toBe('completed');
       // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter's wire name.
       expect(light.sent).toMatchObject([{ model: ALWAYS, reasoning: { max_tokens: 1_024 } }]);
-      expect(light.catalogReads.count).toBe(0);
+      // The catalog says how a level is asked for, so every level reads it once.
+      expect(light.catalogReads.count).toBe(1);
 
       const off = await createHost({ proofreadModel: CAN_STOP }, { reachable: true });
       expect((await proofreadAt(off, 'off')).kind).toBe('completed');

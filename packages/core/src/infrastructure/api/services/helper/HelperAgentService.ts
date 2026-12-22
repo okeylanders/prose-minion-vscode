@@ -24,6 +24,7 @@
  */
 
 import type { TokenUsage } from '@messages';
+import { untilAborted } from '@/utils/untilAborted';
 import type { LogSink } from '@/platform';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
@@ -142,6 +143,7 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
           ...(model ? { model } : {}),
           temperature: policy.call.temperature,
           maxTokens: ask.maxTokens,
+          thinkingAllowance: ask.thinkingAllowance,
           reasoning: ask.reasoning,
           signal: stop.signal
         }
@@ -207,21 +209,6 @@ interface PreparedHelperRun {
   readonly engine: NonNullable<ReturnType<HelperEngineSource['getEngine']>>;
   readonly model: string;
   readonly systemMessage: string;
-}
-
-/** `work`'s value, or 'aborted' as soon as `signal` aborts (the work is left to settle unread). */
-function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | 'aborted'> {
-  if (signal.aborted) {
-    return Promise.resolve('aborted');
-  }
-  return new Promise((resolve, reject) => {
-    const onAbort = () => resolve('aborted');
-    signal.addEventListener('abort', onAbort, { once: true });
-    work.then(
-      (value) => { signal.removeEventListener('abort', onAbort); resolve(value); },
-      (error: unknown) => { signal.removeEventListener('abort', onAbort); reject(error); }
-    );
-  });
 }
 
 /** The task's data as quoted JSON: never instructions. Exported so worked examples are checked byte for byte. */

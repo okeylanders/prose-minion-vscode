@@ -3228,7 +3228,7 @@ describe('architectural boundaries', () => {
     const allowed = [
       '@services/helper/', '@parsers/', '@orchestration/AIResourceManager', '@orchestration/AgentRunPolicies',
       '@orchestration/AgentRunContracts', '@orchestration/ReasoningCatalog', '@orchestration/ReasoningRequest',
-      '@/tools/shared/prompts', '@/platform', '@messages',
+      '@/tools/shared/prompts', '@/platform', '@/utils/untilAborted', '@messages',
       '@shared/constants/promptBudgets', '@shared/types/projectMemory',
       '@shared/types/context', '@shared/types/projectFolders'
     ];
