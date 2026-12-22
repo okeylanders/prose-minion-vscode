@@ -479,8 +479,7 @@ export class LightboxReadingRunner {
       // Not stopped by the writer, so the call's own timeout aborted it.
       const minutes = Math.round(withThinkingTime(this.timeoutMilliseconds, state.facts?.completion?.thinkingAllowance) / 60_000);
       this.outputChannel.appendLine(`[LightboxReadingRunner] Group ${call.group} timed out`);
-      return withCharges(failedLightboxGroup(call,
-        `The call took longer than ${minutes} minutes and was stopped. Press Finish or Analyze to try again.`, result), executionCharges([result]));
+      return withCharges(failedLightboxGroup(call, `The call took longer than ${minutes} minutes and was stopped. Press Finish or Analyze to try again.`, result), executionCharges([result]));
     }
     return withCharges(await read(result), executionCharges([result]));
   }

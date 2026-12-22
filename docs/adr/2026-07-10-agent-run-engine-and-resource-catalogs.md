@@ -413,13 +413,15 @@ thinking gets its own room and is billed on top. The default stays 10,000.
 ### After the fix, live
 
 One run each on shipped defaults, the same scene, nothing changed on the
-wire. The first four started before the catalog had been read.
+wire. The first six started before the catalog had been read.
 
 | Call | Sent | Thinking | Output | Finish |
 |---|---|---|---|---|
 | Craft Steering (Sonnet 5.5) | effort `low`, 18,000 | 0 | 7,912 | `stop` |
 | Style (Sonnet 5.5) | effort `low`, 18,000 | 0 | 5,333 | `stop` |
 | Decision Points (Sonnet 5.5) | effort `low`, 18,000 | 0 | 5,964 | `stop` |
+| Verbs & Vitality (Sonnet 5.5) | effort `low`, 18,000 | 0 | 3,814 | `stop` |
+| Restraint & Resonance (Sonnet 5.5) | effort `low`, 18,000 | 0 | 3,445 | `stop` |
 | Persona reply (Sonnet 5.5) | effort `low`, 18,000 | 0 | 857 | `stop` |
 | Dictionary, standard entry (Haiku 5.5) | nothing, 26,000 | 1,596 | 8,516 | `stop` |
 | Craft Steering on Haiku 5.5 (not a default) | nothing, 26,000 | 6,688 | 15,416 | `stop` |
