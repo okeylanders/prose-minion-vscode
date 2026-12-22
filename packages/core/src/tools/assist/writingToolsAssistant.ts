@@ -270,7 +270,7 @@ Flag appositive constructions that hedge instead of commit:
 For each flagged word: Intent? Character? Theme? Clarity?
 
 ## Priority
-Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation.`,
+Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation. A weak verb or an intensifier beside a tag can still be flagged.`,
 
       'show-and-tell': `# Show & Tell: Dramatization Balance Analysis
 
@@ -521,7 +521,10 @@ Sections, in order: 1. Quick Read. 2. Preservation Inventory. 3. Resonance Map.
 
 Leave to other tools: stale phrases (Cliché), recurring material (Repetition),
 hedges (Decision Points), dramatization level (Show & Tell), sound (Craft
-Steering, Scansion), register drift (Style), verbs (Verbs & Vitality).`,
+Steering, Scansion), register drift (Style), verbs (Verbs & Vitality).
+A single inflated sentence against an otherwise plain baseline is Style's, and a
+sentence that is both too loud and parked is Verbs & Vitality's when the fix is to
+give the verb its action back: point to each in one line.`,
       'verbs-and-vitality': `# Verbs & Vitality
 
 Ask where each sentence's energy sits: in its verb, or parked in the nouns,
@@ -558,7 +561,10 @@ Sections, in order: 1. Quick Read. 2. Preservation Inventory. 3. Agency Map.
 Leave to other tools: counts (Style Flags), verb intensity and adverb props
 (Decision Points), inventing events (Gestures), perception filters (Show & Tell),
 grammar errors (Editor), tense drift (Style), tags and loudness (Restraint &
-Resonance).`
+Resonance).
+A single inflated sentence against an otherwise plain baseline is Style's, and a
+sentence that is both too loud and parked is Restraint & Resonance's when cutting
+or plain wording fixes it: point to each in one line.`
     };
     return defaults[focus];
   }

@@ -51,6 +51,46 @@ function deferredTools(prompt: string): string[] {
   return rows.flatMap((row) => row.split('|')[2].split(',').map((name) => name.replace(/\(.*\)/, '').trim()));
 }
 
+/** The tools a deferral-table row hands the first matching finding to. */
+function deferredTo(prompt: string, finding: RegExp): string {
+  const section = prompt.split('\n## What Belongs to Other Tools\n')[1].split('\n## ')[0];
+  return section.split('\n').filter((line) => line.startsWith('|') && finding.test(line.split('|')[1]))
+    .map((line) => line.split('|')[2].trim()).join(' / ');
+}
+
+/** The fallback's own text, its line wraps removed. */
+const unwrapped = async (id: ReportTool): Promise<string> => (await fallbackPrompt(id)).replace(/\s+/g, ' ');
+
+const ONE_OFF = /a single inflated sentence against an otherwise plain baseline/i;
+
+/** Where the two reports meet (#89 design D7, §3.3): each side of the line, in both copies of both prompts. */
+describe('the boundary between Restraint & Resonance and Verbs & Vitality', () => {
+  it.each(REPORT_SECTIONS.map(([id]) => id))('%s leaves a one-off inflated sentence to Style, in both copies', async (id) => {
+    expect(deferredTo(focusPrompt(id), ONE_OFF)).toBe('Style');
+    expect(await unwrapped(id)).toMatch(/A single inflated sentence against an otherwise plain baseline is Style's/);
+  });
+
+  it('keeps the one-off out of the Diction inflation lens', () => {
+    const lens = focusPrompt('restraint-and-resonance').split('\n').find((line) => line.startsWith('- **Diction inflation**'));
+    expect(lens).toContain('where the elevation recurs or competes with something else');
+    expect(lens).toMatch(/A single inflated sentence against an otherwise plain baseline is Style's: point to it in one line and don't analyse it\./);
+  });
+
+  it('gives a loud, parked sentence to Verbs & Vitality when the fix is the verb', async () => {
+    const finding = /both too loud and parked, where the fix is to give the verb its action back/;
+    expect(deferredTo(focusPrompt('restraint-and-resonance'), finding)).toBe('Verbs & Vitality');
+    expect(await unwrapped('restraint-and-resonance'))
+      .toContain("both too loud and parked is Verbs & Vitality's when the fix is to give the verb its action back");
+  });
+
+  it('gives a loud, parked sentence to Restraint & Resonance when cutting or plain wording fixes it', async () => {
+    const finding = /both too loud and parked, where cutting or plain wording fixes it/;
+    expect(deferredTo(focusPrompt('verbs-and-vitality'), finding)).toMatch(/^Restraint & Resonance\b/);
+    expect(await unwrapped('verbs-and-vitality'))
+      .toContain("both too loud and parked is Restraint & Resonance's when cutting or plain wording fixes it");
+  });
+});
+
 describe.each(REPORT_SECTIONS)('%s report prompt', (id, sections) => {
   const label = WRITING_TOOL_DEFINITIONS[id].label;
   const numbered = sections.map((title, index) => `${index + 1}. ${title}`);

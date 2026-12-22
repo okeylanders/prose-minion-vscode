@@ -17,7 +17,7 @@ node harness.js <apps/vscode-extension/dist/webview.js> <outDir>
 
 ## Live check of the prompts (2026-12-22)
 
-The system and user messages the runner builds, sent straight to OpenRouter with an invented tea-party scene of about 240 words. This was not the installed extension. These runs came before the four small prompt corrections listed in the PR; the reports were not run again after them.
+The system and user messages the runner builds, sent straight to OpenRouter with an invented tea-party scene of about 240 words. This was not the installed extension. The runs in this table came before the prompt corrections listed in the PR. The runs after them are below.
 
 | Model and reasoning | Tool | Result |
 |---|---|---|
@@ -31,10 +31,21 @@ The system and user messages the runner builds, sent straight to OpenRouter with
 | same | Verbs & Vitality | Complete: nine sections in order, no counts stated |
 
 - **The empty reports are not specific to these prompts.** Craft Steering does the same at the extension's default model and `proseMinion.maxTokens` (10,000).
-- **One territory miss, in both complete reports.** Each analysed "Alice experienced a pronounced disinclination to remain" itself, where the design sends a single inflated sentence to Style. Two small wording changes, tried on scratch copies, didn't fix it reliably, so the approved text stands.
+- **One territory miss, in both complete reports.** Each analysed "Alice experienced a pronounced disinclination to remain" itself, where the design sends a single inflated sentence to Style. Two small wording changes, tried on scratch copies, didn't fix it reliably.
 - **Verbs & Vitality listed one preserved line as a candidate too** (the Dormouse), then recommended leaving it as written.
 
-A short excerpt from the Verbs & Vitality report, on the invented scene:
+### After the corrections and the Style boundary
+
+One run each on `anthropic/claude-haiku-5.5` at low reasoning, with the same scene and the final prompts. Both finished with every section in order.
+
+| Tool | The inflated sentence ("Alice experienced a pronounced disinclination to remain") |
+|---|---|
+| Restraint & Resonance | Partly right. It called the sentence ground and gave it one pointer line, as the design asks, but pointed to Verbs & Vitality instead of Style. |
+| Verbs & Vitality | Still a miss. It analysed the sentence as a nominalization candidate, with no pointer to Style. |
+
+One run each doesn't show whether the new wording changed anything. No stronger model has finished a report yet.
+
+A short excerpt from the first Verbs & Vitality report, on the invented scene:
 
 > She made the decision to take a seat anyway.
 >

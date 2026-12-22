@@ -69,9 +69,9 @@ Stay inside this territory. When you notice one of the following, give it one li
 | A perception filter (*noticed*, *saw*, *realized*); a moment to dramatize or summarize | Show & Tell |
 | A stock verb phrase | Cliché |
 | The same sentence shape or *-ing* opener across many sentences | Repetition |
-| Tense or point-of-view drift | Style |
+| Tense or point-of-view drift, or a single inflated sentence against an otherwise plain baseline | Style |
 | A plain grammar error | Editor |
-| Speech tags; whether a beat or an image is needed; a line that is too loud | Restraint & Resonance, Dialogue & Beats |
+| Speech tags; whether a beat or an image is needed; a line that is too loud; a sentence that is both too loud and parked, where cutting or plain wording fixes it | Restraint & Resonance, Dialogue & Beats |
 | What a verb change does to the sound | Craft Steering, Scansion |
 | Whether a character drives the story | Fresh |
 

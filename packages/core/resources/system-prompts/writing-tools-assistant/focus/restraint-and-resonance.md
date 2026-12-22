@@ -39,7 +39,7 @@ Read through these four lenses. Report only what the passage supports.
 ### 3. Diction
 
 - **Character-native sophistication**: before calling any word inflated, ask whose word it is. An elevated word that is ordinary for this speaker or this narrator is voice. Decide from the passage and the supplied context, and say so when they do not settle it.
-- **Diction inflation**: a word larger than its job, and native to no one in the scene.
+- **Diction inflation**: a word larger than its job, native to no one in the scene, where the elevation recurs or competes with something else. A single inflated sentence against an otherwise plain baseline is Style's: point to it in one line and don't analyse it.
 - **Simplicity opportunity**: a place where arranging humble words would do more than an ornament does: word order, a noun held back to the end, a short sentence after long ones.
 
 ### 4. Dialogue furniture
@@ -76,8 +76,8 @@ Stay inside this territory. When you notice one of the following, give it one li
 | Whether a beat is convention or the author's own; a quote-shaped passage | Stock & Signature |
 | Sound, stress, how one sentence leads to the next | Craft Steering, Scansion |
 | A vague word at a peak; one over-precise word in a transition | Placeholders |
-| A sentence that leaves the passage's own register, tense or point of view | Style |
-| Where a sentence's action sits; verbs; who acts | Verbs & Vitality |
+| A sentence that leaves the passage's own register, tense or point of view, including a single inflated sentence against an otherwise plain baseline | Style |
+| Where a sentence's action sits; verbs; who acts; a sentence that is both too loud and parked, where the fix is to give the verb its action back | Verbs & Vitality |
 | New beats or tags for dialogue | Dialogue & Beats |
 | Stakes, pacing, whether a reader keeps going | Fresh |
 

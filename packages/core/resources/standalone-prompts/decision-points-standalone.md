@@ -142,7 +142,7 @@ These constructions function as transitional spaces that:
 
 ### When Middle-Gradient IS Appropriate
 
-**Plain speech tags are exempt.** *Said*, *told*, *asked* and *answered* are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation. Leave them out of Low Priority too.
+**Plain speech tags are exempt.** *Said*, *told*, *asked* and *answered* are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation. Leave them out of Low Priority too. A weak verb or an intensifier beside a tag can still be flagged.
 
 **Not all middle-gradient words need revision.** Flag but note when middle-gradient serves purpose:
 
