@@ -24,3 +24,4 @@ Also include the scoped `eslint-disable … naming-convention` line on the table
 
 | Implementation choice | Reason |
 |---|---|
+| Both prompts ship word for word as approved, with no added line for the Style boundary | On Haiku 5.5 both reports analysed a one-off inflated sentence that D7 gives to Style. The Verbs draft never states that rule. Two small wordings, ten runs in all, didn't fix it reliably. It's a live-pass check on a stronger model. |
