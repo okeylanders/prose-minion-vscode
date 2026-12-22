@@ -1,6 +1,6 @@
 # F · Two new writing-tool reports: Restraint & Resonance, Verbs & Vitality
 
-**2.21 · Medium · Release PR #516, changes in progress** · `fix/restraint-and-verbs-reports` → `release/v2.21.0`
+**2.21 · Medium · Merged into release (#516, `5c85fde`)** · `fix/restraint-and-verbs-reports` → `release/v2.21.0`
 
 Two Craft & Voice reports, built as two `WRITING_TOOL_DEFINITIONS` entries and their `focus/*.md` prompts, exactly as the approved design lays them out.
 
@@ -24,5 +24,9 @@ Also include the scoped `eslint-disable … naming-convention` line on the table
 
 | Implementation choice | Reason |
 |---|---|
-| D7's boundary is written into both prompts and both fallbacks, and held by a test (release review of #516, P2) | The approved drafts didn't carry design §3.3, so both reports could claim a one-off inflated sentence that belongs to Style. This restores D7. On Haiku 5.5, wording alone may not settle it: ten earlier runs with smaller changes didn't. |
+| D7's boundary is written into both prompts and both fallbacks, and held by a test (release review of #516, P2) | The approved drafts didn't carry design §3.3, so both reports could claim a one-off inflated sentence that belongs to Style. This restores D7. Style comes first, even when the sentence is also parked. On Haiku 5.5 the last run was still a partial miss: Restraint pointed to Style but analysed the sentence too, and Verbs analysed it with no pointer. |
 | Four corrections to the approved text, where it contradicted itself (`/code-review high`; accepted by the orchestrator, 2026-12-22) | **A.** The Volume Ladder's plainest rung keeps every preserved line heightened, not only one. **B.** The Gryphon example's Structural and Discovery lines now show what their definitions ask for. **C.** "Three to seven" candidates gains "(fewer, or none, if the passage supports fewer)" in three places. **D.** The "Show the quietest version" chip names the stretch chosen for the Volume Ladder, since the report ranks none. |
+
+## Left over
+
+- Optional: Restraint's prompt uses "parked" without defining it (release review of #516). Fix it with the next edit to that prompt.
