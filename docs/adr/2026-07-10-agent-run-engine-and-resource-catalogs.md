@@ -505,7 +505,9 @@ text.
   Export and recall show it as an event.
 - **A directed run is held until adopted.** Search results and Try again now
   use `deferRetention`, as an edit offer does, so a run rolled back for any
-  reason leaves nothing in history. The card or the warning can be pressed again.
+  reason leaves nothing in history. The card or the warning can be pressed
+  again; a capability card that run left behind doesn't count as the room
+  moving on.
 - **A persona's own `analysis.run` or dictionary call** that comes back all
   thinking is a failed result, never a report or an entry.
 
@@ -540,7 +542,8 @@ the writer didn't approve.
 ### T12. The chosen speed's output limit
 
 With Economy or Fast chosen, thinking room is trimmed to that speed's output
-limit (`getModelRunTokenLimits`), since those pools are small.
+limit (`getModelRunTokenLimits`), since those pools are small. A limit that
+can't hold the reply itself is ignored, for the reason below.
 
 **Standard and Automatic keep the model's top limit, on purpose.** That
 function returns the *smallest* limit among a speed's endpoints, which is

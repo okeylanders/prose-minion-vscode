@@ -1158,15 +1158,18 @@ export class AgentRunEngine {
 
   /**
    * The run's thinking allowance, trimmed to `freeTokens` and an output limit: a chosen Economy or Fast speed's own,
-   * else the model's top one. Never Standard's or Automatic's own limit: it is the smallest of many endpoints, one
-   * tiny endpoint would leave no room, and OpenRouter already skips one that can't hold the length (T12).
+   * else the model's top one. A speed's limit that can't hold the reply itself says nothing about the endpoint that
+   * will: it is the smallest of its pool, and OpenRouter skips it. For the same reason, never Standard's or Automatic's own limit: it is the smallest of many endpoints, one
+   * tiny endpoint would leave no room (T12).
    */
   private thinkingRoom(options: AgentRunOptions, model: string, freeTokens: number | undefined): number {
+    const replyTokens = options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
+    const speedLimit = options.serviceTier === 'economy' || options.serviceTier === 'fast'
+      ? getModelRunTokenLimits(model, options.serviceTier).output : undefined;
     return trimmedAllowance(options.thinkingAllowance, {
-      replyTokens: options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens,
+      replyTokens,
       freeTokens,
-      outputLimit: options.serviceTier === 'economy' || options.serviceTier === 'fast'
-        ? getModelRunTokenLimits(model, options.serviceTier).output
+      outputLimit: speedLimit !== undefined && speedLimit > replyTokens ? speedLimit
         : OpenRouterModels.getCachedTopProviderLimits(model)?.max_completion_tokens ?? undefined
     });
   }

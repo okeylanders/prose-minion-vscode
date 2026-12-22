@@ -277,6 +277,12 @@ describe('a run\'s thinking on the wire', () => {
       expect(sent[0].max_tokens).toBe(32_768);
     });
 
+    it('ignores a Fast limit that could not hold the reply itself', async () => {
+      endpointRows = [endpoint(128_000, 'a'), endpoint(8_192, 'b/fast'), endpoint(128_000, 'c/fast')];
+      await run(ALWAYS, {}, { serviceTier: 'fast', reasoningEffort: 'high' });
+      expect(sent[0].max_tokens).toBe(50_000);
+    });
+
     it.each(['standard', undefined])('is the model\'s top one for %s, never its smallest provider\'s, which would leave no room at all', async (serviceTier) => {
       endpointRows = [endpoint(128_000, 'a'), endpoint(4_096, 'tiny')];
       await run(ALWAYS, {}, { ...(serviceTier && { serviceTier }), reasoningEffort: 'high' });

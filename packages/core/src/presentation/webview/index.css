@@ -2157,7 +2157,7 @@ body.vscode-high-contrast-light .assistant-excerpt-file-pill {
 .dictionary-missing-sections {
   margin: 0 0 12px;
   padding: 8px 10px;
-  border-left: 3px solid var(--vscode-editorWarning-foreground);
+  border-left: 3px solid var(--vscode-editorWarning-foreground, var(--pm-primary));
   color: var(--vscode-foreground);
   font-size: 12px;
 }

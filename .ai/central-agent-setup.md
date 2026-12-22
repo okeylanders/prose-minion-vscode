@@ -1240,7 +1240,7 @@ reasoning, or a price shown before a run:
   Tokens (`AgentRunUnavailableError.reservedThinking`).
 - **Thinking room is trimmed to a speed's own limit only for Economy and Fast**
   (T12). `getModelRunTokenLimits` is the smallest endpoint's, so on Standard one
-  tiny provider would leave no room.
+  tiny provider would leave no room. A limit under the reply itself is ignored.
 - **Logs** carry token counts only.
 
 ### Costs and your own provider key
