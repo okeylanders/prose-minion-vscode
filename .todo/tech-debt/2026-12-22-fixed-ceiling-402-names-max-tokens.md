@@ -20,7 +20,10 @@ Pick one:
 
 The second also covers every other fixed-ceiling caller.
 
+Also correct the ADR: the run engine's addendum (ADR 2026-07-10) says nothing is retried on a `402`. The Dictionary's fast blocks still resend once through their existing retry for any failed block. That can't charge twice, because the refused first try cost nothing, but the ADR should say so.
+
 ## Completion criteria
 
 - No message for a request with a fixed ceiling names Max Tokens.
 - A test covers a refused fast block.
+- ADR 2026-07-10's addendum mentions the fast blocks' one resend.

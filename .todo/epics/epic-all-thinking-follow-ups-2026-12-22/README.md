@@ -1,6 +1,6 @@
 # I · When a reply is still all thinking
 
-**2.21 · Small to medium · Release PR #518 in review** · `fix/all-thinking-follow-ups` → `release/v2.21.0`
+**2.21 · Small to medium · Merged into release (#518, `a0dada1`)** · `fix/all-thinking-follow-ups` → `release/v2.21.0`
 
 The three follow-ups from #517's release review. Okey, 2026-12-22, through Ada: "Fix them in 2.21".
 
