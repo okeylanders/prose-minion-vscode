@@ -1028,6 +1028,20 @@ describe('WorkshopTurnBubble variation cards', () => {
     expect(screen.queryByRole('button', { name: /talk directly/i })).toBeNull();
   });
 
+  it.each([[undefined, 1], [true, 0]] as const)('calls a reply cut short only when it holds the participant\'s words (noMessage: %s)', (noMessage, notices) => {
+    render(
+      <WorkshopTurnBubble
+        turn={{ ...assistantTurn('The model spent it all thinking.'), truncated: true, noMessage }}
+        quickActionToolId={null}
+        onQuickAction={jest.fn()}
+        onTalkDirectly={jest.fn()}
+        onCopy={jest.fn()}
+        onSave={jest.fn()}
+      />
+    );
+    expect(screen.queryAllByText(/hit the max-token limit and was truncated/)).toHaveLength(notices);
+  });
+
   it('names a token limit, not project-resource limits, for a truncated dictionary result', () => {
     render(
       <WorkshopTurnBubble
