@@ -1,7 +1,7 @@
 # The Workshop keeps an all-thinking reply's host line, and pays to synthesize it
 
 **Date:** 2026-12-22
-**Status:** Identified. Whether it goes in 2.21 is Okey's call.
+**Status:** Identified. **Planned for 2.21** (Okey, 2026-12-22: "Fix them in 2.21").
 **Priority:** Medium. It costs a second paid call for nothing, and the next request sends the host's words back to the model as the persona's own.
 **Found in:** [#517 release review](https://github.com/okeylanders/prose-minion-vscode/pull/517#issuecomment-7963367081) (P3-2; a note was asked for before merge). This is older behavior for any host-written fallback.
 
