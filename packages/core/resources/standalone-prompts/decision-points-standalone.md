@@ -56,7 +56,6 @@ Prose scaffolding that needs to become architecture. The author must make the co
 - **Movement:** walked, moved, went, came, got
 - **Observation:** looked, saw, watched, observed
 - **State/sensation:** felt, seemed, appeared
-- **Speech:** said, told, asked, answered
 - **Cognition:** thought, wondered, considered
 
 **Adjectives to flag:**
@@ -105,9 +104,9 @@ These constructions function as transitional spaces that:
 ### C. Common AI Pattern Detection
 
 **Pattern 1: Weak Verb + Adverb Intensifier**
-- **Detect:** "ran very quickly," "spoke really softly," "felt extremely nervous"
+- **Detect:** "ran very quickly," "pulled really hard," "felt extremely nervous"
 - **Issue:** The adverb compensates for a middle-gradient verb
-- **Fix:** Replace with extreme-gradient verb ("sprinted," "whispered," "trembled")
+- **Fix:** Replace with extreme-gradient verb ("sprinted," "yanked," "trembled")
 
 **Pattern 2: Generic Emotion + Explanatory Appositive**
 - **Detect:** "She felt scared, which made her heart beat faster"
@@ -142,6 +141,8 @@ These constructions function as transitional spaces that:
 ## SECONDARY (20% of analysis maximum)
 
 ### When Middle-Gradient IS Appropriate
+
+**Plain speech tags are exempt.** *Said*, *told*, *asked* and *answered* are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation. Leave them out of Low Priority too.
 
 **Not all middle-gradient words need revision.** Flag but note when middle-gradient serves purpose:
 
