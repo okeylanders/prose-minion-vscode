@@ -1,7 +1,7 @@
 # A higher output ceiling can be refused on a low OpenRouter balance
 
 **Date:** 2026-12-22
-**Status:** Identified. Not observed; it follows from OpenRouter's documentation. Whether it goes in 2.21 is Okey's call.
+**Status:** Identified. Not observed; it follows from OpenRouter's documentation. **Planned for 2.21** (Okey, 2026-12-22: "Fix them in 2.21").
 **Priority:** Low to medium.
 **Found in:** [#517 release review](https://github.com/okeylanders/prose-minion-vscode/pull/517#issuecomment-7963367081) (P3-3; a note was asked for before merge).
 

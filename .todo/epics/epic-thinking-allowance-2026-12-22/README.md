@@ -1,6 +1,6 @@
 # H · Thinking gets its own allowance
 
-**2.21 · High · Release PR #517 in review** · `fix/thinking-allowance` → `release/v2.21.0`
+**2.21 · High · Merged into release (#517, `0fc7a02`)** · `fix/thinking-allowance` → `release/v2.21.0`
 
 With the shipped defaults (Sonnet 5.5, Max tokens 10,000), thinking can use an Assistant tool's whole reply limit, and the writer pays for an empty report. Okey, 2026-12-22, through Ada: "Fold into 2.21".
 
