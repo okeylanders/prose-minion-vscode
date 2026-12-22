@@ -6,3 +6,6 @@ Okey, reset the assistant model and Max tokens to their defaults first (Sonnet 5
 - [ ] Send a Workshop persona a message, then ask it to run an analysis. Both answer.
 - [ ] Set Max tokens very low and run a tool. If nothing but thinking comes back, the message says so and names the setting, and no report is saved.
 - [ ] Compare a run's cost line with OpenRouter's activity page: the thinking is included.
+- [ ] Right after VS Code starts, before anything else, run a writing tool on the defaults. This is the case that came back empty.
+- [ ] Look up a word in the Dictionary on its default model. The entry is complete.
+- [ ] Run Proofread and Craft Flags on a short file. Both finish, and the price shown first says thinking can cost more.
