@@ -12,6 +12,8 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 - **Reports no longer come back empty because the model used up its limit thinking.** In 2.19 and 2.20, writers on the default settings could get an empty or cut-off report, or a cut-off dictionary entry, and still be billed. Thinking now gets its own room on top of **Max tokens**, which means the length of the reply. Thinking is billed on top of the reply, so a run can use more tokens than that setting. If a model still spends everything thinking, you're told so and which settings to change.
 - Prices shown before a run now count a typical amount of thinking, and say that thinking can cost more than shown.
+- **When a model still spends its whole reply thinking, nothing is built on it.** In the Workshop, a tool that wrote no report is no longer followed by a second paid reply about it, and the app's message is no longer passed to the persona as if it had said it. The Dictionary no longer saves such a lookup, and a fast entry says which sections are missing and why.
+- When OpenRouter refuses a request for insufficient credits, the message says that room for thinking counts toward what it reserves, and which settings lower it.
 
 ## [2.20.0] - 2026-12-15
 

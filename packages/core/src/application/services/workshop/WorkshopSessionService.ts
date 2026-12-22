@@ -1646,11 +1646,16 @@ export class WorkshopSessionService {
   /**
    * Atomically append the verbatim report and adopt/replace its retained
    * sidecar. A stale completion cannot mutate either the thread or registry.
+   *
+   * With no `conversationId` the run returned no report, and `content` is the
+   * host's line for it: the turn is marked `noMessage`, and the tool's
+   * earlier sidecar, if any, is left as it was (ADR 2026-07-10, addendum
+   * 2026-12-22b T9).
    */
   completeToolReport(
     requestId: string,
     content: string,
-    conversationId: string,
+    conversationId: string | undefined,
     usage?: TokenUsage,
     truncated?: boolean,
     actionableFindings: WorkshopActionableFinding[] = [],
@@ -1693,14 +1698,13 @@ export class WorkshopSessionService {
       excerptVersion: active.excerptVersion,
       actionableFindings: actionableFindings.length > 0
         ? cloneFindings(actionableFindings)
-        : undefined
+        : undefined,
+      ...(conversationId === undefined && { noMessage: true as const })
     };
 
-    const replacedConversationId = this.adoptToolSidecar(
-      active.toolId,
-      conversationId,
-      turnId
-    );
+    const replacedConversationId = conversationId === undefined
+      ? undefined
+      : this.adoptToolSidecar(active.toolId, conversationId, turnId);
     this.turnLedger.append(turn);
 
     return {
@@ -2182,6 +2186,15 @@ export class WorkshopSessionService {
       stored.trailerWarningDismissed = true;
     });
     return 'dismissed';
+  }
+
+  /** The run returned no usable reply, so the host wrote this turn's words (ADR 2026-07-10, addendum 2026-12-22b T9), in the turn's own commit. */
+  recordHostWrittenReply(turnId: string): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && turn.capability === undefined && turn.reactionOnly === undefined) {
+        turn.noMessage = true;
+      }
+    });
   }
 
   /** The reply's dropped frames, host-only, in its own commit (ADR 2026-12-04 D4); a host or guest reply only. */

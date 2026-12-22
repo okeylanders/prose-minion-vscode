@@ -634,11 +634,16 @@ export interface WorkshopTurn {
    */
   reactionOnly?: WorkshopReactionId;
   /**
-   * A persona reply that held nothing to show: only a reaction trailer that
-   * was dropped (persona reactions off, no writer message to react to, a
-   * full session, an unknown id; PR #247 M1). Its content is the host's
-   * neutral line, and the writer cannot react to it. Host and guest replies
-   * only; never beside `reactionOnly`.
+   * The host wrote this turn's words, because its participant sent none:
+   * - a persona reply that was only a reaction trailer that was dropped
+   *   (persona reactions off, no writer message to react to, a full session,
+   *   an unknown id; PR #247 M1);
+   * - a persona's or tool's run that ended with no usable reply, all of it
+   *   thinking for one (ADR 2026-07-10, addendum 2026-12-22b T9).
+   *
+   * Set from the run's outcome, never from the text. No one may react to it,
+   * and no other participant is shown its content as that participant's
+   * words. Never beside `reactionOnly`, nor on a capability card.
    */
   noMessage?: true;
 }

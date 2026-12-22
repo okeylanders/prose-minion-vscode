@@ -22,3 +22,12 @@ export function noReplyAtCeilingNotice(spent: { outputTokens?: number; reasoning
     : 'The model reached its output limit before it wrote a reply.';
   return `${cause} Lower its Reasoning in the model picker, raise Max Tokens in settings, or choose another model.`;
 }
+
+/**
+ * What retained history keeps in the place of a reply the host had to write
+ * (`replySource: 'host-fallback'`; ADR 2026-07-10, addendum 2026-12-22b T9):
+ * never the host's line, which a later request would show the model as its
+ * own words. One fixed text. Nothing reads it back: whether the host wrote a
+ * turn is the run's own fact, never a match on this.
+ */
+export const AGENT_RUN_NO_REPLY_NOTE = '[Note from the app, not a reply: no reply was written to the message above.]';

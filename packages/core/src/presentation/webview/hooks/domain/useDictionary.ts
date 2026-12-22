@@ -71,6 +71,8 @@ export interface DictionaryState {
   isFastGenerating: boolean;
   progress: { current: number; total: number } | undefined;
   lastFastGenerationMetadata: FastGenerationMetadata | null;
+  /** Which sections the entry on screen is missing, and why; empty for any other entry. */
+  missingSections: string;
   tickerMessage: string;
   // Streaming state
   isStreaming: boolean;
@@ -206,6 +208,7 @@ export const useDictionary = (): UseDictionaryReturn => {
   const [isFastGenerating, setIsFastGenerating] = React.useState<boolean>(false);
   const [progress, setProgress] = React.useState<{ current: number; total: number } | undefined>(undefined);
   const [lastFastGenerationMetadata, setLastFastGenerationMetadata] = React.useState<FastGenerationMetadata | null>(null);
+  const [missingNote, setMissingNote] = React.useState<{ entry: string; note: string } | null>(null);
   const [tickerMessage, setTickerMessage] = React.useState<string>('');
 
   // Streaming state (using useStreaming hook)
@@ -302,6 +305,7 @@ export const useDictionary = (): UseDictionaryReturn => {
     setIsFastGenerating(false);
     setProgress(undefined); // Clear progress
     setLastFastGenerationMetadata(metadata);
+    setMissingNote(message.payload.missingSections ? { entry: content, note: message.payload.missingSections } : null);
     setStatusMessage(''); // Clear status message
     setTickerMessage(''); // Clear ticker message
   }, []);
@@ -421,6 +425,7 @@ export const useDictionary = (): UseDictionaryReturn => {
     isFastGenerating,
     progress,
     lastFastGenerationMetadata,
+    missingSections: missingNote && missingNote.entry === result ? missingNote.note : '',
     tickerMessage,
     // Streaming state
     isStreaming: streaming.isStreaming,

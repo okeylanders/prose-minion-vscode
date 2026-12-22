@@ -50,7 +50,8 @@ import type { AgentUserContentResolver, CapabilityContextWindow } from '@orchest
 import { findExecutableMarkerIndex } from './ResourceReadXmlCodec';
 import { trimmedAllowance, withThinkingTime } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
+import { getModelRunTokenLimits } from '@providers/ModelRunCapabilities';
+import { AGENT_RUN_NO_REPLY_NOTE, noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
 import { untilAborted } from '@/utils/untilAborted';
 import { wrapAgentFetchedArtifactEvidence } from '@/utils/workshopPromptFrames';
 import { coerceClaudeCacheTtl } from '@messages';
@@ -93,6 +94,15 @@ export function inferenceCallsFromError(error: unknown): readonly InferenceCallE
   return typeof error === 'object' && error !== null ? failedRunEvidence.get(error) : undefined;
 }
 
+/** Failed requests that asked for thinking room, as each was sent, for the words of a refusal over credits. */
+const requestsWithThinkingRoom = new WeakSet<object>();
+
+function noteThinkingRoom(error: unknown, allowance: number): void {
+  if (allowance > 0 && typeof error === 'object' && error !== null) {
+    requestsWithThinkingRoom.add(error);
+  }
+}
+
 /** Carry observed calls when a caller has to wrap or combine a run failure. */
 export function recordInferenceCallsOnError(error: object, calls: readonly InferenceCallEvidence[]): void {
   if (calls.length) {
@@ -126,15 +136,18 @@ export class AgentRunUnavailableError extends Error {
   constructor(
     readonly reason: AgentRunUnavailableReason,
     readonly providerDetails?: string,
-    readonly retryAfterSeconds?: number
+    readonly retryAfterSeconds?: number,
+    /** The refused request asked for thinking room, which the provider's reserve counts (addendum 2026-12-22b T11). */
+    readonly reservedThinking = false
   ) {
-    super(AgentRunUnavailableError.messageFor(reason, retryAfterSeconds));
+    super(AgentRunUnavailableError.messageFor(reason, retryAfterSeconds, reservedThinking));
     this.name = 'AgentRunUnavailableError';
   }
 
   private static messageFor(
     reason: AgentRunUnavailableReason,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    reservedThinking = false
   ): string {
     switch (reason) {
       case 'missing-credentials':
@@ -142,7 +155,9 @@ export class AgentRunUnavailableError extends Error {
       case 'authentication':
         return 'OpenRouter rejected the saved API key. Update it and try again.';
       case 'insufficient-credits':
-        return 'The OpenRouter account or API key has insufficient credits. Add credits and try again.';
+        return reservedThinking
+          ? 'OpenRouter refused this request for insufficient credits. It reserves the most a request could cost, room for thinking included. Add credits, or lower the model\'s Reasoning in the model picker or Max Tokens in settings, and try again.'
+          : 'The OpenRouter account or API key has insufficient credits. Add credits and try again.';
       case 'token-budget-exceeded':
         return 'OpenRouter stopped the request at its token budget. Shorten the request or adjust the API key limit before trying again.';
       case 'context-window-exceeded':
@@ -827,9 +842,9 @@ export class AgentRunEngine {
         this.outputChannel?.appendLine(`[AgentRunEngine] ${policy.id} completed with no visible final prose.`);
       }
       if (!cancelled && !finalReplyRejected) {
-        const retainedAssistantContent = runOptions.retainedAssistantContentSanitizer
-          ? runOptions.retainedAssistantContentSanitizer(visibleContent)
-          : visibleContent;
+        // The host's own line is never kept as the model's words (addendum 2026-12-22b T9).
+        const retainedAssistantContent = last.hostFallback ? AGENT_RUN_NO_REPLY_NOTE
+          : runOptions.retainedAssistantContentSanitizer?.(visibleContent) ?? visibleContent;
         if (runOptions.retainedAssistantContentSanitizer) {
           for (const rejected of rejectedFinalReplies) {
             pendingMessages[rejected.index] = { role: 'assistant', content: runOptions.retainedAssistantContentSanitizer(rejected.content) };
@@ -1141,12 +1156,18 @@ export class AgentRunEngine {
     };
   }
 
-  /** The run's thinking allowance, trimmed to `freeTokens` and the model's output limit. */
+  /**
+   * The run's thinking allowance, trimmed to `freeTokens` and an output limit: a chosen Economy or Fast speed's own,
+   * else the model's top one. Never Standard's or Automatic's own limit: it is the smallest of many endpoints, one
+   * tiny endpoint would leave no room, and OpenRouter already skips one that can't hold the length (T12).
+   */
   private thinkingRoom(options: AgentRunOptions, model: string, freeTokens: number | undefined): number {
     return trimmedAllowance(options.thinkingAllowance, {
       replyTokens: options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens,
       freeTokens,
-      outputLimit: OpenRouterModels.getCachedTopProviderLimits(model)?.max_completion_tokens ?? undefined
+      outputLimit: options.serviceTier === 'economy' || options.serviceTier === 'fast'
+        ? getModelRunTokenLimits(model, options.serviceTier).output
+        : OpenRouterModels.getCachedTopProviderLimits(model)?.max_completion_tokens ?? undefined
     });
   }
 
@@ -1278,6 +1299,7 @@ export class AgentRunEngine {
         if (this.isAbortError(error)) {
           return { content: '', cancelled: true };
         }
+        noteThinkingRoom(error, allowance);
         throw error;
       }
     }
@@ -1360,6 +1382,7 @@ export class AgentRunEngine {
           + 'retaining the incomplete response.'
         );
       } else {
+        noteThinkingRoom(error, allowance);
         throw error;
       }
     }
@@ -1437,7 +1460,7 @@ export class AgentRunEngine {
       status === 402 ||
       errorType === 'payment_required'
     ) {
-      return new AgentRunUnavailableError('insufficient-credits', message);
+      return new AgentRunUnavailableError('insufficient-credits', message, undefined, requestsWithThinkingRoom.has(error));
     }
     if (errorType === 'token_limit_exceeded') {
       return new AgentRunUnavailableError('token-budget-exceeded', message);

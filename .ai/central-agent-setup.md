@@ -1190,7 +1190,7 @@ while Workshop features are under active development. Follow [ADR
 ### Thinking allowance
 
 Follow [ADR 2026-07-10](docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md)'s
-addendum of 2026-12-22 (T1–T8) when touching a call's `maxTokens`, its
+addenda of 2026-12-22 (T1–T12) when touching a call's `maxTokens`, its
 reasoning, or a price shown before a run:
 
 - **`maxTokens` is the reply's ceiling.** OpenRouter counts thinking against
@@ -1221,6 +1221,26 @@ reasoning, or a price shown before a run:
   `THINKING_PRICE_NOTE`. Never price an allowance whole or call it a cap.
 - **A reply with no words at the ceiling is the host's line**
   (`noReplyAtCeilingNotice`, `host-fallback`), so it is never saved as a report.
+- **Nothing is built on a `host-fallback` reply** (addendum 2026-12-22b, T9 and
+  T10). Decide from `replySource`, never by matching text.
+  - Retained history holds `AGENT_RUN_NO_REPLY_NOTE` in the reply's place, one
+    fixed constant, written by the engine for every host-written fallback.
+  - A Workshop turn it ends with carries `noMessage`: the host wrote its words.
+    Other participants, export and recall never read them as that
+    participant's (`workshopNoMessageRoomLine`).
+  - A writer's tool run makes no synthesis call, discards its conversation and
+    leaves an earlier report's sidecar alone. It is the one commit turn with
+    no retained-history mark; `workshopRetainedHistoryKeyForCommitTurn` says why.
+  - A directed run that is rolled back when not adopted holds its exchange with
+    `deferRetention`, so nothing of it stays in history.
+  - A persona's `analysis.run` or dictionary call is `failed`. The Dictionary
+    records nothing, and a fast block's words never name Max Tokens.
+- **A `402` is never retried without the allowance** (T11): the retry can come
+  back all thinking and still be billed. The message names Reasoning and Max
+  Tokens (`AgentRunUnavailableError.reservedThinking`).
+- **Thinking room is trimmed to a speed's own limit only for Economy and Fast**
+  (T12). `getModelRunTokenLimits` is the smallest endpoint's, so on Standard one
+  tiny provider would leave no room.
 - **Logs** carry token counts only.
 
 ### Costs and your own provider key

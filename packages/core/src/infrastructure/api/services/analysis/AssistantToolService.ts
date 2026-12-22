@@ -138,6 +138,8 @@ export interface AnalysisStreamingOptions extends RunCompletionChoice, Pick<Agen
     retained: (content: string) => string;
     deferRetention?: (commit: () => boolean) => void;
   };
+  /** The engine's, for a run whose reply needs no check: the owner commits the exchange once it adopts the reply, or never. */
+  deferRetention?: (commit: () => boolean) => void;
   /** The run's measure of its opening message, committed with the turn (ADR 2026-11-18 D6). */
   contextTally?: WorkshopContextTallyRecorder;
 }
@@ -763,7 +765,7 @@ export class AssistantToolService {
         tools: webTools,
         retainedAssistantContentSanitizer: streamingOptions.finalReply?.retained ?? sanitizeWorkshopReplyForRetention,
         finalReplyCheck: streamingOptions.finalReply?.check,
-        deferRetention: streamingOptions.finalReply?.deferRetention,
+        deferRetention: streamingOptions.finalReply?.deferRetention ?? streamingOptions.deferRetention,
         contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot()),
         // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
         ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
@@ -925,7 +927,7 @@ export class AssistantToolService {
         retainedAssistantContentSanitizer: streamingOptions?.finalReply?.retained
           ?? (content => sanitizeWorkshopReplyForRetention(content, capability?.catalog === 'workshopPersona')),
         finalReplyCheck: streamingOptions?.finalReply?.check,
-        deferRetention: streamingOptions?.finalReply?.deferRetention,
+        deferRetention: streamingOptions?.finalReply?.deferRetention ?? streamingOptions?.deferRetention,
         contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot()),
         // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
         ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
