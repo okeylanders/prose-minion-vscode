@@ -1,6 +1,6 @@
 # F · Two new writing-tool reports: Restraint & Resonance, Verbs & Vitality
 
-**2.21 · Medium · Building** · `fix/restraint-and-verbs-reports` → `release/v2.21.0`
+**2.21 · Medium · Release PR #516 in review** · `fix/restraint-and-verbs-reports` → `release/v2.21.0`
 
 Two Craft & Voice reports, built as two `WRITING_TOOL_DEFINITIONS` entries and their `focus/*.md` prompts, exactly as the approved design lays them out.
 
