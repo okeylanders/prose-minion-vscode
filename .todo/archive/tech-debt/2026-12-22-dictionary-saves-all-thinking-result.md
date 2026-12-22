@@ -1,7 +1,7 @@
 # The Dictionary saves an all-thinking result as a lookup
 
 **Date:** 2026-12-22
-**Status:** Identified. **Planned for 2.21** (Okey, 2026-12-22: "Fix them in 2.21").
+**Status:** Resolved. [#518](https://github.com/okeylanders/prose-minion-vscode/pull/518) merged into `release/v2.21.0` as `a0dada1` (2026-12-22) after release review. It ships in 2.21.0. Archived 2026-12-22.
 **Priority:** Medium. It puts a host line, not a definition, into the lookup history, where it can be offered again or read by a persona.
 **Found in:** [#517 release review](https://github.com/okeylanders/prose-minion-vscode/pull/517#issuecomment-7963367081) (P3-1; a note was asked for before merge). The gap is older than #517, but the Dictionary is in its scope.
 
