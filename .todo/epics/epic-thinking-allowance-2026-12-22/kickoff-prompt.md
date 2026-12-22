@@ -1,6 +1,6 @@
 # Build kickoff · H · Thinking gets its own allowance
 
-Read the [ground rules](../../releases/v2.21.0-bundle-ground-rules.md), this [README](README.md), the [spec](../../tech-debt/2026-12-22-thinking-spends-the-whole-reply-limit.md), and `AGENTS.md` on `release/v2.21.0`: Draft Edit's reasoning levels, Workshop room model controls, Costs and your own provider key, Helper Agent, and the engine's rules. Work on `fix/thinking-allowance`, and open one PR into `release/v2.21.0`.
+Read the [ground rules](../../releases/v2.21.0-bundle-ground-rules.md), this [README](README.md), the [spec](../../archive/tech-debt/2026-12-22-thinking-spends-the-whole-reply-limit.md), and `AGENTS.md` on `release/v2.21.0`: Draft Edit's reasoning levels, Workshop room model controls, Costs and your own provider key, Helper Agent, and the engine's rules. Work on `fix/thinking-allowance`, and open one PR into `release/v2.21.0`.
 
 ## 00 · Find out who is affected, then the ADR
 
