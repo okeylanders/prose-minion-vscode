@@ -105,3 +105,11 @@ After the model’s prose, Prose Minion adds a note if the reading appears to st
 A Scansion report reads up to 2,000 words. For a longer passage, select one scene. If the passage is too long, has no sentences, or cannot be measured, Scansion explains why before making a model call.
 
 For a short, linked reading of a measured passage, use **Listen** in [Cadence](#cadence). For sound and sentence-to-sentence movement without measurements, use [Craft Steering](#craft-steering).
+
+## Restraint & Resonance
+
+In the Assistant's Writing Tools picker, open **Craft & Voice → Restraint & Resonance**. The same pass is in the Workshop Tools picker, and you can ask a persona to run it on a passage. Use it when a passage is full of good lines and still feels crowded, or when you suspect it explains what it has already shown. The report first lists the lines to protect, including ones that look like excess and are doing a character's or a narrator's work. It then shows where strong lines compete and which one it would let keep the floor, where the prose goes on after a moment has landed, and which dialogue beats and tags the exchange could lose. Its changes only cut, use plainer words or move a line; it adds nothing. A **Volume Ladder** shows one stretch as written, quieter and plainest. For stale phrasing use Cliché, and for repeated words or gestures use Repetition.
+
+## Verbs & Vitality
+
+In the Assistant's Writing Tools picker, open **Craft & Voice → Verbs & Vitality**. The same pass is in the Workshop Tools picker, and you can ask a persona to run it on a passage. Use it when sentences are correct and feel stalled. The report asks where each sentence's energy sits: in the verb, or in a noun, a string of auxiliaries, a trailing participle, or a hand that acts for its owner. It first lists the still lines, passives and unusual verbs to keep, and says what each one does. An **Agency Map** shows who acts on whom. For each candidate it writes three levels of change: minimal, structural, and a discovery line that tries a verb with a new claim. It states no counts; for those, run Style Flags in Metrics. For a word that is merely safe, use Decision Points.

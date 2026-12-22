@@ -8,5 +8,5 @@ Okey, use a disposable *Alice* workspace. Write the build, the result and any fa
 - [ ] Each report saves under its file prefix. Reopen the saved report from the Reports tab.
 - [ ] Ask a persona what each report does. The answer matches the palette.
 - [ ] Try a quick-action chip on each report.
-- [ ] Before running either report on Sonnet 5.5, set Max tokens well above 10,000. At the default, thinking used the whole limit and the report came back empty ([tech debt](../../tech-debt/2026-12-22-thinking-spends-the-whole-reply-limit.md)).
-- [ ] Include one inflated sentence in an otherwise plain passage. By D7 it belongs to Style, so neither report should analyse it. Haiku 5.5 did; check your usual model.
+- [ ] Test these on a build that includes [lane H](../epic-thinking-allowance-2026-12-22/README.md), with default settings. Without it, set Max tokens well above 10,000: at the default, thinking used the whole limit and the report came back empty ([tech debt](../../tech-debt/2026-12-22-thinking-spends-the-whole-reply-limit.md)).
+- [ ] Run both on the design's demo scene ([design.md](../../features/feature-restraint-and-verbs-reports/design.md) §2.2). "Alice experienced a pronounced disinclination to remain" should be a one-line pointer to Style in both reports. On Haiku 5.5 both analysed it themselves.

@@ -12,10 +12,12 @@ exports[`writing-tool registry: derived values keeps every "Streaming …" statu
   "gestures": "Streaming Gesture & Choreographic Events...",
   "placeholders": "Streaming Placeholder Analysis...",
   "repetition": "Streaming Repetition Analysis...",
+  "restraint-and-resonance": "Streaming Restraint & Resonance Analysis...",
   "scansion": "Streaming Scansion Report...",
   "show-and-tell": "Streaming Show & Tell Analysis...",
   "stock-and-signature": "Streaming Stock & Signature Analysis...",
   "style": "Streaming Style Consistency...",
+  "verbs-and-vitality": "Streaming Verbs & Vitality Analysis...",
 }
 `;
 
@@ -33,10 +35,12 @@ exports[`writing-tool registry: derived values keeps every saved-report tool nam
   "placeholders": "writing_tools_placeholders",
   "prose": "prose_analysis",
   "repetition": "writing_tools_repetition",
+  "restraint-and-resonance": "writing_tools_restraint-and-resonance",
   "scansion": "writing_tools_scansion",
   "show-and-tell": "writing_tools_show-and-tell",
   "stock-and-signature": "writing_tools_stock-and-signature",
   "style": "writing_tools_style",
+  "verbs-and-vitality": "writing_tools_verbs-and-vitality",
 }
 `;
 
@@ -56,10 +60,12 @@ exports[`writing-tool registry: derived values keeps every saved-report tool nam
   "writing_tools_gestures": "gesture-analysis-",
   "writing_tools_placeholders": "placeholder-analysis-",
   "writing_tools_repetition": "repetition-analysis-",
+  "writing_tools_restraint-and-resonance": "restraint-resonance-analysis-",
   "writing_tools_scansion": "scansion-report-",
   "writing_tools_show-and-tell": "show-and-tell-analysis-",
   "writing_tools_stock-and-signature": "stock-signature-analysis-",
   "writing_tools_style": "style-consistency-",
+  "writing_tools_verbs-and-vitality": "verbs-vitality-analysis-",
 }
 `;
 
@@ -136,6 +142,18 @@ exports[`writing-tool registry: derived values keeps the Workshop catalog: ids, 
     "icon": "wave",
     "id": "scansion",
     "label": "Scansion",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "sliders",
+    "id": "restraint-and-resonance",
+    "label": "Restraint & Resonance",
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "bolt",
+    "id": "verbs-and-vitality",
+    "label": "Verbs & Vitality",
   },
   {
     "group": "Technical",
@@ -277,6 +295,22 @@ exports[`writing-tool registry: derived values keeps the sidebar picker: groups,
     },
   },
   {
+    "group": "Craft & Voice",
+    "icon": "b201ce919923",
+    "name": "Restraint & Resonance",
+    "runs": {
+      "writingTool": "restraint-and-resonance",
+    },
+  },
+  {
+    "group": "Craft & Voice",
+    "icon": "81d4677ecd89",
+    "name": "Verbs & Vitality",
+    "runs": {
+      "writingTool": "verbs-and-vitality",
+    },
+  },
+  {
     "group": "Technical",
     "icon": "aa2fc75cafc0",
     "name": "Style",
@@ -377,6 +411,10 @@ exports[`writing-tool registry: derived values keeps the type guards 1`] = `
     "workshopTool": true,
     "writingTool": true,
   },
+  "restraint-and-resonance": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
   "scansion": {
     "workshopTool": true,
     "writingTool": true,
@@ -401,6 +439,10 @@ exports[`writing-tool registry: derived values keeps the type guards 1`] = `
     "workshopTool": false,
     "writingTool": false,
   },
+  "verbs-and-vitality": {
+    "workshopTool": true,
+    "writingTool": true,
+  },
 }
 `;
 
@@ -418,10 +460,12 @@ exports[`writing-tool registry: descriptions (the only text this change may move
   "placeholders": "Vague words to sharpen at the peaks; over-precise ones to soften in the background.",
   "prose": "Line-level rewrite suggestions for flow and clarity.",
   "repetition": "Echoed words, structures, and tics across the passage.",
+  "restraint-and-resonance": "What could go quiet so the strongest lines are heard, and what to protect.",
   "scansion": "How the passage sounds read aloud, read from measured syllables, stress and breath.",
   "show-and-tell": "Where you summarize vs. dramatize on the page.",
   "stock-and-signature": "Generic beats vs. your distinctive authorial moves.",
   "style": "Tense drift, POV breaks, and register shifts within the passage.",
+  "verbs-and-vitality": "Where each sentence’s energy sits: in its verb or parked around it. Stillness that works is kept.",
 }
 `;
 
@@ -482,6 +526,14 @@ exports[`writing-tool registry: descriptions (the only text this change may move
   [
     "Scansion",
     "How the passage sounds read aloud — measured syllables, stress, twins, sags and breath, read against the moment, with measured revisions.",
+  ],
+  [
+    "Restraint & Resonance",
+    "What should become quieter so something else can be heard — competing images, explanation after a moment has landed, beats and tags that interrupt — with the lines to protect named first.",
+  ],
+  [
+    "Verbs & Vitality",
+    "Where a sentence’s energy sits — who acts, actions turned into nouns, auxiliary and participle weight, verbs bent on purpose — with three levels of change per candidate and the still lines to keep named first. Not a weak-verb count.",
   ],
   [
     "Style",

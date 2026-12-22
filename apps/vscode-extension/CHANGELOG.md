@@ -4,6 +4,10 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ## [Unreleased]
 
+### Added
+
+- **Two new writing tools.** Restraint & Resonance weighs what a passage could lose so its strongest lines are heard, and Verbs & Vitality reads where each sentence's energy sits. Both name what to keep before suggesting any change.
+
 ### Fixed
 
 - **Reports no longer come back empty because the model used up its limit thinking.** In 2.19 and 2.20, writers on the default settings could get an empty or cut-off report, or a cut-off dictionary entry, and still be billed. Thinking now gets its own room on top of **Max tokens**, which means the length of the reply. Thinking is billed on top of the reply, so a run can use more tokens than that setting. If a model still spends everything thinking, you're told so and which settings to change.
