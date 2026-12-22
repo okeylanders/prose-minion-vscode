@@ -1,0 +1,494 @@
+{
+  "workshop-dark-760": {
+    "cards": [
+      {
+        "name": "Dialogue & Beats",
+        "description": "Cadence, subtext, and the microbeats between lines."
+      },
+      {
+        "name": "Prose",
+        "description": "Line-level rewrite suggestions for flow and clarity."
+      },
+      {
+        "name": "Gestures",
+        "description": "Static states turned into live events that change the scene."
+      },
+      {
+        "name": "Cliché",
+        "description": "Surface tired phrasings and stock images."
+      },
+      {
+        "name": "Repetition",
+        "description": "Echoed words, structures, and tics across the passage."
+      },
+      {
+        "name": "Decision Points",
+        "description": "Safe middle-gradient words and hedges, where the prose could commit."
+      },
+      {
+        "name": "Show & Tell",
+        "description": "Where you summarize vs. dramatize on the page."
+      },
+      {
+        "name": "Choreography",
+        "description": "Spatial logic of movement through a scene."
+      },
+      {
+        "name": "Stock & Signature",
+        "description": "Generic beats vs. your distinctive authorial moves."
+      },
+      {
+        "name": "Craft Steering",
+        "description": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft."
+      },
+      {
+        "name": "Placeholders",
+        "description": "Vague words to sharpen at the peaks; over-precise ones to soften in the background."
+      },
+      {
+        "name": "Scansion",
+        "description": "How the passage sounds read aloud, read from measured syllables, stress and breath."
+      },
+      {
+        "name": "Restraint & Resonance",
+        "description": "What could go quiet so the strongest lines are heard, and what to protect."
+      },
+      {
+        "name": "Verbs & Vitality",
+        "description": "Where each sentence’s energy sits: in its verb or parked around it. Stillness that works is kept."
+      },
+      {
+        "name": "Style",
+        "description": "Tense drift, POV breaks, and register shifts within the passage."
+      },
+      {
+        "name": "Editor",
+        "description": "Copyediting: grammar, spelling, dialogue punctuation, and mechanical consistency."
+      },
+      {
+        "name": "Continuity",
+        "description": "Logic inside the scene: positions, props, timeline, and what a character could know."
+      },
+      {
+        "name": "Fresh",
+        "description": "Will a reader keep going? Agency, stakes, and pacing for the scene’s place in the story."
+      }
+    ],
+    "horizontalScroll": false,
+    "bothNewCardsInView": true
+  },
+  "sidebar-dark-300": {
+    "cards": [
+      {
+        "name": "Dialogue & Beats",
+        "description": "Dialogue quality and action beats in equal measure — what's said and how it's embodied."
+      },
+      {
+        "name": "Prose",
+        "description": "Diction, imagery, and cadence — with creative sampling across multiple stylistic approaches."
+      },
+      {
+        "name": "Gestures",
+        "description": "Convert static conditions into live events — something happens, something changes, someone must respond."
+      },
+      {
+        "name": "Dialogue Only",
+        "description": "Just the spoken words — diction, character voice, subtext, and line rhythm. No beats."
+      },
+      {
+        "name": "Microbeats Only",
+        "description": "Physical grounding only — beat placement, density, and spatial choreography. No dialogue changes."
+      },
+      {
+        "name": "Cliché",
+        "description": "Dead metaphors, stock phrases, and over-elaborate purple prose — with priority triage."
+      },
+      {
+        "name": "Repetition",
+        "description": "Echo words, action-beat tics, metaphor clusters, and sentence structure ruts."
+      },
+      {
+        "name": "Decision Points",
+        "description": "Middle-gradient word defaults and semantic airlocks — where prose stayed safe instead of committing."
+      },
+      {
+        "name": "Show & Tell",
+        "description": "Dramatization balance — under-rendered peaks that should show; over-labored transitions that should tell."
+      },
+      {
+        "name": "Choreography",
+        "description": "Scene-wide movement audit — choreography defaults, zone-by-zone staging, and spatial continuity."
+      },
+      {
+        "name": "Stock & Signature",
+        "description": "Cognitive economy — maps functional stock, decorated stock, and signature beats at the peaks."
+      },
+      {
+        "name": "Craft Steering",
+        "description": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft."
+      },
+      {
+        "name": "Placeholders",
+        "description": "Vague where it should commit (somethings, noun fog, weak gradients); over-precise where it should breathe (loud transitions, stacked modifiers)."
+      },
+      {
+        "name": "Scansion",
+        "description": "How the passage sounds read aloud — measured syllables, stress, twins, sags and breath, read against the moment, with measured revisions."
+      },
+      {
+        "name": "Restraint & Resonance",
+        "description": "What should become quieter so something else can be heard — competing images, explanation after a moment has landed, beats and tags that interrupt — with the lines to protect named first."
+      },
+      {
+        "name": "Verbs & Vitality",
+        "description": "Where a sentence’s energy sits — who acts, actions turned into nouns, auxiliary and participle weight, verbs bent on purpose — with three levels of change per candidate and the still lines to keep named first. Not a weak-verb count."
+      },
+      {
+        "name": "Style",
+        "description": "Style consistency — tense drift, POV breaks, and register shifts within the passage."
+      },
+      {
+        "name": "Editor",
+        "description": "Copyediting pass — grammar, spelling, dialogue punctuation, and mechanical consistency."
+      },
+      {
+        "name": "Continuity",
+        "description": "Internal scene logic — spatial impossibilities, vanishing props, timeline breaks, and info the character couldn't know."
+      },
+      {
+        "name": "Fresh",
+        "description": "Engagement audit — character agency, stakes, and pacing calibrated to the scene's position in the story."
+      }
+    ],
+    "horizontalScroll": false,
+    "bothNewCardsInView": true
+  },
+  "workshop-light-760": {
+    "cards": [
+      {
+        "name": "Dialogue & Beats",
+        "description": "Cadence, subtext, and the microbeats between lines."
+      },
+      {
+        "name": "Prose",
+        "description": "Line-level rewrite suggestions for flow and clarity."
+      },
+      {
+        "name": "Gestures",
+        "description": "Static states turned into live events that change the scene."
+      },
+      {
+        "name": "Cliché",
+        "description": "Surface tired phrasings and stock images."
+      },
+      {
+        "name": "Repetition",
+        "description": "Echoed words, structures, and tics across the passage."
+      },
+      {
+        "name": "Decision Points",
+        "description": "Safe middle-gradient words and hedges, where the prose could commit."
+      },
+      {
+        "name": "Show & Tell",
+        "description": "Where you summarize vs. dramatize on the page."
+      },
+      {
+        "name": "Choreography",
+        "description": "Spatial logic of movement through a scene."
+      },
+      {
+        "name": "Stock & Signature",
+        "description": "Generic beats vs. your distinctive authorial moves."
+      },
+      {
+        "name": "Craft Steering",
+        "description": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft."
+      },
+      {
+        "name": "Placeholders",
+        "description": "Vague words to sharpen at the peaks; over-precise ones to soften in the background."
+      },
+      {
+        "name": "Scansion",
+        "description": "How the passage sounds read aloud, read from measured syllables, stress and breath."
+      },
+      {
+        "name": "Restraint & Resonance",
+        "description": "What could go quiet so the strongest lines are heard, and what to protect."
+      },
+      {
+        "name": "Verbs & Vitality",
+        "description": "Where each sentence’s energy sits: in its verb or parked around it. Stillness that works is kept."
+      },
+      {
+        "name": "Style",
+        "description": "Tense drift, POV breaks, and register shifts within the passage."
+      },
+      {
+        "name": "Editor",
+        "description": "Copyediting: grammar, spelling, dialogue punctuation, and mechanical consistency."
+      },
+      {
+        "name": "Continuity",
+        "description": "Logic inside the scene: positions, props, timeline, and what a character could know."
+      },
+      {
+        "name": "Fresh",
+        "description": "Will a reader keep going? Agency, stakes, and pacing for the scene’s place in the story."
+      }
+    ],
+    "horizontalScroll": false,
+    "bothNewCardsInView": true
+  },
+  "sidebar-light-300": {
+    "cards": [
+      {
+        "name": "Dialogue & Beats",
+        "description": "Dialogue quality and action beats in equal measure — what's said and how it's embodied."
+      },
+      {
+        "name": "Prose",
+        "description": "Diction, imagery, and cadence — with creative sampling across multiple stylistic approaches."
+      },
+      {
+        "name": "Gestures",
+        "description": "Convert static conditions into live events — something happens, something changes, someone must respond."
+      },
+      {
+        "name": "Dialogue Only",
+        "description": "Just the spoken words — diction, character voice, subtext, and line rhythm. No beats."
+      },
+      {
+        "name": "Microbeats Only",
+        "description": "Physical grounding only — beat placement, density, and spatial choreography. No dialogue changes."
+      },
+      {
+        "name": "Cliché",
+        "description": "Dead metaphors, stock phrases, and over-elaborate purple prose — with priority triage."
+      },
+      {
+        "name": "Repetition",
+        "description": "Echo words, action-beat tics, metaphor clusters, and sentence structure ruts."
+      },
+      {
+        "name": "Decision Points",
+        "description": "Middle-gradient word defaults and semantic airlocks — where prose stayed safe instead of committing."
+      },
+      {
+        "name": "Show & Tell",
+        "description": "Dramatization balance — under-rendered peaks that should show; over-labored transitions that should tell."
+      },
+      {
+        "name": "Choreography",
+        "description": "Scene-wide movement audit — choreography defaults, zone-by-zone staging, and spatial continuity."
+      },
+      {
+        "name": "Stock & Signature",
+        "description": "Cognitive economy — maps functional stock, decorated stock, and signature beats at the peaks."
+      },
+      {
+        "name": "Craft Steering",
+        "description": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft."
+      },
+      {
+        "name": "Placeholders",
+        "description": "Vague where it should commit (somethings, noun fog, weak gradients); over-precise where it should breathe (loud transitions, stacked modifiers)."
+      },
+      {
+        "name": "Scansion",
+        "description": "How the passage sounds read aloud — measured syllables, stress, twins, sags and breath, read against the moment, with measured revisions."
+      },
+      {
+        "name": "Restraint & Resonance",
+        "description": "What should become quieter so something else can be heard — competing images, explanation after a moment has landed, beats and tags that interrupt — with the lines to protect named first."
+      },
+      {
+        "name": "Verbs & Vitality",
+        "description": "Where a sentence’s energy sits — who acts, actions turned into nouns, auxiliary and participle weight, verbs bent on purpose — with three levels of change per candidate and the still lines to keep named first. Not a weak-verb count."
+      },
+      {
+        "name": "Style",
+        "description": "Style consistency — tense drift, POV breaks, and register shifts within the passage."
+      },
+      {
+        "name": "Editor",
+        "description": "Copyediting pass — grammar, spelling, dialogue punctuation, and mechanical consistency."
+      },
+      {
+        "name": "Continuity",
+        "description": "Internal scene logic — spatial impossibilities, vanishing props, timeline breaks, and info the character couldn't know."
+      },
+      {
+        "name": "Fresh",
+        "description": "Engagement audit — character agency, stakes, and pacing calibrated to the scene's position in the story."
+      }
+    ],
+    "horizontalScroll": false,
+    "bothNewCardsInView": true
+  },
+  "workshop-hc-760": {
+    "cards": [
+      {
+        "name": "Dialogue & Beats",
+        "description": "Cadence, subtext, and the microbeats between lines."
+      },
+      {
+        "name": "Prose",
+        "description": "Line-level rewrite suggestions for flow and clarity."
+      },
+      {
+        "name": "Gestures",
+        "description": "Static states turned into live events that change the scene."
+      },
+      {
+        "name": "Cliché",
+        "description": "Surface tired phrasings and stock images."
+      },
+      {
+        "name": "Repetition",
+        "description": "Echoed words, structures, and tics across the passage."
+      },
+      {
+        "name": "Decision Points",
+        "description": "Safe middle-gradient words and hedges, where the prose could commit."
+      },
+      {
+        "name": "Show & Tell",
+        "description": "Where you summarize vs. dramatize on the page."
+      },
+      {
+        "name": "Choreography",
+        "description": "Spatial logic of movement through a scene."
+      },
+      {
+        "name": "Stock & Signature",
+        "description": "Generic beats vs. your distinctive authorial moves."
+      },
+      {
+        "name": "Craft Steering",
+        "description": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft."
+      },
+      {
+        "name": "Placeholders",
+        "description": "Vague words to sharpen at the peaks; over-precise ones to soften in the background."
+      },
+      {
+        "name": "Scansion",
+        "description": "How the passage sounds read aloud, read from measured syllables, stress and breath."
+      },
+      {
+        "name": "Restraint & Resonance",
+        "description": "What could go quiet so the strongest lines are heard, and what to protect."
+      },
+      {
+        "name": "Verbs & Vitality",
+        "description": "Where each sentence’s energy sits: in its verb or parked around it. Stillness that works is kept."
+      },
+      {
+        "name": "Style",
+        "description": "Tense drift, POV breaks, and register shifts within the passage."
+      },
+      {
+        "name": "Editor",
+        "description": "Copyediting: grammar, spelling, dialogue punctuation, and mechanical consistency."
+      },
+      {
+        "name": "Continuity",
+        "description": "Logic inside the scene: positions, props, timeline, and what a character could know."
+      },
+      {
+        "name": "Fresh",
+        "description": "Will a reader keep going? Agency, stakes, and pacing for the scene’s place in the story."
+      }
+    ],
+    "horizontalScroll": false,
+    "bothNewCardsInView": true
+  },
+  "sidebar-hc-300": {
+    "cards": [
+      {
+        "name": "Dialogue & Beats",
+        "description": "Dialogue quality and action beats in equal measure — what's said and how it's embodied."
+      },
+      {
+        "name": "Prose",
+        "description": "Diction, imagery, and cadence — with creative sampling across multiple stylistic approaches."
+      },
+      {
+        "name": "Gestures",
+        "description": "Convert static conditions into live events — something happens, something changes, someone must respond."
+      },
+      {
+        "name": "Dialogue Only",
+        "description": "Just the spoken words — diction, character voice, subtext, and line rhythm. No beats."
+      },
+      {
+        "name": "Microbeats Only",
+        "description": "Physical grounding only — beat placement, density, and spatial choreography. No dialogue changes."
+      },
+      {
+        "name": "Cliché",
+        "description": "Dead metaphors, stock phrases, and over-elaborate purple prose — with priority triage."
+      },
+      {
+        "name": "Repetition",
+        "description": "Echo words, action-beat tics, metaphor clusters, and sentence structure ruts."
+      },
+      {
+        "name": "Decision Points",
+        "description": "Middle-gradient word defaults and semantic airlocks — where prose stayed safe instead of committing."
+      },
+      {
+        "name": "Show & Tell",
+        "description": "Dramatization balance — under-rendered peaks that should show; over-labored transitions that should tell."
+      },
+      {
+        "name": "Choreography",
+        "description": "Scene-wide movement audit — choreography defaults, zone-by-zone staging, and spatial continuity."
+      },
+      {
+        "name": "Stock & Signature",
+        "description": "Cognitive economy — maps functional stock, decorated stock, and signature beats at the peaks."
+      },
+      {
+        "name": "Craft Steering",
+        "description": "Sound, rhythm, and how each sentence carries you into the next. Inspired by Le Guin’s Steering the Craft."
+      },
+      {
+        "name": "Placeholders",
+        "description": "Vague where it should commit (somethings, noun fog, weak gradients); over-precise where it should breathe (loud transitions, stacked modifiers)."
+      },
+      {
+        "name": "Scansion",
+        "description": "How the passage sounds read aloud — measured syllables, stress, twins, sags and breath, read against the moment, with measured revisions."
+      },
+      {
+        "name": "Restraint & Resonance",
+        "description": "What should become quieter so something else can be heard — competing images, explanation after a moment has landed, beats and tags that interrupt — with the lines to protect named first."
+      },
+      {
+        "name": "Verbs & Vitality",
+        "description": "Where a sentence’s energy sits — who acts, actions turned into nouns, auxiliary and participle weight, verbs bent on purpose — with three levels of change per candidate and the still lines to keep named first. Not a weak-verb count."
+      },
+      {
+        "name": "Style",
+        "description": "Style consistency — tense drift, POV breaks, and register shifts within the passage."
+      },
+      {
+        "name": "Editor",
+        "description": "Copyediting pass — grammar, spelling, dialogue punctuation, and mechanical consistency."
+      },
+      {
+        "name": "Continuity",
+        "description": "Internal scene logic — spatial impossibilities, vanishing props, timeline breaks, and info the character couldn't know."
+      },
+      {
+        "name": "Fresh",
+        "description": "Engagement audit — character agency, stakes, and pacing calibrated to the scene's position in the story."
+      }
+    ],
+    "horizontalScroll": false,
+    "bothNewCardsInView": true
+  }
+}

@@ -2,6 +2,12 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
+## [Unreleased]
+
+### Added
+
+- **Two new writing tools.** Restraint & Resonance weighs what a passage could lose so its strongest lines are heard, and Verbs & Vitality reads where each sentence's energy sits. Both name what to keep before suggesting any change.
+
 ## [2.20.0] - 2026-12-15
 
 ### Updating from 2.19.0

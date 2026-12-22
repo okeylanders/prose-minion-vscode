@@ -151,6 +151,38 @@ const SPECIFIC_ACTIONS: Partial<Record<WorkshopToolId, readonly WorkshopQuickAct
       'Find any telling in the excerpt that might deserve dramatization. If telling is the right choice, say why.',
     'Balance the ratio':
       'Assess the show-versus-tell balance in the excerpt and recommend one targeted line-level adjustment.'
+  }),
+  'restraint-and-resonance': makeActions('restraint-and-resonance', [
+    'Show the quietest version',
+    'Argue the other choice',
+    'Defend the excess',
+    'Weigh the beats and tags',
+    'Keep as-is'
+  ], {
+    'Show the quietest version':
+      'Rewrite the stretch you ranked first at its quietest. Keep every preserved line word for word, cut or plain the rest, and add nothing. Then say in two lines what is now heard and what was lost.',
+    'Argue the other choice':
+      'For each competing set you found, let the line you would have quieted keep the floor instead. Show that version and say what changes.',
+    'Defend the excess':
+      'Make the strongest case for keeping everything you flagged as decorative excess. Say what kind of narrator or scene would make each flagged line right, and what I would need to tell you for it to move into the Preservation Inventory.',
+    'Weigh the beats and tags':
+      'Go through every dialogue beat and tag in the excerpt, in order. For each, say keep, said, or none, with one reason. Propose no new beats.'
+  }),
+  'verbs-and-vitality': makeActions('verbs-and-vitality', [
+    'Apply the recommended level',
+    'Go further on discovery',
+    'Map who acts',
+    'Defend the stillness',
+    'Keep as-is'
+  ], {
+    'Apply the recommended level':
+      'Rewrite the excerpt applying only the level you recommended for each candidate. Keep every preserved line word for word, change no tense or point of view, and list each change in one line.',
+    'Go further on discovery':
+      'For your top three candidates, write three more discovery lines each. Name the claim each verb makes about the character or the scene, and ask me the question that would decide it.',
+    'Map who acts':
+      'Lay out the agency map as a list: each character or thing that is the subject of an action, what it does, and what it acts on. Mark where a body part or an object acts for a person, and say whether that reads as meant.',
+    'Defend the stillness':
+      'Make the strongest case for leaving every candidate as written. Say what motion would destroy in each.'
   })
 };
 

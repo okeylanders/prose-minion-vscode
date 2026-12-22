@@ -21,6 +21,8 @@ export const WORKSHOP_TOOL_ICONS: Record<WorkshopToolId, IconName> = {
   'craft-steering': 'wave',
   placeholders: 'search',
   scansion: 'wave',
+  'restraint-and-resonance': 'sliders',
+  'verbs-and-vitality': 'bolt',
   style: 'palette',
   editor: 'list',
   continuity: 'link',

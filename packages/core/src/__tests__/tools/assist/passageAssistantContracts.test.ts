@@ -108,7 +108,9 @@ describe('passage assistant contracts', () => {
     ['stock-and-signature', 'cognitive economy analysis', 'cognitive economy: categorize each beat'],
     ['craft-steering', 'sound, rhythm, sentence-to-sentence movement', 'perform a Craft Steering Analysis'],
     ['placeholders', 'bidirectional precision analysis', 'two directions: (1) SHARPEN'],
-    ['scansion', 'never count syllables or stresses yourself', 'write a Scansion Report']
+    ['scansion', 'never count syllables or stresses yourself', 'write a Scansion Report'],
+    ['restraint-and-resonance', 'judging what a passage needs and what competes inside it', 'write a Restraint & Resonance report'],
+    ['verbs-and-vitality', 'where a sentence\'s energy sits', 'write a Verbs & Vitality report']
   ];
 
   it.each([

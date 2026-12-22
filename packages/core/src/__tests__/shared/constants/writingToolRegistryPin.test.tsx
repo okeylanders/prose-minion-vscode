@@ -31,7 +31,8 @@ import { createFakeSettings } from '../../mocks/platform';
 /** This test's own copy of the ids, so a change to the code's list shows here. */
 const WRITING_TOOL_IDS: readonly WritingToolsFocus[] = [
   'gestures', 'cliche', 'repetition', 'decision-points', 'show-and-tell', 'choreography',
-  'stock-and-signature', 'craft-steering', 'placeholders', 'scansion', 'style', 'editor', 'continuity', 'fresh'
+  'stock-and-signature', 'craft-steering', 'placeholders', 'scansion',
+  'restraint-and-resonance', 'verbs-and-vitality', 'style', 'editor', 'continuity', 'fresh'
 ];
 const WORKSHOP_IDS: readonly WorkshopToolId[] = ['dialogue', 'prose', ...WRITING_TOOL_IDS];
 const DIALOGUE_FOCUSES = ['dialogue', 'microbeats', 'both'] as const;
