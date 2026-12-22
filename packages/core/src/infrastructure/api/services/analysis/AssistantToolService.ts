@@ -47,6 +47,7 @@ import {
 } from '@orchestration/AgentRunEngine';
 import {
   AgentRunOptions,
+  RunCompletionChoice,
   AgentUserContentResolver,
   AgentFinalReplyCheck,
   CapabilityContextWindow,
@@ -98,7 +99,7 @@ import type { ScansionReports } from '@services/analysis/scansion/ScansionReport
 /**
  * Options for streaming analysis operations
  */
-export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'userContent'> {
+export interface AnalysisStreamingOptions extends RunCompletionChoice, Pick<AgentRunOptions, 'userContent'> {
   /** Model captured by the caller for this persona run. */
   model?: string;
   /** AbortSignal for cancellation support */
@@ -751,7 +752,8 @@ export class AssistantToolService {
           model: streamingOptions.model,
           serviceTier: streamingOptions.serviceTier,
           requestedServiceTier: streamingOptions.requestedServiceTier,
-          reasoning: streamingOptions.reasoning
+          reasoning: streamingOptions.reasoning,
+          thinkingAllowance: streamingOptions.thinkingAllowance
         }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
@@ -834,7 +836,8 @@ export class AssistantToolService {
           model: streamingOptions.model,
           serviceTier: streamingOptions.serviceTier,
           requestedServiceTier: streamingOptions.requestedServiceTier,
-          reasoning: streamingOptions.reasoning
+          reasoning: streamingOptions.reasoning,
+          thinkingAllowance: streamingOptions.thinkingAllowance
         }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
@@ -910,7 +913,8 @@ export class AssistantToolService {
           model: streamingOptions.model,
           serviceTier: streamingOptions.serviceTier,
           requestedServiceTier: streamingOptions.requestedServiceTier,
-          reasoning: streamingOptions.reasoning
+          reasoning: streamingOptions.reasoning,
+          thinkingAllowance: streamingOptions.thinkingAllowance
         }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,

@@ -65,6 +65,20 @@ describe('CategorySearchService', () => {
     jest.clearAllMocks();
   });
 
+  it('prices typical thinking for each batch and changes the key with its room', async () => {
+    const priceOf = jest.fn().mockResolvedValue({ promptUsdPerToken: 0, completionUsdPerToken: 1e-6 });
+    const { service, aiResourceManager } = createService({ priceOf });
+    const plan = async (thinkingAllowance: number) => {
+      aiResourceManager.captureRunPreferences.mockResolvedValue({ serviceTier: 'standard', reasoning: undefined, thinkingAllowance });
+      const planned = await service.plan({ query: 'fruit', files: [{ relative: 'a', identity: 'a', text: 'Apple orchard.' }] });
+      if (planned.kind !== 'planned') { throw new Error(planned.reason); }
+      return planned.plan;
+    };
+    const [none, some] = [await plan(0), await plan(8_000)];
+    expect(some.usd! - none.usd!).toBeCloseTo(0.002, 10);
+    expect(some.key).not.toBe(none.key);
+  });
+
   it('plans without billing, freezes per-file input and changes the key when price or identity changes', async () => {
     const priceOf = jest.fn().mockResolvedValue({ promptUsdPerToken: 0, completionUsdPerToken: 0 });
     const { service, engine, wordSearchService, aiResourceManager } = createService({ priceOf });

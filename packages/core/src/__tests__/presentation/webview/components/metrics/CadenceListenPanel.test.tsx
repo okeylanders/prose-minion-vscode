@@ -532,7 +532,7 @@ it('shows the actual host-quoted reply length when provided, including for an un
   const ui = setup();
   ui.price(undefined, 7400);
   const quote = openEstimate();
-  expect(quote.getByText('Estimated output: about 7,400 tokens, including any reasoning.')).toBeTruthy();
+  expect(quote.getByText('Estimated output: about 7,400 tokens, including typical thinking. Thinking can cost more than shown.')).toBeTruthy();
   expect(quote.getByText('No price is listed for this model.')).toBeTruthy();
   expect(quote.getByRole('button', { name: 'Start reading. No listed price, one call to Claude Sonnet 5.' })).toBeTruthy();
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);

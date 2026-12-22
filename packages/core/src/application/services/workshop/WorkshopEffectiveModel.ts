@@ -1,11 +1,13 @@
 import type { WorkshopEffectiveModel, WorkshopPinnedModel, WorkshopModelPick, ModelRunPreferences } from '@messages';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
-import { effectiveModelRunPreferences } from '@orchestration/ModelRunPreferences';
+import { effectiveModelRunPreferences, reasoningChoice } from '@orchestration/ModelRunPreferences';
+import { getCachedReasoningFacts } from '@providers/ModelReasoningFacts';
+import { untilAborted } from '@/utils/untilAborted';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
-import type { AgentRunOptions, AgentUserContentResolver } from '@orchestration/AgentRunContracts';
+import type { AgentRunOptions, AgentUserContentResolver, RunCompletionChoice } from '@orchestration/AgentRunContracts';
 
-export type WorkshopPersonaRunChoice = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'userContent'> & {
+export type WorkshopPersonaRunChoice = RunCompletionChoice & Pick<AgentRunOptions, 'userContent'> & {
   model: string;
 };
 
@@ -27,17 +29,28 @@ export function workshopPersonaAdmission(
 ): WorkshopPersonaAdmission {
   const choose = (): WorkshopPersonaRunChoice => {
     const capabilities = getCachedModelRunCapabilities(model);
-    const effective = effectiveModelRunPreferences(saved, capabilities);
+    const effective = effectiveModelRunPreferences(saved, capabilities, getCachedReasoningFacts(model));
     const requested = saved.serviceTier ?? 'standard';
     const serviceTier = effective.serviceTier ?? 'standard';
     return {
       model, serviceTier,
       ...(capabilities && requested !== serviceTier && { requestedServiceTier: requested }),
-      reasoning: effective.reasoningEffort ? { effort: effective.reasoningEffort } : undefined,
+      ...reasoningChoice(model, effective.reasoningEffort),
       ...(userContent && { userContent: userContent(model) })
     };
   };
   return { model, pinned, options: pending ? pending.then(choose) : choose() };
+}
+
+/** A pending admitted choice. A Stop during the catalog wait ends it at once, with nothing sent. */
+export async function workshopAdmittedChoice(
+  pending: Promise<WorkshopPersonaRunChoice>, signal: AbortSignal
+): Promise<WorkshopPersonaRunChoice> {
+  const choice = await untilAborted(pending, signal);
+  if (choice === 'aborted') {
+    throw new DOMException('Workshop run cancelled.', 'AbortError');
+  }
+  return choice;
 }
 
 /** The endpoint lookup can be the window's first successful live catalog read. */
@@ -91,8 +104,8 @@ export function resolveWorkshopEffectiveModel(
 ): WorkshopEffectiveModel {
   const modelId = pin?.modelId ?? settingModelId;
   const settingLabel = OpenRouterModels.getDisplayName(settingModelId) ?? settingModelId;
-  const setting = effectiveModelRunPreferences(saved, getCachedModelRunCapabilities(settingModelId));
-  const effective = pin ? effectiveModelRunPreferences(pin, getCachedModelRunCapabilities(modelId)) : setting;
+  const setting = effectiveModelRunPreferences(saved, getCachedModelRunCapabilities(settingModelId), getCachedReasoningFacts(settingModelId));
+  const effective = pin ? effectiveModelRunPreferences(pin, getCachedModelRunCapabilities(modelId), getCachedReasoningFacts(modelId)) : setting;
   // Whether the catalog says the model sees images (ADR 2026-12-09 D9): absent when it can't tell.
   const seesImages = OpenRouterModels.getCachedSeesImages(modelId);
   return {

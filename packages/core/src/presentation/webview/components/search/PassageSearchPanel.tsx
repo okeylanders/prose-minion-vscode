@@ -27,6 +27,7 @@ import { PASSAGE_SEARCH_SOURCE, UsePassageSearchReturn } from '@hooks/domain/use
 import { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
 import type { VSCodeAPI } from '../../types/vscode';
 import { MODEL_SCOPE_FOLLOWS, type ModelScope } from '@shared/types';
+import { THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import {
   passageSearchEstimateDetails,
   passageSearchEstimateLine,
@@ -253,6 +254,7 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, 
               {organizeOffer.status === 'planned' ? (
                 <>
                   <p className="pm-ps-estimate-line">{passageSearchOrganizeEstimateLine(organizeOffer.estimate)}</p>
+                  <p className="pm-ps-meta">{THINKING_PRICE_NOTE}</p>
                   {passageSearchOrganizeSample(organizeOffer.estimate.instances) && (
                     <p className="pm-ps-meta">{passageSearchOrganizeSample(organizeOffer.estimate.instances)}</p>
                   )}

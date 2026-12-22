@@ -66,7 +66,7 @@ async function summaryWith(writable: readonly boolean[]) {
   const service = new ProofreadService(
     { ensureInitialized: async () => undefined, getEngine: () => ({ runInitial, getModel: () => 'placeholder/proofread-model' }) } as never,
     { loadPrompts: async () => 'SYSTEM' } as never,
-    { alwaysReasons: async () => undefined },
+    { facts: async () => undefined, alwaysReasons: async () => undefined },
     store,
     presenter,
     log as never

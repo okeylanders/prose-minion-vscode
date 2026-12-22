@@ -42,7 +42,7 @@ import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
-import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { reasoningCeiling, reasoningRequest, typicalAskThinking, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { approvedDraftEditCall, liveCatalogPrices, type DraftEditPriceSource, type DraftEditModelEstimate, type DraftEditRoute } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -155,12 +155,14 @@ export class ProofreadService {
       ]);
     }
     const calls = request.chunks.length;
-    const outputTokens = calls * (PROMPT_BUDGETS.proofread.typicalOutputTokens + Math.round(reasoningBudget(level) / 2));
+    const ask = reasoningRequest(level, PROMPT_BUDGETS.proofread.outputTokens, await this.reasoningCatalog.facts(model));
+    const thinking = typicalAskThinking(ask);
+    const outputTokens = calls * (PROMPT_BUDGETS.proofread.typicalOutputTokens + thinking);
     const rates = await this.prices.pricing(model, serviceTier).catch(() => undefined);
     return {
       kind: 'ready',
       estimate: {
-        model, serviceTier, requestedServiceTier, reasoningBudgeted: level !== 'off', calls, inputTokens, outputTokens,
+        model, serviceTier, requestedServiceTier, reasoningBudgeted: level !== 'off', ask, calls, inputTokens, outputTokens,
         ...(rates ? { rates, usd: inputTokens * rates.promptUsdPerToken + outputTokens * rates.completionUsdPerToken } : {})
       }
     };
@@ -180,7 +182,8 @@ export class ProofreadService {
     }
     const systemMessage = await this.promptLoader.loadPrompts([...PROOFREAD_PROMPTS]);
     const presenter = presentOnce(this.recoveryPresenter);
-    const ask = reasoningRequest(level, PROMPT_BUDGETS.proofread.outputTokens);
+    const ask = request.approval?.ask
+      ?? reasoningRequest(level, PROMPT_BUDGETS.proofread.outputTokens, await this.reasoningCatalog.facts(model));
     const usages: Array<TokenUsage | undefined> = [];
     const answered: ExecutionResult[] = [];
     const failures: unknown[] = [];
@@ -214,7 +217,7 @@ export class ProofreadService {
       if (result.cancelled) {
         return { kind: 'unsent' };
       }
-      return this.read(result, ask.maxTokens, request.label, index, presenter);
+      return this.read(result, reasoningCeiling(ask), request.label, index, presenter);
     })));
 
     const thinking = reportedThinking(answered);
@@ -251,6 +254,7 @@ export class ProofreadService {
         } : {}),
         temperature: 0,
         maxTokens: ask.maxTokens,
+        thinkingAllowance: ask.thinkingAllowance,
         reasoning: ask.reasoning,
         ...(signal ? { signal } : {})
       }

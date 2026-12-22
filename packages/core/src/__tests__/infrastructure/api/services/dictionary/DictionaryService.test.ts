@@ -437,6 +437,18 @@ describe('DictionaryService', () => {
     );
   });
 
+  it('loses only the block that ran past its time, keeps the rest, and never sends it twice', async () => {
+    const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => toolName === 'dictionary-fast-definition'
+      ? { content: '', cancelled: true } : { content: `# ${toolName}`, finishReason: 'stop' });
+    const service = new DictionaryService(
+      { ensureInitialized: jest.fn().mockResolvedValue(undefined), getEngine: () => ({ runInitial }) } as any,
+      { getPromptLoader: () => ({ loadPrompts: async (paths: string[]) => paths[0] }) } as any, {} as any
+    );
+    const { metadata } = await service.generateParallelDictionary('threshold');
+    expect(metadata).toMatchObject({ totalBlocks: 16, successCount: 15 });
+    expect(runInitial).toHaveBeenCalledTimes(16);
+  });
+
   it('records each parallel block attempt in dispatch order and withholds an incomplete bill', async () => {
     const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => {
       const billedCostUsd = toolName.endsWith('pronunciation') ? undefined : 0;

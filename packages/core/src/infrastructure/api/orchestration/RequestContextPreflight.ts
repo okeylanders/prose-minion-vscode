@@ -61,11 +61,12 @@ export function exceedsContextWindow(window: CapabilityContextWindow): boolean {
 
 export function assertRequestFitsContext(
   messages: readonly OpenRouterMessage[], contextLength: number, outputTokens?: number, tools?: unknown, extraTokens = 0
-): void {
+): CapabilityContextWindow {
   const window = measureContextWindow(messages, contextLength, outputTokens, tools, extraTokens);
   if (exceedsContextWindow(window)) {
     throw new AgentContextWindowExceededError(window.requestTokens, window.outputTokens, contextLength);
   }
+  return window;
 }
 
 /** The only evidence sent for an oversized result. No text from the withheld result is repeated. */

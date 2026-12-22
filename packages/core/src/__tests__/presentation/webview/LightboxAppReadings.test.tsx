@@ -85,7 +85,7 @@ describe('LightboxApp readings', () => {
     estimateFromHost(makeEstimate());
 
     const lenses = screen.getByLabelText('Lenses');
-    expect(within(lenses).getByText('3 calls · est. $0.04')).not.toBeNull();
+    expect(within(lenses).getByText('3 calls · est. $0.04 · thinking can cost more')).not.toBeNull();
     const read = screen.getByRole('button', { name: /Run AI analyses/ }) as HTMLButtonElement;
     expect(read.disabled).toBe(false);
     fireEvent.click(read);
@@ -140,7 +140,7 @@ describe('LightboxApp readings', () => {
     expect(within(inspector).getAllByText('found verbatim')).toHaveLength(2);
     expect(within(inspector).getByText('Withheld · ¶6')).not.toBeNull();
     expect(within(inspector).getByText('Where this reading strains')).not.toBeNull();
-    expect(within(inspector).getByText('1 call · est. $0.01')).not.toBeNull();
+    expect(within(inspector).getByText('1 call · est. $0.01 · thinking can cost more')).not.toBeNull();
 
     // One verb for every AI run (epic decision 48): the tile's own re-run says "Re-analyze", not "Re-read".
     expect(within(inspector).queryByRole('button', { name: /^Re-read/ })).toBeNull();

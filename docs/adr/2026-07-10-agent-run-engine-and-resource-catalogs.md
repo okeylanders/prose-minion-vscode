@@ -1,6 +1,6 @@
 # ADR 2026-07-10: Agent-Run Engine and Resource Catalog Policies
 
-**Status:** Accepted (amended 2026-07-11)
+**Status:** Accepted (amended 2026-07-11; addendum 2026-12-22, thinking allowance)
 **Date:** 2026-07-10
 **Extends:** [ADR 2026-06-16 — Monorepo Ports and Adapters](2026-06-16-monorepo-ports-and-adapters.md), [ADR 2026-07-09 — Workshop Persona Host, Tool Sidecars, and Capabilities](2026-07-09-workshop-persona-hosted-conversations.md)
 **Epic:** [Assistant as a Full Editor Tab](../../.todo/archive/epics/epic-workshop-editor-tab-2026-07-03/epic-workshop-editor-tab-2026-07-03.md)
@@ -172,3 +172,283 @@ the Sprint 07 trust-boundary rule instead: exactly one bare XML root, with
 mixed prose, fences, duplicate roots, and quoted excerpt injections rejected.
 Both transports continue to share the same root marker and engine visibility
 guard without weakening either operation's validation policy.
+
+## Addendum 2026-12-22: Thinking gets its own allowance
+
+**Status:** Accepted (2026-12-22, the 2.21 orchestrator). Lane H of 2.21 ([README](../../.todo/epics/epic-thinking-allowance-2026-12-22/README.md)).
+**Amends:** [ADR 2026-10-21](2026-10-21-draft-edit-engine-and-document-write-back.md) (Amendment 2026-10-27, reasoning levels), in T4 only.
+
+OpenRouter counts thinking and the visible reply against one `max_tokens`.
+Every caller sends its reply ceiling as that number, so thinking is paid for
+out of the reply. A writer can be billed for a report with no words in it.
+
+### What the wire says (live check, 2026-12-22)
+
+One run per row unless stated, through `AIResourceManager`,
+`AssistantToolService`, the engine and the client, on an invented scene of
+about 240 words. Rows marked * changed only `max_tokens` and `reasoning` on
+the outgoing request. Craft Steering unless named.
+
+| Model | Sent | Ceiling | Thinking | Output | Finish |
+|---|---|---|---|---|---|
+| Sonnet 5.5 | nothing (catalog not read yet) | 10,000 | 10,000 | 10,000 | `length`, empty |
+| Sonnet 5.5 | effort `low` (8 runs: 7 tools and a sidecar) | 10,000 | 0 in each | 2,916 to 7,313 | `stop` |
+| Sonnet 5.5 | effort `low` * | 40,000 | 0 | 7,362 | `stop` |
+| Sonnet 5.5 | effort `medium` * | 60,000 | 0 | 8,736 | `stop` |
+| Sonnet 5.5 | effort `high` * | 40,000 | 12,752 | 22,091 | `stop` |
+| Sonnet 5.5 | effort `high` * | 60,000 | 13,773 | 23,139 | `stop` |
+| Sonnet 5.5, Style | effort `high` * | 60,000 | 8,063 | 14,320 | `stop` |
+| Sonnet 5.5 | budget 4,000 * | 14,000 | 14,000 | 14,000 | `length`, empty |
+| Sonnet 5.5 | budget 1,024 * | 11,024 | 11,024 | 11,024 | `length`, empty |
+| Haiku 5.5 | nothing | 10,000 | 6,784 | 10,000 | `length`, cut |
+| Haiku 5.5 | budget 1,024 * | 11,024 | 9,703 | 11,024 | `length`, cut |
+| Haiku 5.5 | effort `low` * | 18,000 | 0 | 5,173 | `stop` |
+| Haiku 5.5 | effort `none` * | 10,000 | 0 | 6,779 | `stop` |
+| Opus 5 | nothing | 10,000 | 4,196 | 10,000 | `length`, cut |
+| Gemini 3.8 Flash | effort `low` | 10,000 | 0 | 5,155 | `stop` |
+| Gemini 3.8 Flash | budget 4,000 * | 14,000 | 554 | 6,854 | `stop` |
+| GPT-6.2 Sol, Decision Points | effort `low` | 10,000 | 0 | 3,160 | `stop` |
+| Sonnet 5.5, persona reply | nothing | 10,000 | 1,260 | 2,147 | `stop` |
+| Sonnet 5.5, persona reply | effort `low` | 10,000 | 0 | 859 | `stop` |
+
+Then each default pass and the Dictionary, on their default settings:
+
+| Call | Sent | Thinking | Result |
+|---|---|---|---|
+| Dictionary, standard entry (Haiku 5.5) | nothing, 10,000 | 2,262 | `length`, cut off |
+| Dictionary, fast blocks (Haiku 5.5) | nothing, 3,500 each | 0 to 1,106 a block | 16 of 16 finished |
+| Proofread, short scene, 2 runs (Haiku 5.5) | budget 1,024 | 472; 308 | finished |
+| Proofread, 1,398-word chapter | budget 1,024 | 2,335 over 2 chunks | finished |
+| the same | effort `low` * | 1,903 over 2 chunks | finished |
+| Craft Flags, short scene (Sonnet 5.5) | budget 4,000 | 1,099 over 4 calls | finished |
+| Craft Flags, the chapter, 2 runs | budget 4,000 | 3,689; 3,969 over 4 calls | finished, 3 and 2 flags |
+| the same, 2 runs | effort `medium` * | 941; 1,102 over 4 calls | finished, 5 and 7 flags |
+
+Last, "Say hi." with `max_tokens` of 26,000 and of 50,000 to seven models
+whose own output limit is 4,096 or 8,192: six accepted both, two of them with
+a window smaller than the number sent. The seventh was rate-limited.
+
+What follows from it:
+
+1. **The empty report needs a cold catalog, or bad luck.** An always-reasoning
+   model with no saved effort is sent its lowest one, but only once the
+   catalog has been read. Before that nothing is sent and the provider uses
+   its own default, `high` for Sonnet 5.5. The same happens when the endpoint
+   read fails. Lane F saw one `low` run spend 10,000 tokens thinking; none of
+   these did, so that is possible and its rate is unknown.
+2. **Optional thinking is affected with a warm catalog.** The app sends
+   nothing for a model that can turn thinking off, and Haiku 5.5 and Opus 5
+   then think. Haiku's catalog row has no `default_enabled`, so its absence
+   can't be read as "off". Haiku is the Dictionary's default.
+3. **`reasoning.max_tokens` does not cap thinking on the Claude 5.5 models.**
+   Draft Edit's request shape would have made an empty report dearer.
+   Proofread (`light`, Haiku) and Craft Flags (`standard`, Sonnet) send that
+   shape by default. **Neither was cut off in these runs.** Proofread did
+   think past its budget on the chapter, about 1,170 tokens a chunk against
+   1,024. So T4 is preventive: it fixes the shape before a hard passage
+   finds it, and the runs show it costs neither pass thinking it needs.
+4. **Nothing on the wire guarantees the reply's share.** Effort decides how
+   much a model thinks. Room decides whether the reply survives it. At `high`,
+   20,000 more tokens of room added about 1,000 of thinking.
+
+### The map
+
+"Affected" means thinking can take the reply's room. Every scope below
+except the last three takes the picker's effort (`modelRunPreferences`).
+
+| Call | Ceiling sent | Affected |
+|---|---|---|
+| Assistant tools, and Scansion's report | `maxTokens` (10,000) | Yes, seen |
+| Workshop host, guest and directed replies | `maxTokens` | Yes; thinking seen, room left over |
+| Tool sidecars, their synthesis, `analysis.run` | `maxTokens` | Yes; the sidecar finished at `low` |
+| Report batches | `maxTokens` | Yes. A cut report is already `failed`, never saved |
+| Context assistant | `maxTokens` | Yes |
+| Dictionary: standard and full entry | `maxTokens` | Yes, seen on the default model |
+| Dictionary: fast blocks | 3,500; topic 6,000 | Exposed; all 16 finished |
+| Gesture Playground | 50,000; 8,000 menu only or more | Yes; least for the full run |
+| Creative Variations; Show vs. Tell | 45,000; 16,000 | Yes |
+| Lexical Gravity build; preview | 24,000; 5,000 with `low` fixed | Yes |
+| Category Search | 7,500 a batch | Yes |
+| Passage Search reads; organizing pass | 12,000; 4,000 | Yes |
+| Lightbox | 12,000 a group | Yes |
+| Cadence Listen | 8,000 plus its own reserve | Partly: its `high` reserve, 12,000, is under what was measured |
+| Proofread; Craft Flags | 4,000; 8,000, plus a budget | Exposed, not seen: the budget isn't a cap, but every run finished |
+| Helper | 1,000 to 1,500, `off` | Only for an always-reasoning model, which gets the `light` budget |
+
+### T1. A caller's `maxTokens` is the reply; thinking is added to it
+
+`AgentRunOptions` gains `thinkingAllowance`, in tokens. The engine sends
+`maxTokens + thinkingAllowance` as `max_tokens`. That is its only new rule: it
+names no feature, model or setting.
+
+- The allowance comes with the reasoning choice it belongs to.
+  `completionPreferences` (every scope) and `workshopPersonaAdmission` return
+  it beside `reasoning`, so each caller that already spreads or freezes a
+  completion choice carries it, plan keys included.
+- A caller that sends its own `reasoning` and adds nothing gets nothing.
+  Lexical Gravity's preview asks the shared rule for its `low`.
+
+### T2. How large: one table, by effort
+
+`PROMPT_BUDGETS.reasoning.allowance`, read only by `ReasoningRequest.ts`:
+
+| Effort | Allowance |
+|---|---|
+| `none`, or a model that doesn't reason | 0 |
+| `minimal`, `low` | 8,000 |
+| `medium` | 16,000 |
+| `high` | 40,000 |
+| `xhigh`, `max` | 64,000 |
+
+- **Why `high` is 40,000.** It is about three times what a 240-word scene
+  used. It also fits the models OpenRouter turns an effort into a budget for:
+  `high` takes 80% of the ceiling, and 80% of 50,000 leaves the default reply
+  its 10,000. `medium` (50%) and `low` (20%) leave more than that.
+- **Known limit.** On those models `xhigh` and `max` take 95%, and a reply
+  ceiling well over 10,000 loses its margin at `high`. No allowance fixes that.
+- Cadence Listen's private reserve table goes. It reads this one.
+
+### T3. Which effort: what is sent, else what the provider will use
+
+The rule reads `reasoning.mandatory`, `supported_efforts`, `default_effort`
+and `default_enabled` from the catalog, never the endpoint read.
+
+| Model | Sent, when the writer picked nothing | Allowance |
+|---|---|---|
+| Always reasons | its lowest effort, as today | that effort's |
+| Can turn thinking off | nothing, as today | its `default_effort`'s, unless `default_enabled` is `false` |
+| Doesn't reason | nothing | 0 |
+| Unknown to the catalog, or the wait timed out | nothing | `high`'s |
+
+- **An effort the writer picked is always sent as picked,** a room's pin
+  included, and when nothing can be read. The picker offered it because the
+  model listed it, and dropping it would let the model think at its default. The allowance follows it. `none` gets 0.
+- **A run waits for the catalog.** `captureRunPreferences` awaits the shared
+  catalog read (8 seconds at most, and a failure is remembered) before it
+  chooses, so a first press after startup sends `low` rather than nothing.
+  The saved choice is captured before the wait. A Stop during it ends the run
+  at once with nothing sent, in the engine and in a Workshop run alike.
+- **An effort needs only the catalog.** The endpoint list is read for a saved
+  Economy or Fast tier, and for any saved tier on a routed id (`:nitro`,
+  `:floor`), whose price is in no other place.
+- **An unreadable endpoint list no longer drops the effort** of a model the
+  catalog describes.
+- **Unknown gets `high`'s, because this is the case that emptied reports.**
+  Sonnet 5.5's own default is `high`. No effort is guessed for a model we
+  can't describe. OpenRouter accepted ceilings far over a model's limit, so
+  the generous number is the safe one.
+
+### T4. Draft Edit's levels become efforts where a budget isn't honored
+
+`reasoningRequest(level, replyTokens)` stays the one rule for a level, and
+takes the model's catalog facts. `light`, `standard` and `deep` send `low`,
+`medium` and `high`, with T2's allowance, when the catalog lists that effort
+and doesn't state `supports_max_tokens: true`. Otherwise the numeric budget is
+sent as before. `off` is unchanged. Proofread, Craft Flags and the helper all
+call it, so all three are fixed there.
+
+### T5. The context window: an allowance never costs a request its place
+
+- The preflight, the withheld-evidence check and every planner's fit still
+  test the reply's ceiling alone. A request that fitted still fits.
+- At each call the engine trims the allowance to what is left: the window's
+  free tokens, and the model's output limit (its top provider's, in the
+  catalog) less the reply. It can reach 0.
+- The room offered to a capability read subtracts the trimmed allowance, and
+  never more than half of what is free, so evidence isn't sized into it and a
+  small window still leaves room for a read.
+- **A caller's timeout is its reply's time.** The engine adds 10 ms for each
+  token of the allowance, since the live runs wrote 4 to 15 ms a token. A
+  Dictionary block that still runs past its time loses that block alone, and
+  isn't sent twice. The helper keeps its short clocks: a slow draft is a quiet
+  failure there.
+
+### T6. Prices shown before a run
+
+An allowance is room, not a forecast, so it is never priced whole. One helper
+gives a call's typical thinking as `PROMPT_BUDGETS.reasoning.typicalShare`, a
+quarter, of its allowance: 2,000 at `low`, 4,000 at `medium`, 10,000 at
+`high`. Its basis is the Sonnet 5.5 runs above: three at `high` used 20%, 32%
+and 34% of the allowance, one at `medium` and nine at `low` used none.
+
+- **A run can cost more than its price, and the writer is told.** Every price
+  that asks for a go-ahead says `THINKING_PRICE_NOTE`, "Thinking can cost more
+  than shown.": report batches, Passage and Category Search, Craft Flags' and
+  Draft Edit's confirmations, Listen and the Lightbox. Its form in the
+  Lightbox's one-line costs is "thinking can cost more".
+
+- Each planner adds it to the output it prices today, and its key covers it: the Lightbox, Passage
+  Search, Craft Flags, Proofread and Listen to a typical reply; Category
+  Search and report batches to the reply's ceiling.
+- **A report batch's approved plan** covers the allowance, through its
+  preferences, in its fingerprint. A changed effort or allowance needs a new
+  press. An open quote from before the update isn't kept, so nothing migrates.
+- Prices stay "≈", never a cap. A bill still comes from reported usage,
+  through `describeInferenceCharges`. Nothing about cost words changes.
+
+### T7. A reply that is still all thinking says so
+
+When a call ends at the ceiling with no visible text, the engine's reply is a
+host line (`replySource: 'host-fallback'`), not the truncation notice under an
+empty report. With thinking reported:
+
+> The model spent 18,000 of its 18,000 output tokens thinking and reached its
+> limit before it wrote a reply. Lower its Reasoning in the model picker,
+> raise Max Tokens in settings, or choose another model.
+
+- The words are one function, `noReplyAtCeilingNotice`, beside
+  `AGENT_RUN_TRUNCATED_NOTICE`. Only the surfaces that show a reply as text
+  show it, and Max Tokens is their ceiling. Widgets, searches and the Lightbox
+  read the raw reply and keep their own words for one at its limit. Draft Edit
+  keeps `draftEditCeilingRejection`.
+- **It is never saved as a report.** `SavedReports.completed` already requires
+  a provider reply that finished with `stop`; a test pins it for this case.
+- There is no automatic retry. A second paid call is the writer's to make.
+
+### T8. "Max tokens" means the reply's length
+
+The setting's description, the Settings overlay and help say so, and that
+thinking gets its own room and is billed on top. The default stays 10,000.
+
+### After the fix, live
+
+One run each on shipped defaults, the same scene, nothing changed on the
+wire. The first six started before the catalog had been read.
+
+| Call | Sent | Thinking | Output | Finish |
+|---|---|---|---|---|
+| Craft Steering (Sonnet 5.5) | effort `low`, 18,000 | 0 | 7,912 | `stop` |
+| Style (Sonnet 5.5) | effort `low`, 18,000 | 0 | 5,333 | `stop` |
+| Decision Points (Sonnet 5.5) | effort `low`, 18,000 | 0 | 5,964 | `stop` |
+| Verbs & Vitality (Sonnet 5.5) | effort `low`, 18,000 | 0 | 3,814 | `stop` |
+| Restraint & Resonance (Sonnet 5.5) | effort `low`, 18,000 | 0 | 3,445 | `stop` |
+| Persona reply (Sonnet 5.5) | effort `low`, 18,000 | 0 | 857 | `stop` |
+| Dictionary, standard entry (Haiku 5.5) | nothing, 26,000 | 1,596 | 8,516 | `stop` |
+| Craft Steering on Haiku 5.5 (not a default) | nothing, 26,000 | 6,688 | 15,416 | `stop` |
+| Proofread (Haiku 5.5) | effort `low`, 12,000 | 290 | 454 | finished |
+| Craft Flags (Sonnet 5.5), 4 calls | effort `medium`, 24,000 each | 361 | 603 | finished |
+
+### Failure paths
+
+| Case | What happens |
+|---|---|
+| Catalog unreachable | No effort sent, `high`'s allowance, the request goes out |
+| Small window or output limit | The allowance shrinks, to 0 if it must |
+| Model overruns the allowance | A cut reply keeps today's notice; an empty one gets T7's line |
+| Effort or catalog changes mid-run | The run keeps the choice it captured |
+
+### Tests
+
+- The wire's `max_tokens` and `reasoning` for a model that always reasons, one
+  that can turn it off (listed on, off and unstated), one that doesn't reason
+  and one unknown; for a picked effort and a pin; and from a cold catalog.
+- Trimming by window and by output limit, and that a request that fitted
+  without an allowance is still sent.
+- Each frozen plan (batch, Lightbox, Passage, Category) carries the allowance
+  and changes its key with it.
+- Draft Edit's levels on a listed-effort model, a budget model and an unknown.
+- The all-thinking line, streamed and not, and that no report is saved.
+
+### Logs
+
+Counts only: an allowance trimmed at a call, beside its reply's ceiling.

@@ -104,7 +104,7 @@ describe('Craft Flags', () => {
     expect(await runCraftFlags(host, runner)).toEqual({ kind: 'declined' });
     expect(calls).toEqual([
       'begin',
-      'confirm:Craft Flags reads all 16 words of chapter-01.md. That is 1 request to claude-sonnet-5 (≈ $0.03).|Run Craft Flags',
+      'confirm:Craft Flags reads all 16 words of chapter-01.md. That is 1 request to claude-sonnet-5 (≈ $0.03). Thinking can cost more than shown.|Run Craft Flags',
       'release'
     ]);
     expect(runner.plan).toHaveBeenCalledWith(gesture);

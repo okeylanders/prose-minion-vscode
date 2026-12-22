@@ -161,9 +161,9 @@ export class PricedDraftEditRuns implements DraftEditRunStarter {
         if (priced.kind !== 'ready') {
           return priced;
         }
-        const { model, serviceTier, requestedServiceTier } = priced.estimate;
+        const { model, ask, serviceTier, requestedServiceTier } = priced.estimate;
         return decide(priced.estimate, plan.words, plan.wholeFile ? 'document' : 'selection', async signal => ({
-          kind: 'ran', pass: 'proofread', outcome: await run(signal, { approval: { model, serviceTier, requestedServiceTier } })
+          kind: 'ran', pass: 'proofread', outcome: await run(signal, { approval: { model, ask, serviceTier, requestedServiceTier } })
         }));
       });
     }

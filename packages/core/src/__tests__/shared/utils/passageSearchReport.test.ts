@@ -42,10 +42,10 @@ describe('the estimate line', () => {
   });
 
   it('says the allowance for organizing, and the files left out', () => {
-    expect(passageSearchEstimateDetails(ESTIMATE)).toEqual(['22 files to read. The price is an estimate, not a limit.', 'Failed reads may be retried and add to the cost.']);
+    expect(passageSearchEstimateDetails(ESTIMATE)).toEqual(['22 files to read. The price is an estimate, not a limit.', 'Thinking can cost more than shown.', 'Failed reads may be retried and add to the cost.']);
     expect(passageSearchEstimateDetails({ ...ESTIMATE, organizeAllowance: true, leftOutMessage: '1 file left out: it has no place to split.' })).toEqual([
       '22 files to read. The price is an estimate, not a limit.',
-      'Failed reads may be retried and add to the cost.',
+      'Thinking can cost more than shown.', 'Failed reads may be retried and add to the cost.',
       'It includes an allowance for organizing the results.',
       '1 file left out: it has no place to split.'
     ]);

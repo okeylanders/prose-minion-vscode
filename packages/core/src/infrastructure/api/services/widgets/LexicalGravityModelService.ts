@@ -10,6 +10,7 @@ import {
 } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
+import { effortAllowance } from '@orchestration/ReasoningRequest';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { PromptLoader } from '@/tools/shared/prompts';
 import { LogSink } from '@/platform';
@@ -144,6 +145,7 @@ export class LexicalGravityModelService {
         temperature: 0.55,
         maxTokens: BUDGET.lexicalPreviewOutputTokens,
         reasoning: { effort: 'low' },
+        thinkingAllowance: effortAllowance('low'),
         signal: options.signal
       }
     });

@@ -5,7 +5,7 @@ import type {
 } from '@messages';
 import { CONTEXT_PATH_GROUP_LABELS } from '@shared/constants/contextPathSuggestionWords';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import { formatUsd } from '@shared/utils/inferenceCost';
 import { pricedBatch, type WorkshopReportBatchControls } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/workshop/WorkshopPaidRunActions';
@@ -145,7 +145,8 @@ export function WorkshopReportBatchCard({ turn, controls }: { turn: WorkshopTurn
         </div>}
         <div className="pm-rb-row pm-rb-foot">
           {price && <div><div className="pm-rb-muted">{price.model} · {plural(price.calls, 'request')}</div>
-            {priced && <><strong className="pm-rb-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-rb-muted">Estimated cost</span></>}
+            {priced && <><strong className="pm-rb-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-rb-muted">Estimated cost</span>
+              <div className="pm-rb-muted">{THINKING_PRICE_NOTE}</div></>}
           </div>}
           <div className="pm-rb-row pm-rb-end">
             <WorkshopPaidRunActions disabled={controls.locked || cancelling}

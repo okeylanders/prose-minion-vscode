@@ -172,6 +172,11 @@ interface DictionaryBlockReceipt {
 export type ParallelDictionaryResult = FastGenerateDictionaryResultPayload & DictionaryRunModels
   & Pick<ExecutionResult, 'inferenceCalls'> & { readonly incomplete?: true };
 
+/** A block that ran past its own time. It isn't retried: a second one would most likely think as long. */
+class DictionaryBlockTimeoutError extends Error {
+  constructor() { super('The block took too long'); }
+}
+
 export class DictionaryService {
   private dictionaryUtility?: DictionaryUtility;
   private readonly statusListeners: ListenerSet<Parameters<StatusEmitter>>;
@@ -570,7 +575,9 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
       receipt.inferenceCalls = result.inferenceCalls ?? Array.from(
         { length: result.usage?.requestCount ?? 1 }, () => ({ purpose: 'capability' as const })
       );
-      if (result.cancelled || signal?.aborted) throw this.abortError(signal);
+      if (signal?.aborted) throw this.abortError(signal);
+      // The writer didn't stop it, so the block's own clock did: this block failed, and the others stand.
+      if (result.cancelled) throw new DictionaryBlockTimeoutError();
       const duration = Date.now() - startTime;
       this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" completed in ${duration}ms`);
       return {
@@ -584,6 +591,9 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     } catch (error) {
       if (this.isAbortError(error) || signal?.aborted) throw this.abortError(signal);
       this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" failed`);
+      if (error instanceof DictionaryBlockTimeoutError) {
+        return { blockName, content: '', duration: Date.now() - startTime, error: error.message };
+      }
     }
     try {
       return await runBlock(true);

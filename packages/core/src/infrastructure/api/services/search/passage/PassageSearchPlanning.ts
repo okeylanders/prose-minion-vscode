@@ -24,6 +24,7 @@
 
 import { createHash } from 'crypto';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type {
   PassageSearchEstimate,
@@ -180,10 +181,11 @@ function estimateOf(
   leftOut: readonly PassageSearchLeftOutFile[],
   bounds: PassageSearchBounds
 ): PassageSearchEstimate {
-  const reads = { calls: calls.chunks.length, inputTokens: calls.inputTokens, outputTokens: calls.chunks.length * bounds.typicalOutputTokens };
+  const thinking = typicalThinkingTokens(input.facts.completion?.thinkingAllowance);
+  const reads = { calls: calls.chunks.length, inputTokens: calls.inputTokens, outputTokens: calls.chunks.length * (bounds.typicalOutputTokens + thinking) };
   // An allowance, said to be one: what the pass will read does not exist yet (D12a).
   const organize = input.organize
-    ? { inputTokens: bounds.organize.allowanceInputTokens, outputTokens: bounds.organize.typicalOutputTokens }
+    ? { inputTokens: bounds.organize.allowanceInputTokens, outputTokens: bounds.organize.typicalOutputTokens + thinking }
     : undefined;
   const inputTokens = reads.inputTokens + (organize?.inputTokens ?? 0);
   const outputTokens = reads.outputTokens + (organize?.outputTokens ?? 0);

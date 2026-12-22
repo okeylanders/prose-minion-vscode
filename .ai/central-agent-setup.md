@@ -1180,12 +1180,48 @@ while Workshop features are under active development. Follow [ADR
   await and before stopping the run it replaces. `workshopPersonaAdmission`
   resolves endpoint capabilities against that snapshot. Recheck cancellation
   and pinned-model availability before dispatch. Pass the admitted model
-  through `AgentRunOptions.model` and the tier and reasoning through run
-  completion options for every round. Keep the engine feature-neutral.
+  through `AgentRunOptions.model` and the tier, reasoning and thinking
+  allowance through run completion options for every round. Keep the engine feature-neutral.
 - `inferenceCalls` records each physical call once. Preserve provider-reported
   zeroes and any usage observed before interruption or cancellation. A turn's
   bill follows the cost rules below (**Costs and your own provider key**).
   Composer prices and the cache clock are estimates.
+
+### Thinking allowance
+
+Follow [ADR 2026-07-10](docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md)'s
+addendum of 2026-12-22 (T1–T8) when touching a call's `maxTokens`, its
+reasoning, or a price shown before a run:
+
+- **`maxTokens` is the reply's ceiling.** OpenRouter counts thinking against
+  the same `max_tokens`, so the engine sends `maxTokens + thinkingAllowance`.
+  The engine adds and trims; it names no feature, model or setting.
+- **The allowance travels with its `reasoning`** (`RunCompletionChoice`). Every
+  scope gets both from `completionPreferences`, a persona run from
+  `workshopPersonaAdmission`. A caller that copies one field by field copies
+  both. A caller that sends its own `reasoning` gets no allowance unless it
+  passes one from `ReasoningRequest.ts`, the only reader of the table.
+- **Effort is the lever; a budget is not a cap.** The Claude 5.5 models ignore
+  `reasoning.max_tokens`. `reasoningRequest(level, reply, facts)` sends an
+  effort where the catalog lists one, and a budget only otherwise.
+- **Facts come from `getCachedReasoningFacts`,** never a field read of the
+  catalog row. An absent `default_enabled` is "not said", never "off": Haiku
+  5.5 thinks without being asked. A model the catalog can't describe gets
+  `high`'s room and no guessed effort; an effort the writer picked is still sent.
+- **A run waits for the catalog** (8 seconds at most) before it chooses,
+  capturing the saved choice first. A Stop ends the wait with nothing sent
+  (`untilAborted`).
+- **An allowance never refuses a request.** Fit is tested on the reply alone,
+  and each call trims the allowance to the window and the output limit. A
+  run's `timeoutMs` is its reply's time: the engine adds the allowance's.
+- **An approval carries the request it priced** (`ask`, or a frozen completion
+  choice). Never resolve facts again at dispatch.
+- **Prices count `typicalThinkingTokens`,** a quarter of the allowance, inside
+  the plan's key, and every price that asks for a go-ahead says
+  `THINKING_PRICE_NOTE`. Never price an allowance whole or call it a cap.
+- **A reply with no words at the ceiling is the host's line**
+  (`noReplyAtCeilingNotice`, `host-fallback`), so it is never saved as a report.
+- **Logs** carry token counts only.
 
 ### Costs and your own provider key
 
@@ -4722,11 +4758,12 @@ when touching Proofread, Craft Flags, or anything that reads, flags, or
   all four `REASONING_LEVELS`. Craft Flags reads `CRAFT_FLAGS_REASONING_LEVELS`
   (light, standard, deep) and defaults a historical `off` setting to
   `standard`. A sync test checks the manifest choices and defaults.
-  For a positive level, `reasoningRequest` adds the requested thinking budget
-  to the reply ceiling. Craft Flags consults the live model catalog and binds
-  the model and budget to its cost confirmation. It omits reasoning when the
-  catalog identifies a model without that capability and uses the requested
-  budget if the catalog cannot tell.
+  For a positive level, `reasoningRequest` sends an effort with room on top
+  of the reply where the catalog lists that effort, else a token budget (see
+  **Thinking allowance**). Craft Flags consults the live model catalog and
+  binds the model and that choice to its cost confirmation. It omits reasoning
+  when the catalog identifies a model without that capability and uses the
+  token budget if the catalog cannot tell.
   Proofread Off sends `effort: 'none'` when available. It refuses that setting
   on a model marked `reasoning.mandatory`. The helper uses a light budget
   for a mandatory-reasoning model (helper ADR 2026-11-05 D1).
@@ -4880,8 +4917,8 @@ small model job, or touching the memory sheet's automatic draft:
   handlers call it. Its scope is `helper` (`proseMinion.helperModel`), which
   follows Proofread's model until picked.
 - **Reasoning is off** (D1, amended 2026-11-06). Every call asks for `off`.
-  A model the live catalog marks as always reasoning gets the `light` budget
-  on top of the ceiling, never `off` and never a refusal. The catalog read
+  A model the live catalog marks as always reasoning gets the `light` level
+  with room on top of the ceiling, never `off` and never a refusal. The catalog read
   runs inside the call's timed window. Reasoning tokens are logged as a
   count, never added to `TokenUsage`.
 - **Stops are checked where they can land** (PR #228 F-01, PR #242 F-01).

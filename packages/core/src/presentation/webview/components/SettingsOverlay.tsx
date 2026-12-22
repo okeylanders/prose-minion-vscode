@@ -270,7 +270,7 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
             className="settings-input settings-input-medium"
           />
           <div className="settings-description">
-            Maximum length for AI responses. Truncation notices appear when this limit is reached.
+            Maximum length of a reply. A model that thinks first gets extra room for it, set by its Reasoning level, and that thinking is billed on top. A notice appears when a reply is cut off.
           </div>
         </label>
 

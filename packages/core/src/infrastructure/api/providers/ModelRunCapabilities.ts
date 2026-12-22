@@ -1,5 +1,6 @@
-import { MODEL_REASONING_EFFORTS, MODEL_SERVICE_TIERS, type ModelRunCapabilities, type ModelServiceTier } from '@messages';
+import { MODEL_SERVICE_TIERS, type ModelRunCapabilities, type ModelServiceTier } from '@messages';
 import { OpenRouterModels, parseOpenRouterTokenPrice, withoutOpenRouterRoutingSuffix, type OpenRouterModel } from './OpenRouterModels';
+import { getCachedReasoningFacts } from './ModelReasoningFacts';
 
 interface Endpoint {
   service_tier?: unknown;
@@ -177,11 +178,9 @@ function readEndpoints(rows: Endpoint[], model: OpenRouterModel): EndpointReadin
     const inputChange = Math.round((input / standardInput - 1) * 100);
     if (inputChange === Math.round((output / standardOutput - 1) * 100)) percentChange[tier] = inputChange;
   }
-  const reasoning = model.reasoning as { mandatory?: unknown; supported_efforts?: unknown } | undefined;
-  const mandatoryReasoning = reasoning?.mandatory === true;
-  const efforts = reasoning?.supported_efforts;
-  const reasoningEfforts = MODEL_REASONING_EFFORTS.filter(effort => Array.isArray(efforts) &&
-    efforts.includes(effort) && !(effort === 'none' && mandatoryReasoning));
+  const facts = getCachedReasoningFacts(model.id);
+  const mandatoryReasoning = facts?.mandatory === true;
+  const reasoningEfforts = [...facts?.efforts ?? []];
   const supportsReasoning = reasoningEfforts.length || mandatoryReasoning ? true : OpenRouterModels.getCachedSupportsReasoning(model.id);
   return { capabilities: { tiers, percentChange, reducedPrecisionEconomy, reasoningEfforts, mandatoryReasoning, supportsReasoning }, inputPrices, outputPrices, tokenLimits };
 }
