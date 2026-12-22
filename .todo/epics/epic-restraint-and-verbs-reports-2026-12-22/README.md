@@ -24,4 +24,5 @@ Also include the scoped `eslint-disable … naming-convention` line on the table
 
 | Implementation choice | Reason |
 |---|---|
-| Both prompts ship word for word as approved, with no added line for the Style boundary | On Haiku 5.5 both reports analysed a one-off inflated sentence that D7 gives to Style. The Verbs draft never states that rule. Two small wordings, ten runs in all, didn't fix it reliably. It's a live-pass check on a stronger model. |
+| No line is added for the Style boundary | On Haiku 5.5 both reports analysed a one-off inflated sentence that D7 gives to Style. The Verbs draft never states that rule. Two small wordings, ten runs in all, didn't fix it reliably. It's a live-pass check on a stronger model. |
+| Four corrections to the approved text, where it contradicted itself (`/code-review high`; accepted by the orchestrator, 2026-12-22) | **A.** The Volume Ladder's plainest rung keeps every preserved line heightened, not only one. **B.** The Gryphon example's Structural and Discovery lines now show what their definitions ask for. **C.** "Three to seven" candidates gains "(fewer, or none, if the passage supports fewer)" in three places. **D.** The "Show the quietest version" chip names the stretch chosen for the Volume Ladder, since the report ranks none. |
