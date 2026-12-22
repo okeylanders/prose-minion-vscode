@@ -1,0 +1,26 @@
+# A refused request with a fixed ceiling still says to lower Max Tokens
+
+**Date:** 2026-12-22
+**Status:** Identified. A wording fix: small enough to ride with any 2.21 change to the engine's messages, or later.
+**Priority:** Low
+**Found in:** [#518 release review](https://github.com/okeylanders/prose-minion-vscode/pull/518#issuecomment-7967847176) (P3; a note was asked for before merge)
+
+## Problem
+
+When the Dictionary's fast blocks are refused with a `402` (OpenRouter's up-front reserve, see #517's archived note), the note under the entry says to "lower the model's Reasoning in the model picker or Max Tokens in settings". A fast block's ceiling is fixed at 3,500 or 6,000, so Max Tokens can't help. The rule #518 added to AGENTS.md says a fast block's words never name it. Fast blocks run in parallel, so they're the likeliest to be refused.
+
+Any other feature with a fixed ceiling that shows the engine's message has the same problem. The Lightbox already has its own wording without Max Tokens.
+
+## Fix
+
+Pick one:
+
+- give fast blocks wording that leaves Max Tokens out, as the Lightbox's does; or
+- have the engine name Max Tokens only when the caller's ceiling came from that setting.
+
+The second also covers every other fixed-ceiling caller.
+
+## Completion criteria
+
+- No message for a request with a fixed ceiling names Max Tokens.
+- A test covers a refused fast block.
