@@ -1,7 +1,7 @@
 # Decision Points flags *said*, *told* and *asked* as verbs to push
 
 **Date:** 2026-12-22
-**Status:** Identified. Kept out of #89 by Okey's approval of its design (D6, 2026-12-22). Whether it goes in 2.21 is Okey's call.
+**Status:** **Building in 2.21** as [lane G](../epics/epic-decision-points-said-2026-12-22/README.md) (Okey, 2026-12-22: "do the Decision Points said/told/asked fix too"). Kept out of #89 by Okey's approval of its design (D6, 2026-12-22).
 **Priority:** Low to medium. It can push a writer away from invisible tags, against two other reports.
 **Found in:** the #89 design, §7.2 (`.todo/features/feature-restraint-and-verbs-reports/design.md`)
 
