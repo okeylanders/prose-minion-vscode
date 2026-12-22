@@ -229,6 +229,21 @@ export class WorkshopAnalysisSidePass {
     return completion;
   }
 
+  /**
+   * A writer's tool run that returned no report (ADR 2026-07-10, addendum
+   * 2026-12-22b T9): the thread keeps the host's line and the run's cost. Its
+   * conversation is discarded, and no retained-history mark is recorded,
+   * because nothing was committed.
+   */
+  recordNoWriterReport(input: { requestId: string; result: WorkshopAnalysisRunResult; truncated: boolean }): WorkshopTurn | undefined {
+    const { requestId, result, truncated } = input;
+    if (result.conversationId) {
+      this.assistantToolService.discardConversation(result.conversationId);
+    }
+    return this.session.completeToolReport(requestId, result.content, undefined, result.usage, truncated, [],
+      result.inputProvenance, undefined, result.serviceTiers, result.inferenceCalls)?.turn;
+  }
+
   adoptPersonaReport(input: {
     requestId: string;
     excerptVersion: number;

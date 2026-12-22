@@ -347,7 +347,11 @@ and doesn't state `supports_max_tokens: true`. Otherwise the numeric budget is
 sent as before. `off` is unchanged. Proofread, Craft Flags and the helper all
 call it, so all three are fixed there.
 
-### T5. The context window: an allowance never costs a request its place
+### T5. The context window: an allowance never makes a request too large
+
+*Corrected 2026-12-22 (lane I). This said "an allowance never costs a request
+its place", which holds for the window and not for a low balance: see T11.*
+
 
 - The preflight, the withheld-evidence check and every planner's fit still
   test the reply's ceiling alone. A request that fitted still fits.
@@ -452,3 +456,124 @@ wire. The first six started before the catalog had been read.
 ### Logs
 
 Counts only: an allowance trimmed at a call, beside its reply's ceiling.
+
+
+## Addendum 2026-12-22b: When a reply is still all thinking
+
+**Status:** Accepted (2026-12-22, the 2.21 orchestrator). Lane I of 2.21, the three follow-ups from #517's release review.
+**Amends:** T5 and T7 above.
+
+T7 made an all-thinking reply say so. It was still treated as a reply after
+that: kept in history as the assistant's own words, synthesized for a second
+charge, quoted to guests, and saved by the Dictionary.
+
+### T9. What history holds
+
+The run decides, through `replySource: 'host-fallback'`. No reader matches
+text.
+
+| Run | Retained history | The thread |
+|---|---|---|
+| Persona reply, synthesis, guest reply, direct message to a tool | The exchange, with `AGENT_RUN_NO_REPLY_NOTE` in the reply's place | The host's line, its cost, `noMessage` |
+| A tool run the writer started | Nothing. Its conversation is discarded | The same |
+| Search results, Try again | Nothing | Nothing: rolled back, and the error line says why |
+| An edit offer | Nothing, as before | Nothing, as before |
+
+- **The note is one fixed constant:** "[Note from the app, not a reply: no
+  reply was written to the message above.]" The engine writes it for every
+  host-written fallback, and names no feature.
+- **Why not hold nothing for a persona.** The message carried the room's
+  catch-up, attachments, context updates and any files read, and each is
+  recorded as delivered. Dropping the exchange would mean sending them all
+  again. A new conversation would be empty, and the archive needs whole
+  user/assistant pairs.
+- **A model that repeats the note is not taken for the host.** Its reply is
+  `provider`, so its turn carries no `noMessage` and is kept as it was written.
+- **A tool run makes no synthesis call.** There is nothing to synthesize, and
+  the follow-up conversation of an earlier report by that tool is left as it
+  was. Before this, a failed run replaced it.
+- **Rewind.** A tool turn with `noMessage` committed no history, so it carries
+  no retained-history mark and its tool's earlier marks stand
+  (`workshopRetainedHistoryKeyForCommitTurn` says so). A cut before it, at it
+  or after it is exact. A persona's turn is marked as any reply is.
+- **`noMessage`** (optional, exact, `true`) was for a reply whose only reaction
+  was dropped. It now means "the host wrote this turn's words", and is also
+  allowed on a tool's report or direct reply. No `schemaVersion` bump; an older
+  build refuses a session holding it on a tool turn.
+- **Everyone else in the room** reads a `noMessage` turn in the host's words
+  ("Workshop: Jill sent no reply here."), never the line as that participant's.
+  Export and recall show it as an event.
+- **A directed run is held until adopted.** Search results and Try again now
+  use `deferRetention`, as an edit offer does, so a run rolled back for any
+  reason leaves nothing in history. The card or the warning can be pressed
+  again; a capability card that run left behind doesn't count as the room
+  moving on.
+- **A persona's own `analysis.run` or dictionary call** that comes back all
+  thinking is a failed result, never a report or an entry.
+
+A session saved before this keeps any line it already holds in its history.
+
+### T10. The Dictionary
+
+- A `host-fallback` lookup is never recorded in the history.
+- A fast block that comes back all thinking is a failed block. It isn't sent
+  again: a second one would most likely think as long.
+- A block's ceiling is fixed, so its words name the Reasoning setting or
+  another model, never Max Tokens. The entry says which sections are missing,
+  and why, beside the result and outside the text that is saved.
+
+### T11. A low balance: the message names the settings, and nothing is retried
+
+OpenRouter [reserves each request's cost up front](https://openrouter.ai/docs/api/reference/limits#in-flight-spending-budget),
+from `max_tokens`. An allowance raises that reserve, most of all for parallel
+calls. A prepaid account with a low balance can be refused with a `402` for a
+run it could have paid for. This follows from their documentation. It hasn't
+been seen.
+
+When a call that carried an allowance is refused, the message says the
+reserve includes room for thinking, and to add credits, lower Reasoning or
+lower Max Tokens.
+
+**Why no retry without the allowance.** The model may think through the whole
+reply and bill for it, which is the bug this ADR's addendum fixed, on an
+account that is nearly empty. On a priced run it would also send a request
+the writer didn't approve.
+
+### T12. The chosen speed's output limit
+
+With Economy or Fast chosen, thinking room is trimmed to that speed's output
+limit (`getModelRunTokenLimits`), since those pools are small. A limit that
+can't hold the reply itself is ignored, for the reason below.
+
+**Standard and Automatic keep the model's top limit, on purpose.** That
+function returns the *smallest* limit among a speed's endpoints, which is
+right for a priced plan and wrong here: OpenRouter already skips an endpoint
+that can't hold the length, and one tiny endpoint would leave no room at all.
+From the free catalog on 2026-12-22:
+
+| Model | Standard endpoints | Smallest | Largest |
+|---|---|---|---|
+| `openai/gpt-oss-120b` | 18 | 4,096 | 117,964 |
+| `openai/gpt-oss-20b` | 10 | 8,192 | 117,964 |
+| `google/gemma-4-31b-it` | 19 | 8,192 | 262,141 |
+| `moonshotai/kimi-k3.1-pro` | 38 | 32,768 | 1,048,575 |
+
+With a 10,000-token reply, the first three would get no thinking room.
+
+### Risks
+
+- **A low balance is refused sooner** (T11).
+- **A rolled-back directed run's charge isn't in the thread.** It is in the
+  window's token counter and last-request price, as a failed edit offer's is.
+- **A Scansion report that is all thinking** still shows its measurements to
+  the writer, and the persona isn't told of them.
+
+### Tests
+
+- The next request's messages after an all-thinking persona reply, tool run
+  and direct follow-up; streamed and not.
+- Cuts before, at and after an unmarked tool turn, with and without an earlier
+  report; a session holding one saved and opened.
+- Search results and Try again rolled back, then pressed again.
+- A `402` with and without an allowance, on a mocked transport.
+- A Standard model with one tiny endpoint, and a Fast one with a low limit.

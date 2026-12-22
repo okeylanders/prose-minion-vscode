@@ -87,6 +87,7 @@ describe('useDictionary - Type Contracts', () => {
         isFastGenerating: false,
         progress: undefined,
         lastFastGenerationMetadata: null,
+        missingSections: '',
         tickerMessage: '',
         // Streaming state
         isStreaming: false,

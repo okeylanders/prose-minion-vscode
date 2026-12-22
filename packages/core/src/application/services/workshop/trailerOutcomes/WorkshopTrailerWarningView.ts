@@ -119,9 +119,13 @@ export function workshopTrailerWarningRowRetryable(row: WorkshopTrailerWarningRo
  * again…". The answer, recorded only when it commits, does move the room
  * on: a trailer-only answer's own warning then replaces this one in the
  * bubble (D6), so one reply is never asked again twice.
+ *
+ * A capability card doesn't count by itself: it belongs to a run, whose
+ * message or reply counts. One left by a Try again that was stopped or
+ * rolled back would otherwise take the button with it.
  */
 function roomMovedOn(turn: WorkshopTurn, ledger: readonly WorkshopTurn[]): boolean {
   const at = ledger.findIndex((candidate) => candidate.id === turn.id);
-  return at >= 0 && ledger.slice(at + 1).some((later) => later.kind !== 'divider' && later.participant !== 'session'
+  return at >= 0 && ledger.slice(at + 1).some((later) => later.kind !== 'divider' && later.participant !== 'session' && !later.capability
     && later.trailerRetryRequest?.sourceTurnId !== turn.id);
 }

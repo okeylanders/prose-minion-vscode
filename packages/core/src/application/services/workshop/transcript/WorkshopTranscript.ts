@@ -58,6 +58,9 @@ import { draftEditEvent } from '@/application/services/workshop/draftEdit/Worksh
  *   is included as one event line holding its host sentence; its answer is
  *   the reply it is. The dismissal, the kept frames and the retry keys
  *   themselves are never carried.
+ * - A turn whose words the host wrote (`noMessage`; ADR 2026-07-10, addendum
+ *   2026-12-22b T9) is included as one event line holding them, after the
+ *   participant's name: it is never that participant's reply.
  * - A persona reply's `trailerOutcomes` (ADR 2026-11-17 D13) are omitted, by
  *   decision: host bookkeeping for the persona's next message, never thread
  *   content. No entry carries the record, a count or a reason; a test pins it.
@@ -367,6 +370,10 @@ export function projectWorkshopTranscriptTurn(
       turn,
       `${workshopCapabilityArtifactLabel(turn.capability, turn.toolLabel)} · ${turn.capability.status}`
     );
+  }
+  if (turn.noMessage) {
+    // The participant sent nothing, so the host's line is an event, never their reply (ADR 2026-07-10, addendum 2026-12-22b T9).
+    return event(turn, `${turn.toolLabel ?? turn.personaLabel ?? 'Reply'} · ${turn.content}`);
   }
   return replyEntry(turn);
 }

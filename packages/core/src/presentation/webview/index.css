@@ -2154,6 +2154,14 @@ body.vscode-high-contrast-light .assistant-excerpt-file-pill {
 }
 
 /* Result box — PM's monospace character on an inset panel (FM language) */
+.dictionary-missing-sections {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--vscode-editorWarning-foreground, var(--pm-primary));
+  color: var(--vscode-foreground);
+  font-size: 12px;
+}
+
 .result-box {
   margin-top: 12px;
   padding: 18px;

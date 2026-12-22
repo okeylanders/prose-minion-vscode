@@ -90,6 +90,12 @@ describe('Try again\'s state', () => {
     expect(workshopTrailerWarningView(turn, room([writer('turn-1'), turn, other]))?.retry).toBe('not-latest');
   });
 
+  it('stays offered beside a card its own rolled-back Try again left behind', () => {
+    const turn = reply(PASSAGE_DROPPED);
+    const card = { ...reply(undefined, { id: 'turn-4', participant: 'tool' }), kind: 'tool_run', capability: { operation: 'resource.catalog', status: 'success' } } as never;
+    expect(workshopTrailerWarningView(turn, room([writer('turn-1'), turn, card]))?.retry).toBe('offered');
+  });
+
   it('is not-latest once its Try again is answered, trailers alone or with prose: the answer moves the room on', () => {
     const turn = reply(PASSAGE_DROPPED);
     const ask = { ...writer('turn-3'), trailerRetryRequest: { sourceTurnId: turn.id } };

@@ -23,12 +23,14 @@ const CATALOG = [
   row(PLAIN, { supported_parameters: ['temperature', 'max_tokens'] })
 ];
 
-interface Wire { max_tokens: number; reasoning?: unknown; stream?: boolean }
+interface Wire { max_tokens: number; reasoning?: unknown; stream?: boolean; messages: Array<{ role: string; content: unknown }> }
 
 describe('a run\'s thinking on the wire', () => {
   const originalFetch = global.fetch;
   const managers: AIResourceManager[] = [];
   let sent: Wire[];
+  let refusal: { status: number } | undefined;
+  let endpointRows: Array<Record<string, unknown>> | undefined;
   let models: () => Promise<unknown>;
   let endpoints: string[];
   let reply: { content: string; finish_reason: string; reasoning: number; output: number };
@@ -37,13 +39,21 @@ describe('a run\'s thinking on the wire', () => {
     OpenRouterModels.clearCache();
     sent = [];
     endpoints = [];
+    refusal = undefined;
+    endpointRows = undefined;
     models = async () => ({ ok: true, json: async () => ({ data: CATALOG }) });
     reply = { content: 'A report.', finish_reason: 'stop', reasoning: 0, output: 10 };
     global.fetch = jest.fn(async (url: unknown, init?: { body?: unknown }) => {
       if (String(url).endsWith('/models')) { return models(); }
-      if (String(url).endsWith('/endpoints')) { endpoints.push(String(url)); return { ok: false }; }
+      if (String(url).endsWith('/endpoints')) {
+        endpoints.push(String(url));
+        return endpointRows ? { ok: true, json: async () => ({ data: { endpoints: endpointRows } }) } : { ok: false };
+      }
       const wire = JSON.parse(String(init?.body)) as Wire;
       sent.push(wire);
+      if (refusal) {
+        return new Response(JSON.stringify({ error: { code: refusal.status, message: 'This request requires more credits.' } }), { status: refusal.status });
+      }
       const usage = { prompt_tokens: 5, completion_tokens: reply.output, total_tokens: 5 + reply.output, completion_tokens_details: { reasoning_tokens: reply.reasoning } };
       if (!wire.stream) {
         return new Response(JSON.stringify({ id: 'r', choices: [{ message: { content: reply.content }, finish_reason: reply.finish_reason }], usage }));
@@ -212,5 +222,71 @@ describe('a run\'s thinking on the wire', () => {
     const result = await run(ALWAYS);
     expect(result.replySource).toBe('provider');
     expect(result.content).toMatch(/^Half a report\n\n---\n\n⚠️ Response truncated/);
+  });
+
+  describe('after a reply that is still all thinking (addendum 2026-12-22b)', () => {
+    const NOTE = '[Note from the app, not a reply: no reply was written to the message above.]';
+
+    it.each([false, true])('keeps the exchange, with the host\'s note where the reply would be (streamed: %s)', async (streamed) => {
+      const engine = await engineFor(ALWAYS);
+      const options: AgentRunOptions = { maxTokens: 10_000, retainedAssistantContentSanitizer: text => `kept: ${text}`, ...(streamed && { onToken: () => undefined }) };
+      reply = { content: '', finish_reason: 'length', reasoning: 18_000, output: 18_000 };
+      const first = await engine.runInitial({ toolName: 'jill', systemMessage: 'System', userMessage: 'Does Alice hurry?', policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options });
+      expect(first).toMatchObject({ replySource: 'host-fallback' });
+      expect(engine.getConversationHistoryCounts(first.conversationId!)).toEqual({ messageCount: 2, contextSourceCount: 0 });
+
+      // A model that repeats the note is a provider reply like any other, and is kept as it was written.
+      reply = { content: NOTE, finish_reason: 'stop', reasoning: 0, output: 10 };
+      const second = await engine.continueConversation({ conversationId: first.conversationId!, userMessage: 'And now?', policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options });
+      expect(second).toMatchObject({ replySource: 'provider', content: NOTE });
+      expect(sent[1].messages.map(({ role, content }) => [role, typeof content === 'string' ? content : JSON.stringify(content)])).toEqual([
+        ['system', expect.stringContaining('System')], ['user', expect.stringContaining('Does Alice hurry?')],
+        ['assistant', expect.stringContaining(NOTE)], ['user', expect.stringContaining('And now?')]
+      ]);
+      expect(JSON.stringify(sent[1].messages)).not.toContain('output tokens thinking');
+
+      await engine.continueConversation({ conversationId: first.conversationId!, userMessage: 'Again?', policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options });
+      expect(JSON.stringify(sent[2].messages)).toContain(`kept: ${NOTE}`);
+    });
+  });
+
+  describe('a refusal over credits', () => {
+    beforeEach(() => { refusal = { status: 402 }; });
+
+    it.each([false, true])('names Reasoning and Max Tokens when the request asked for thinking room, and is sent once (streamed: %s)', async (streamed) => {
+      await expect(run(ALWAYS, streamed ? { onToken: () => undefined } : {})).rejects.toMatchObject({
+        reason: 'insufficient-credits', reservedThinking: true,
+        message: expect.stringMatching(/room for thinking included\. Add credits, or lower the model's Reasoning .* or Max Tokens/)
+      });
+      expect(sent).toHaveLength(1);
+    });
+
+    it('keeps today\'s words when it asked for none', async () => {
+      await expect(run(PLAIN)).rejects.toMatchObject({
+        reservedThinking: false, message: 'The OpenRouter account or API key has insufficient credits. Add credits and try again.'
+      });
+    });
+  });
+
+  describe('the output limit thinking is trimmed to', () => {
+    const endpoint = (max: number, tag: string) => ({ tag, context_length: 1_000_000, max_completion_tokens: max, pricing: { prompt: '0', completion: '0' } });
+
+    it('is the chosen speed\'s own for Fast', async () => {
+      endpointRows = [endpoint(128_000, 'a'), endpoint(32_768, 'b/fast')];
+      await run(ALWAYS, {}, { serviceTier: 'fast', reasoningEffort: 'high' });
+      expect(sent[0].max_tokens).toBe(32_768);
+    });
+
+    it('ignores a Fast limit that could not hold the reply itself', async () => {
+      endpointRows = [endpoint(128_000, 'a'), endpoint(8_192, 'b/fast'), endpoint(128_000, 'c/fast')];
+      await run(ALWAYS, {}, { serviceTier: 'fast', reasoningEffort: 'high' });
+      expect(sent[0].max_tokens).toBe(50_000);
+    });
+
+    it.each(['standard', undefined])('is the model\'s top one for %s, never its smallest provider\'s, which would leave no room at all', async (serviceTier) => {
+      endpointRows = [endpoint(128_000, 'a'), endpoint(4_096, 'tiny')];
+      await run(ALWAYS, {}, { ...(serviceTier && { serviceTier }), reasoningEffort: 'high' });
+      expect(sent[0].max_tokens).toBe(50_000);
+    });
   });
 });

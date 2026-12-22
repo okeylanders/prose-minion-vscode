@@ -90,6 +90,8 @@ export interface DictionaryBlockResult {
 export interface FastGenerateDictionaryResultPayload {
   word: string;
   result: string; // Combined markdown result
+  /** Which sections failed and why, in host words: shown beside the entry, never saved with it. */
+  missingSections?: string;
   metadata: {
     totalDuration: number;
     blockDurations: Record<string, number>;

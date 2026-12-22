@@ -173,6 +173,18 @@ export class RunWorkshopToolSidePass {
         events.error(`${toolLabel} didn’t run.`, plain.startsWith(lead) ? plain.slice(lead.length) : plain);
         return;
       }
+      if (result.replySource === 'host-fallback') {
+        // No report came back, so there is nothing to synthesize: the writer reads why, and no second call is made.
+        const turn = this.analysisSidePass.recordNoWriterReport({ requestId: toolRequestId, result, truncated });
+        this.outputChannel.appendLine(`[RunWorkshopToolSidePass] No report: ${toolRequestId} (${toolLabel}, finish=${result.finishReason ?? 'unknown'}, `
+          + `${turn ? 'no synthesis' : 'discarded: session was reset or the run preempted'})`);
+        events.streamCompleted(toolRequestId, turn ? result.content : '', !turn, turn && result.usage, turn && truncated);
+        if (turn) {
+          events.turnCompleted(turn);
+          reportAdopted = true;
+        }
+        return;
+      }
       if (!result.conversationId) {
         this.session.abandonRun(toolRequestId);
         events.streamCompleted(toolRequestId, '', true);

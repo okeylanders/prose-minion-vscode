@@ -1646,6 +1646,9 @@ export class WorkshopRoomHandler {
     this.sendStatus(statusMessage);
 
     // A directed run's reply is never shown (ADR 2026-11-10 D5): its tokens go nowhere.
+    // Results and a Try again are rolled back when not adopted, so their exchange waits for that (ADR 2026-07-10, addendum 2026-12-22b T9).
+    let commitHeld: (() => boolean) | undefined;
+    const holdRetention = delivery || retry ? { deferRetention: (commit: () => boolean) => { commitHeld = commit; } } : {};
     const onToken = directedRun && !delivery && !retry ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
     try {
       const choice = model?.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model?.options;
@@ -1660,6 +1663,7 @@ export class WorkshopRoomHandler {
             capability: participantCapability,
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
+            ...holdRetention,
             contextTally,
             ...choice
           })
@@ -1684,6 +1688,7 @@ export class WorkshopRoomHandler {
             capability: participantCapability!,
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
+            ...holdRetention,
             contextTally,
             ...choice
           });
@@ -1721,6 +1726,7 @@ export class WorkshopRoomHandler {
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) })
           : undefined,
         ...delivery?.completion(),
+        ...(commitHeld ? { commitRetained: commitHeld } : {}),
         ...(retry ? { notAdopted: 'rollback' as const, trailerRetryAnswer: { sourceTurnId: retry.sourceTurnId } } : {}),
         reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
         nextPromptOpen: this.conversationSettingsService.optionalInstructions().nextPrompt,
