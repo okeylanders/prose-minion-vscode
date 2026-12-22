@@ -1,7 +1,7 @@
 # With the default settings, thinking can spend an Assistant tool's whole reply limit
 
 **Date:** 2026-12-22
-**Status:** Identified. Not scheduled: whether it goes in 2.20, 2.21 or later is Okey's call.
+**Status:** Identified. Not scheduled: a 2.20.1 patch or 2.21 is Okey's call. 2.20.0 was published on 2026-12-18 with these defaults.
 **Priority:** High. The shipped defaults can return an empty report that the writer pays for.
 **Found in:** lane F's live check for #89 (2.21).
 
