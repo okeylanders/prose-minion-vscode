@@ -1,6 +1,6 @@
 # G · Decision Points leaves plain speech tags alone
 
-**2.21 · Small · Release PR #515 in review** · `fix/decision-points-said` → `release/v2.21.0`
+**2.21 · Small · Merged into release (#515, `95263bd`)** · `fix/decision-points-said` → `release/v2.21.0`
 
 Okey, 2026-12-22: "do the Decision Points said/told/asked fix too". Decision Points lists *said*, *told* and *asked* among the verbs to push, against Dialogue & Beats ("*said* is invisible").
 
