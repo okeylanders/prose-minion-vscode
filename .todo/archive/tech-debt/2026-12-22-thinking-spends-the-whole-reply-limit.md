@@ -1,7 +1,7 @@
 # With the default settings, thinking can spend an Assistant tool's whole reply limit
 
 **Date:** 2026-12-22
-**Status:** **Planned for 2.21** (Okey, 2026-12-22: "Fold into 2.21", chosen over a 2.20.1 patch). Options 1 and 3 are recommended together.
+**Status:** Resolved. [#517](https://github.com/okeylanders/prose-minion-vscode/pull/517) merged into `release/v2.21.0` as `0fc7a02` (2026-12-22) after release review: thinking gets its own allowance, an effort is sent where the model lists one, and an all-thinking reply is never saved as a report. It ships in 2.21.0. Three P3s became their own notes (#517 release review). Archived 2026-12-22.
 **Priority:** High. The shipped defaults can return an empty report that the writer pays for.
 **Found in:** lane F's live check for #89 (2.21).
 
