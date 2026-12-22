@@ -266,7 +266,7 @@ Flag appositive constructions that hedge instead of commit:
 For each flagged word: Intent? Character? Theme? Clarity?
 
 ## Priority
-Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them or suggest a louder tag.`,
+Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation.`,
 
       'show-and-tell': `# Show & Tell: Dramatization Balance Analysis
 

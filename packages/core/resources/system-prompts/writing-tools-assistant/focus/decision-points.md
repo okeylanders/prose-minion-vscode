@@ -113,6 +113,8 @@ These constructions function as transitional spaces that:
 
 ### When Middle-Gradient IS Appropriate
 
+**Plain speech tags are exempt.** *Said*, *told*, *asked* and *answered* are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation. Leave them out of Low Priority too.
+
 **Not all middle-gradient words need revision.** Flag but note when middle-gradient serves purpose:
 
 ✅ **Contrast/relief after intensity:**
@@ -126,9 +128,6 @@ After a climactic extreme-gradient sequence, middle values provide breathing roo
 
 ✅ **Intentional ambiguity:**
 Sometimes the author WANTS readers uncertain about intensity/degree.
-
-✅ **Plain speech tags (never flag these):**
-*Said*, *told*, *asked* and *answered* are meant to be invisible. Do not flag them or suggest a louder tag.
 
 ### Character-Specific Gradient Tendencies
 

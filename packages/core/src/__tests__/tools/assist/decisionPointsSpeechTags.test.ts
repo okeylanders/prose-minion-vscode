@@ -32,7 +32,7 @@ const between = (text: string, start: string, end: string): string => {
 };
 
 const SPEECH_TAG = /\b(said|told|asked|answered)\b/i;
-const CARVE_OUT = /\*said\*, \*told\*, \*asked\*,? (and )?\*answered\*\)? are meant to be invisible[.:] do not flag them or suggest a louder tag\./i;
+const CARVE_OUT = /\*said\*, \*told\*, \*asked\*,? (and )?\*answered\*\)? are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation\./i;
 
 describe('Decision Points leaves plain speech tags alone', () => {
   it.each([
@@ -49,8 +49,11 @@ describe('Decision Points leaves plain speech tags alone', () => {
   });
 
   it.each([FOCUS_PROMPT, STANDALONE_PROMPT])('%s makes the exemption where it says middle-gradient is appropriate', file => {
-    expect(between(
-      readResource(file), '### When Middle-Gradient IS Appropriate', '### Character-Specific Gradient Tendencies'
-    )).toMatch(CARVE_OUT);
+    // Ahead of "Flag but note", which would otherwise ask for these tags as acceptable flags.
+    const exemption = between(
+      readResource(file), '### When Middle-Gradient IS Appropriate', 'Flag but note when middle-gradient serves purpose'
+    );
+    expect(exemption).toMatch(CARVE_OUT);
+    expect(exemption).toContain('Leave them out of Low Priority too.');
   });
 });
