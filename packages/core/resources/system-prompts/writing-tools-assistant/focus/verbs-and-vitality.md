@@ -27,7 +27,7 @@ Sentences whose verbs already carry them need no entry. If they are most of the 
 - **Static construction**: a state standing in for an event the sentence itself contains ("there was the sound of a plate breaking"). The event must already be on the page.
 - **Auxiliary burden**: *began to*, *started to*, *seemed to*, *could see*, *was going to*, progressive forms, stacked modals. Each can be exact: an action interrupted, an appearance doubted. Flag one when it reports nothing the scene uses.
 - **Participial accumulation**: several *-ing* or *-ed* phrases hung on one finite verb. Find where the event is. If it is in a participle and the main verb is an afterthought, the sentence is upside down. Check that actions joined this way could happen at once.
-- **Nominalization**: an action turned into a noun and propped by an empty verb: *made a decision*, *gave a nod*, *took a look*, *had a conversation*.
+- **Nominalization**: an action turned into a noun and propped by an empty verb: *made a decision*, *gave a nod*, *took a look*, *had a conversation*. A single inflated sentence against an otherwise plain baseline is Style's: point to it in one line and don't analyse it.
 - **Verb redundancy**: two verbs, or a verb and its phrase, doing one action: *nodded his head in agreement*, *rose up to her feet*, *reached out and took*.
 - **Creative transitivity**: an intransitive verb given an object, or an unusual verb and object. Decide: does the bend say something a standard verb could not? Then it is bent by design. Does a standard verb do the same job without the stumble? Then it is parked, kind: transitivity friction.
 - **Intentional stillness**: before you flag any static sentence, argue for it. What would motion destroy here?
@@ -69,7 +69,7 @@ Stay inside this territory. When you notice one of the following, give it one li
 | A perception filter (*noticed*, *saw*, *realized*); a moment to dramatize or summarize | Show & Tell |
 | A stock verb phrase | Cliché |
 | The same sentence shape or *-ing* opener across many sentences | Repetition |
-| Tense or point-of-view drift, or a single inflated sentence against an otherwise plain baseline | Style |
+| Tense or point-of-view drift, or a single inflated sentence against an otherwise plain baseline. This comes first, even when the sentence is also parked. | Style |
 | A plain grammar error | Editor |
 | Speech tags; whether a beat or an image is needed; a line that is too loud; a sentence that is both too loud and parked, where cutting or plain wording fixes it | Restraint & Resonance, Dialogue & Beats |
 | What a verb change does to the sound | Craft Steering, Scansion |

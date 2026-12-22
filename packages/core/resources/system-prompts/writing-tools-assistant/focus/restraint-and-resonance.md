@@ -76,7 +76,7 @@ Stay inside this territory. When you notice one of the following, give it one li
 | Whether a beat is convention or the author's own; a quote-shaped passage | Stock & Signature |
 | Sound, stress, how one sentence leads to the next | Craft Steering, Scansion |
 | A vague word at a peak; one over-precise word in a transition | Placeholders |
-| A sentence that leaves the passage's own register, tense or point of view, including a single inflated sentence against an otherwise plain baseline | Style |
+| A sentence that leaves the passage's own register, tense or point of view, including a single inflated sentence against an otherwise plain baseline. This comes first, even when the sentence is also parked. | Style |
 | Where a sentence's action sits; verbs; who acts; a sentence that is both too loud and parked, where the fix is to give the verb its action back | Verbs & Vitality |
 | New beats or tags for dialogue | Dialogue & Beats |
 | Stakes, pacing, whether a reader keeps going | Fresh |

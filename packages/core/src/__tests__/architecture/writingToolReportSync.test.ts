@@ -94,6 +94,16 @@ describe('the boundary between Restraint & Resonance and Verbs & Vitality', () =
     expect(await unwrapped(id)).toMatch(/A single inflated sentence against an otherwise plain baseline is Style's/);
   });
 
+  it.each(REPORT_SECTIONS.map(([id]) => id))('%s puts Style first when that sentence is also parked, in both copies', async (id) => {
+    expect(deferredTo(focusPrompt(id), /plain baseline\. This comes first, even when the sentence is also parked\./)).toBe('Style');
+    expect(await unwrapped(id)).toContain("is Style's first, even when it is also parked. Otherwise, a sentence that is both too loud and parked");
+  });
+
+  it('keeps the one-off out of the Nominalization lens', () => {
+    const lens = focusPrompt('verbs-and-vitality').split('\n').find((line) => line.startsWith('- **Nominalization**'));
+    expect(lens).toMatch(/A single inflated sentence against an otherwise plain baseline is Style's: point to it in one line and don't analyse it\./);
+  });
+
   it('keeps the one-off out of the Diction inflation lens', () => {
     const lens = focusPrompt('restraint-and-resonance').split('\n').find((line) => line.startsWith('- **Diction inflation**'));
     expect(lens).toContain('where the elevation recurs or competes with something else');

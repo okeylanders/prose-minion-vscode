@@ -522,9 +522,10 @@ Sections, in order: 1. Quick Read. 2. Preservation Inventory. 3. Resonance Map.
 Leave to other tools: stale phrases (Cliché), recurring material (Repetition),
 hedges (Decision Points), dramatization level (Show & Tell), sound (Craft
 Steering, Scansion), register drift (Style), verbs (Verbs & Vitality).
-A single inflated sentence against an otherwise plain baseline is Style's, and a
-sentence that is both too loud and parked is Verbs & Vitality's when the fix is to
-give the verb its action back: point to each in one line.`,
+A single inflated sentence against an otherwise plain baseline is Style's first,
+even when it is also parked. Otherwise, a sentence that is both too loud and
+parked is Verbs & Vitality's when the fix is to give the verb its action back.
+Point to each in one line.`,
       'verbs-and-vitality': `# Verbs & Vitality
 
 Ask where each sentence's energy sits: in its verb, or parked in the nouns,
@@ -562,9 +563,10 @@ Leave to other tools: counts (Style Flags), verb intensity and adverb props
 (Decision Points), inventing events (Gestures), perception filters (Show & Tell),
 grammar errors (Editor), tense drift (Style), tags and loudness (Restraint &
 Resonance).
-A single inflated sentence against an otherwise plain baseline is Style's, and a
-sentence that is both too loud and parked is Restraint & Resonance's when cutting
-or plain wording fixes it: point to each in one line.`
+A single inflated sentence against an otherwise plain baseline is Style's first,
+even when it is also parked. Otherwise, a sentence that is both too loud and
+parked is Restraint & Resonance's when cutting or plain wording fixes it. Point
+to each in one line.`
     };
     return defaults[focus];
   }

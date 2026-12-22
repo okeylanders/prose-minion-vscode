@@ -34,16 +34,18 @@ The system and user messages the runner builds, sent straight to OpenRouter with
 - **One territory miss, in both complete reports.** Each analysed "Alice experienced a pronounced disinclination to remain" itself, where the design sends a single inflated sentence to Style. Two small wording changes, tried on scratch copies, didn't fix it reliably.
 - **Verbs & Vitality listed one preserved line as a candidate too** (the Dormouse), then recommended leaving it as written.
 
-### After the corrections and the Style boundary
+### After the Style boundary went in
 
-One run each on `anthropic/claude-haiku-5.5` at low reasoning, with the same scene. Two small wording changes came later (the Gryphon example's "half-bowed" and a sentence in Restraint's role text), and the reports were not run again after them. Both finished with every section in order.
+Two rounds, one run per tool each time, on `anthropic/claude-haiku-5.5` at low reasoning with the same scene. All four reports finished with every section in order. The second round used the final prompts, which say that Style comes first even when the sentence is also parked.
 
-| Tool | The inflated sentence ("Alice experienced a pronounced disinclination to remain") |
-|---|---|
-| Restraint & Resonance | Partly right. It called the sentence ground and gave it one pointer line, as the design asks, but pointed to Verbs & Vitality instead of Style. |
-| Verbs & Vitality | Still a miss. It analysed the sentence as a nominalization candidate, with no pointer to Style. |
+What each did with "Alice experienced a pronounced disinclination to remain", which the design leaves to Style with one line and no analysis:
 
-One run each doesn't show whether the new wording changed anything. No stronger model has finished a report yet.
+| Tool | Round 1: boundary added | Round 2: Style comes first (final prompts) |
+|---|---|---|
+| Restraint & Resonance | One pointer line and no analysis, but it pointed to Verbs & Vitality | Pointed to Style, but also analysed the sentence as a decorative-excess finding |
+| Verbs & Vitality | Analysed it as a candidate, with no pointer to Style | The same |
+
+One run each doesn't show whether the wording caused any change. No stronger model has finished a report yet.
 
 A short excerpt from the first Verbs & Vitality report, on the invented scene:
 
