@@ -42,7 +42,7 @@ import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { AgentRunOptions, ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
-import { reasoningCeiling, reasoningRequest, typicalLevelThinking, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { reasoningCeiling, reasoningRequest, typicalAskThinking, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { approvedDraftEditCall, type DraftEditRates, type DraftEditPriceSource, type DraftEditModelEstimate } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -106,6 +106,8 @@ export interface CraftFlagsRunRequest extends CraftFlagsSpeed {
   readonly reasoning?: ReasoningLevel;
   /** Whether the approved estimate included reasoning. Direct unpriced calls resolve support themselves. */
   readonly reasoningBudgeted?: boolean;
+  /** The approved estimate's own request, sent as it was priced. Absent on a direct unpriced call. */
+  readonly ask?: ReasoningRequest;
   /**
    * Whether the gesture's document is still the lifetime it read: asked once
    * the prompts are ready, just before the calls are sent, with nothing
@@ -126,6 +128,7 @@ export type CraftFlagsModelEstimate = DraftEditModelEstimate;
 export type CraftFlagsEstimate = CraftFlagsModelEstimate | (CraftFlagsEstimateCounts & {
   readonly model?: never;
   readonly reasoningBudgeted?: never;
+  readonly ask?: never;
   readonly serviceTier?: never;
   readonly requestedServiceTier?: never;
   readonly usd?: never;
@@ -188,8 +191,8 @@ export class CraftFlagsService {
       return { calls, inputTokens, outputTokens: calls * typicalOutput };
     }
     const reasoningBudgeted = await this.shouldBudgetReasoning(model);
-    const thinking = reasoningBudgeted
-      ? typicalLevelThinking(craftFlagsReasoningLevelOf(request.reasoning), await this.reasoningCatalog.facts(model)) : 0;
+    const ask = await this.askOf(model, request.reasoning, reasoningBudgeted);
+    const thinking = typicalAskThinking(ask);
     const outputTokens = calls * (typicalOutput + thinking);
     const pricing = await this.pricingOf(model, speed?.serviceTier);
     return {
@@ -198,6 +201,7 @@ export class CraftFlagsService {
       inputTokens,
       outputTokens,
       reasoningBudgeted,
+      ask,
       ...speed,
       ...(pricing ? { rates: pricing, usd: inputTokens * pricing.promptUsdPerToken + outputTokens * pricing.completionUsdPerToken } : {})
     };
@@ -210,11 +214,8 @@ export class CraftFlagsService {
       return { kind: 'unconfigured' };
     }
     const speed = Object.prototype.hasOwnProperty.call(request, 'serviceTier') ? request : await this.captureSpeed(request.model);
-    const reasoningBudgeted = request.reasoningBudgeted ?? await this.shouldBudgetReasoning(request.model);
-    const replyTokens = PROMPT_BUDGETS.craftFlags.outputTokens;
-    const ask = reasoningBudgeted
-      ? reasoningRequest(craftFlagsReasoningLevelOf(request.reasoning), replyTokens, await this.reasoningCatalog.facts(request.model))
-      : { maxTokens: replyTokens };
+    const ask = request.ask
+      ?? await this.askOf(request.model, request.reasoning, request.reasoningBudgeted ?? await this.shouldBudgetReasoning(request.model));
     const systemMessages = await Promise.all(request.categories.map((category) => this.systemMessage(category)));
     // The calls below start in this same turn, so this answers for every one of them.
     if (request.stillCurrent && !request.stillCurrent()) {
@@ -262,6 +263,13 @@ export class CraftFlagsService {
     };
   }
 
+  private async askOf(model: string, level: ReasoningLevel | undefined, budgeted: boolean): Promise<ReasoningRequest> {
+    const replyTokens = PROMPT_BUDGETS.craftFlags.outputTokens;
+    return budgeted
+      ? reasoningRequest(craftFlagsReasoningLevelOf(level), replyTokens, await this.reasoningCatalog.facts(model))
+      : { maxTokens: replyTokens };
+  }
+
   private async shouldBudgetReasoning(model: string): Promise<boolean> {
     try {
       const supported = await this.reasoningCatalog.supportsReasoning(model);
@@ -293,7 +301,7 @@ export class CraftFlagsService {
     }
   }
 
-  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly thinkingAllowance?: never; readonly reasoning?: never }, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
+  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
     const { model, signal } = request;
     return engine.runInitial({
       toolName: 'craft-flags',

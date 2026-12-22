@@ -1207,12 +1207,15 @@ reasoning, or a price shown before a run:
 - **Facts come from `getCachedReasoningFacts`,** never a field read of the
   catalog row. An absent `default_enabled` is "not said", never "off": Haiku
   5.5 thinks without being asked. A model the catalog can't describe gets
-  `high`'s room and no guessed effort.
+  `high`'s room and no guessed effort; an effort the writer picked is still sent.
 - **A run waits for the catalog** (8 seconds at most) before it chooses,
   capturing the saved choice first. A Stop ends the wait with nothing sent
   (`untilAborted`).
 - **An allowance never refuses a request.** Fit is tested on the reply alone,
-  and each call trims the allowance to the window and the output limit.
+  and each call trims the allowance to the window and the output limit. A
+  run's `timeoutMs` is its reply's time: the engine adds the allowance's.
+- **An approval carries the request it priced** (`ask`, or a frozen completion
+  choice). Never resolve facts again at dispatch.
 - **Prices count `typicalThinkingTokens`,** a quarter of the allowance, inside
   the plan's key, and every price that asks for a go-ahead says
   `THINKING_PRICE_NOTE`. Never price an allowance whole or call it a cap.

@@ -18,7 +18,7 @@ import type { ReasoningLevel } from '@/domain/models/ReasoningLevel';
 import type { OpenRouterReasoningOptions } from '@providers/OpenRouterClient';
 import type { ModelReasoningFacts } from '@providers/ModelReasoningFacts';
 
-const { allowance, typicalShare } = PROMPT_BUDGETS.reasoning;
+const { allowance, allowanceMsPerToken, typicalShare } = PROMPT_BUDGETS.reasoning;
 
 /** The room an effort's thinking gets. */
 export function effortAllowance(effort: ModelReasoningEffort): number {
@@ -51,7 +51,7 @@ export function thinkingAllowanceFor(
     return 0;
   }
   if (reasoning) {
-    return 'maxTokens' in reasoning ? reasoning.maxTokens : effortAllowance(reasoning.effort);
+    return reasoning && 'maxTokens' in reasoning ? reasoning.maxTokens : effortAllowance(reasoning.effort);
   }
   if (!facts) {
     return allowance.high;
@@ -83,13 +83,19 @@ export function trimmedAllowance(
   )));
 }
 
+/** A caller's `timeoutMs` is its reply's time, as `maxTokens` is its reply's length: thinking's room adds its own (T5). */
+export function withThinkingTime(timeoutMs: number, thinkingAllowance: number | undefined): number {
+  return timeoutMs + (thinkingAllowance ?? 0) * allowanceMsPerToken;
+}
+
 /** A level's ask: `maxTokens` and `thinkingAllowance` go to the engine beside `reasoning`. */
 export interface ReasoningRequest {
   /** The reply's ceiling; with a token budget, the budget is already in it. */
   readonly maxTokens: number;
   /** Room for thinking on top, for an effort. */
-  readonly thinkingAllowance: number;
-  readonly reasoning: OpenRouterReasoningOptions;
+  readonly thinkingAllowance?: number;
+  /** Absent for a model that doesn't reason. */
+  readonly reasoning?: OpenRouterReasoningOptions;
 }
 
 const LEVEL_EFFORT: Readonly<Record<Exclude<ReasoningLevel, 'off'>, ModelReasoningEffort>> = {
@@ -117,12 +123,11 @@ export function reasoningRequest(
 }
 
 /** The whole ceiling an ask can reach, for words about it. */
-export function reasoningCeiling(ask: Pick<ReasoningRequest, 'maxTokens'> & Partial<ReasoningRequest>): number {
+export function reasoningCeiling(ask: ReasoningRequest): number {
   return ask.maxTokens + (ask.thinkingAllowance ?? 0);
 }
 
-/** A level's typical thinking, for its pass's price: half a budget, or the shared share of an allowance. */
-export function typicalLevelThinking(level: ReasoningLevel, facts: ModelReasoningFacts | undefined): number {
-  const { thinkingAllowance, reasoning } = reasoningRequest(level, 0, facts);
-  return 'maxTokens' in reasoning ? Math.round(reasoning.maxTokens / 2) : typicalThinkingTokens(thinkingAllowance);
+/** An ask's typical thinking, for its pass's price: half a budget, or the shared share of an allowance. */
+export function typicalAskThinking({ thinkingAllowance, reasoning }: ReasoningRequest): number {
+  return reasoning && 'maxTokens' in reasoning ? Math.round(reasoning.maxTokens / 2) : typicalThinkingTokens(thinkingAllowance);
 }

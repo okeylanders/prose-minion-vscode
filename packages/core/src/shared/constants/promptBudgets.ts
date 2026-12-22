@@ -1078,6 +1078,12 @@ export interface PromptBudgets {
      * and nine at `low` for none. A run can think for more, and the price says so.
      */
     typicalShare: number;
+    /**
+     * The time each token of an allowance adds to a run's own timeout, so
+     * thinking isn't cut off by a clock set for the reply. The live runs wrote
+     * 4 to 15 ms a token.
+     */
+    allowanceMsPerToken: number;
   }>;
 }
 
@@ -1653,6 +1659,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     standard: 4_000,
     deep: 12_000,
     allowance: { low: 8_000, medium: 16_000, high: 40_000, max: 64_000 },
-    typicalShare: 0.25
+    typicalShare: 0.25,
+    allowanceMsPerToken: 10
   }
 };

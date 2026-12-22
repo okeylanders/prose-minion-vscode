@@ -6,7 +6,7 @@ import { MODEL_REASONING_EFFORTS } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { ModelReasoningFacts } from '@providers/ModelReasoningFacts';
 import {
-  effortAllowance, reasoningCeiling, reasoningRequest, thinkingAllowanceFor, trimmedAllowance, typicalLevelThinking, typicalThinkingTokens
+  effortAllowance, reasoningCeiling, reasoningRequest, thinkingAllowanceFor, trimmedAllowance, typicalAskThinking, typicalThinkingTokens, withThinkingTime
 } from '@orchestration/ReasoningRequest';
 
 const EFFORTS: ModelReasoningFacts = {
@@ -40,6 +40,11 @@ describe('thinking allowances', () => {
     expect(trimmedAllowance(undefined, { replyTokens: 10_000 })).toBe(0);
   });
 
+  it('add their own time to a timeout set for the reply', () => {
+    expect(withThinkingTime(15_000, 16_000)).toBe(175_000);
+    expect(withThinkingTime(15_000, undefined)).toBe(15_000);
+  });
+
   it('are priced at a typical quarter', () => {
     expect([undefined, 8_000, 16_000, 40_000].map(typicalThinkingTokens)).toEqual([0, 2_000, 4_000, 10_000]);
   });
@@ -67,11 +72,11 @@ describe('reasoningRequest', () => {
     const { light, standard } = PROMPT_BUDGETS.reasoning;
     expect(reasoningRequest('light', 4_000, facts)).toEqual({ maxTokens: 4_000 + light, thinkingAllowance: 0, reasoning: { maxTokens: light } });
     expect(reasoningRequest('standard', 8_000, facts)).toEqual({ maxTokens: 8_000 + standard, thinkingAllowance: 0, reasoning: { maxTokens: standard } });
-    expect(typicalLevelThinking('standard', facts)).toBe(standard / 2);
+    expect(typicalAskThinking(reasoningRequest('standard', 8_000, facts))).toBe(standard / 2);
   });
 
   it('prices an effort at its allowance\'s share, and off at nothing', () => {
-    expect(typicalLevelThinking('light', EFFORTS)).toBe(2_000);
-    expect(typicalLevelThinking('off', EFFORTS)).toBe(0);
+    expect(typicalAskThinking(reasoningRequest('light', 4_000, EFFORTS))).toBe(2_000);
+    expect(typicalAskThinking(reasoningRequest('off', 4_000, EFFORTS))).toBe(0);
   });
 });

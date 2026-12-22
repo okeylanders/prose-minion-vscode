@@ -4,7 +4,7 @@
  */
 /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter's wire names. */
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
-import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import type { AgentRunOptions, CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 
@@ -126,6 +126,56 @@ describe('a run\'s thinking on the wire', () => {
     stop.abort();
     expect(await running).toMatchObject({ cancelled: true, content: '' });
     expect(sent).toEqual([]);
+  });
+
+  it.each([['none', 10_000], ['low', 18_000]] as const)('sends the effort the writer picked (%s) when nothing can be read', async (effort, ceiling) => {
+    models = async () => { throw new Error('offline'); };
+    await run(ALWAYS, {}, { reasoningEffort: effort });
+    expect(sent[0]).toMatchObject({ reasoning: { effort }, max_tokens: ceiling });
+  });
+
+  it('reads the endpoint list for a routed model with a saved tier, whose price needs it', async () => {
+    const manager = managers[managers.push(new AIResourceManager(
+      {} as never, { getApiKey: async () => undefined } as never,
+      { get: (_section: string, key: string, fallback?: unknown) => key === 'modelRunPreferences'
+        ? { category: { [`${ALWAYS}:nitro`]: { serviceTier: 'standard' } } } : fallback } as never, {} as never
+    )) - 1];
+    await manager.captureRunPreferences('category', `${ALWAYS}:nitro`);
+    expect(endpoints).toHaveLength(1);
+  });
+
+  it('gives a call the time its thinking room needs on top of its own timeout', async () => {
+    const timer = jest.spyOn(global, 'setTimeout');
+    await run(CAN_STOP, { timeoutMs: 15_000 });
+    expect(timer.mock.calls.map(([, delay]) => delay)).toContain(175_000);
+    timer.mockRestore();
+  });
+
+  it.each([
+    ['the output limit leaves thinking no room', 32_000, 8_192, 0],
+    ['thinking would take the whole window', 32_000, 128_000, 0.5],
+    ['the window is large', 1_000_000, 128_000, 16_000]
+  ])('offers a read the room it really has when %s', async (_name, window, limit, thinking) => {
+    models = async () => ({ ok: true, json: async () => ({ data: [
+      { ...CATALOG[1], context_length: window, top_provider: { max_completion_tokens: limit } }
+    ] }) });
+    const seen: CapabilityContextWindow[] = [];
+    let asked = false;
+    const capability = {
+      catalog: 'guides', appendContract: async (message: string) => message, stripToolCalls: (text: string) => text,
+      inspectRequest: () => asked ? undefined : ((asked = true), { kind: 'request', request: 'read' }),
+      fulfill: async (_request: unknown, room: CapabilityContextWindow) => {
+        seen.push(room);
+        return { evidence: 'Tea.', artifacts: [], deliveredItems: [] };
+      }
+    };
+    await (await engineFor(CAN_STOP)).runInitial({
+      toolName: 'report', systemMessage: 'System', userMessage: 'Alice waits.', policy: AGENT_RUN_POLICIES.assistant,
+      capability: capability as never, options: { maxTokens: 10_000 }
+    });
+    const [room] = seen;
+    const free = room.contextLength - room.requestTokens - room.headroomTokens - 10_000;
+    expect(room.freeInputTokens).toBe(free - Math.floor(thinking < 1 ? free * thinking : thinking));
   });
 
   it('adds nothing to a caller that owns its reasoning, unless the caller says so', async () => {

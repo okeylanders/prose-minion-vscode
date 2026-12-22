@@ -52,6 +52,7 @@ import pLimit from 'p-limit';
 import type { LightboxActiveRun, LightboxReadingGroupId, LightboxRunEstimate } from '@messages';
 import type { LogSink } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { withThinkingTime } from '@orchestration/ReasoningRequest';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import type { ExecutionResult } from '@orchestration/AgentRunContracts';
@@ -476,7 +477,7 @@ export class LightboxReadingRunner {
     }
     if (result.cancelled) {
       // Not stopped by the writer, so the call's own timeout aborted it.
-      const minutes = Math.round(this.timeoutMilliseconds / 60_000);
+      const minutes = Math.round(withThinkingTime(this.timeoutMilliseconds, state.facts?.completion?.thinkingAllowance) / 60_000);
       this.outputChannel.appendLine(`[LightboxReadingRunner] Group ${call.group} timed out`);
       return withCharges(failedLightboxGroup(call,
         `The call took longer than ${minutes} minutes and was stopped. Press Finish or Analyze to try again.`, result), executionCharges([result]));

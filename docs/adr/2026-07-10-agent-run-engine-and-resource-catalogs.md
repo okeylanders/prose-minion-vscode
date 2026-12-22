@@ -321,14 +321,16 @@ and `default_enabled` from the catalog, never the endpoint read.
 | Unknown to the catalog, or the wait timed out | nothing | `high`'s |
 
 - **An effort the writer picked is always sent as picked,** a room's pin
-  included. The allowance follows it. `none` gets 0.
+  included, and when nothing can be read. The picker offered it because the
+  model listed it, and dropping it would let the model think at its default. The allowance follows it. `none` gets 0.
 - **A run waits for the catalog.** `captureRunPreferences` awaits the shared
   catalog read (8 seconds at most, and a failure is remembered) before it
   chooses, so a first press after startup sends `low` rather than nothing.
   The saved choice is captured before the wait. A Stop during it ends the run
   at once with nothing sent, in the engine and in a Workshop run alike.
 - **An effort needs only the catalog.** The endpoint list is read for a saved
-  Economy or Fast tier, and for nothing else.
+  Economy or Fast tier, and for any saved tier on a routed id (`:nitro`,
+  `:floor`), whose price is in no other place.
 - **An unreadable endpoint list no longer drops the effort** of a model the
   catalog describes.
 - **Unknown gets `high`'s, because this is the case that emptied reports.**
@@ -352,8 +354,14 @@ call it, so all three are fixed there.
 - At each call the engine trims the allowance to what is left: the window's
   free tokens, and the model's output limit (its top provider's, in the
   catalog) less the reply. It can reach 0.
-- The room offered to a capability read does subtract the allowance, so
-  evidence isn't sized into it.
+- The room offered to a capability read subtracts the trimmed allowance, and
+  never more than half of what is free, so evidence isn't sized into it and a
+  small window still leaves room for a read.
+- **A caller's timeout is its reply's time.** The engine adds 10 ms for each
+  token of the allowance, since the live runs wrote 4 to 15 ms a token. A
+  Dictionary block that still runs past its time loses that block alone, and
+  isn't sent twice. The helper keeps its short clocks: a slow draft is a quiet
+  failure there.
 
 ### T6. Prices shown before a run
 

@@ -42,6 +42,7 @@ import { FakeAnnotations, FakeDocuments, proofreadNow } from '@/__tests__/applic
 
 const ALWAYS = 'test/always-reasons';
 const CAN_STOP = 'test/can-stop';
+const LISTS_EFFORTS = 'test/lists-efforts';
 const PLAIN = 'test/no-reasoning';
 const TEXT = 'Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do.';
 
@@ -80,6 +81,7 @@ async function createHost(values: Record<string, unknown>, catalog: { reachable:
         json: async () => ({ data: [
           { id: ALWAYS, context_length: 1_000_000, pricing: { prompt: '0.000001', completion: '0.000001' }, reasoning: { mandatory: true } },
           { id: CAN_STOP, context_length: 1_000_000, pricing: { prompt: '0.000001', completion: '0.000001' }, reasoning: { mandatory: false } },
+          { id: LISTS_EFFORTS, context_length: 1_000_000, pricing: { prompt: '0.000001', completion: '0.000001' }, reasoning: { mandatory: true, supported_efforts: ['high', 'medium', 'low'] } },
           { id: PLAIN, context_length: 1_000_000, supported_parameters: catalog.plainSupportsReasoning ? ['temperature', 'reasoning'] : ['temperature'] }
         ] })
       } as Response;
@@ -210,8 +212,8 @@ describe('Draft editing reasoning over the provider transport', () => {
       if (plan.kind !== 'ready') {
         throw new Error(`not ready: ${plan.kind}`);
       }
-      const { model, reasoningBudgeted } = plan.estimate;
-      return { estimate: plan.estimate, run: () => host.craft.run(begun.gesture, { model, reasoningBudgeted }) };
+      const { model, reasoningBudgeted, ask } = plan.estimate;
+      return { estimate: plan.estimate, run: () => host.craft.run(begun.gesture, { model, reasoningBudgeted, ask }) };
     }
 
     it.each([ALWAYS, CAN_STOP])('estimates and sends Standard for a historical Off setting on %s', async model => {
@@ -238,6 +240,16 @@ describe('Draft editing reasoning over the provider transport', () => {
       expect(OpenRouterModels.getCachedSupportsReasoning(PLAIN)).toBe(true);
       expect((await plan.run()).kind).toBe('completed');
       expect(host.sent).toEqual(CRAFT_FLAG_CATEGORIES.map(() => ({ model: PLAIN, maxTokens: REPLY_TOKENS })));
+    });
+
+    it('sends the request the price counted, even if the catalog is lost before the press', async () => {
+      const catalog = { reachable: true };
+      const host = await createHost({ craftModel: LISTS_EFFORTS }, catalog);
+      const plan = await planRun(host, 'standard');
+      catalog.reachable = false;
+      OpenRouterModels.clearCache();
+      expect((await plan.run()).kind).toBe('completed');
+      expect(host.sent).toEqual(CRAFT_FLAG_CATEGORIES.map(() => ({ model: LISTS_EFFORTS, maxTokens: REPLY_TOKENS + 16_000, reasoning: { effort: 'medium' } })));
     });
 
     it('keeps the selected budget when the model catalog has no entry', async () => {

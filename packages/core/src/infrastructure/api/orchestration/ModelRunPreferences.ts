@@ -41,7 +41,9 @@ export function effectiveModelRunPreferences(
 ): ModelRunPreferences {
   const serviceTier = saved.serviceTier && capabilities?.tiers.includes(saved.serviceTier) ? saved.serviceTier : 'standard';
   const efforts = capabilities?.reasoningEfforts ?? facts?.efforts;
-  const reasoningEffort = saved.reasoningEffort && efforts?.includes(saved.reasoningEffort)
+  // The picker offers only efforts the model listed, so with nothing to check it against the writer's choice stands:
+  // dropping it would let a model they turned down think at its own default.
+  const reasoningEffort = saved.reasoningEffort && (!efforts || efforts.includes(saved.reasoningEffort))
     ? saved.reasoningEffort : capabilities?.mandatoryReasoning ?? facts?.mandatory ? efforts?.[0] : undefined;
   return { serviceTier, ...(reasoningEffort && { reasoningEffort }) };
 }

@@ -1598,6 +1598,8 @@ shared rule](2026-07-10-agent-run-engine-and-resource-catalogs.md#addendum-2026-
 - A model that lists no efforts, isn't in the catalog, or is stated to honor
   a budget keeps the token budget exactly as before.
 - Every level now reads the catalog once before a run, not `off` alone.
+- An approved run sends the very request its estimate counted (`ask`), whatever
+  the catalog says by then.
 - An estimate counts the level's typical thinking: a quarter of an effort's
   allowance, or half a budget as before. Its confirmation says that thinking
   can cost more than shown.

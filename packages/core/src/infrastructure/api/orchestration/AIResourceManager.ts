@@ -35,7 +35,7 @@ import type { RunCompletionChoice } from './AgentRunContracts';
 import { getCachedReasoningFacts } from '@providers/ModelReasoningFacts';
 import { effectiveScopedModelRunPreferences, readModelRunPreferences, reasoningChoice } from './ModelRunPreferences';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
-import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { OpenRouterModels, withoutOpenRouterRoutingSuffix } from '@providers/OpenRouterModels';
 import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
 import { apiKeyFingerprint } from './apiKeyFingerprint';
 import { GuideCapability } from './capabilities/GuideCapability';
@@ -564,8 +564,10 @@ export class AIResourceManager {
       await OpenRouterModels.fetchModels(this.outputChannel);
     }
     const cached = getCachedModelRunCapabilities(modelId);
-    // Only a tier needs the endpoint listing. The catalog already says which efforts a model takes.
-    const requiresCapabilities = saved.serviceTier !== undefined && saved.serviceTier !== 'standard';
+    // Only a tier needs the endpoint listing: Economy or Fast to be admitted, and any tier on a routed id
+    // to be priced. The catalog already says which efforts a model takes.
+    const requiresCapabilities = saved.serviceTier !== undefined
+      && (saved.serviceTier !== 'standard' || withoutOpenRouterRoutingSuffix(modelId.trim()) !== modelId.trim());
     const capabilities = cached ?? (requiresCapabilities ? await ensureModelRunCapabilities(modelId) : undefined);
     return completionPreferences(scope, modelId, saved, capabilities);
   }

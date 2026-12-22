@@ -48,7 +48,7 @@ import { measureConversationWindow } from '@orchestration/ConversationWindowMeas
 import { agentUserContentExtraTokens } from '@orchestration/AgentUserContent';
 import type { AgentUserContentResolver, CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { findExecutableMarkerIndex } from './ResourceReadXmlCodec';
-import { trimmedAllowance } from '@orchestration/ReasoningRequest';
+import { trimmedAllowance, withThinkingTime } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
 import { untilAborted } from '@/utils/untilAborted';
@@ -1111,14 +1111,19 @@ export class AgentRunEngine {
     options: AgentRunOptions
   ): Promise<CapabilityFulfillment> {
     const liveWindow = () => OpenRouterModels.getCachedContextLength(this.requestModel(options, provider));
-    const measure = (evidence: string, length: number, output = options.maxTokens) => {
+    const measure = (evidence: string, length: number) => {
       const messages = messagesWith(evidence);
-      return measureContextWindow(messages, length, output, options.tools, agentUserContentExtraTokens(messages, options.userContent));
+      return measureContextWindow(messages, length, options.maxTokens, options.tools, agentUserContentExtraTokens(messages, options.userContent));
     };
     const initialLength = liveWindow();
-    // The room offered to a read leaves the thinking allowance out, so evidence isn't sized into it.
-    const readWindow: [] | [CapabilityContextWindow] = initialLength === undefined ? []
-      : [measure('', initialLength, (options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens) + (options.thinkingAllowance ?? 0))];
+    // The room offered to a read leaves out the thinking room the next call would really have, and never
+    // more than half: thinking takes what is left, so on a small window it must not crowd the read out.
+    const readRoom = (length: number): CapabilityContextWindow => {
+      const window = measure('', length);
+      const thinking = this.thinkingRoom(options, this.requestModel(options, provider), window.freeInputTokens / 2);
+      return { ...window, outputTokens: window.outputTokens + thinking, freeInputTokens: window.freeInputTokens - thinking };
+    };
+    const readWindow: [] | [CapabilityContextWindow] = initialLength === undefined ? [] : [readRoom(initialLength)];
     const ready = capability.prepareEvidence
       ? await capability.prepareEvidence(request, ...readWindow)
       : await capability.fulfill(request, ...readWindow);
@@ -1134,6 +1139,15 @@ export class AgentRunEngine {
     return notice === undefined ? ready : {
       evidence: notice, artifacts: [], deliveredItems: [], usage: ready.usage, inferenceCalls: ready.inferenceCalls
     };
+  }
+
+  /** The run's thinking allowance, trimmed to `freeTokens` and the model's output limit. */
+  private thinkingRoom(options: AgentRunOptions, model: string, freeTokens: number | undefined): number {
+    return trimmedAllowance(options.thinkingAllowance, {
+      replyTokens: options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens,
+      freeTokens,
+      outputLimit: OpenRouterModels.getCachedTopProviderLimits(model)?.max_completion_tokens ?? undefined
+    });
   }
 
   /** The model the next request goes to: the run's pinned model, else the provider's now. */
@@ -1213,9 +1227,7 @@ export class AgentRunEngine {
       this.contextPreflightUnavailableModel = model;
     }
     const replyTokens = options.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
-    const allowance = trimmedAllowance(options.thinkingAllowance, {
-      replyTokens, freeTokens, outputLimit: OpenRouterModels.getCachedTopProviderLimits(model)?.max_completion_tokens ?? undefined
-    });
+    const allowance = this.thinkingRoom(options, model, freeTokens);
     if (allowance < (options.thinkingAllowance ?? 0)) {
       this.outputChannel?.appendLine(`[AgentRunEngine] Thinking room trimmed from ${options.thinkingAllowance} to ${allowance} tokens beside a ${replyTokens}-token reply.`);
     }
@@ -1615,7 +1627,10 @@ export class AgentRunEngine {
       if (options.signal.aborted) listener();
       else options.signal.addEventListener('abort', listener, { once: true });
     }
-    if (options.timeoutMs) timeout = setTimeout(() => abort(new Error(`Request timed out after ${options.timeoutMs}ms`)), options.timeoutMs);
+    if (options.timeoutMs) {
+      const timeoutMs = withThinkingTime(options.timeoutMs, options.thinkingAllowance);
+      timeout = setTimeout(() => abort(new Error(`Request timed out after ${timeoutMs}ms`)), timeoutMs);
+    }
     return {
       signal: controller.signal,
       dispose: () => {

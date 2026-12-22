@@ -135,8 +135,8 @@ export async function withCraftFlagsGesture<T>(
     if (plan.kind !== 'ready') {
       return plan;
     }
-    const { model, reasoningBudgeted, serviceTier, requestedServiceTier } = plan.estimate;
-    const approval: CraftFlagsApproval = { model, reasoningBudgeted, serviceTier, requestedServiceTier };
+    const { model, reasoningBudgeted, ask, serviceTier, requestedServiceTier } = plan.estimate;
+    const approval: CraftFlagsApproval = { model, reasoningBudgeted, ask, serviceTier, requestedServiceTier };
     return await ready(plan, (signal, source) =>
       runner.run(gesture, source === 'card' ? { ...approval, approvedCard: true } : approval, signal));
   } finally {

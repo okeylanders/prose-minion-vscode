@@ -2,6 +2,7 @@
 import type { ModelServiceTier } from '@messages';
 import type { LogSink } from '@/platform';
 import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import type { ReasoningRequest } from '@orchestration/ReasoningRequest';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import { readModelRunPreferences } from '@orchestration/ModelRunPreferences';
 import { resolveModelScopeSelections, type ModelSettingsReader } from '@orchestration/ModelScopeSelections';
@@ -26,7 +27,11 @@ export function liveCatalogPrices(log: LogSink): DraftEditPriceSource {
   };
 }
 
-export type DraftEditRoute = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier'> & { readonly model: string };
+export type DraftEditRoute = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier'> & {
+  readonly model: string;
+  /** The request the price counted: an approved run sends exactly this, whatever the catalog says by then. */
+  readonly ask?: ReasoningRequest;
+};
 
 export interface DraftEditModelEstimate extends DraftEditRoute {
   readonly calls: number;

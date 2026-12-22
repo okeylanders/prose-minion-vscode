@@ -103,7 +103,7 @@ export type CraftFlagsRunPlan =
     };
 
 /** What the writer approved: the model, routing choice and reasoning decision. */
-export type CraftFlagsApproval = Pick<CraftFlagsModelEstimate, 'model' | 'reasoningBudgeted' | 'serviceTier' | 'requestedServiceTier'>
+export type CraftFlagsApproval = Pick<CraftFlagsModelEstimate, 'model' | 'reasoningBudgeted' | 'ask' | 'serviceTier' | 'requestedServiceTier'>
   & Pick<CraftFlagsRunRequest, 'approvedCard'>;
 
 interface Held {
@@ -228,6 +228,7 @@ export class CraftFlagsUseCase {
       label,
       model: approval.model,
       reasoningBudgeted: approval.reasoningBudgeted,
+      ...(approval.ask ? { ask: approval.ask } : {}),
       serviceTier: approval.serviceTier,
       requestedServiceTier: approval.requestedServiceTier,
       ...(approval.approvedCard ? { approvedCard: approval.approvedCard } : {}),

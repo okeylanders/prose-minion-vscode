@@ -267,6 +267,7 @@ describe('CraftFlagsService.estimate', () => {
       calls: 1,
       inputTokens,
       outputTokens,
+      ask: { maxTokens: 12_000, thinkingAllowance: 0, reasoning: { maxTokens: 4_000 } },
       reasoningBudgeted: true,
       rates: { promptUsdPerToken: 0.000003, completionUsdPerToken: 0.000015 },
       usd: inputTokens * 0.000003 + outputTokens * 0.000015
