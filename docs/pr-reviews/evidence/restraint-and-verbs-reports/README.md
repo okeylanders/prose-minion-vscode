@@ -36,7 +36,7 @@ The system and user messages the runner builds, sent straight to OpenRouter with
 
 ### After the corrections and the Style boundary
 
-One run each on `anthropic/claude-haiku-5.5` at low reasoning, with the same scene and the final prompts. Both finished with every section in order.
+One run each on `anthropic/claude-haiku-5.5` at low reasoning, with the same scene. Two small wording changes came later (the Gryphon example's "half-bowed" and a sentence in Restraint's role text), and the reports were not run again after them. Both finished with every section in order.
 
 | Tool | The inflated sentence ("Alice experienced a pronounced disinclination to remain") |
 |---|---|

@@ -32,8 +32,8 @@ const STYLE_FLAGS = 'Style Flags';
 const focusPrompt = (id: ReportTool): string =>
   readFileSync(join(__dirname, `../../../resources/system-prompts/writing-tools-assistant/focus/${id}.md`), 'utf8');
 
-/** The instructions a run is sent when its prompt files can't be loaded. */
-async function fallbackPrompt(id: ReportTool): Promise<string> {
+/** A run whose prompt files can't be loaded: its system message is the role, a rule, then the fallback. */
+async function fallbackRun(id: ReportTool): Promise<{ systemMessage: string; userMessage: string }> {
   const engine = { runInitial: jest.fn().mockResolvedValue({ content: 'Report', usedGuides: [], requestedResources: [], artifacts: [] }) };
   const promptLoader = {
     loadSharedPrompts: jest.fn().mockResolvedValue(''),
@@ -41,8 +41,18 @@ async function fallbackPrompt(id: ReportTool): Promise<string> {
   };
   const assistant = new WritingToolsAssistant(engine as never, promptLoader as never, (() => undefined) as never, { appendLine: jest.fn() } as never);
   await assistant.analyze({ text: 'Alice sat on the bank.' }, { focus: id, includeCraftGuides: false });
-  return engine.runInitial.mock.calls[0][0].systemMessage;
+  return engine.runInitial.mock.calls[0][0];
 }
+
+/** A tool's four prompt texts, each on its own. */
+async function promptTexts(id: ReportTool): Promise<Record<'role' | 'instruction' | 'focus' | 'fallback', string>> {
+  const { systemMessage, userMessage } = await fallbackRun(id);
+  const parts = systemMessage.split('\n\n---\n\n');
+  expect(parts).toHaveLength(2);
+  return { role: parts[0], instruction: userMessage.split('\n')[0], focus: focusPrompt(id), fallback: parts[1] };
+}
+
+const fallbackPrompt = async (id: ReportTool): Promise<string> => (await promptTexts(id)).fallback;
 
 /** The tools named in "What Belongs to Other Tools": the table's second column. */
 function deferredTools(prompt: string): string[] {
@@ -62,6 +72,20 @@ function deferredTo(prompt: string, finding: RegExp): string {
 const unwrapped = async (id: ReportTool): Promise<string> => (await fallbackPrompt(id)).replace(/\s+/g, ' ');
 
 const ONE_OFF = /a single inflated sentence against an otherwise plain baseline/i;
+
+/** Each report's own hard rule stands in all four of its prompt texts. */
+describe('the rule each report never breaks', () => {
+  it.each(['role', 'instruction', 'focus', 'fallback'] as const)("Restraint & Resonance only subtracts, in its %s", async (part) => {
+    const text = (await promptTexts('restraint-and-resonance'))[part];
+    for (const rule of [/\bcut(s|ting)?\b/i, /\bplain(s|er)?\b/i, /\bmov(e|es|ing)\b/i, /\bnever adds?\b/i]) {
+      expect(text).toMatch(rule);
+    }
+  });
+
+  it.each(['role', 'instruction', 'focus', 'fallback'] as const)('Verbs & Vitality states no counts, in its %s', async (part) => {
+    expect((await promptTexts('verbs-and-vitality'))[part]).toMatch(/\bstate no counts\b|\bdo not state counts\b/i);
+  });
+});
 
 /** Where the two reports meet (#89 design D7, §3.3): each side of the line, in both copies of both prompts. */
 describe('the boundary between Restraint & Resonance and Verbs & Vitality', () => {

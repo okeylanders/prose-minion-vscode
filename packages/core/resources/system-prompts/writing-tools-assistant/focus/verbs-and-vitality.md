@@ -155,14 +155,14 @@ Three to seven candidates (fewer, or none, if the passage supports fewer), most 
 
 - **Structural:**
 
-> The Gryphon bowed halfway, sighing at length.
+> The Gryphon half-bowed, sighing at length.
 
 - **Discovery:**
 
 > The Gryphon sighed and grudged her a bow.
 
   **Claims:** The bow is short because the Gryphon resents giving it, not because it is clumsy. — **Ask yourself:** Is the Gryphon awkward here, or rude?
-- **Recommendation:** Structural — "bowed halfway" keeps the failed bow in the verb.
+- **Recommendation:** Structural — "half-bowed" keeps the failed bow in the verb.
 - **Cost:** The sentence loses its slow, ceremonious length, which may be the Gryphon's manner.
 
 ### 5. 🎯 **Priorities**
