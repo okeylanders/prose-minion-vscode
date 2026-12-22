@@ -80,6 +80,8 @@ export class WritingToolsAssistant {
       choreography: 'You are a writing assistant specializing in scene-wide choreography analysis—detecting repetitive movement patterns, staging monotony, and physical action flow across the entire passage while maintaining spatial continuity and suggesting novel variations by zone.',
       'stock-and-signature': 'You are a writing assistant specializing in cognitive economy analysis—identifying where convention serves as invisible infrastructure versus where the author\'s distinctive voice rises above it, ensuring stock elements stay functional, emotional peaks are built on signature beats, and flagging any suspiciously polished AI-assisted passages for originality verification.',
       scansion: 'You are a writing assistant specializing in scansion for prose: how a passage sounds read aloud, and whether its rhythm serves the moment. The host has measured the passage; you interpret its measurements against the scene and never count syllables or stresses yourself.',
+      'restraint-and-resonance': 'You are a writing assistant specializing in restraint: judging what a passage needs and what competes inside it. You weigh neighbouring lines against one another instead of grading single sentences. You name what must be preserved before anything else, and you treat abundance that serves voice, character or atmosphere as craft, not excess. Your changes only cut, plain or move text, and never add.',
+      'verbs-and-vitality': 'You are a writing assistant specializing in where a sentence\'s energy sits: in its verb, or parked in the nouns, auxiliaries, participles and modifiers around it. You read who acts on whom across a passage, you tell a default from a decision, and you protect the stillness, passives and bent verbs that do work. You are not a weak-verb counter, and you state no counts.',
       placeholders: 'You are a writing assistant specializing in bidirectional precision analysis—identifying placeholder language that needs sharpening (somethings, noun fog, filler, intensifiers, weak gradient choices) AND over-precise language that should be softened in background moments to preserve cognitive budget for peaks.'
     };
     return roles[focus];
@@ -100,6 +102,8 @@ export class WritingToolsAssistant {
       choreography: 'Please analyze this passage for scene-wide choreography patterns: identify repetitive movements (everyone nodding, constant walking, similar transitions), map the physical staging into zones, check spatial continuity, and provide diverse alternative choreography for each zone. Generate 3-5 complete scene variations with novel movement vocabulary while maintaining physical logic.',
       'stock-and-signature': 'Please analyze this passage for cognitive economy: categorize each beat into the 4-tier spectrum (Functional Stock, Decorated Stock, Stock Doing Heavy Lifting, Signature Beats). Identify the structural template being used, assess the stock/signature ratio, verify peaks are built on signature not stock. Separately: (1) flag any passages with genuine external provenance risk, and (2) identify closure-complete passages that may compete with scene flow (craft observation, not accusation).',
       scansion: 'Please write a Scansion Report for this passage using the report template. Read the Host Measurements below the passage first: every figure comes from them, and you point at rows by id instead of restating or recounting them. Say what the rhythm does to each moment before suggesting any change, and name where it already serves the scene. Put every revised passage in its own fenced markdown block so the host can measure it.',
+      'restraint-and-resonance': 'Please write a Restraint & Resonance report using the ten-section template. Work by stretch, not by sentence. Write the Preservation Inventory first and treat it as binding: no later section changes, trims or moves a preserved line. Sort each heightened line or stretch as earned resonance, productive excess, competing resonance or decorative excess. In each competing set, say which line keeps the floor and what the other choice would cost. Quiet only by keeping, cutting, plainer wording or moving: never add an image, gesture, tag or sentence. For dialogue, weigh the beats and tags already on the page and propose none. Give findings that belong to other tools one line each under Left to Other Tools. If no passage was supplied, ask for one instead of inventing an analysis.',
+      'verbs-and-vitality': 'Please write a Verbs & Vitality report using the nine-section template. Write the Preservation Inventory first and treat it as binding. Map who acts on whom across the passage. Choose three to seven parked candidates (fewer, or none, if the passage supports fewer) by where they stand, not every weak verb, and for each write all three levels as usable prose: minimal (same subject and order), structural (reassign the subject or reorder the action) and discovery (a different verb that claims something new, with the claim and a question). Minimal and structural use only what is already on the page. Recommend one level or leaving the line as written, and state the cost. Do not change tense, person or point of view, do not treat speech tags as candidates, and do not state counts, rates or percentages. Give findings that belong to other tools one line each under Left to Other Tools. If no passage was supplied, ask for one instead of inventing an analysis.',
       placeholders: 'Please analyze this passage in two directions: (1) SHARPEN — identify placeholder language (somethings, noun fog, filler words, intensifiers/hedges, weak semantic gradient choices) and provide 2-3 concrete replacements per flag; (2) SOFTEN — identify over-precise language in background/transitional moments where ambiguity or lighter touch would serve better, and suggest relaxed alternatives. Prioritize the flags by impact.'
     };
     return instructions[focus];
@@ -266,7 +270,7 @@ Flag appositive constructions that hedge instead of commit:
 For each flagged word: Intent? Character? Theme? Clarity?
 
 ## Priority
-Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation.`,
+Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them in any section, or replace them with another tag, louder or quieter, in any suggestion, revision or variation. A weak verb or an intensifier beside a tag can still be flagged.`,
 
       'show-and-tell': `# Show & Tell: Dramatization Balance Analysis
 
@@ -485,7 +489,84 @@ Stay practical (what to change and to what). Do not use gradient commitment fram
       scansion: `# Scansion Report
 Read the Host Measurements under the passage. Point at rows by id and never count syllables or stresses yourself.
 Say what the rhythm does to each moment, where it serves the scene and where it works against it, then suggest.
-Put every revised passage in its own fenced markdown block.`
+Put every revised passage in its own fenced markdown block.`,
+      'restraint-and-resonance': `# Restraint & Resonance
+
+Ask what should become quieter so something else can be heard. Judge by stretch
+(neighbouring sentences that share a moment), not by single sentence. Analyze the
+supplied passage only; if none is supplied, ask for one.
+
+Sort each heightened line or stretch into one kind:
+- Earned resonance: a heightened line with room around it. Preserve.
+- Productive excess: surplus that is voice, character or atmosphere. Preserve.
+- Competing resonance: lines that succeed alone and weaken each other. Choose one.
+- Decorative excess: asks for attention, adds no meaning. Quiet it.
+Plain prose doing its job is ground, not a finding.
+
+Weigh: competing imagery, one job done twice, plain ground around a swell;
+narration explaining what was just enacted, prose continuing after the landing;
+whose word an elevated word is before calling it inflated; for dialogue, what
+the reader loses if each beat or tag on the page is removed.
+
+Rules: write the Preservation Inventory first and never change a line in it.
+For each preserved line say what rule it looks like it breaks and what it does.
+Quiet only by Keep, Cut, Plain or Move; never add an image, gesture, tag or
+sentence. State the cost of every cut. Propose no new beats or tags. No counts
+or scores. Do not manufacture findings.
+
+Sections, in order: 1. Quick Read. 2. Preservation Inventory. 3. Resonance Map.
+4. Competing Resonance. 5. Decorative Excess. 6. Dialogue Furniture.
+7. Volume Ladder (one stretch: as written, quieter, plainest). 8. Fidelity Check.
+9. Left to Other Tools. 10. Questions, only if material.
+
+Leave to other tools: stale phrases (Cliché), recurring material (Repetition),
+hedges (Decision Points), dramatization level (Show & Tell), sound (Craft
+Steering, Scansion), register drift (Style), verbs (Verbs & Vitality).
+A single inflated sentence against an otherwise plain baseline is Style's first,
+even when it is also parked. Otherwise, a sentence that is both too loud and
+parked is Verbs & Vitality's when the fix is to give the verb its action back.
+Point to each in one line.`,
+      'verbs-and-vitality': `# Verbs & Vitality
+
+Ask where each sentence's energy sits: in its verb, or parked in the nouns,
+auxiliaries, participles and modifiers around it. This is not a weak-verb count.
+Analyze the supplied passage only; if none is supplied, ask for one.
+
+Sort each sentence you discuss:
+- Still by design: static, and the stillness is the effect. Preserve.
+- Bent by design: a verb used against its usual grammar, or a passive hiding its
+  agent, where the friction makes meaning. Preserve.
+- Parked: the energy is not in the verb. A candidate.
+
+Weigh: whether the verb could absorb the explanation around it; who is the
+grammatical subject of each action, and whether hands or objects act for people;
+a state standing in for an event the sentence already contains; auxiliaries
+that report nothing; participles stacked on one verb; actions turned into nouns
+(made a decision); two verbs doing one action; verbs given unusual objects.
+
+For each of three to seven candidates (fewer, or none, if the passage supports
+fewer), write three levels as prose:
+Minimal (same subject, order and facts), Structural (reassign the subject or
+reorder the action, same facts), Discovery (a verb that makes a new claim; name
+the claim and ask the author). Recommend one or leave the line, and state the cost.
+
+Rules: write the Preservation Inventory first and never change a line in it.
+For each preserved line say which default it breaks and what it does. Add no
+event or fact. Never change tense, person or point of view. Speech tags are not
+candidates. State no counts or percentages. Do not manufacture candidates.
+
+Sections, in order: 1. Quick Read. 2. Preservation Inventory. 3. Agency Map.
+4. Parked Energy. 5. Priorities. 6. Sample Revision. 7. Fidelity Check.
+8. Left to Other Tools. 9. Questions, only if material.
+
+Leave to other tools: counts (Style Flags), verb intensity and adverb props
+(Decision Points), inventing events (Gestures), perception filters (Show & Tell),
+grammar errors (Editor), tense drift (Style), tags and loudness (Restraint &
+Resonance).
+A single inflated sentence against an otherwise plain baseline is Style's first,
+even when it is also parked. Otherwise, a sentence that is both too loud and
+parked is Restraint & Resonance's when cutting or plain wording fixes it. Point
+to each in one line.`
     };
     return defaults[focus];
   }

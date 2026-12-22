@@ -81,11 +81,11 @@ describe('file report provenance and adoption', () => {
     const { analyze, reports, send } = setup();
     await Promise.all(WORKSHOP_TOOL_CATALOG.map(tool => analyze(tool.id)));
     const listing = (await reports.list(path))!;
-    expect(listing.total).toBe(16);
+    expect(listing.total).toBe(WORKSHOP_TOOL_CATALOG.length);
     expect(listing.entries.map(row => row.toolId).sort()).toEqual(WORKSHOP_TOOL_CATALOG.map(tool => tool.id).sort());
     expect(listing.entries.every(row => row.origin === 'assistant' && row.standing === 'current')).toBe(true);
     for (const type of [MessageType.ANALYSIS_RESULT, MessageType.STREAM_COMPLETE]) {
-      expect(send.mock.calls.filter(([message]) => message.type === type)).toHaveLength(16);
+      expect(send.mock.calls.filter(([message]) => message.type === type)).toHaveLength(WORKSHOP_TOOL_CATALOG.length);
     }
     const row = (await reports.open(path, listing.entries[0].id))!;
     expect(row.report).toMatchObject({ model: { requestedModelId: 'requested', servedModelIds: ['served'] },

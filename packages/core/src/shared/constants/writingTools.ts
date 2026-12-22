@@ -41,6 +41,7 @@ export interface WritingToolDefinition {
   readonly filePrefix: string;
 }
 
+/* eslint-disable @typescript-eslint/naming-convention -- keyed by writing tool id. */
 export const WRITING_TOOL_DEFINITIONS = {
   gestures: {
     label: 'Gestures',
@@ -132,6 +133,24 @@ export const WRITING_TOOL_DEFINITIONS = {
     statusLabel: 'Scansion Report',
     filePrefix: 'scansion-report-'
   },
+  'restraint-and-resonance': {
+    label: 'Restraint & Resonance',
+    group: 'Craft & Voice',
+    description: 'What could go quiet so the strongest lines are heard, and what to protect.',
+    sidebarDescription: 'What should become quieter so something else can be heard — competing images, explanation after a moment has landed, beats and tags that interrupt — with the lines to protect named first.',
+    helpPhrase: 'what could go quiet so the strongest lines are heard',
+    statusLabel: 'Restraint & Resonance Analysis',
+    filePrefix: 'restraint-resonance-analysis-'
+  },
+  'verbs-and-vitality': {
+    label: 'Verbs & Vitality',
+    group: 'Craft & Voice',
+    description: 'Where each sentence’s energy sits: in its verb or parked around it. Stillness that works is kept.',
+    sidebarDescription: 'Where a sentence’s energy sits — who acts, actions turned into nouns, auxiliary and participle weight, verbs bent on purpose — with three levels of change per candidate and the still lines to keep named first. Not a weak-verb count.',
+    helpPhrase: 'where a sentence’s energy sits and which still lines to keep',
+    statusLabel: 'Verbs & Vitality Analysis',
+    filePrefix: 'verbs-vitality-analysis-'
+  },
   style: {
     label: 'Style',
     group: 'Technical',
@@ -169,6 +188,7 @@ export const WRITING_TOOL_DEFINITIONS = {
     filePrefix: 'engagement-check-'
   }
 } as const satisfies Record<WritingToolsFocus, WritingToolDefinition>;
+/* eslint-enable @typescript-eslint/naming-convention */
 
 /** The writing tools' ids, in catalog order. */
 export const WRITING_TOOL_IDS = Object.keys(WRITING_TOOL_DEFINITIONS) as readonly WritingToolsFocus[];

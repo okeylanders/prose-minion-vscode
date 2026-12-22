@@ -28,6 +28,17 @@ describe('workshopQuickActions', () => {
     }
   });
 
+  it.each([
+    ['restraint-and-resonance', 'Show the quietest version', 'Keep every preserved line word for word'],
+    ['verbs-and-vitality', 'Apply the recommended level', 'Keep every preserved line word for word']
+  ] as const)('leads %s with its own chip, bound to the preserved lines, and never asks for variations', (toolId, primary, binding) => {
+    const actions = workshopQuickActionsForTool(toolId);
+    expect(actions.find((action) => action.primary)?.label).toBe(primary);
+    expect(workshopQuickActionPrompt(toolId, primary)).toContain(binding);
+    expect(actions.map((action) => action.label)).toContain('Keep as-is');
+    expect(actions.filter((action) => /variation/i.test(action.label + action.prompt))).toEqual([]);
+  });
+
   it('keeps fallback variation prompts explicit instead of inferred from label text', () => {
     const fallbackOnlyTool = 'decision-points';
     expect(workshopQuickActionPrompt(fallbackOnlyTool, 'Generate 3 variations')).toContain(

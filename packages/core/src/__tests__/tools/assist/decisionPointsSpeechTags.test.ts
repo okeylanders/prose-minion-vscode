@@ -46,6 +46,7 @@ describe('Decision Points leaves plain speech tags alone', () => {
     expect(verbsToFlag).toContain('walked');
     expect(verbsToFlag).not.toMatch(SPEECH_TAG);
     expect(text).toMatch(CARVE_OUT);
+    expect(text).toContain('A weak verb or an intensifier beside a tag can still be flagged.');
   });
 
   it.each([FOCUS_PROMPT, STANDALONE_PROMPT])('%s makes the exemption where it says middle-gradient is appropriate', file => {
