@@ -4,7 +4,7 @@
 
 Okey, 2026-12-22: "do the Decision Points said/told/asked fix too". Decision Points lists *said*, *told* and *asked* among the verbs to push, against Dialogue & Beats ("*said* is invisible").
 
-[Note](../../tech-debt/2026-12-22-decision-points-flags-said.md) · [Kickoff](kickoff-prompt.md) · [Live pass](live-pass.md) · [Ground rules](../../releases/v2.21.0-bundle-ground-rules.md)
+[Note](../../archive/tech-debt/2026-12-22-decision-points-flags-said.md) · [Kickoff](kickoff-prompt.md) · [Live pass](live-pass.md) · [Ground rules](../../releases/v2.21.0-bundle-ground-rules.md)
 
 ## Defaults taken
 

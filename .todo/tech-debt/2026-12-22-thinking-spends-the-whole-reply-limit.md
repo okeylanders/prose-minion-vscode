@@ -22,6 +22,16 @@ The default assistant model is `anthropic/claude-sonnet-5.5`, and `proseMinion.m
 
 Both `release/v2.20.0` and `release/v2.21.0` have these defaults.
 
+## What lane H found (2026-12-22, 27 live runs through production code, invented text)
+
+This corrects the evidence above. The map and run table are in the addendum to ADR 2026-07-10, on `fix/thinking-allowance` (`b2f67ea`).
+
+1. **It's intermittent, not every run.** The empty report comes when a run starts before the model catalog is read, or when that read fails: nothing is sent about reasoning, and Sonnet 5.5 uses all 10,000 tokens. Once the catalog is read, the app sends effort `low`, and 8 of 8 tool and sidecar runs returned full reports with no thinking. Lane F's one empty run at `low` shows it can still happen, but it wasn't reproduced.
+2. **Models that can turn thinking off are affected even with the catalog read,** because the app sends them nothing. Haiku 5.5, the Dictionary's default, spent 6,784 tokens thinking and its Craft Steering report was cut off. Opus 5's was cut off too.
+3. **A token budget doesn't hold on the Claude 5.5 models.** A 4,000 budget under a 14,000 ceiling gave 14,000 tokens of thinking and an empty report. So option 1 can't simply reuse Draft Edit's `reasoningRequest`; the fix sends an effort where the model lists them. Proofread and Craft Flags send that budget by default, so they may be exposed too.
+
+Two Workshop persona replies, tested live, finished.
+
 ## Options
 
 1. **Give thinking its own room (recommended).** When the catalog says the model reasons, add a thinking budget on top of the reply ceiling, as Draft Edit's `reasoningRequest` does. Fixes any always-reasoning model and keeps "Max tokens" meaning the length of the reply. Costs stay visible, but a run can bill more output than the setting suggests.
