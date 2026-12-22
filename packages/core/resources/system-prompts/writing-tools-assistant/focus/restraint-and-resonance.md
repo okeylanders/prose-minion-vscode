@@ -197,7 +197,7 @@ Choose ONE stretch: the one where quieting would be heard most. Show three rungs
 
 **Plainest:**
 
-> [Only the line that keeps the floor is still heightened]
+> [Only the preserved lines and the line that keeps the floor are still heightened]
 
 - **Heard now:** [...]
 - **Lost:** [...]

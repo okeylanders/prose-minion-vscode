@@ -160,7 +160,7 @@ const SPECIFIC_ACTIONS: Partial<Record<WorkshopToolId, readonly WorkshopQuickAct
     'Keep as-is'
   ], {
     'Show the quietest version':
-      'Rewrite the stretch you ranked first at its quietest. Keep every preserved line word for word, cut or plain the rest, and add nothing. Then say in two lines what is now heard and what was lost.',
+      'Rewrite the stretch you chose for the Volume Ladder at its quietest. Keep every preserved line word for word, cut or plain the rest, and add nothing. Then say in two lines what is now heard and what was lost.',
     'Argue the other choice':
       'For each competing set you found, let the line you would have quieted keep the floor instead. Show that version and say what changes.',
     'Defend the excess':

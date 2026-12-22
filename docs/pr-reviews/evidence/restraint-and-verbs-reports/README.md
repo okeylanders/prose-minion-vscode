@@ -17,7 +17,7 @@ node harness.js <apps/vscode-extension/dist/webview.js> <outDir>
 
 ## Live check of the prompts (2026-12-22)
 
-The system and user messages the runner builds, sent straight to OpenRouter with an invented tea-party scene of about 240 words. This was not the installed extension.
+The system and user messages the runner builds, sent straight to OpenRouter with an invented tea-party scene of about 240 words. This was not the installed extension. These runs came before the four small prompt corrections listed in the PR; the reports were not run again after them.
 
 | Model and reasoning | Tool | Result |
 |---|---|---|

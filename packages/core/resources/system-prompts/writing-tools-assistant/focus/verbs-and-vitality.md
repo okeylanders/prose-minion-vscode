@@ -121,7 +121,7 @@ Then one paragraph: what this assignment of action says about the scene, and whe
 
 ### 4. ⚙️ **Parked Energy**
 
-Three to seven candidates, most consequential first.
+Three to seven candidates (fewer, or none, if the passage supports fewer), most consequential first.
 
 #### Candidate [N]: [Kind] — [where]
 
@@ -155,14 +155,14 @@ Three to seven candidates, most consequential first.
 
 - **Structural:**
 
-> The Gryphon sighed, long, and half bowed.
+> The Gryphon bowed halfway, sighing at length.
 
 - **Discovery:**
 
-> The Gryphon sighed and bowed as far as its opinion of her allowed.
+> The Gryphon sighed and grudged her a bow.
 
-  **Claims:** The bow is short because of what it thinks of Alice, not because it is clumsy. — **Ask yourself:** Is the Gryphon awkward here, or rude?
-- **Recommendation:** Structural — "half bowed" keeps the failed bow in the verb.
+  **Claims:** The bow is short because the Gryphon resents giving it, not because it is clumsy. — **Ask yourself:** Is the Gryphon awkward here, or rude?
+- **Recommendation:** Structural — "bowed halfway" keeps the failed bow in the verb.
 - **Cost:** The sentence loses its slow, ceremonious length, which may be the Gryphon's manner.
 
 ### 5. 🎯 **Priorities**
