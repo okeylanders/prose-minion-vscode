@@ -247,7 +247,7 @@ Detect where prose defaults to middle-gradient values instead of committing to e
 
 ## Middle-Gradient Word Defaults
 Flag words from the middle 40-60% of intensity spectrums:
-- **Verbs:** walked, looked, moved, went, got, felt, seemed, said, told, asked
+- **Verbs:** walked, looked, moved, went, got, felt, seemed
 - **Adjectives:** big, small, good, bad, nice, hard, soft, strange, weird
 - **Adverbs:** very, really, quite, rather, somewhat, fairly, kind of, sort of
 
@@ -266,7 +266,7 @@ Flag appositive constructions that hedge instead of commit:
 For each flagged word: Intent? Character? Theme? Clarity?
 
 ## Priority
-Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief.`,
+Climactic moments > routine moments. Not all middle-gradient needs revision—strategic use provides pacing relief. Plain speech tags (*said*, *told*, *asked*, *answered*) are meant to be invisible: do not flag them or suggest a louder tag.`,
 
       'show-and-tell': `# Show & Tell: Dramatization Balance Analysis
 
