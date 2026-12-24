@@ -17,7 +17,7 @@ import { createMockVSCode } from '@/__tests__/mocks/vscode';
 jest.mock('@hooks/useVSCodeApi');
 
 const excerpt = { reportSourceRef: 'host-issuer', uri: 'file:///novel/tea.md', displayPath: 'tea.md', startLine: 1, endLine: 1 };
-const source = { kind: 'source', sourceKey: 'file-1', displayPath: 'tea.md', total: 3, durability: 'project' };
+const source = { kind: 'source', sourceKey: 'file-1', displayPath: 'tea.md', total: 3, durability: 'project', savesAutomatically: true };
 const row = { id: 'id-1', revision: 'old', toolId: 'fresh', origin: 'workshop', standing: 'current',
   createdAt: '2026-12-01T12:00:00.000Z', costUsd: 0, model: 'served' };
 const page = { ...source, kind: 'list', all: false, page: 1, pages: 1, matching: 1,
@@ -31,7 +31,7 @@ describe('Saved reports entry and browser', () => {
   // eslint-disable-next-line @typescript-eslint/naming-convention -- React component
   function Assistant() {
     selection = useSelection();
-    reports = useSavedReports(selection.excerptSource ? selection.reportSourceRef ?? null : undefined);
+    reports = useSavedReports(selection.excerptSource ? selection.reportSourceRef ?? null : undefined, selection.excerptSource?.uri);
     const settings = useSettings();
     return <AnalysisTab vscode={bridge} selection={selection} savedReports={reports} analysis={useAnalysis()} context={useContext()}
       modelsSettings={useModelsSettings()} settings={settings} recentSessions={useRecentWorkshopSessions()}
@@ -130,10 +130,10 @@ describe('Saved reports entry and browser', () => {
     expect(button('Saved reports (1)')).toBeTruthy();
   });
 
-  it('never sends an absolute locator and keeps an unknown explicit source distinct from the active file', () => {
+  it('sends the remembered file with its excerpt only, and keeps an unknown explicit source distinct from the active file', () => {
     bridge.getState.mockReturnValue({ selectedText: 'Tea.', excerptSource: { ...excerpt, reportSourceRef: undefined } });
     render(<Assistant />);
-    expect(last().excerptRef).toBeNull();
+    expect(last()).toMatchObject({ excerptRef: null, excerptUri: excerpt.uri });
     reply({ kind: 'unavailable' });
     expect(screen.getByText(/File unavailable/).textContent).toContain('Choose file');
     act(() => selection.handleSelectionUpdated({ ...host, type: MessageType.SELECTION_UPDATED, payload: {
@@ -143,9 +143,32 @@ describe('Saved reports entry and browser', () => {
     act(() => selection.setSelectedText('Editing a sentence.'));
     expect(selection.reportSourceRef).toBe('new-reference');
     expect(selection.excerptSource?.reportSourceRef).toBeUndefined();
-    const wire = bridge.postMessage.mock.calls.map(([value]) => value)
-      .filter(value => value.type === MessageType.SAVED_REPORTS_REQUEST);
-    expect(JSON.stringify(wire)).not.toMatch(/file:|sourceUri|novel/);
+    reply(source);
+    fireEvent.click(button('Saved reports (3)'));
+    expect(JSON.stringify(last())).not.toMatch(/file:|novel/);
+    act(() => selection.clearExcerptSource());
+    expect(last().action).toBe('source');
+    expect(JSON.stringify(last())).not.toMatch(/file:|novel/);
+  });
+
+  it('says when automatic saving is off, offers its setting, and follows a change without losing the open browser', () => {
+    render(<Assistant />);
+    reply(source);
+    expect(screen.queryByText(/Automatic saving is off/)).toBeNull();
+    const before = last();
+    reply({ kind: 'saving', savesAutomatically: false });
+    expect(screen.getByText(/Automatic saving is off/)).toBeTruthy();
+    expect(last()).toBe(before);
+    fireEvent.click(button('Saved reports (3)'));
+    const listing = last();
+    fireEvent.click(button('Open setting'));
+    expect(last().action).toBe('open-setting');
+    // The list asked for before the press still lands.
+    reply({ ...page, savesAutomatically: false }, listing.requestId);
+    expect(within(screen.getByRole('dialog')).getByText(/Only reports from a Workshop batch/)).toBeTruthy();
+    reply({ kind: 'saving', savesAutomatically: true });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(/Automatic saving is off/)).toBeNull();
   });
 
   it('offers Saved reports beside a whole file in its overlay', () => {

@@ -40,7 +40,8 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
   });
   const live = jest.fn<{ text: string } | 'too-large' | undefined, [string, number]>().mockReturnValue(undefined);
   const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
-  const reports = new SavedReports(store, { editor, fileSystem, shell, settings, workspace }, live);
+  const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
+  const reports = new SavedReports(store, { editor, fileSystem, shell, settings, workspace, log }, live);
   const send = jest.fn().mockResolvedValue(undefined);
   const run = jest.fn().mockResolvedValue(reply);
   const assistant = { addStatusListener: () => () => undefined, analyzeDialogue: run, analyzeProse: run, analyzeWritingTools: run };
@@ -53,7 +54,7 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
       default: return handler.handleAnalyzeWritingTools({ ...base, type: MessageType.ANALYZE_WRITING_TOOLS, payload: { ...base.payload, focus: id } });
     }
   };
-  return { reports, analyze, fileSystem, run, live, settings, shell, send, write, handler, editor };
+  return { reports, analyze, fileSystem, run, live, settings, shell, send, write, handler, editor, log };
 }
 
 describe('file report provenance and adoption', () => {
@@ -236,7 +237,8 @@ describe('file report provenance and adoption', () => {
     Object.assign(fileSystem, { reportStorage: capability });
     const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
     const reports = new SavedReports(store, {
-      workspace, fileSystem, settings, editor: createFakeEditorContext(), shell: createFakeShellService()
+      workspace, fileSystem, settings, editor: createFakeEditorContext(), shell: createFakeShellService(),
+      log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
     }, () => undefined);
     expect(await reports.assistant('prose', source, text)).toBeUndefined();
     expect(capability).not.toHaveBeenCalled();
@@ -262,7 +264,8 @@ describe('file report provenance and adoption', () => {
     const fileSystem = new SavedReportFileSystem();
     const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
     const reports = new SavedReports(store, {
-      workspace, fileSystem, settings: createFakeSettings(), editor: createFakeEditorContext(), shell: createFakeShellService()
+      workspace, fileSystem, settings: createFakeSettings(), editor: createFakeEditorContext(), shell: createFakeShellService(),
+      log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
     }, () => undefined);
     const capture = await reports.assistant('fresh', { ...source, uri: remote }, text);
     expect(await reports.completed(capture, reply)).toMatchObject({ kind: 'session' });
@@ -382,6 +385,39 @@ describe('file report provenance and adoption', () => {
     expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn' });
     expect(await reports.assistant('prose', source, text)).toBeUndefined();
     expect(fileSystem.files.size).toBe(1);
+  });
+
+  it('logs one closed reason for each finished analysis it does not save, and nothing of the file or text', async () => {
+    const { reports, settings, log, analyze, write } = setup();
+    const lines = () => log.appendLine.mock.calls.map(([line]) => line);
+    const line = (reason: string, origin = 'assistant') => `[SavedReports] origin=${origin} outcome=not-saved reason=${reason}`;
+    await analyze('verbs-and-vitality');
+    // The handler does not wait for its save; the queue does.
+    expect((await reports.list(path))?.entries).toMatchObject([{ toolId: 'verbs-and-vitality' }]);
+    expect(lines()).toEqual([]);
+    const capture = await reports.assistant('restraint-and-resonance', source, text);
+    await reports.completed(capture, { ...reply, finishReason: 'length' });
+    await reports.assistant('prose', undefined, 'Pasted.');
+    await reports.workshop('fresh', text, 'inherit', { ...excerpt, source: { kind: 'manual' } } as WorkshopExcerpt);
+    write('A wholly different chapter.');
+    await reports.assistant('prose', source, text);
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+    await analyze('verbs-and-vitality');
+    await reports.completed(capture, reply);
+    expect(lines()).toEqual([line('result-incomplete'), line('no-source'), line('no-source', 'workshop'), line('text-mismatch'),
+      line('saving-off'), line('saving-off')]);
+    expect(lines().join()).not.toMatch(/Alice|novel|file:/);
+  });
+
+  it('opens the setting, and names it when the host cannot', async () => {
+    const { reports, shell } = setup();
+    const open = jest.spyOn(shell, 'openSetting');
+    await reports.openSavingSetting();
+    expect(open).toHaveBeenCalledWith('proseMinion.reports.saveAutomatically');
+    expect(shell.showWarningMessage).not.toHaveBeenCalled();
+    open.mockRejectedValueOnce(new Error('no settings here'));
+    await reports.openSavingSetting();
+    expect(shell.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('proseMinion.reports.saveAutomatically'));
   });
 
   it('keeps the original result when saving fails and tells the writer once', async () => {

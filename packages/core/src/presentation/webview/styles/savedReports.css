@@ -47,6 +47,25 @@
   font-size: 12px;
   background: var(--pm-surface);
 }
+.app-container .report-saving-off { flex-basis: 100%; text-align: end; font-size: 12px; color: var(--pm-muted); }
+.app-container .report-saving-off button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.app-container .report-saving-off button:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-blue)); outline-offset: 2px; }
+.app-container .assistant-excerpt-file-overlay .report-saving-off {
+  flex-basis: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--pm-text);
+  background: var(--pm-surface);
+}
 .app-container .report-trigger:enabled:hover,
 .app-container .assistant-reports button:not([aria-disabled="true"]):hover {
   border-color: var(--pm-accent);

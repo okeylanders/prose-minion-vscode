@@ -2830,6 +2830,13 @@ queued work even when the Workshop checkpoint fails.
   revision before opening or deleting. Invalidate stale actions on source
   or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
   Only an explicit Open brings one report’s inert Markdown into the view.
+  - References live in memory, so the sidebar's `source` request also
+    carries its remembered `excerptUri`. It is a claim, read only when the
+    reference is unknown, and passes `browserSource`'s checks (D5a). No
+    other request, and no answer, carries a URI.
+  - While automatic saving is off the sidebar says so, with **Open
+    setting** (`savesAutomatically`, the `saving` push; D4a). A finished
+    analysis that is not saved logs one closed reason (`NotSaved`).
 
 ### Private saved records in Workshop
 

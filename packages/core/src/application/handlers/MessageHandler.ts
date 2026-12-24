@@ -5,6 +5,7 @@
  */
 
 import { SavedReportsHandler } from './domain/SavedReportsHandler';
+import { SAVED_REPORTS_SETTING } from '@/application/services/savedReports/SavedReports';
 import { LogSink, Platform } from '@/platform';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { prepareWorkshopModelCapabilities } from '@/application/services/workshop/WorkshopEffectiveModel';
@@ -754,6 +755,11 @@ export class MessageHandler {
     // The start-of-conversation list size (ADR 2026-11-17 D9): the tab hears it; no prompt or frame is rebuilt.
     if (affects(`${WORKSHOP_MEMORY_LIST_SIZE_SETTING.section}.${WORKSHOP_MEMORY_LIST_SIZE_SETTING.key}`)) {
       void this.postMessage(workshopMemoryListSizeSettingMessage(this.platform.settings));
+    }
+
+    // Automatic report saving (ADR 2026-12-15 D4a): the sidebar says so while it is off.
+    if (affects(`${SAVED_REPORTS_SETTING.section}.${SAVED_REPORTS_SETTING.key}`)) {
+      this.savedReportsHandler?.savingChanged();
     }
 
     if (affects(`proseMinion.${MODEL_RUN_PREFERENCES_KEY}`)) {

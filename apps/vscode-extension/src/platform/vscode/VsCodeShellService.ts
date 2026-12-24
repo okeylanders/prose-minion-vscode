@@ -102,4 +102,8 @@ export class VsCodeShellService implements ShellService {
       throw new Error(`The host declined to open ${filePath} in its default application.`);
     }
   }
+
+  async openSetting(id: string): Promise<void> {
+    await vscode.commands.executeCommand('workbench.action.openSettings', `@id:${id}`);
+  }
 }

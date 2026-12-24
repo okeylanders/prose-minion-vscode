@@ -1,5 +1,6 @@
 /** Ephemeral references to sources the host has actually supplied to the Assistant.
- * Neither the URI nor a storage key is an address in the report browser protocol.
+ * A storage key is never an address in the report browser protocol. A URI is only the sidebar's claim about its
+ * remembered excerpt once its reference is gone, checked by `SavedReports.browserSource` (ADR 2026-12-15 D5a).
  */
 import { randomUUID } from 'node:crypto';
 import { MessageType, type ExtensionToWebviewMessage } from '@messages';

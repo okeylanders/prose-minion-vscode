@@ -8,8 +8,9 @@ import { useVSCodeApi } from '../useVSCodeApi';
 
 export type SavedReportsController = ReturnType<typeof useSavedReports>;
 
-// undefined tracks the active editor. null marks an explicit excerpt whose reference has expired.
-export function useSavedReports(excerptRef?: string | null) {
+// undefined tracks the active editor. null marks an explicit excerpt with no reference. A persisted reference can also
+// be one the host has since forgotten, so the excerpt's own file goes with it for the host to check.
+export function useSavedReports(excerptRef?: string | null, excerptUri?: string) {
   const vscode = useVSCodeApi();
   const [source, setSource] = React.useState<SavedReportsSource>();
   const [page, setPage] = React.useState<SavedReportsPage>();
@@ -18,6 +19,8 @@ export function useSavedReports(excerptRef?: string | null) {
   const [busy, setBusy] = React.useState(false);
   const [notice, setNotice] = React.useState('');
   const [saveWarning, setSaveWarning] = React.useState(false);
+  // Kept through a rebind, so the note beside the button does not flicker.
+  const [savesAutomatically, setSavesAutomatically] = React.useState(true);
   const [status, setStatus] = React.useState<'loading' | 'unavailable' | 'failed' | 'ready'>('loading');
   const sequence = React.useRef(0);
   const pending = React.useRef<string>();
@@ -45,8 +48,8 @@ export function useSavedReports(excerptRef?: string | null) {
     setNotice('');
     setSaveWarning(false);
     refreshLater.current = false;
-    ask({ action: 'source', ...(excerptRef !== undefined && { excerptRef }) });
-  }, [ask, excerptRef]);
+    ask({ action: 'source', ...(excerptRef !== undefined && { excerptRef, ...(excerptUri && { excerptUri }) }) });
+  }, [ask, excerptRef, excerptUri]);
 
   React.useEffect(() => { bind(); }, [bind]);
 
@@ -67,6 +70,7 @@ export function useSavedReports(excerptRef?: string | null) {
       else { bind(); }
       return;
     }
+    if (payload.kind === 'saving') { setSavesAutomatically(payload.savesAutomatically); return; }
     if (pending.current !== payload.requestId) { return; }
     if ('sourceKey' in payload && payload.kind !== 'source' && payload.sourceKey !== acceptedKey.current) { return; }
     pending.current = undefined;
@@ -80,10 +84,13 @@ export function useSavedReports(excerptRef?: string | null) {
         acceptedKey.current = payload.sourceKey;
         setStatus('ready');
         setSource(payload);
+        setSavesAutomatically(payload.savesAutomatically);
         break;
       case 'list':
         setPage(payload);
+        setSavesAutomatically(payload.savesAutomatically);
         setSource({
+          savesAutomatically: payload.savesAutomatically,
           sourceKey: payload.sourceKey, displayPath: payload.displayPath, durability: payload.durability,
           sessionReason: payload.sessionReason, total: payload.total
         });
@@ -135,7 +142,14 @@ export function useSavedReports(excerptRef?: string | null) {
   };
 
   return {
-    source, status, page, detail, open, busy, notice, saveWarning, handleReply, close, actOn, bind,
+    source, status, page, detail, open, busy, notice, saveWarning, savesAutomatically, handleReply, close, actOn, bind,
+    openSavingSetting() {
+      // Not a lookup: it takes no reply and leaves the pending request alone.
+      vscode.postMessage({
+        type: MessageType.SAVED_REPORTS_REQUEST, source: 'webview.analysis.tab', timestamp: Date.now(),
+        payload: { requestId: 'saved-reports-setting-' + Date.now(), action: 'open-setting' }
+      });
+    },
     show() {
       if (!source || source.sourceKey !== acceptedKey.current || pending.current) { return; }
       setNotice('');

@@ -414,7 +414,7 @@ describe('WorkshopPersonaCapability', () => {
     });
     const store = new SavedReportStore(fileSystem, workspace, log);
     const reports = new SavedReports(store, { fileSystem, workspace, editor, shell: createFakeShellService(),
-      settings: createFakeSettings() }, () => undefined);
+      settings: createFakeSettings(), log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() } }, () => undefined);
     analysis.runWithInputs.mockImplementationOnce(async (_, inputs) => ({ toolName: toolId, timestamp: new Date(), content: 'Jars.',
       inputProvenance: inputs.provenance,
       model: { scope: 'assistant', requestedModelId: 'requested', servedModelIds: ['served'] },

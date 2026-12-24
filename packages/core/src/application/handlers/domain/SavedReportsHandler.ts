@@ -72,6 +72,11 @@ export class SavedReportsHandler {
     this.stop();
   }
 
+  /** The automatic-saving setting changed. The binding and any open browser stay as they are. */
+  savingChanged(): void {
+    this.send({ kind: 'saving', savesAutomatically: this.reports.savesAutomatically });
+  }
+
   private send(payload: SavedReportsReply): void {
     if (this.disposed) { return; }
     void Promise.resolve(this.post({
@@ -90,6 +95,8 @@ export class SavedReportsHandler {
   private async receive({ source, payload }: SavedReportsRequestMessage): Promise<void> {
     if (this.disposed || source !== 'webview.analysis.tab' || typeof payload?.requestId !== 'string'
       || !/^[a-zA-Z0-9_-]{1,128}$/.test(payload.requestId)) { return; }
+    // Not a lookup: it must leave one in flight alone.
+    if (payload.action === 'open-setting') { return this.reports.openSavingSetting(); }
     const ticket = ++this.pending;
     const current = () => ticket === this.pending && !this.disposed;
     this.changesDuringLookup = undefined;
@@ -108,12 +115,14 @@ export class SavedReportsHandler {
     payload: Extract<SavedReportsRequestMessage['payload'], { action: 'source' }>, current: () => boolean
   ): Promise<void> {
     this.binding = undefined;
-    const { requestId, excerptRef } = payload;
+    const { requestId, excerptRef, excerptUri } = payload;
     this.tracksEditor = excerptRef === undefined || this.reports.rootless;
     this.editorUri = this.tracksEditor ? this.editor.currentFile?.()?.uriString : undefined;
-    const uri = excerptRef === undefined ? this.editorUri : this.reports.sources.resolve(excerptRef);
+    // References last as long as this window's workspace; the sidebar's excerpt outlives them. Its remembered file
+    // is only a claim: `browserSource` still needs an unlinked file in an open folder, or the active rootless file.
+    const uri = excerptRef === undefined ? this.editorUri : this.reports.sources.resolve(excerptRef) ?? excerptUri;
     if (typeof uri !== 'string' || uri.length > 8192
-      || Object.keys(payload).some(key => !['action', 'requestId', 'excerptRef'].includes(key))) {
+      || Object.keys(payload).some(key => !['action', 'requestId', 'excerptRef', 'excerptUri'].includes(key))) {
       this.send({ kind: 'unavailable', requestId });
       return;
     }
@@ -136,7 +145,7 @@ export class SavedReportsHandler {
         const sourceKey = randomUUID();
         this.binding = { ...source, sourceKey, rows: new Map() };
         this.send({ kind: 'source', requestId, sourceKey, displayPath: source.displayPath,
-          total: source.total, durability: source.address.kind,
+          total: source.total, durability: source.address.kind, savesAutomatically: this.reports.savesAutomatically,
           ...(source.address.kind === 'session' && { sessionReason: source.address.reason }) });
         return;
       }
@@ -146,7 +155,7 @@ export class SavedReportsHandler {
   }
 
   private async answer(
-    payload: Exclude<SavedReportsRequestMessage['payload'], { action: 'source' }>, current: () => boolean
+    payload: Exclude<SavedReportsRequestMessage['payload'], { action: 'source' | 'open-setting' }>, current: () => boolean
   ): Promise<SavedReportsResult> {
     const binding = this.binding;
     const viewing = () => current() && this.binding === binding
@@ -166,6 +175,7 @@ export class SavedReportsHandler {
       for (const entry of entries) { binding.rows.set(entry.id, entry); }
       const { unreadable, recoveryNeeded, durability, total } = listing;
       return { kind: 'list', sourceKey, displayPath, all: payload.all, page, pages, matching, total, durability,
+        savesAutomatically: this.reports.savesAutomatically,
         ...(binding.address.kind === 'session' && { sessionReason: binding.address.reason }),
         unreadable, recoveryNeeded, entries };
     }

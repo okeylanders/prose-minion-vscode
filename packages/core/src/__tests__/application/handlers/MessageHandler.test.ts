@@ -810,6 +810,24 @@ describe('MessageHandler assembly', () => {
     expect(assembly.services.workshopConversationSettingsService.syncFromSettings).not.toHaveBeenCalled();
   });
 
+  it('tells the sidebar when automatic report saving is turned off (ADR 2026-12-15 D4a)', async () => {
+    const assembly = createTestAssembly();
+    Object.assign(assembly.services, { savedReports: { onChanged: () => () => undefined, savesAutomatically: false } });
+    const postMessage = jest.fn().mockResolvedValue(undefined);
+    const handler = new MessageHandler(
+      assembly.services, postMessage as (message: ExtensionToWebviewMessage) => PromiseLike<unknown>,
+      assembly.platform, assembly.log, { surface: 'sidebar' }
+    );
+    const replies = () => postMessage.mock.calls.map(([message]) => message)
+      .filter(message => message.type === MessageType.SAVED_REPORTS_REPLY).map(message => message.payload);
+
+    handler.handleConfigurationChange(section => section === 'proseMinion.temperature');
+    expect(replies()).toEqual([]);
+    handler.handleConfigurationChange(section => section === 'proseMinion.reports.saveAutomatically');
+    expect(replies()).toEqual([{ kind: 'saving', savesAutomatically: false }]);
+    await flushQueuedWork();
+  });
+
   it('pushes SETTINGS_DATA with the palette when proseMinion.ui.theme changes, so an open tab switches live (#80)', async () => {
     const assembly = createTestAssembly();
     const postMessage = jest.fn().mockResolvedValue(undefined);

@@ -36,14 +36,21 @@ export const SavedReportsButton: React.FC<Props> = ({ reports }) => {
     return <span className="report-note">File unavailable. Use Choose file to see saved reports.</span>;
   }
   return (
-    <button className="report-trigger" type="button" aria-haspopup="dialog"
-      disabled={status === 'loading'} onClick={status === 'failed' ? bind : show}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-        strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
-      </svg>
-      {status === 'failed' ? 'Retry saved reports' : source ? 'Saved reports (' + source.total + ')' : 'Saved reports'}
-    </button>
+    <>
+      <button className="report-trigger" type="button" aria-haspopup="dialog"
+        disabled={status === 'loading'} onClick={status === 'failed' ? bind : show}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+        </svg>
+        {status === 'failed' ? 'Retry saved reports' : source ? 'Saved reports (' + source.total + ')' : 'Saved reports'}
+      </button>
+      {!reports.savesAutomatically && <span className="report-saving-off">
+        Automatic saving is off.{' '}
+        <button type="button" onClick={reports.openSavingSetting}
+          title="Opens Settings at Reports: Save Automatically">Open setting</button>
+      </span>}
+    </>
   );
 };
 
@@ -154,6 +161,7 @@ export const SavedReportsBrowser: React.FC<Props> = ({ reports }) => {
         section={{ id: 'assistant-reports-list', title: 'Reports', note: count }}
         status={<>
           {session && <p className="report-warning">Session only. {sessionHint[source.sessionReason ?? 'folders']}</p>}
+          {!reports.savesAutomatically && <p className="report-warning">Automatic saving is off. Only reports from a Workshop batch are saved here.</p>}
           {saveWarning && <p className="report-warning">Couldn’t save the latest report. The analysis is still available.</p>}
           {!!page?.unreadable && <p className="report-warning">Unreadable reports left in place · {page.unreadable}</p>}
           {!!page?.recoveryNeeded && <p className="report-warning">Reports needing recovery · {page.recoveryNeeded}</p>}

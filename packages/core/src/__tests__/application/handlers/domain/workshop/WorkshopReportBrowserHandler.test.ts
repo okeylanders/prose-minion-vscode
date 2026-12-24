@@ -42,7 +42,8 @@ function setup(roots: string[] = [ROOT]) {
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   const store = new SavedReportStore(fileSystem, workspace, log);
   const reports = new SavedReports(store, {
-    editor: createFakeEditorContext({}), fileSystem, shell, settings: createFakeSettings(), workspace
+    editor: createFakeEditorContext({}), fileSystem, shell, settings: createFakeSettings(), workspace,
+    log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
   }, () => undefined);
   const posts: WorkshopReportBrowserReply[] = [];
   const handler = new WorkshopReportBrowserHandler(reports, async (message) => {

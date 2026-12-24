@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const bundle = path.resolve('apps/vscode-extension/dist/webview.js');
+const bundle = path.resolve(process.env.WEBVIEW_BUNDLE || 'apps/vscode-extension/dist/webview.js');
 const out = path.resolve(process.argv[2] || __dirname);
 
 function installFixture(light) {
@@ -49,7 +49,7 @@ function installFixture(light) {
     window.reportRequests.push(message.payload);
     const { action, id, all } = message.payload;
     const reply = result => send('saved_reports_reply', result);
-    const meta = { sourceKey, displayPath, total: rows.length, durability: 'project' };
+    const meta = { sourceKey, displayPath, total: rows.length, durability: 'project', savesAutomatically: !window.savingOffFixture };
     if (window.sessionFixture) {
       meta.durability = 'session';
       meta.sessionReason = 'remote';
@@ -155,7 +155,9 @@ async function capture(browser, width, mode) {
   await focus('Saved reports (2)');
   const requests = await page.evaluate(() => window.reportRequests);
   assert.deepEqual(requests.filter(item => item.action === 'source').map(item => item.excerptRef), ['issued', undefined, 'chosen']);
-  assert.doesNotMatch(JSON.stringify(requests), /file:|novel|sourceUri/);
+  // Only a `source` request names the remembered excerpt's own file (ADR 2026-12-15 D5a).
+  assert.doesNotMatch(JSON.stringify(requests.map(({ excerptUri, ...rest }) => rest)), /file:|novel|sourceUri/);
+  assert.ok(requests.every(item => !('excerptUri' in item) || (item.action === 'source' && item.excerptRef !== undefined)));
   await page.evaluate(() => { window.sessionFixture = true; });
   await button('Saved reports (2)').click();
   await page.getByText(/Session only. Remote workspaces/).waitFor();
@@ -163,6 +165,22 @@ async function capture(browser, width, mode) {
   await shot('session');
   await key('Escape');
   await focus('Saved reports (2)');
+  // Automatic saving off, over the whole file and then beside the active file (D4a).
+  const saving = savesAutomatically => page.evaluate(value => window.postMessage({
+    type: 'saved_reports_reply', source: 'extension.analysis', timestamp: Date.now(),
+    payload: { kind: 'saving', savesAutomatically: value }
+  }, '*'), savesAutomatically);
+  await page.evaluate(() => { window.savingOffFixture = true; });
+  await saving(false);
+  await page.getByText(/Automatic saving is off/).waitFor();
+  await shot('saving-off-whole');
+  await button('Open setting').click();
+  assert.equal(await page.evaluate(() => window.reportRequests.at(-1).action), 'open-setting');
+  await page.locator('.assistant-excerpt-file-clear').click();
+  await page.getByText(/Active file/).waitFor();
+  await shot('saving-off-active');
+  await saving(true);
+  await page.getByText(/Automatic saving is off/).waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   console.log(mode, width, 'passed');
   await page.close();

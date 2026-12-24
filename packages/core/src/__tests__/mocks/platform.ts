@@ -136,6 +136,7 @@ export function createFakeShellService(overrides: Partial<ShellService> = {}): S
     openFileInEditor: async () => undefined,
     revealFileInOS: async () => undefined,
     openFileInDefaultApp: async () => undefined,
+    openSetting: async () => undefined,
     pickFile: async () => undefined,
     ...overrides,
   };

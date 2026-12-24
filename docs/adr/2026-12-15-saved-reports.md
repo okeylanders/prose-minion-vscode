@@ -248,6 +248,23 @@ race these checks. The private directory and identity checks protect
 against ordinary concurrent writers. They cannot isolate a hostile process
 running under the same account.
 
+#### D4a. Say when automatic saving is off (2026-12-24)
+
+A finished Assistant report with saving off used to vanish without a word,
+while a batch's Run, which has its own consent, kept adding files. The
+writer could not tell an opt-out from a fault.
+
+- `source` and `list` answers carry `savesAutomatically`, read as they are
+  sent. A change of the setting posts `saving`, which moves neither the
+  binding nor an open browser.
+- While it is off, the sidebar says **Automatic saving is off.** beside
+  **Saved reports**, with **Open setting**. The press shows the setting in
+  the host's own settings (`ShellService.openSetting`) and writes nothing,
+  since the user or the workspace level may be the one that is off.
+- Each finished analysis that is not saved logs its origin and one closed
+  reason: `saving-off`, `no-source`, `source-unavailable`, `text-mismatch`
+  or `result-incomplete`. Never a path, a label or text.
+
 ### D5. The writer owns Open and Delete
 
 Use `SavedItemBrowserModal` for **Saved reports** on the file in view.
@@ -270,6 +287,26 @@ overwrite. Preserve a blocked claim for explicit recovery and report the
 failure. A missing or busy record refreshes the list. Never remove a
 replacement, sibling or folder. A session delete checks the same identity
 in memory. Refresh the count and latest versions after success.
+
+#### D5a. A remembered excerpt survives a restart (2026-12-24)
+
+The sidebar persists its excerpt with the reference the host issued, but
+the host keeps references in memory. After a restart, or a change of
+workspace folders, the reference named nothing and a readable file was
+called unavailable.
+
+- The `source` request also carries the excerpt's own file URI
+  (`excerptUri`). The host reads it only when it no longer knows the
+  reference. A live reference always wins, and a request with no excerpt
+  ignores it.
+- It is a claim, never an address. It passes the checks every source
+  passes: a plain local file URI or a known provider's, inside an open
+  folder, a regular file with no link on the way. With no folder open it
+  must be the active editor's file. Anything else is **File unavailable**.
+- This narrows the earlier rule that no URI crosses in this protocol. The
+  same URI already goes with every Assistant analysis, and it gives no
+  reach past the open workspace. Every later request still names only the
+  host's source key, row id and revision, and no answer carries a URI.
 
 ## Slice 02 · Discovery is private and free
 
