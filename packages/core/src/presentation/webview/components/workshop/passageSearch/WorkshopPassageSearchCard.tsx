@@ -32,6 +32,7 @@ import type {
   WorkshopPassageSearchScope,
   WorkshopTurn
 } from '@messages';
+import { THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import { PASSAGE_SEARCH_RETRY_COST_NOTE, passageSearchChangedFilesLine, passageSearchRetryLabel, passageSearchUnsearchedLines } from '@shared/utils/passageSearchWords';
 import { workshopCategorySearchCountsWords } from '@shared/constants/workshopCategorySearchWords';
 import { workshopPassageSearchPlaceWords } from '@shared/utils/workshopPassageSearchPlaces';
@@ -142,7 +143,7 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
             {retryPrice?.loading && <div className="pm-cps-applied">Working out the price for the missing reads…</div>}
             {retryPrice?.refusal && <div className="pm-cps-applied">{retryPrice.refusal}</div>}
             {retryPrice?.estimate && <div className="pm-cps-applied">
-              {workshopPassageSearchEstimateLine(retryPrice.estimate)}. {PASSAGE_SEARCH_RETRY_COST_NOTE}
+              {workshopPassageSearchEstimateLine(retryPrice.estimate)}. {THINKING_PRICE_NOTE} {PASSAGE_SEARCH_RETRY_COST_NOTE}
               {retryPrice.estimate.changedFiles && <div>{passageSearchChangedFilesLine(retryPrice.estimate.changedFiles)}</div>}
             </div>}
             {view.sending
@@ -191,6 +192,7 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
             {!view.authorLeft && estimate?.estimate && (
               <div className="pm-cps-applied">
                 <div>{workshopPassageSearchEstimateLine(estimate.estimate)}</div>
+                <div>{THINKING_PRICE_NOTE}</div>
                 {estimate.estimate.leftOut && <div>{estimate.estimate.leftOut}</div>}
                 <div>
                   {estimate.estimate.organizes ? `${WORKSHOP_PASSAGE_SEARCH_ORGANIZE_NOTE} ` : ''}

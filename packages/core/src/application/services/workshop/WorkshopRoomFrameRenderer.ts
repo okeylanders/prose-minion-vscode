@@ -9,6 +9,7 @@
 import { WorkshopTurn } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
+import { workshopNoMessageRoomLine } from '@shared/utils/workshopNoMessage';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   packWorkshopTurnsNewestFirst
@@ -112,6 +113,10 @@ export function formatWorkshopRoomTurn(
     case 'session':
       speaker = 'Workshop';
       break;
+  }
+  if (turn.noMessage) {
+    // The words are the host's own: no participant reads them as this one's (ADR 2026-07-10, addendum 2026-12-22b T9).
+    return `Workshop:\n${neutralizeReservedPersonaPromptDelimiters(workshopNoMessageRoomLine(turn, speaker.replace(/ \(report\)$/, '')))}`;
   }
   return [
     `${neutralizeReservedPersonaPromptDelimiters(speaker)}:`,

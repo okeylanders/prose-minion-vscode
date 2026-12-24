@@ -79,7 +79,7 @@ function harness(replies: Reply[], options: { engine?: boolean; model?: string; 
   };
   const promptLoader = { loadPrompts: jest.fn(async (files: string[]) => `SYSTEM ${files.join(' + ')}`) };
   const log = { appendLine: jest.fn() };
-  const catalog = { alwaysReasons: jest.fn(options.alwaysReasons ?? (async () => false)) };
+  const catalog = { facts: async () => undefined, alwaysReasons: jest.fn(options.alwaysReasons ?? (async () => false)) };
   const service = new HelperAgentService(resources as never, promptLoader, FAKE_POLICIES, catalog, log);
   const logged = () => log.appendLine.mock.calls.map(([line]) => line as string);
   const sentOptions = (call = 0) => (runInitial.mock.calls[call][0] as unknown as { options: Record<string, unknown> }).options;
@@ -309,7 +309,7 @@ describe('HelperAgentService', () => {
     const { runInitial, resources, promptLoader, log } = harness([
       { content: '{"title": "Alice falls", "summary": "Alice falls down the rabbit hole.", "kind": "canon"}' }
     ]);
-    const service = new HelperAgentService(resources as never, promptLoader, HELPER_TASK_POLICIES, { alwaysReasons: async () => false }, log);
+    const service = new HelperAgentService(resources as never, promptLoader, HELPER_TASK_POLICIES, { facts: async () => undefined, alwaysReasons: async () => false }, log);
     await expect(service.run('memory-draft', { text: 'Alice fell down the rabbit hole.', source: 'writer' })).resolves.toEqual({
       kind: 'drafted',
       value: { title: 'Alice falls', summary: 'Alice falls down the rabbit hole.', kind: 'canon' },
@@ -330,13 +330,13 @@ describe('HelperAgentService', () => {
       expect(catalog.alwaysReasons.mock.calls).toEqual([[MODEL]]);
     });
 
-    it('sends a model that always reasons the light budget on top of the ceiling, never off and never a refusal', async () => {
+    it('sends a model that always reasons the light level with room on top of the ceiling, never off and never a refusal', async () => {
       const { service, sentOptions, logged } = harness([{ content: '{"echo": "Alice"}' }], { alwaysReasons: async () => true });
       await expect(service.run('echo', { word: 'Alice' })).resolves.toMatchObject({ kind: 'drafted' });
       const light = PROMPT_BUDGETS.reasoning.light;
       expect(sentOptions()).toMatchObject({ maxTokens: echoTask.call.outputTokens + light, reasoning: { maxTokens: light } });
       expect(sentOptions().reasoning).not.toHaveProperty('effort');
-      expect(logged()[0]).toBe(`[Helper] echo: the model catalog says ${MODEL} always reasons, so it was sent the light thinking budget on top of its ceiling`);
+      expect(logged()[0]).toBe(`[Helper] echo: the model catalog says ${MODEL} always reasons, so it was sent the light level with thinking room on top of its ceiling`);
     });
 
     it.each([
@@ -411,7 +411,7 @@ describe('HelperAgentService', () => {
         usage: { promptTokens: 1_452, completionTokens: 1_000, totalTokens: 2_452 },
         reasoningTokens: 900
       }]);
-      const service = new HelperAgentService(resources as never, promptLoader, HELPER_TASK_POLICIES, { alwaysReasons: async () => false }, log);
+      const service = new HelperAgentService(resources as never, promptLoader, HELPER_TASK_POLICIES, { facts: async () => undefined, alwaysReasons: async () => false }, log);
       await expect(service.run('memory-draft', { text: 'Alice fell down the rabbit hole.', source: 'writer' })).resolves.toEqual({
         kind: 'rejected',
         fault: 'cut-off',

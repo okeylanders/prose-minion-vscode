@@ -53,6 +53,11 @@ import { StatusEmitter } from '@messages/status';
 import { ExecutionResult, StreamingTokenCallback } from '@orchestration/AgentRunContracts';
 import { closeUnterminatedFence } from '@/utils/markdownFences';
 import {
+  DICTIONARY_BLOCK_NO_REPLY,
+  dictionaryMissingSectionsNote,
+  type DictionaryMissingBlock
+} from '@services/dictionary/DictionaryMissingSections';
+import {
   dictionaryEntryRunModel,
   dictionaryRunModel,
   DictionaryRunModels
@@ -139,7 +144,8 @@ export interface ParallelDictionaryOptions extends DictionaryEntryOptions {
  * How a single-call lookup ended. `entry` is a generated entry (complete,
  * truncated, or cut short by cancellation, which the caller's signal tells
  * apart); `unconfigured` is the API-key notice; `failed` is the `Error:` text
- * the service renders in place of an entry. Callers branch on this instead of
+ * the service renders in place of an entry, or the host's line for a reply
+ * with no words in it. Callers branch on this instead of
  * sniffing the content.
  */
 export type DictionaryLookupOutcome = 'entry' | 'unconfigured' | 'failed';
@@ -171,6 +177,11 @@ interface DictionaryBlockReceipt {
  */
 export type ParallelDictionaryResult = FastGenerateDictionaryResultPayload & DictionaryRunModels
   & Pick<ExecutionResult, 'inferenceCalls'> & { readonly incomplete?: true };
+
+/** A block that ran past its own time. It isn't retried: a second one would most likely think as long. */
+class DictionaryBlockTimeoutError extends Error {
+  constructor() { super('The block took too long'); }
+}
 
 export class DictionaryService {
   private dictionaryUtility?: DictionaryUtility;
@@ -267,7 +278,8 @@ export class DictionaryService {
       this.logLookupCompleted('standard', entry, executionResult);
 
       return this.lookupResult(
-        'entry',
+        // The host's line in place of an empty reply is no entry (ADR 2026-07-10, addendum 2026-12-22b T10).
+        executionResult.replySource === 'host-fallback' ? 'failed' : 'entry',
         executionResult.content,
         {
           usage: executionResult.usage,
@@ -322,7 +334,8 @@ export class DictionaryService {
       // Note: orchestrator now catches AbortError internally and returns partial content
       // The executionResult.content will contain whatever was received before cancellation
       return this.lookupResult(
-        'entry',
+        // The host's line in place of an empty reply is no entry (ADR 2026-07-10, addendum 2026-12-22b T10).
+        executionResult.replySource === 'host-fallback' ? 'failed' : 'entry',
         executionResult.content,
         {
           usage: executionResult.usage,
@@ -570,8 +583,15 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
       receipt.inferenceCalls = result.inferenceCalls ?? Array.from(
         { length: result.usage?.requestCount ?? 1 }, () => ({ purpose: 'capability' as const })
       );
-      if (result.cancelled || signal?.aborted) throw this.abortError(signal);
+      if (signal?.aborted) throw this.abortError(signal);
+      // The writer didn't stop it, so the block's own clock did: this block failed, and the others stand.
+      if (result.cancelled) throw new DictionaryBlockTimeoutError();
       const duration = Date.now() - startTime;
+      if (result.replySource === 'host-fallback') {
+        // Billed, and none of it is the entry's. Not sent again: a second one would most likely think as long.
+        this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" failed: no words in the reply`);
+        return { blockName, content: '', duration, error: DICTIONARY_BLOCK_NO_REPLY };
+      }
       this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" completed in ${duration}ms`);
       return {
         blockName, content: result.content, duration, usage: result.usage, modelId: result.modelId,
@@ -584,6 +604,9 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     } catch (error) {
       if (this.isAbortError(error) || signal?.aborted) throw this.abortError(signal);
       this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" failed`);
+      if (error instanceof DictionaryBlockTimeoutError) {
+        return { blockName, content: '', duration: Date.now() - startTime, error: error.message };
+      }
     }
     try {
       return await runBlock(true);
@@ -664,6 +687,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     // Collect metadata
     const blockDurations: Record<string, number> = {};
     const partialFailures: string[] = [];
+    const missing: DictionaryMissingBlock[] = [];
     let successCount = 0;
 
     // Sort blocks to maintain order and build result
@@ -680,6 +704,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
 
         if (result.error) {
           partialFailures.push(blockName);
+          missing.push({ blockName, error: result.error });
         } else if (result.content.trim()) {
           successCount++;
           const retained = this.normalizeBlockContent(blockName, result.content);
@@ -700,7 +725,9 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     const header = `# Prose Minion | Writer's Dictionary Lookup\n\n# Word: *${word}*\n`;
 
     // Combine all successful blocks
-    const combinedResult = header + '\n' + orderedContent.join('\n\n');
+    const missingNote = dictionaryMissingSectionsNote(missing, selectedBlocks.length);
+    // With no section written there is no entry to save, so the reason is what the result says.
+    const combinedResult = header + '\n' + (successCount === 0 && missingNote ? missingNote : orderedContent.join('\n\n'));
 
     this.outputChannel?.appendLine(
       `[DictionaryService] Parallel generation completed: ${successCount}/${selectedBlocks.length} blocks in ${totalDuration}ms ` +
@@ -716,6 +743,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     return {
       word,
       result: combinedResult,
+      ...(successCount > 0 && missingNote && { missingSections: missingNote }),
       metadata: {
         totalDuration,
         blockDurations,

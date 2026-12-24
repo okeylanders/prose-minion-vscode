@@ -129,6 +129,30 @@ describe('an Open keeps a displaced room with work under Unsaved Sessions (#74 U
     expect((await store.listUnsavedRooms()).map((row) => row.preview)).toEqual(['Down the rabbit hole.']);
   });
 
+  it('keeps a room whose only writer state is one the Open rule doesn\u2019t count, such as a persona switch (D6d)', async () => {
+    const { store, mount } = rooms();
+    const saved = await store.saveNamed(savedCheckpoint('croquet', 'The Queen shouts.'));
+    const tab = mount(PRIMARY_WORKSHOP_ROOM_ID);
+    await tab.coordinator.initialize();
+    tab.session.selectPersona('agnes');
+    tab.coordinator.markDirty('persona');
+    await tab.coordinator.openNamed(saved.sessionId);
+    expect(await store.listUnsavedRooms()).toHaveLength(1);
+    expect(tab.session.getExcerpt()?.text).toBe('The Queen shouts.');
+  });
+
+  it('keeps nothing from a room that holds only the pinned files its seed installed (D6d)', async () => {
+    const { store, mount } = rooms();
+    const saved = await store.saveNamed(savedCheckpoint('croquet', 'The Queen shouts.'));
+    const tab = mount(PRIMARY_WORKSHOP_ROOM_ID);
+    await tab.coordinator.initialize();
+    tab.session.addContextAttachment({ kind: 'file', origin: 'writer', label: 'alice.md', seeded: true,
+      content: 'Alice is seven.', words: 3, sourceUri: 'file:///workspace/wonderland/alice.md', relativePath: 'alice.md' });
+    tab.coordinator.markDirty('seeded');
+    await tab.coordinator.openNamed(saved.sessionId);
+    expect(await store.listUnsavedRooms()).toEqual([]);
+  });
+
   it('keeps nothing from an empty room or a named session with nothing unsaved', async () => {
     const { store, mount } = rooms();
     const first = await store.saveNamed(savedCheckpoint('croquet', 'The Queen shouts.'));

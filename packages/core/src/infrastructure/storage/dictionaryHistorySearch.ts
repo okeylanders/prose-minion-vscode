@@ -21,14 +21,13 @@ import {
   DICTIONARY_HISTORY_SEARCH_SNIPPET_BEFORE_CHARS
 } from '@shared/constants/dictionaryHistory';
 import { TextRange, findFoldedMatches, foldSearchQuery } from '@shared/utils/foldedTextSearch';
+import { foldedSnippet } from '@shared/utils/foldedSnippet';
 
 /**
  * A hit as written can run longer than the query that found it (its accents
  * may be written as separate marks), so the hit has a bound of its own.
  */
 const HIT_CHARS = DICTIONARY_HISTORY_SEARCH_QUERY_CHARS * 2;
-
-const ELLIPSIS = '…';
 
 export interface DictionaryHistoryDefinitionSearch {
   /** Characters of the query that were searched for; 0 when it was empty. */
@@ -58,32 +57,10 @@ export function searchDictionaryHistoryDefinitions(
   return { queryCharacters: folded.length, scanned: entries.length, matches };
 }
 
-const collapse = (text: string): string => text.replace(/\s+/g, ' ');
-
-const isLowSurrogate = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff;
-const isHighSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff;
-
-/** A cut never leaves half of a surrogate pair behind. */
-function sliceWhole(text: string, start: number, end: number): string {
-  let from = Math.max(0, start);
-  let to = Math.min(text.length, end);
-  if (from < to && from > 0 && isLowSurrogate(text.charCodeAt(from))) {
-    from += 1;
-  }
-  if (to > from && to < text.length && isHighSurrogate(text.charCodeAt(to - 1))) {
-    to -= 1;
-  }
-  return text.slice(from, to);
-}
-
 function snippetAround(body: string, hit: TextRange): DictionaryHistorySearchSnippet {
-  const beforeStart = hit.start - DICTIONARY_HISTORY_SEARCH_SNIPPET_BEFORE_CHARS;
-  const afterEnd = hit.end + DICTIONARY_HISTORY_SEARCH_SNIPPET_AFTER_CHARS;
-  const before = collapse(sliceWhole(body, beforeStart, hit.start)).trimStart();
-  const after = collapse(sliceWhole(body, hit.end, afterEnd)).trimEnd();
-  return {
-    before: beforeStart > 0 ? `${ELLIPSIS}${before}` : before,
-    hit: collapse(sliceWhole(body, hit.start, Math.min(hit.end, hit.start + HIT_CHARS))),
-    after: afterEnd < body.length ? `${after}${ELLIPSIS}` : after
-  };
+  return foldedSnippet(body, hit, {
+    before: DICTIONARY_HISTORY_SEARCH_SNIPPET_BEFORE_CHARS,
+    hit: HIT_CHARS,
+    after: DICTIONARY_HISTORY_SEARCH_SNIPPET_AFTER_CHARS
+  });
 }

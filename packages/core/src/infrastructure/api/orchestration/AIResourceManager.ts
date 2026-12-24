@@ -16,6 +16,9 @@
  * CRITICAL: This service must preserve exact behavior from ProseAnalysisService
  */
 
+import type { InferenceCallEvidence, InferenceCharges } from '@messages';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
+import { describeInferenceCharges, type InferenceCostView } from '@shared/utils/inferenceCost';
 import { LogSink, SettingsStore } from '@/platform';
 import { ListenerSet } from '@/utils/ListenerSet';
 import { TokenUsage } from '@shared/types';
@@ -27,10 +30,13 @@ import type { ModelRunCapabilities, ModelRunPreferences } from '@messages';
 import { SecretStorageService } from '@/infrastructure/secrets/SecretStorageService';
 import { ResourceLoaderService } from './ResourceLoaderService';
 import { resolveModelScopeSelections } from './ModelScopeSelections';
-import type { AgentRunOptions } from './AgentRunContracts';
-import { effectiveScopedModelRunPreferences, readModelRunPreferences } from './ModelRunPreferences';
+import { usesModelReasoningPreference } from '@messages';
+import type { RunCompletionChoice } from './AgentRunContracts';
+import { getCachedReasoningFacts } from '@providers/ModelReasoningFacts';
+import { effectiveScopedModelRunPreferences, readModelRunPreferences, reasoningChoice } from './ModelRunPreferences';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
-import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { OpenRouterModels, withoutOpenRouterRoutingSuffix } from '@providers/OpenRouterModels';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
 import { apiKeyFingerprint } from './apiKeyFingerprint';
 import { GuideCapability } from './capabilities/GuideCapability';
 import { ContextFileCapability } from './capabilities/ContextFileCapability';
@@ -54,11 +60,12 @@ export interface AIResourceBundle {
 
 function completionPreferences(
   scope: ModelScope, modelId: string, saved: ModelRunPreferences, capabilities: ModelRunCapabilities | undefined
-): Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
-  const effective = effectiveScopedModelRunPreferences(scope, modelId, saved, capabilities);
+): RunCompletionChoice {
+  const effective = effectiveScopedModelRunPreferences(scope, modelId, saved, capabilities, getCachedReasoningFacts(modelId));
   return {
     serviceTier: effective.serviceTier,
-    reasoning: effective.reasoningEffort === undefined ? undefined : { effort: effective.reasoningEffort },
+    // A pass or task that owns its reasoning gets no allowance here: it brings its own.
+    ...(usesModelReasoningPreference(scope) ? reasoningChoice(modelId, effective.reasoningEffort) : { reasoning: undefined }),
     ...(capabilities && saved.serviceTier && saved.serviceTier !== effective.serviceTier
       && { requestedServiceTier: saved.serviceTier })
   };
@@ -79,26 +86,38 @@ export class AIResourceManager {
   /** The fingerprint of the key the current resources were built with, never the key (PR #171 F-01). */
   private adoptedKey?: string;
   private statusCallback?: StatusCallback;
-  private readonly tokenUsageListeners: ListenerSet<[TokenUsage | undefined]>;
+  private readonly tokenUsageListeners: ListenerSet<[TokenUsage | undefined, InferenceCallEvidence | undefined]>;
   private readonly tokenUsageResetListeners: ListenerSet<[]>;
 
   private windowUsage = { ...EMPTY_WINDOW_USAGE };
-  private lastRequestCostUsd?: number;
+  /** The last request's charges, and who billed them (#88); undefined when nothing priced it. */
+  private lastRequestCharges?: InferenceCharges;
 
   /** Every engine in this window reports here once per completed provider request. */
-  readonly recordTokenUsage: TokenUsageCallback = usage => {
+  readonly recordTokenUsage: TokenUsageCallback = (usage, call) => {
     if (usage) {
       this.windowUsage.promptTokens += usage.promptTokens;
       this.windowUsage.completionTokens += usage.completionTokens;
       this.windowUsage.totalTokens += usage.totalTokens;
       this.windowUsage.costUsd += usage.costUsd ?? 0;
     }
-    this.lastRequestCostUsd = usage?.costUsd;
-    this.tokenUsageListeners.emit(usage);
+    this.lastRequestCharges = call ? summarizeInferenceCharges([call])
+      : usage?.costUsd !== undefined ? { calls: 1, openRouter: { usd: usage.costUsd, unknownCalls: 0 } } : undefined;
+    this.tokenUsageListeners.emit(usage, call);
   };
 
-  windowTokenUsage() {
-    return { totals: { ...this.windowUsage }, lastRequestCostUsd: this.lastRequestCostUsd };
+  /**
+   * The window's counters, and the last request's cost in the one helper's
+   * words: a BYOK call names the writer's key; a call OpenRouter billed with
+   * no reported cost shows nothing, as before.
+   */
+  windowTokenUsage(): { totals: typeof EMPTY_WINDOW_USAGE; lastRequestCost?: InferenceCostView } {
+    const view = this.lastRequestCharges
+      && describeInferenceCharges(this.lastRequestCharges, catalogInferenceRates);
+    return {
+      totals: { ...this.windowUsage },
+      ...(view && (view.complete || view.byok) && { lastRequestCost: view })
+    };
   }
 
   constructor(
@@ -435,7 +454,7 @@ export class AIResourceManager {
   /** Reset every live webview's cumulative processed-usage meter together. */
   resetTokenUsage(): void {
     this.windowUsage = { ...EMPTY_WINDOW_USAGE };
-    this.lastRequestCostUsd = undefined;
+    this.lastRequestCharges = undefined;
     this.tokenUsageResetListeners.emit();
   }
 
@@ -536,19 +555,25 @@ export class AIResourceManager {
     scope: ModelScope,
     modelId: string,
     explicitReasoning = false
-  ): Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>> {
+  ): Promise<RunCompletionChoice> {
+    // Captured before anything is awaited: a change during the read below belongs to the next run.
     const saved = readModelRunPreferences(this.settings, scope, modelId);
+    // What a request sends depends on the catalog: before it is read, an always-reasoning model would be
+    // sent nothing and think at the provider's own effort. The read is shared, bounded, and never rejects.
+    if (!explicitReasoning && usesModelReasoningPreference(scope)) {
+      await OpenRouterModels.fetchModels(this.outputChannel);
+    }
     const cached = getCachedModelRunCapabilities(modelId);
-    const requiresCapabilities = (saved.serviceTier !== undefined && saved.serviceTier !== 'standard')
-      || (!explicitReasoning && (saved.reasoningEffort !== undefined || OpenRouterModels.getCachedAlwaysReasons(modelId) === true));
-    // With no capability-dependent preference, Standard and provider-default reasoning
-    // are ready locally. Draft Edit's explicit pass policy likewise needs no discovery.
+    // Only a tier needs the endpoint listing: Economy or Fast to be admitted, and any tier on a routed id
+    // to be priced. The catalog already says which efforts a model takes.
+    const requiresCapabilities = saved.serviceTier !== undefined
+      && (saved.serviceTier !== 'standard' || withoutOpenRouterRoutingSuffix(modelId.trim()) !== modelId.trim());
     const capabilities = cached ?? (requiresCapabilities ? await ensureModelRunCapabilities(modelId) : undefined);
     return completionPreferences(scope, modelId, saved, capabilities);
   }
 
   /** Recheck the options of a priced operation synchronously at its dispatch gate. */
-  cachedRunPreferences(scope: ModelScope, modelId: string): Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+  cachedRunPreferences(scope: ModelScope, modelId: string): RunCompletionChoice {
     return completionPreferences(scope, modelId, readModelRunPreferences(this.settings, scope, modelId), getCachedModelRunCapabilities(modelId));
   }
 

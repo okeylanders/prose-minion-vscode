@@ -379,6 +379,16 @@ describe('WorkshopPersonaCapability', () => {
     expect(result.evidence).toContain('no sentences were found');
   });
 
+  it('records a tool run that came back all thinking as failed, with its cost, never as a report', async () => {
+    analysis.runWithInputs.mockResolvedValueOnce({ toolName: 'prose_analysis', content: 'The model spent it all thinking.', timestamp: new Date(),
+      replySource: 'host-fallback', finishReason: 'length', inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0.03 }] } as never);
+    const result = await openChatCapability().fulfill({
+      capability: 'analysis.run', toolId: 'prose', excerpt: { mode: 'replace', text: 'Alice waits.' }, context: { mode: 'omit' }
+    });
+    expect(result.deliveredItems).toEqual(['analysis.run:failed']);
+    expect(result.inferenceCalls).toEqual([{ purpose: 'reply', billedCostUsd: 0.03 }]);
+  });
+
   const scansion = {
     capability: 'analysis.run' as const, toolId: 'scansion' as const, excerpt: { mode: 'inherit' as const },
     context: { mode: 'omit' as const }, path: { group: 'chapters' as const, path: 'chapters/one.md' }

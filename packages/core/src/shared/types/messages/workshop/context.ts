@@ -131,6 +131,12 @@ export interface WorkshopContextAttachmentSnapshot {
   content?: string;
   /** Epoch ms when attached (host-stamped). */
   addedAt: number;
+  /**
+   * The room seed put this file here at a room start (pinned context), not
+   * the writer: it is not work (ADR 2026-11-25 D6d). Kept through re-reads;
+   * absent on anything the writer added, and on checkpoints before 2.21.
+   */
+  seeded?: true;
 }
 
 /** Add a typed/pasted context note; the host derives the label and word count. */

@@ -467,6 +467,9 @@ export const UtilitiesTab = React.memo<UtilitiesTabProps>(({
               <Icon name="save" size={14} />
             </button>
           </div>
+          {dictionary.missingSections && (
+            <p className="dictionary-missing-sections" role="status">{dictionary.missingSections}</p>
+          )}
           <ErrorBoundary
             fallback={<pre className="markdown-fallback">{markdownContent}</pre>}
             onError={(error) => {

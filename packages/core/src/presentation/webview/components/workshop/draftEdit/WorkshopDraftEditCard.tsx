@@ -1,25 +1,25 @@
 import * as React from 'react';
+import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
+import { formatUsd } from '@shared/utils/inferenceCost';
 import type { WorkshopTurn, WorkshopDraftEditResult } from '@messages';
 import type { WorkshopDraftEditControls } from '@hooks/domain/workshop/useWorkshopDraftEdit';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/workshop/WorkshopPaidRunActions';
 
 const categoryLabel = (id: string) => id === 'cliche' ? 'Cliché' : id.charAt(0).toUpperCase() + id.slice(1);
 const plural = (count: number, noun: string) => `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
 
-function spent(usd?: number): string {
-  if (usd === undefined) {
-    return 'Cost unavailable.';
+/** The run's cost (#88): the host's words from its charges, else its OpenRouter figure as before. */
+function spent({ cost, costUsd }: WorkshopDraftEditResult): string {
+  // A run with a call on the writer's key reads the host's words (#88); one without reads as D6 did.
+  if (cost?.byok) {
+    return `${cost.text}.`;
   }
-  if (usd > 0 && usd < 0.0001) {
-    return '< $0.0001 spent';
-  }
-  const digits = Number(usd.toFixed(2)) === usd ? 2 : 4;
-  return `$${usd.toFixed(digits)} spent`;
+  return costUsd === undefined ? `${INFERENCE_COST_WORDS.costUnavailable}.` : `${formatUsd(costUsd)} spent`;
 }
 
 function receipt(result: WorkshopDraftEditResult, persona: string) {
-  const cost = spent(result.costUsd);
+  const cost = spent(result);
   if (result.kind !== 'completed') {
     const message = result.kind === 'cancelled' ? 'Cancelled. No flags changed.'
       : result.kind === 'closed' ? 'The editor closed before the run finished. No flags were shown.' : 'The run could not finish.';
@@ -108,7 +108,8 @@ export function WorkshopDraftEditCard({ turn, controls }: { turn: WorkshopTurn; 
           {state?.message && <div className="pm-de-warning" role="status">{state.message}</div>}
           <div className="pm-de-row pm-de-foot">
             {price && <div><div className="pm-de-muted">{price.model} · {plural(price.calls, 'request')}</div>
-              <strong className="pm-de-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-de-muted">Estimated cost</span></div>}
+              <strong className="pm-de-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-de-muted">Estimated cost</span>
+              <div className="pm-de-muted">{THINKING_PRICE_NOTE}</div></div>}
             <div className="pm-de-row pm-de-end">
               <WorkshopPaidRunActions disabled={disabled} starting={state?.action === 'run'}
                 onRun={price ? () => controls.run(id) : undefined} onCancel={() => controls.cancel(id)}

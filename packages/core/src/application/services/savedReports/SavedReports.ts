@@ -1,4 +1,5 @@
 /** Window service for the Assistant, Workshop and the writer's file browser (ADR 2026-12-15 D1–D5). */
+import { savedReportCharges } from './SavedReportCharges';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AssistantExcerptSource, WorkshopExcerpt, WorkshopToolId } from '@messages';
@@ -44,7 +45,11 @@ function sourcePath(uri: string): string | undefined {
     ? fileURLToPath(url) : undefined;
 }
 
-type ReportChange = { reason: 'saved' | 'save-failed'; address: SavedReportAddress } | { reason: 'source-changed' };
+type ReportChange =
+  | { reason: 'saved' | 'save-failed'; address: SavedReportAddress }
+  /** `by` is the view that asked, so it can leave its own delete out of its refresh. */
+  | { reason: 'deleted'; address: SavedReportAddress; by?: object }
+  | { reason: 'source-changed' };
 
 export class SavedReports {
   readonly sources = new SavedReportSources();
@@ -269,7 +274,8 @@ export class SavedReports {
         model: { requestedModelId: result.model.requestedModelId, servedModelIds: [...result.model.servedModelIds] },
         markdown: result.content,
         ...(counts && { usage: counts }),
-        ...(costsKnown && usage?.costUsd !== undefined && { costUsd: usage.costUsd })
+        ...(costsKnown && usage?.costUsd !== undefined && { costUsd: usage.costUsd }),
+        ...savedReportCharges(result.inferenceCalls, usage?.requestCount)
       }, () => origin === 'batch' || this.enabled());
     } catch { outcome = { kind: 'failed' }; }
     if (outcome.kind !== 'withdrawn') {
@@ -323,15 +329,89 @@ export class SavedReports {
     return this.store.current(address) ? { ...read, standing: standing(read.report) } : undefined;
   }
 
-  delete(file: string, id: string, revision: string, stillViewing?: () => boolean): Promise<boolean> {
+  delete(file: string, id: string, revision: string, stillViewing?: () => boolean, by?: object): Promise<boolean> {
     const address = this.store.address(file, this.enabled());
     if (!address) { return Promise.resolve(false); }
-    return this.store.delete(address, id, revision, stillViewing ?? (() => {
+    return this.deleteAt(address, id, revision, stillViewing ?? (() => {
       const active = this.ports.editor.currentFile?.();
       return !!active && (path.isAbsolute(file)
         ? hostFileIdentity(active.fsPath) === hostFileIdentity(file)
         : active.uriString === file);
-    }));
+    }), by);
+  }
+
+  // ---- The Workshop's Reports tab (ADR 2026-12-15, addendum R3–R7) ----
+
+  /** One look at every file with reports. Passive: it never probes while saving is off (D1a). */
+  browseTree() {
+    return this.store.browse(this.enabled(), PROMPT_BUDGETS.savedReportsBrowser.listedFiles);
+  }
+
+  snapshotTreeFolder(workspace: string, root: string, name: string) {
+    return this.store.snapshotTreeFolder(workspace, root, name, PROMPT_BUDGETS.savedReportsBrowser.recordsPerFolder);
+  }
+
+  readTreeRecord(workspace: string, root: string, name: string, id: string, maxBytes: number) {
+    return this.store.readTreeRecord(workspace, root, name, id, maxBytes);
+  }
+
+  treeAddress(workspace: string, root: string, relativePath: string) {
+    return this.store.treeAddress(workspace, root, relativePath);
+  }
+
+  sessionAddress(workspace: string, key: string) {
+    return this.store.sessionAddress(workspace, key);
+  }
+
+  /** A session file's label, worked out as the sidebar's is. Never the absolute path. */
+  sessionLabel(file: string): string | undefined {
+    const { workspace } = this.ports;
+    const roots = workspace.workspaceFolders();
+    const provider = path.isAbsolute(file) ? undefined : workspace.reportSource?.(file);
+    const folder = roots.find(item => provider
+      ? item.nonLocal && item.providerRoot === provider.root
+      : !item.nonLocal && isPathWithinRoot(item.path, file));
+    const relative = provider?.relativePath
+      ?? (folder ? path.relative(folder.path, file).split(path.sep).join('/') : path.basename(file));
+    return assistantSourceDisplayPath((roots.length > 1 && folder ? folder.name + '/' : '') + relative);
+  }
+
+  /** Why a file can't be opened now: nothing at its path, or a file this window can only reach through its editor. */
+  private unopenable(file: string): 'missing' | 'not-openable' {
+    return path.isAbsolute(file) && this.ports.workspace.workspaceFolders().length > 0 ? 'missing' : 'not-openable';
+  }
+
+  /** Whether the file can be opened now (a local file at its path, no link) and each version's standing against it. */
+  async reportFile(file: string) {
+    const openable = path.isAbsolute(file) && !!(await this.inspect(file).catch(() => undefined));
+    const standing = reportStanding(openable ? await this.savedText(file).catch(() => undefined) : undefined);
+    return { ...(!openable && { unavailable: this.unopenable(file) }), standing };
+  }
+
+  /** Re-proves the file at the press, then opens it; otherwise why it can't. */
+  async openReportFile(file: string): Promise<'opened' | 'missing' | 'not-openable'> {
+    if (!path.isAbsolute(file) || !(await this.inspect(file).catch(() => undefined))) { return this.unopenable(file); }
+    await this.ports.shell.openFileInEditor(file);
+    return 'opened';
+  }
+
+  /** A record by an address a tree read named; standing from the file when one stands there. */
+  async openAt(address: SavedReportAddress, id: string, file?: string) {
+    const read = await this.store.get(address, id);
+    if (!read) { return undefined; }
+    const { standing } = file !== undefined ? await this.reportFile(file) : { standing: reportStanding(undefined) };
+    return this.store.current(address) ? { ...read, standing: standing(read.report) } : undefined;
+  }
+
+  /** A record's text by an address a tree read named, for the host's text search; never leaves the host. */
+  readReportBody(address: SavedReportAddress, id: string) {
+    return this.store.get(address, id);
+  }
+
+  async deleteAt(address: SavedReportAddress, id: string, revision: string, stillViewing: () => boolean, by?: object): Promise<boolean> {
+    const deleted = await this.store.delete(address, id, revision, stillViewing);
+    if (deleted) { this.notify({ reason: 'deleted', address, ...(by && { by }) }); }
+    return deleted;
   }
 
   workspaceChanged(): void {

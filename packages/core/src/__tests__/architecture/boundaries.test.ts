@@ -309,6 +309,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_REQUEST_REACTION_PAGE', 'WORKSHOP_CANCEL_REACTION_PAGE', 'WORKSHOP_REQUEST_LIVE_REACTIONS']
   },
   {
+    // The Reports tab (ADR 2026-12-15 addendum R1, R2): a report belongs to a file, not a room, so never the gate.
+    owner: 'application/handlers/domain/workshop/WorkshopReportBrowserHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REPORT_BROWSER_REQUEST']
+  },
+  {
     // The To-dos screen's Complete, Dismiss, Reopen and Undo (ADR 2026-12-04 D4): behind the room's gate.
     owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
     registration: 'mutation',
@@ -641,6 +647,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopProjectMemoryManagerHandler',
   'WorkshopReactionBrowserHandler',
   'WorkshopReactionHandler',
+  'WorkshopReportBrowserHandler',
   'WorkshopSavedSessionOpenHandler',
   'WorkshopSavedTurnMemoryHandler',
   'WorkshopSelectedTextHandler',
@@ -2799,11 +2806,12 @@ describe('architectural boundaries', () => {
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
     // Draft Edit adds Estimate and Stop directly, Run and Cancel behind the room mutation gate.
     // Report batches use the same gate policy as Draft Edit.
-    expect(expectedOwnerPairs).toHaveLength(146);
+    // The Reports tab adds its one request route (direct; ADR 2026-12-15 addendum R2).
+    expect(expectedOwnerPairs).toHaveLength(147);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(71);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(75);
+      .toHaveLength(76);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3220,7 +3228,7 @@ describe('architectural boundaries', () => {
     const allowed = [
       '@services/helper/', '@parsers/', '@orchestration/AIResourceManager', '@orchestration/AgentRunPolicies',
       '@orchestration/AgentRunContracts', '@orchestration/ReasoningCatalog', '@orchestration/ReasoningRequest',
-      '@/tools/shared/prompts', '@/platform', '@messages',
+      '@/tools/shared/prompts', '@/platform', '@/utils/untilAborted', '@messages',
       '@shared/constants/promptBudgets', '@shared/types/projectMemory',
       '@shared/types/context', '@shared/types/projectFolders'
     ];
@@ -3559,6 +3567,7 @@ describe('architectural boundaries', () => {
       'reactionBrowser.ts',
       'reactions.ts',
       'reportBatch.ts',
+      'reportBrowser.ts',
       'savedSessionOpen.ts',
       'searched.ts',
       'seedDelivery.ts',

@@ -46,11 +46,13 @@
  * `diagnostic`, which goes only to the recovery store, beside the body.
  */
 
+import { executionCharges } from '@orchestration/ExecutionCharges';
 import { randomUUID } from 'node:crypto';
 import pLimit from 'p-limit';
 import type { LightboxActiveRun, LightboxReadingGroupId, LightboxRunEstimate } from '@messages';
 import type { LogSink } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { withThinkingTime } from '@orchestration/ReasoningRequest';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import type { ExecutionResult } from '@orchestration/AgentRunContracts';
@@ -79,6 +81,7 @@ import {
   OPENROUTER_LIGHTBOX_CATALOG,
   readLightboxModelFacts,
   sumUsage,
+  withCharges,
   type LightboxGroupOutcome,
   type LightboxModelCatalog,
   type LightboxPricedSnapshot,
@@ -435,7 +438,7 @@ export class LightboxReadingRunner {
     return { recovery: this.recovery, recoveryPresenter: this.recoveryPresenter, outputChannel: this.outputChannel };
   }
 
-  /** One call to the engine; the reply that came back becomes the group's outcome through `read`. */
+  /** One call to the engine; the reply that came back becomes the group's outcome through `read`, with who billed it. */
   private async runGroup(
     engine: Pick<AgentRunEngine, 'runInitial'>,
     state: ActiveRunState,
@@ -467,18 +470,18 @@ export class LightboxReadingRunner {
       // The provider's text is never repeated: only the host's category is logged and shown.
       const failure = describeLightboxCallFailure(error);
       this.outputChannel.appendLine(`[LightboxReadingRunner] Group ${call.group} call failed: ${failure.log}`);
-      return failedLightboxGroup(call, failure.message);
+      return withCharges(failedLightboxGroup(call, failure.message), executionCharges([], [error]));
     }
     if (!this.isCurrent(state)) {
       return undefined;
     }
     if (result.cancelled) {
       // Not stopped by the writer, so the call's own timeout aborted it.
-      const minutes = Math.round(this.timeoutMilliseconds / 60_000);
+      const minutes = Math.round(withThinkingTime(this.timeoutMilliseconds, state.facts?.completion?.thinkingAllowance) / 60_000);
       this.outputChannel.appendLine(`[LightboxReadingRunner] Group ${call.group} timed out`);
-      return failedLightboxGroup(call, `The call took longer than ${minutes} minutes and was stopped. Press Finish or Analyze to try again.`, result);
+      return withCharges(failedLightboxGroup(call, `The call took longer than ${minutes} minutes and was stopped. Press Finish or Analyze to try again.`, result), executionCharges([result]));
     }
-    return read(result);
+    return withCharges(await read(result), executionCharges([result]));
   }
 
   private reportProgress(state: ActiveRunState, chunk: string, listener: LightboxRunListener): void {

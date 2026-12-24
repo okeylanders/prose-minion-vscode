@@ -9,7 +9,7 @@
  * That re-show is deliberate product behavior (Sprint 14 §5), not a bug.
  */
 
-export const WORKSHOP_STARTUP_NOTICE_VERSION = 'v17';
+export const WORKSHOP_STARTUP_NOTICE_VERSION = 'v18';
 
 export const WORKSHOP_STARTUP_NOTICE_DISMISSED_KEY =
   'proseMinion.workshopNotice.dismissedVersion';
@@ -124,7 +124,18 @@ export const WORKSHOP_NOTICE_SHOTS = [
   'numbered-read-card',
   'category-search-sections',
   'context-rows',
-  'assistant-whole-file-excerpt'
+  'assistant-whole-file-excerpt',
+  'reports-tab-search',
+  'reports-tab-text-hit',
+  'tools-restraint-verbs',
+  'restraint-volume-ladder',
+  'verbs-parked-energy',
+  'settings-max-tokens',
+  'no-reply-at-limit',
+  'reply-cost-own-key',
+  'reply-cost-call-table',
+  'launcher-unsaved-sessions',
+  'tools-technical-descriptions'
 ] as const;
 
 export type WorkshopNoticeShot = (typeof WORKSHOP_NOTICE_SHOTS)[number];

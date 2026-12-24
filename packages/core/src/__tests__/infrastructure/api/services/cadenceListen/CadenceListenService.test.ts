@@ -1,3 +1,4 @@
+import * as reasoningFacts from '@providers/ModelReasoningFacts';
 import { gzipSync } from 'node:zlib';
 import { CadenceService } from '@services/measurement/CadenceService';
 import { CadenceSnapshots, type CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
@@ -86,13 +87,18 @@ function setup() {
     setOptions: (value: PassageSearchCompletion) => { completion = value; } };
 }
 
+/** An always-reasoning model whose own effort is high, or one that thinks only when asked. */
+const factsOf = (mandatory: boolean): reasoningFacts.ModelReasoningFacts => ({
+  supported: true, mandatory, efforts: ['low', 'high'], defaultEffort: 'high', takesBudget: false, ...(!mandatory && { defaultEnabled: false })
+});
+
 describe('Cadence Listen at the provider boundary', () => {
   it('prices the exact messages, then spends one approval once with the captured completion options', async () => {
     const h = setup();
     const plan = await h.plan();
     expect(h.send).not.toHaveBeenCalled();
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: buildCadenceListenRequest(record) }] as const;
-    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + (959 + 512) * 0.02);
+    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + (959 + 2_000) * 0.02);
     expect(Object.keys(plan).sort()).toEqual(['estimatedOutputTokens', 'model', 'planKey', 'snapshotId', 'usd']);
     const press = () => h.service.run(plan, new AbortController().signal, () => true);
     const reading = press();
@@ -100,20 +106,20 @@ describe('Cadence Listen at the provider boundary', () => {
     expect(await reading).toMatchObject({ status: 'read', reading: { model, textIdentity: record.textIdentity, measurementIdentity: record.measurementIdentity, cutoff: false,
       completeClaims: 1, dropped: 0, ignoredFields: 0, claims: [{ evidence: expect.any(String), sentences: ['F1:S1'] }] } });
     expect(h.send).toHaveBeenCalledTimes(1);
-    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 9024, serviceTier: 'fast', reasoning: { effort: 'low' } }));
+    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 16_000, serviceTier: 'fast', reasoning: { effort: 'low' } }));
     expect(h.prompts.loadPrompts).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/Quillaby|Private system|visitor waits|draft\.md|The ending/);
     expect(h.conversations.getActiveConversationCount()).toBe(0);
   });
 
   it.each([
-    [undefined, false, 8000, 959], [undefined, true, 12000, 2959],
-    [{ effort: 'none' }, false, 8000, 959], [{ effort: 'minimal' }, false, 9024, 1471],
-    [{ effort: 'medium' }, false, 12000, 2959], [{ effort: 'xhigh' }, false, 20000, 6959],
-    [{ effort: 'max' }, false, 20000, 6959], [{ maxTokens: 6144 }, false, 14144, 4031]
+    [undefined, false, 8_000, 959], [undefined, true, 48_000, 10_959],
+    [{ effort: 'none' }, false, 8_000, 959], [{ effort: 'minimal' }, false, 16_000, 2_959],
+    [{ effort: 'medium' }, false, 24_000, 4_959], [{ effort: 'xhigh' }, false, 72_000, 16_959],
+    [{ effort: 'max' }, false, 72_000, 16_959], [{ maxTokens: 6144 }, false, 14_144, 2_495]
   ] as const)('prices the effective preference %j with mandatory=%s and preserves it at dispatch', async (reasoning, mandatory, ceiling, typical) => {
     const h = setup();
-    jest.spyOn(OpenRouterModels, 'getCachedAlwaysReasons').mockReturnValue(mandatory);
+    jest.spyOn(reasoningFacts, 'getCachedReasoningFacts').mockReturnValue(factsOf(mandatory));
     h.setOptions({ reasoning });
     const plan = await h.plan();
     expect(plan.estimatedOutputTokens).toBe(typical);
@@ -125,12 +131,12 @@ describe('Cadence Listen at the provider boundary', () => {
 
   it('uses a mandatory reasoner’s default when stale preferences still request none', async () => {
     const h = setup();
-    jest.spyOn(OpenRouterModels, 'getCachedAlwaysReasons').mockReturnValue(true);
+    jest.spyOn(reasoningFacts, 'getCachedReasoningFacts').mockReturnValue(factsOf(true));
     h.setOptions({ reasoning: { effort: 'none' } });
     const plan = await h.plan();
-    expect(plan.estimatedOutputTokens).toBe(2959);
+    expect(plan.estimatedOutputTokens).toBe(10_959);
     await h.service.run(plan, new AbortController().signal, () => true);
-    expect(h.send.mock.calls[0][1]).toMatchObject({ reasoning: undefined, maxTokens: 12000 });
+    expect(h.send.mock.calls[0][1]).toMatchObject({ reasoning: undefined, maxTokens: 48_000 });
   });
 
   it('sends one non-streaming OpenRouter HTTP request with the selected high effort, tier and combined ceiling', async () => {
@@ -143,11 +149,11 @@ describe('Cadence Listen at the provider boundary', () => {
     }), { status: 200 }));
     const plan = await h.plan();
     expect(fetch).not.toHaveBeenCalled();
-    expect(plan.estimatedOutputTokens).toBe(6959);
+    expect(plan.estimatedOutputTokens).toBe(10_959);
     expect(await h.service.run(plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
     expect(fetch).toHaveBeenCalledTimes(1);
     const wire = JSON.parse(String(fetch.mock.calls[0][1]?.body));
-    expect(wire.max_tokens).toBe(20000);
+    expect(wire.max_tokens).toBe(48_000);
     expect(wire).toMatchObject({ model, reasoning: { effort: 'high' } });
     expect(wire.stream).toBeUndefined();
   });

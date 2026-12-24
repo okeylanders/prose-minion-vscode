@@ -290,6 +290,8 @@ import {
   WorkshopReactionPageMessage,
   WorkshopRequestLiveReactionsMessage,
   WorkshopLiveReactionsMessage,
+  WorkshopReportBrowserRequestMessage,
+  WorkshopReportBrowserReplyMessage,
   WorkshopTodoScreenResultMessage,
   WorkshopRevealTurnMessage,
   WorkshopPickExcerptFileMessage,
@@ -534,6 +536,7 @@ export type WebviewToExtensionMessage =
   | WorkshopRequestReactionPageMessage
   | WorkshopCancelReactionPageMessage
   | WorkshopRequestLiveReactionsMessage
+  | WorkshopReportBrowserRequestMessage
   | WorkshopPickExcerptFileMessage
   | WorkshopRereadExcerptMessage
   | WorkshopSetSessionScopeMessage
@@ -660,6 +663,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopSavedScreenRevealResultMessage
   | WorkshopReactionPageMessage
   | WorkshopLiveReactionsMessage
+  | WorkshopReportBrowserReplyMessage
   | WorkshopRenameBookmarkResultMessage
   | WorkshopMemoryWriteResultMessage
   | WorkshopFileEditExtensionMessage

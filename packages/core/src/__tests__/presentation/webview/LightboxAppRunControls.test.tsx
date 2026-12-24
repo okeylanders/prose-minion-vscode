@@ -128,7 +128,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       expect(runPress().disabled).toBe(false);
       expect(runPress().querySelector('svg')?.innerHTML).toBe(sparkle);
       // The cost stays stated beside it, as before (and in the Lenses panel).
-      expect(document.querySelector('.pm-lb-run-note')?.textContent).toBe('7 calls · est. $0.34 · the Opinion up to its digest bound');
+      expect(document.querySelector('.pm-lb-run-note')?.textContent).toBe('7 calls · est. $0.34 · thinking can cost more · the Opinion up to its digest bound');
       fireEvent.click(runPress());
       expect(posted(MessageType.LIGHTBOX_RUN).at(-1)?.payload).toMatchObject({ scope: { mode: 'all' }, estimateKey: 'estimate-board-8' });
     });
@@ -136,7 +136,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
     it('says Finish once a call ran on its own, priced for the calls not back yet, still orange', () => {
       show(withGroups(makeBoard(8), readGroup('B')));
       expect(runPress().className).toContain('pm-lb-primary');
-      expect(runPress().textContent).toBe('Finish6 calls · est. $0.30 · the Opinion up to its digest bound');
+      expect(runPress().textContent).toBe('Finish6 calls · est. $0.30 · thinking can cost more · the Opinion up to its digest bound');
       expect(runPress().querySelector('svg')?.innerHTML).toBe(sparkle);
       fireEvent.click(runPress());
       expect(posted(MessageType.LIGHTBOX_RUN).at(-1)?.payload).toMatchObject({ scope: { mode: 'rest' } });
@@ -162,7 +162,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       show(makeBoard(8));
       const motifs = tile('Motifs · where they recur');
       const analyze = within(head(motifs)).getByRole('button', {
-        name: 'Analyze, call A: Headline, Theme & motif, Tension arc, Lexical gravity, Palette · ≈ $0.07'
+        name: 'Analyze, call A: Headline, Theme & motif, Tension arc, Lexical gravity, Palette · ≈ $0.07 · thinking can cost more'
       });
       expect(analyze.textContent).toBe('Analyze≈ $0.07');
       expect(within(head(motifs)).queryByText('read')).toBeNull();
@@ -178,7 +178,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       const voice = head(tile('Voice'));
       expect(within(voice).getByText('counted')).not.toBeNull();
       expect(within(voice).queryByText('counted · read')).toBeNull();
-      expect(within(voice).getByRole('button', { name: /^Analyze, call B: Characters, Voice, Subtext · ≈ \$0\.04$/ })).not.toBeNull();
+      expect(within(voice).getByRole('button', { name: /^Analyze, call B: Characters, Voice, Subtext · ≈ \$0\.04 · thinking can cost more$/ })).not.toBeNull();
       const words = head(tile('Top words · sized by count'));
       expect(within(words).getByText('measured')).not.toBeNull();
       expect(within(words).queryByRole('button')).toBeNull();
@@ -237,7 +237,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
     it('says why it cannot run while nothing on the board is read and current, and sends nothing', () => {
       show(makeBoard(8));
       const opinion = head(document.querySelector('section.pm-lb-opinion') as HTMLElement);
-      const analyze = within(opinion).getByRole('button', { name: 'Analyze, call F: Opinion · ≈ $0.05 · input at digest limit' });
+      const analyze = within(opinion).getByRole('button', { name: 'Analyze, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more' });
       expect(analyze.getAttribute('aria-disabled')).toBe('true');
       expect(descriptionOf(analyze)).toBe(LIGHTBOX_OPINION_NOTHING_TO_WEIGH);
       // Shown, not only described: it is the Opinion's own reason.
@@ -249,7 +249,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
     it('runs group F alone once one call has landed', () => {
       show(withGroups(makeBoard(8), readGroup('B')));
       const opinion = head(document.querySelector('section.pm-lb-opinion') as HTMLElement);
-      const analyze = within(opinion).getByRole('button', { name: 'Analyze, call F: Opinion · ≈ $0.05 · input at digest limit' });
+      const analyze = within(opinion).getByRole('button', { name: 'Analyze, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more' });
       expect(analyze.getAttribute('aria-disabled')).toBeNull();
       expect(within(opinion).queryByText(LIGHTBOX_OPINION_NOTHING_TO_WEIGH)).toBeNull();
       fireEvent.click(analyze);
@@ -265,7 +265,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       for (const [button, label] of [[analyze, 'Analyze'], [run, 'Run F']] as const) {
         expect(button.textContent).toBe(`${label}≈ $0.05`);
         expect(button.querySelector('.pm-lb-call-cost')?.textContent).toBe('≈ $0.05');
-        expect(button.getAttribute('aria-label')).toBe(`${label}, call F: Opinion · ≈ $0.05 · input at digest limit`);
+        expect(button.getAttribute('aria-label')).toBe(`${label}, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more`);
         expect(button.getAttribute('title')).toBe(button.getAttribute('aria-label'));
         expect(`${button.textContent} ${button.getAttribute('aria-label')}`).not.toMatch(/up to|at most|max/i);
       }
@@ -280,11 +280,11 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       const calls = within(lenses).getAllByRole('group').map((group) => group.getAttribute('aria-label'));
       expect(calls).toEqual(['Call A', 'Call B', 'Call C', 'Call D', 'Call E', 'Call G', 'Call F']);
       const a = within(within(lenses).getByRole('group', { name: 'Call A' })).getByRole('button', {
-        name: 'Rerun A, call A: Headline, Theme & motif, Tension arc, Lexical gravity, Palette · ≈ $0.07'
+        name: 'Rerun A, call A: Headline, Theme & motif, Tension arc, Lexical gravity, Palette · ≈ $0.07 · thinking can cost more'
       });
       expect(a.textContent).toBe('Rerun A≈ $0.07');
       const b = within(within(lenses).getByRole('group', { name: 'Call B' })).getByRole('button', {
-        name: 'Run B, call B: Characters, Voice, Subtext · ≈ $0.04'
+        name: 'Run B, call B: Characters, Voice, Subtext · ≈ $0.04 · thinking can cost more'
       });
       expect(b.textContent).toBe('Run B≈ $0.04');
       expect(within(within(lenses).getByRole('group', { name: 'Call B' })).getAllByRole('checkbox')).toHaveLength(3);
@@ -300,7 +300,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
 
     it('runs call B from its header', () => {
       show(makeBoard(8));
-      fireEvent.click(within(screen.getByLabelText('Lenses')).getByRole('button', { name: 'Run B, call B: Characters, Voice, Subtext · ≈ $0.04' }));
+      fireEvent.click(within(screen.getByLabelText('Lenses')).getByRole('button', { name: 'Run B, call B: Characters, Voice, Subtext · ≈ $0.04 · thinking can cost more' }));
       expect(posted(MessageType.LIGHTBOX_RUN).at(-1)?.payload).toMatchObject({ scope: { mode: 'group', group: 'B' } });
     });
 
@@ -308,7 +308,7 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       vscode.getState.mockReturnValue({ lightboxLensesOff: ['subtext', 'steering'] });
       show(makeBoard(8), estimate(['subtext', 'steering']));
       const lenses = screen.getByLabelText('Lenses');
-      expect(within(lenses).getByRole('button', { name: 'Run B, call B: Characters, Voice · ≈ $0.04' })).not.toBeNull();
+      expect(within(lenses).getByRole('button', { name: 'Run B, call B: Characters, Voice · ≈ $0.04 · thinking can cost more' })).not.toBeNull();
       const g = within(within(lenses).getByRole('group', { name: 'Call G' })).getByRole('button', { name: 'Run G, call G' });
       expect(g.getAttribute('aria-disabled')).toBe('true');
       expect(within(lenses).getByText('Every lens of call G is off. Turn one on to run it.')).not.toBeNull();
@@ -334,9 +334,9 @@ describe('LightboxApp: run controls (Slice 4I)', () => {
       expect([...labels].sort()).toEqual(['Analyze', 'Analyzing…', 'Re-analyze', 'Rerun X', 'Run X', 'Running X…']);
       const lenses = screen.getByLabelText('Lenses');
       const runOf = (call: string, name: RegExp) => within(within(lenses).getByRole('group', { name: `Call ${call}` })).getByRole('button', { name });
-      expect(runOf('A', /^Rerun A, call A: Headline, Theme & motif, Tension arc, Lexical gravity, Palette · ≈ \$0\.07$/).textContent).toBe('Rerun A≈ $0.07');
-      expect(runOf('B', /^Running B…, call B: Characters, Voice, Subtext · ≈ \$0\.04$/).textContent).toBe('Running B…');
-      expect(runOf('C', /^Run C, call C: Genre neighborhood, Lineage, Spark · ≈ \$0\.03$/).textContent).toBe('Run C≈ $0.03');
+      expect(runOf('A', /^Rerun A, call A: Headline, Theme & motif, Tension arc, Lexical gravity, Palette · ≈ \$0\.07 · thinking can cost more$/).textContent).toBe('Rerun A≈ $0.07');
+      expect(runOf('B', /^Running B…, call B: Characters, Voice, Subtext · ≈ \$0\.04 · thinking can cost more$/).textContent).toBe('Running B…');
+      expect(runOf('C', /^Run C, call C: Genre neighborhood, Lineage, Spark · ≈ \$0\.03 · thinking can cost more$/).textContent).toBe('Run C≈ $0.03');
     });
   });
 

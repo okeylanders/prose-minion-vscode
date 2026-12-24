@@ -204,3 +204,86 @@ Each sprint independently shippable behind the command:
 - **Model-generated quick actions.** Rejected for v1: non-deterministic UI,
   extra latency and cost per turn; the static per-tool map already matches
   the approved prototype exactly.
+
+## Addendum 2026-12-19: one writing-tool registry (W1–W8)
+
+**Status:** Accepted for 2.21 (lane E; Okey, 2026-12-19: "File it for 2.21").
+**Spec:** [`.todo/tech-debt/2026-12-19-writing-tool-registry.md`](../../.todo/tech-debt/2026-12-19-writing-tool-registry.md).
+
+### Context
+
+Every Assistant tool runs through `PromptedPassageAssistant`, and the 14
+writing tools are focuses of one profile. The runner needs nothing. The
+catalog around it does: a tool's id, label, group, descriptions, status
+label and saved-file prefix were copied into about eight places, half of
+them typed `Record<string, …>` or hand-typed lists the compiler could not
+hold to `WritingToolsFocus`. `WORKSHOP_RESULT_TOOL_NAMES` was built with
+`{} as Record<…>`, so a tool missing from the catalog compiled and read
+`undefined` at runtime. And the Workshop palette's descriptions had drifted:
+Placeholders, Decision Points, Style and Continuity described other tools.
+
+### Decision
+
+- **W1. One table.** `WRITING_TOOL_DEFINITIONS`
+  (`shared/constants/writingTools.ts`) is declared
+  `satisfies Record<WritingToolsFocus, WritingToolDefinition>`. An entry holds
+  the label, the group, the palette description (`description`), the
+  sidebar's longer one (`sidebarDescription`), help's phrase
+  (`helpPhrase`, read as "{label} for {helpPhrase}"), the status label
+  (`statusLabel`, shown as "Streaming {label}...") and the saved-file prefix
+  (`filePrefix`). Its key order is the catalog's order.
+- **W2. `WritingToolsFocus` stays the union** in `messages/analysis.ts`;
+  `satisfies` forces an entry for each member and refuses an extra one. The
+  messages barrel never imports a constant.
+- **W3. What derives from it:** `isWritingToolsFocus` (the table's own
+  keys); `WORKSHOP_TOOL_CATALOG` (Dialogue & Beats and Prose, from
+  `ASSISTANT_PASSAGE_TOOLS` beside it, then the writing tools in table order)
+  and so `isWorkshopToolId`, `workshopToolLabel` and every codec that reads
+  them; `AllToolsModal`'s writing-tool rows (label, group,
+  `sidebarDescription`, and the Workshop's icon); `AnalysisHandler`'s status
+  label; `WORKSHOP_RESULT_TOOL_NAMES`, built with no assertion at its
+  definition; and `ASSISTANT_RESULT_FILE_PREFIXES`.
+- **W4. What stays where it is.** Icons stay a webview-side
+  `Record<WorkshopToolId, IconName>` (presentation). The sidebar's
+  Dialogue (focused) rows stay in the modal: they are dialogue focuses, not
+  writing tools. The role, task instruction and fallback prompt stay in
+  `writingToolsAssistant.ts` as `Record<WritingToolsFocus, string>` tables,
+  which the compiler already holds complete. Moving them would put about 400
+  lines of prompt text into `shared/constants`, which the webview bundle
+  imports, and the table module past 500 lines. Quick actions stay a
+  `Partial` map: a tool may have none.
+- **W5. Nothing else moves.** Ids, labels, groups, order, the "Streaming …"
+  labels, the saved-report tool names (`writing_tools_{id}`,
+  `dialogue_analysis`, `prose_analysis`), the file prefixes, the prompts and
+  every saved format are byte for byte as they were. No codec changes, so
+  saved reports, sessions and report batches read as before.
+  `writingToolRegistryPin.test.tsx` pins every derived value, with the
+  descriptions in their own snapshots, and was committed against the code
+  before the table.
+- **W6. The descriptions are corrected** against each tool's prompt
+  (`writing-tools-assistant/focus/{id}.md`) and the sidebar's copy:
+  Placeholders, Decision Points, Style and Continuity, and Gestures and
+  Fresh, which also described something the tool doesn't do. Help's
+  Workshop tool list (`help/workshop.md`, "Writing tools and private
+  follow-ups"), which personas read, had the same errors. It now names each
+  tool as "{label} for {helpPhrase}", under its group, in catalog order, and
+  `writingToolHelpSync.test.ts` holds it to the table. The section's heading,
+  and so its id, is unchanged.
+- **W7. The persona prompt's list is held by a test.**
+  `analysis-capability.md` stays hand-written; a sync test holds its
+  "Allowed tool ids" line to `WORKSHOP_TOOL_CATALOG`'s ids, in order.
+- **W8. Adding a writing tool** is one table entry, one `focus/{id}.md`, the
+  union member, the icon, the three prompt `Record`s, the tool in help's
+  Workshop list and a help section. The compiler points to the union's
+  dependants and the `Record`s; the sync tests point to the persona prompt
+  and help's list.
+
+### Consequences
+
+- A tool can no longer be in the union and missing from a catalog, a label
+  table or the file prefixes.
+- The palette's and the sidebar's descriptions are now two fields of one
+  entry, so a reviewer reads them side by side.
+- The type assertions left are on the table's own keys (`WRITING_TOOL_IDS`
+  and inside `mapWritingTools`); `satisfies` holds those keys to the whole
+  union, and a test checks both cover every id.

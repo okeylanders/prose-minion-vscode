@@ -54,11 +54,18 @@ export function parseWorkshopConversationLogicalKey(
  * The retained conversation a committed reply turn was written into, or
  * undefined for turns that commit no retained history (writer turns,
  * dividers, and capability evidence, whose provider runs are discarded).
+ *
+ * One exception, and why: a tool report marked `noMessage` holds the host's
+ * line for a run that returned no report. Its conversation was discarded and
+ * an earlier report's sidecar was left as it was, so the turn carries no
+ * mark and that sidecar's own marks still cover it (ADR 2026-07-10,
+ * addendum 2026-12-22b T9). Every other `noMessage` turn committed its exchange.
  */
 export function workshopRetainedHistoryKeyForCommitTurn(
   turn: Readonly<WorkshopTurn>
 ): WorkshopConversationLogicalKey | undefined {
-  if (turn.role !== 'assistant' || turn.capability !== undefined) {
+  if (turn.role !== 'assistant' || turn.capability !== undefined
+    || (turn.artifact === 'tool_report' && turn.noMessage === true)) {
     return undefined;
   }
   if (

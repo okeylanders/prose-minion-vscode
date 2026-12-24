@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type { CadenceListenFailure, CadenceListenEstimateRefusal } from '@messages/cadenceListen';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import type { UseCadenceReturn } from '@hooks/domain/useCadence';
 import type { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
 import { ModelSelector } from '../../shared/ModelSelector';
@@ -83,7 +83,7 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
       {priceChanged && <p className="pm-ps-refusal">The price changed. Check it, then start the reading.</p>}
       {reason && <p id={reasonId} role={listenPlan.status === 'refused' ? 'alert' : undefined} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {estimate && <div className="pm-ps-estimate"><p className="pm-ps-estimate-line">{estimate.usd === undefined ? 'No price is listed for this model.' : `${formatApproximateUsd(estimate.usd)} · 1 call`}</p>
-        {estimate.estimatedOutputTokens !== undefined && <p className="pm-ps-meta">Estimated output: about {estimate.estimatedOutputTokens.toLocaleString('en-US')} tokens, including any reasoning.</p>}
+        {estimate.estimatedOutputTokens !== undefined && <p className="pm-ps-meta">Estimated output: about {estimate.estimatedOutputTokens.toLocaleString('en-US')} tokens, including typical thinking. {THINKING_PRICE_NOTE}</p>}
         <p className="pm-ps-meta" id={sourceId}><span>Sends the passage and its measures: {sentences.toLocaleString('en-US')} {sentences === 1 ? 'sentence' : 'sentences'}, {words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}.</span><br />
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
     </>}

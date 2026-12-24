@@ -1,3 +1,4 @@
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 /**
  * Configuration domain messages
  * Settings, model selection, and token tracking
@@ -195,12 +196,13 @@ export interface TokenUsageUpdatePayload {
   /** Cumulative usage across every Prose Minion surface in this extension window. */
   totals: TokenUsageTotals;
   /**
-   * Cost of this window’s most recently completed AI request in USD, surfaced beneath the
-   * account balance ("Last request $0.014"). `undefined` when no request has
-   * completed this session, after a reset, or when the provider returned no
-   * cost for the last call. Distinct from `totals.costUsd` (cumulative).
+   * This window’s most recently completed AI request's cost, in the one cost
+   * helper's words (#88): "$0.014", or "$0.0055, billed to your Anthropic key"
+   * for a call on the writer's own key. Absent when no request has completed
+   * this session, after a reset, or when a call OpenRouter billed reported no
+   * cost. Distinct from `totals.costUsd` (cumulative, OpenRouter's reports).
    */
-  lastRequestCostUsd?: number;
+  lastRequestCost?: InferenceCostView;
 }
 
 export interface TokenUsageUpdateMessage extends MessageEnvelope<TokenUsageUpdatePayload> {

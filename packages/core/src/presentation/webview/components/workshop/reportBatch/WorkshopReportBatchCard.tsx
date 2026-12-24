@@ -5,7 +5,8 @@ import type {
 } from '@messages';
 import { CONTEXT_PATH_GROUP_LABELS } from '@shared/constants/contextPathSuggestionWords';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
+import { formatUsd } from '@shared/utils/inferenceCost';
 import { pricedBatch, type WorkshopReportBatchControls } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { WorkshopPaidRunActions, useWorkshopPaidEstimate } from '@components/workshop/WorkshopPaidRunActions';
 
@@ -51,11 +52,14 @@ function scope(card: Batch, price?: WorkshopReportBatchPrice) {
   </div>;
 }
 
-function cost({ knownCostUsd: usd, unknownCosts, byTool }: WorkshopReportBatchReceipt) {
+function cost({ knownCostUsd: usd, unknownCosts, byTool, cost: words }: WorkshopReportBatchReceipt) {
   const sent = byTool.reduce((sum, row) => sum + row.dispatched, 0);
   if (!sent) { return 'No requests sent.'; }
+  // A receipt with a call on the writer's key reads the host's words (#88): whose key paid, an estimate,
+  // or what is unknown. One without reads as D6 did, a reported part beside its unknown calls kept.
+  if (words?.byok) { return words.text; }
   if (unknownCosts === sent) { return `Cost unavailable · ${unknownCosts} unknown`; }
-  const value = usd > 0 && usd < .0001 ? '< $0.0001' : '$' + usd.toFixed(Number(usd.toFixed(2)) === usd ? 2 : 4);
+  const value = formatUsd(usd);
   return unknownCosts ? `${value} reported · ${unknownCosts} unknown` : value + ' spent';
 }
 
@@ -141,7 +145,8 @@ export function WorkshopReportBatchCard({ turn, controls }: { turn: WorkshopTurn
         </div>}
         <div className="pm-rb-row pm-rb-foot">
           {price && <div><div className="pm-rb-muted">{price.model} · {plural(price.calls, 'request')}</div>
-            {priced && <><strong className="pm-rb-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-rb-muted">Estimated cost</span></>}
+            {priced && <><strong className="pm-rb-price">{formatApproximateUsd(price.usd)}</strong> <span className="pm-rb-muted">Estimated cost</span>
+              <div className="pm-rb-muted">{THINKING_PRICE_NOTE}</div></>}
           </div>}
           <div className="pm-rb-row pm-rb-end">
             <WorkshopPaidRunActions disabled={controls.locked || cancelling}

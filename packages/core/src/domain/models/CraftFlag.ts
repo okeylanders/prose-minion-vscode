@@ -1,3 +1,4 @@
+import type { InferenceCharges } from '@messages';
 /**
  * Craft Flags' vocabulary (ADR 2026-10-21, Amendment 2026-10-26: Slice 3c):
  * the line notes a line editor leaves in a fiction draft, as flags with a
@@ -225,9 +226,9 @@ export type CraftFlagsOutcome =
   | { readonly kind: 'busy' }
   /** The document was no longer open at the version the gesture read, so nothing was sent. */
   | { readonly kind: 'changed' }
-  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage }
+  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   /** The document closed while the model worked, so nothing was shown. */
-  | { readonly kind: 'closed'; readonly rejectedCalls: DraftEditRejectedChunks; readonly usage?: TokenUsage }
+  | { readonly kind: 'closed'; readonly rejectedCalls: DraftEditRejectedChunks; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   | {
       readonly kind: 'completed';
       /** Flags shown. */
@@ -247,4 +248,6 @@ export type CraftFlagsOutcome =
       /** Why later calls were never sent: the API key changed mid-run, or the provider refused. */
       readonly interrupted?: { readonly cause: 'key-changed' | 'provider'; readonly message: string };
       readonly usage?: TokenUsage;
+      /** Who billed the run's calls, from their evidence (#88). */
+      readonly charges?: InferenceCharges;
     };

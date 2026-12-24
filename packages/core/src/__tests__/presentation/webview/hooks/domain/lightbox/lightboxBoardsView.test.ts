@@ -56,11 +56,11 @@ describe('the browser\'s rows', () => {
     expect(rows).toEqual([
       {
         fileId: 'b', name: NAME, chapter: 'Drafts/alice-1.md', chapterKey: 'file:Drafts/alice-1.md:-', savedAt: Date.parse('2026-10-22T15:10:00.000Z'),
-        when: 'Oct 22, 2026, 3:10 PM', dateTime: '2026-10-22T15:10:00.000Z', lenses: 'Every lens read', stale: '2 stale', cost: '≈ $0.07', onScreen: true
+        when: 'Oct 22, 2026, 3:10 PM', dateTime: '2026-10-22T15:10:00.000Z', lenses: 'Every lens read', stale: '2 stale', cost: '$0.0712', onScreen: true
       },
       {
         fileId: 'c', name: 'alice-1 - 10/22/2026 2:05 PM', chapter: 'Drafts/alice-2.md · lines 4–30', chapterKey: 'selection:Drafts/alice-2.md:4-30',
-        savedAt: Date.parse('2026-10-22T14:05:09.123Z'), when: 'Oct 22, 2026, 2:05 PM', dateTime: '2026-10-22T14:05:09.123Z', lenses: '1 lens read', cost: 'under $0.01', onScreen: false
+        savedAt: Date.parse('2026-10-22T14:05:09.123Z'), when: 'Oct 22, 2026, 2:05 PM', dateTime: '2026-10-22T14:05:09.123Z', lenses: '1 lens read', cost: '$0.004', onScreen: false
       },
       expect.objectContaining({ fileId: 'd', lenses: '3 lenses read', chapter: 'Drafts/alice-1.md' }),
       expect.objectContaining({ fileId: 'a', lenses: 'Measured only', chapter: 'Drafts/alice-2.md · line 7' })

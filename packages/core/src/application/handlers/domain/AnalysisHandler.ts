@@ -31,6 +31,7 @@ import {
 import { MessageTransport } from '@handlers/MessageHandlerContracts';
 import { MessageRouter } from '../MessageRouter';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
+import { WRITING_TOOL_DEFINITIONS, isWritingToolId } from '@shared/constants/writingTools';
 
 // Generate unique request IDs
 let requestIdCounter = 0;
@@ -397,23 +398,9 @@ export class AnalysisHandler {
       this.sendStatus(loadingMessage);
       await new Promise(resolve => setTimeout(resolve, 100)); // Brief delay to ensure UI updates
 
-      const focusLabels: Record<string, string> = {
-        cliche: 'Cliché Analysis',
-        continuity: 'Continuity Check',
-        style: 'Style Consistency',
-        editor: 'Editor',
-        fresh: 'Fresh Check',
-        repetition: 'Repetition Analysis',
-        'decision-points': 'Decision Points Analysis',
-        'show-and-tell': 'Show & Tell Analysis',
-        gestures: 'Gesture & Choreographic Events',
-        choreography: 'Choreography Analysis',
-        'stock-and-signature': 'Stock & Signature Analysis',
-        'craft-steering': 'Craft Steering Analysis',
-        placeholders: 'Placeholder Analysis',
-        scansion: 'Scansion Report'
-      };
-      this.sendStatus(`Streaming ${focusLabels[focus] || focus}...`);
+      // The focus is a wire value the type can't vouch for: an unknown one keeps its id, as before.
+      const statusLabel = isWritingToolId(focus) ? WRITING_TOOL_DEFINITIONS[focus].statusLabel : String(focus);
+      this.sendStatus(`Streaming ${statusLabel}...`);
 
       const capture = this.reports && await this.reports.assistant(focus, excerptSource, text, measured);
       if (controller.signal.aborted) { return this.sendStreamComplete(requestId, '', true); }

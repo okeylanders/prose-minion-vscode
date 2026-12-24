@@ -5,6 +5,58 @@ All notable changes to the Prose Minion VSCode extension will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.21.0] - 2026-12-24 — The Reports tab, two writing tools, a thinking allowance, and honest costs on your own key
+
+### Overview
+
+`release/v2.21.0` was cut from `main` during 2.20.0's preparation and took 2.20.0's later fixes as they landed. Nine PRs merged into it, each approved by the release reviewer at its merged head with CI green ([review queue](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/.todo/releases/v2.21.0-review-queue.md)). Okey's model refresh (`7c81bb5`) was committed directly. No dependency, command or setting was added; `proseMinion.maxTokens` has a new description. `WORKSHOP_STARTUP_NOTICE_VERSION` moves to `v18`.
+
+### Workshop Reports tab (#86 phase 1)
+
+- [ADR 2026-12-15, addendum of 2026-12-16](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/docs/adr/2026-12-15-saved-reports.md) R1–R12. **Sessions → Saved reports…** opens the saved-items screen's fourth tab, from `WorkshopReportBrowserHandler` over the window's one `SavedReports`. It has no room revision and no session gate: a report belongs to a file.
+- `SavedReportWalk` lists `prose-minion/reports/files/` once, snapshots each folder when first reached, and pages from a folder-and-record position within `PROMPT_BUDGETS.savedReportsBrowser`. Records are decoded against the path they claim; others are counted, never named.
+- Issued-only authority: the webview names a walk, a file key, or a row id and revision the walk sent. Only `open` carries Markdown.
+- Text search runs on the host over the whole listing: folded plain substring, never a pattern, bounded, with **Search further**. [#508](https://github.com/okeylanders/prose-minion-vscode/pull/508)
+
+### Costs on the writer's own provider key (#88)
+
+- [ADR 2026-11-29, addendum of 2026-12-16](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/docs/adr/2026-11-29-workshop-room-controls.md) D6a–D6e. `readInferenceUsage` is the one strict reader; `inferenceCalls` rows gain optional, exact `byok`, `upstreamCostUsd`, `cacheWriteTokens`, `servedProvider` and `cacheWriteTtl`.
+- `summarizeInferenceCharges` and `describeInferenceCharges` serve every surface: reply footers, the last-request pill, saved reports, batch receipts, Draft Edit records and notifications, and Lightbox boards. The provider's charge is reported, estimated ("≈") from today's catalog rates on affirmative Standard evidence, or unavailable. Estimates are derived on the host and never stored.
+- Records gain an optional `charges`; those without a BYOK call keep their earlier words. [#510](https://github.com/okeylanders/prose-minion-vscode/pull/510)
+
+### Thinking allowance
+
+- [ADR 2026-07-10, addenda of 2026-12-22](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md) T1–T12. `maxTokens` is the reply's ceiling; the engine sends `maxTokens + thinkingAllowance` (8,000 low, 16,000 medium, 40,000 high, 64,000 above), trimmed to the window and output limit. `reasoningRequest` sends an effort where the catalog lists one, since the Claude 5.5 models don't hold to a token budget.
+- A run waits up to 8 seconds for the model catalog before choosing. The empty reports came mostly from runs sent before it loaded, at the provider's own `high` default.
+- Pre-run prices count a quarter of the allowance as typical thinking, inside the plan key, with `THINKING_PRICE_NOTE`. An all-thinking reply is a `host-fallback` and is never saved as a report. [#517](https://github.com/okeylanders/prose-minion-vscode/pull/517)
+- Nothing is built on a `host-fallback` reply: history holds `AGENT_RUN_NO_REPLY_NOTE`, the turn carries `noMessage`, a tool run makes no synthesis call and keeps an earlier report's sidecar, and the Dictionary records nothing. A `402` is never retried without the allowance. [#518](https://github.com/okeylanders/prose-minion-vscode/pull/518)
+
+### Writing tools
+
+- One registry, `WRITING_TOOL_DEFINITIONS` ([ADR 2026-07-03, addendum](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/docs/adr/2026-07-03-assistant-editor-tab.md#addendum-2026-12-19-one-writing-tool-registry-w1w8) W1–W8): the catalogs, guards, status labels, result names and file prefixes derive from it. Six Workshop descriptions and help's tool list were corrected; ids and saved formats are unchanged. [#514](https://github.com/okeylanders/prose-minion-vscode/pull/514)
+- Restraint & Resonance and Verbs & Vitality (#89), with `writingToolReportSync.test.ts` holding their section titles, deferrals and rules across all four prompt texts. On Claude Haiku 5.5, both can still analyze a single inflated sentence that belongs to Style. [#516](https://github.com/okeylanders/prose-minion-vscode/pull/516)
+- Decision Points exempts plain speech tags in its focus prompt, fallback and standalone copy. [#515](https://github.com/okeylanders/prose-minion-vscode/pull/515)
+
+### Workshop tabs
+
+- [ADR 2026-11-25](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/docs/adr/2026-11-25-workshop-tabs.md) D6d: work is interaction. Pinned files the room seed adds carry `seeded: true` and don't count as work, so an untouched tab reads `empty` at close and an Open replaces it in place. Rooms from before 2.21 have no mark until their first New. [#513](https://github.com/okeylanders/prose-minion-vscode/pull/513)
+
+### File permissions
+
+- `stageMode.ts` creates each private stage `0o666`, narrows it to `0o600` before any byte, and restores the kernel's mode just before the exclusive link, for Create and saved reports. `process.umask()` is never read. [#502](https://github.com/okeylanders/prose-minion-vscode/pull/502)
+
+### Models
+
+- Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Hy4.1 Flash, INTELLECT-4, Mistral 5 Flash, Mistral 5 Nano, Muse Glimmer 1.5 and SubQ Savant 1.5 join the shared pickers and Category Search. Defaults are unchanged. [Audit](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/docs/model-audit-2026-12-24.md)
+
+### Session compatibility
+
+All additions are optional, exact and forward-only on `schemaVersion: 2`. **A 2.20.0 reader refuses any session holding a reply made in 2.21.0:** every such turn's `inferenceCalls` carries a new field, `byok: false` included, as the release reviewer confirmed with v2.20.0's own decoder ([#518](https://github.com/okeylanders/prose-minion-vscode/pull/518#issuecomment-7967847176)). It also refuses `seeded` on a context attachment, so a room that starts with pinned context can be refused before any reply, `noMessage` on a tool turn, and the new `charges` on batch and Draft Edit records. Saved reports and Lightbox board groups gain `charges` whenever a call reports usage, on any key, so 2.20.0 refuses every report 2.21.0 saves and every board it analyzes.
+
+### Dependency audit
+
+`npm audit --omit=dev` adds one high finding since 2.20.0: `parse5` 7.3.0 ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84), published after that audit), an uncaught exception on two consecutive low surrogates. Its only caller, Find in chat, catches it; a message holding such text isn't found, and nothing crashes. The fix needs `parse5` 8 and is [tracked](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.0/.todo/tech-debt/2026-12-24-parse5-low-surrogate-advisory.md).
+
 ## [2.20.0] - 2026-12-15 — Saved reports, persona-created files, persona-started editor passes, and paged reads and search
 
 ### Overview

@@ -21,20 +21,20 @@ const completed = (extra: Partial<Extract<CraftFlagsOutcome, { kind: 'completed'
 describe('describeCraftFlagsPlan', () => {
   it('names the words, the requests, the model without its provider, and an estimated price', () => {
     expect(describeCraftFlagsPlan({ kind: 'ready', words: 3214, reads: 'document', selection: false, estimate: { ...ESTIMATE, usd: 0.0612 } }, 'chapter-03.md'))
-      .toBe('Craft Flags reads all 3,214 words of chapter-03.md. That is 1 request to claude-sonnet-5 (≈ $0.06).');
+      .toBe('Craft Flags reads all 3,214 words of chapter-03.md. That is 1 request to claude-sonnet-5 (≈ $0.06). Thinking can cost more than shown.');
   });
 
   it('says a price that rounds to nothing as under a cent, and an unknown one as unknown', () => {
     const plan = { kind: 'ready' as const, words: 400, reads: 'document' as const, selection: false };
-    expect(describeCraftFlagsPlan({ ...plan, estimate: { ...ESTIMATE, usd: 0.0012 } }, 'a.md')).toMatch(/\(< \$0\.01\)\.$/);
+    expect(describeCraftFlagsPlan({ ...plan, estimate: { ...ESTIMATE, usd: 0.0012 } }, 'a.md')).toMatch(/\(< \$0\.01\)\. Thinking can cost more than shown\.$/);
     expect(describeCraftFlagsPlan({ ...plan, estimate: ESTIMATE }, 'a.md')).toMatch(/\(price unknown: the model catalog has no live price for it\)\.$/);
   });
 
   it('says what a selection run reads: the chapter for context, or the selection alone over the ceiling', () => {
     expect(describeCraftFlagsPlan({ kind: 'ready', words: 3214, reads: 'document', selection: true, estimate: { ...ESTIMATE, usd: 0.06 } }, 'a.md'))
-      .toBe('Craft Flags reads all 3,214 words of a.md for context, and flags only the selection. That is 1 request to claude-sonnet-5 (≈ $0.06).');
+      .toBe('Craft Flags reads all 3,214 words of a.md for context, and flags only the selection. That is 1 request to claude-sonnet-5 (≈ $0.06). Thinking can cost more than shown.');
     expect(describeCraftFlagsPlan({ kind: 'ready', words: 2100, reads: 'selection', selection: true, estimate: { ...ESTIMATE, usd: 0.02 } }, 'a.md'))
-      .toBe('a.md is too long to read whole, so Craft Flags reads the selection alone: 2,100 words. That is 1 request to claude-sonnet-5 (≈ $0.02).');
+      .toBe('a.md is too long to read whole, so Craft Flags reads the selection alone: 2,100 words. That is 1 request to claude-sonnet-5 (≈ $0.02). Thinking can cost more than shown.');
   });
 });
 
@@ -46,7 +46,7 @@ describe('describeCraftFlagsOutcome', () => {
       usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.061 }
     }), 'chapter-03.md')).toEqual({
       level: 'info',
-      message: 'Craft Flags chapter-03.md: 4 flags · 1 left alone in dialogue · 2 not placed · 1 note not shown as written · $0.0610',
+      message: 'Craft Flags chapter-03.md: 4 flags · 1 left alone in dialogue · 2 not placed · 1 note not shown as written · $0.061',
       hasFlags: true
     });
   });
@@ -81,7 +81,7 @@ describe('describeCraftFlagsOutcome', () => {
     [{ kind: 'unconfigured' }, 'Craft Flags needs an OpenRouter API key.'],
     [{ kind: 'busy' }, 'Craft Flags is already running on a.md.'],
     [{ kind: 'changed' }, 'a.md changed before Craft Flags could start, so nothing was sent. Run it again.'],
-    [{ kind: 'cancelled', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.01 } }, 'Craft Flags cancelled. No flags changed (spent $0.0100).'],
+    [{ kind: 'cancelled', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, costUsd: 0.01 } }, 'Craft Flags cancelled. No flags changed (spent $0.01).'],
     [{ kind: 'closed', rejectedCalls: { saved: 0, unsaved: 0 } }, 'a.md was closed or changed language before Craft Flags finished, so no flags were shown.']
   ])('words every other outcome once (%#)', (outcome, message) => {
     expect(describeCraftFlagsOutcome(outcome, 'a.md')).toMatchObject({ message, hasFlags: false });

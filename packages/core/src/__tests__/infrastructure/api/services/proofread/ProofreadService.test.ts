@@ -60,7 +60,7 @@ function createService(replies: Reply[], options: { engine?: boolean; catalog?: 
     captureRunPreferences: jest.fn(async () => ({ serviceTier: 'economy', requestedServiceTier: 'fast' } as const)),
     getEngine: jest.fn(() => (options.engine === false ? undefined : engine))
   };
-  const catalog = options.catalog ?? { alwaysReasons: jest.fn(async () => undefined) };
+  const catalog = options.catalog ?? { facts: async () => undefined, alwaysReasons: jest.fn(async () => undefined) };
   const promptLoader = { loadPrompts: jest.fn(async (files: string[]) => `SYSTEM ${files.join(' + ')}`) };
   const recovery = { capture: jest.fn(async () => ({ filePath: '/project/prose-minion/recovery/x.txt', toolName: 'proofread', storageScope: 'project' })) };
   const presenter = { present: jest.fn(async () => undefined) };
@@ -316,7 +316,8 @@ describe('ProofreadService', () => {
     });
     const result = await service.proofread({ chunks, label: 'chapter-01.md', signal: controller.signal });
 
-    expect(result).toEqual({ kind: 'cancelled', usage: expect.objectContaining({ totalTokens: 120 }) });
+    expect(result).toEqual({ kind: 'cancelled', usage: expect.objectContaining({ totalTokens: 120 }),
+      charges: { calls: 1, openRouter: { usd: 0.001, unknownCalls: 0 } } });
     expect(runInitial).toHaveBeenCalledTimes(1);
   });
 });
@@ -324,7 +325,7 @@ describe('ProofreadService', () => {
 describe('ProofreadService at reasoning off on a model that always reasons (PR #181 F-01)', () => {
   type SentOptions = { options: { model?: string; reasoning?: unknown } };
   const sentOptions = (runInitial: jest.Mock) => (runInitial.mock.calls as unknown as Array<[SentOptions]>).map(([call]) => call.options);
-  const saying = (answer: boolean | undefined) => ({ alwaysReasons: jest.fn(async (_model: string) => answer) });
+  const saying = (answer: boolean | undefined) => ({ facts: async () => undefined, alwaysReasons: jest.fn(async (_model: string) => answer) });
 
   it('refuses before anything is sent, naming the run\'s model', async () => {
     const catalog = saying(true);
@@ -359,7 +360,7 @@ describe('ProofreadService at reasoning off on a model that always reasons (PR #
   });
 
   it('sends every chunk to the model it checked, though the engine\'s model changes while the prompts load and between chunks', async () => {
-    const catalog = { alwaysReasons: jest.fn(async (model: string) => model !== PROOFREAD_MODEL) };
+    const catalog = { facts: async () => undefined, alwaysReasons: jest.fn(async (model: string) => model !== PROOFREAD_MODEL) };
     const { service, runInitial, engine, promptLoader } = createService([{ content: replyOf() }, { content: replyOf() }], { catalog });
     promptLoader.loadPrompts.mockImplementationOnce(async (files: string[]) => {
       engine.getModel.mockReturnValue('placeholder/always-reasons');
@@ -411,7 +412,7 @@ describe('Proofread pricing', () => {
   });
 
   it('refuses mandatory reasoning at Off before a price or a request', async () => {
-    const { service, prices, runInitial } = createService([], { catalog: { alwaysReasons: async () => true } });
+    const { service, prices, runInitial } = createService([], { catalog: { facts: async () => undefined, alwaysReasons: async () => true } });
     await expect(service.estimate({ chunks, label: 'Workshop', reasoning: 'off' }))
       .resolves.toEqual({ kind: 'reasoning-required', model: PROOFREAD_MODEL });
     expect(prices.pricing).not.toHaveBeenCalled();

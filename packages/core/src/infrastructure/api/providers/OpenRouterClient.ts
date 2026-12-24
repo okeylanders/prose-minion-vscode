@@ -11,9 +11,12 @@ import {
   InferenceRequestObservation,
   TokenUsage
 } from '@shared/types';
-import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type InferenceCallEvidence, type ModelServiceTier } from '@messages';
+import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type InferenceCacheWriteTtl, type ModelServiceTier } from '@messages';
 import type { OpenRouterMessage, OpenRouterRequestMessage, OpenRouterToolCall, OpenRouterUserContentParts } from '@providers/OpenRouterChatContracts';
 import { withOpenRouterUserContentParts } from '@providers/OpenRouterUserContentBlocks';
+import {
+  mergeInferenceUsage, readInferenceUsage, requestCacheWriteTtl, withCacheWriteTtl, type OpenRouterInferenceUsage
+} from '@providers/OpenRouterInferenceUsage';
 import { OpenRouterToolCallAssembler, readOpenRouterToolCalls } from '@providers/OpenRouterToolCalls';
 import {
   prepareOpenRouterPromptCacheRequest,
@@ -81,6 +84,8 @@ export interface OpenRouterWebSearchTool {
 export interface OpenRouterResponse {
   id: string;
   model: string;
+  /** The serving provider as OpenRouter names it ("Anthropic"); read for whose key billed a BYOK call. */
+  provider?: unknown;
   choices: Array<{
     message: {
       role: string;
@@ -97,6 +102,7 @@ export interface OpenRouterResponse {
     total_tokens: number;
     // Some providers may include cost fields via OpenRouter
     cost?: number;
+    is_byok?: boolean;
     cost_details?: {
       upstream_inference_cost?: number;
     };
@@ -125,33 +131,7 @@ function toReasoningRequest(reasoning: OpenRouterReasoningOptions): Record<strin
   return 'maxTokens' in reasoning ? { max_tokens: reasoning.maxTokens, ...exclude } : { effort: reasoning.effort, ...exclude };
 }
 
-export type OpenRouterInferenceUsage = Pick<InferenceCallEvidence,
-  'billedCostUsd' | 'promptTokens' | 'cachedPromptTokens' | 'outputTokens' | 'reasoningTokens'>;
-
-function usageField(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
-}
-
-function reportedTokenCount(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
-}
-
-/** Strict wire facts for the receipt, independent of the legacy counters' aliases/defaults. */
-function readInferenceUsage(raw: unknown): OpenRouterInferenceUsage {
-  const cost = usageField(raw, 'cost');
-  const billedCostUsd = typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
-  const promptTokens = reportedTokenCount(usageField(raw, 'prompt_tokens'));
-  const cachedPromptTokens = reportedTokenCount(usageField(usageField(raw, 'prompt_tokens_details'), 'cached_tokens'));
-  const outputTokens = reportedTokenCount(usageField(raw, 'completion_tokens'));
-  const reasoningTokens = reportedTokenCount(usageField(usageField(raw, 'completion_tokens_details'), 'reasoning_tokens'));
-  return {
-    ...(billedCostUsd !== undefined && { billedCostUsd }),
-    ...(promptTokens !== undefined && { promptTokens }),
-    ...(cachedPromptTokens !== undefined && { cachedPromptTokens }),
-    ...(outputTokens !== undefined && { outputTokens }),
-    ...(reasoningTokens !== undefined && { reasoningTokens })
-  };
-}
+export type { OpenRouterInferenceUsage } from '@providers/OpenRouterInferenceUsage';
 
 interface OpenRouterInferenceFacts {
   readonly inferenceUsage: OpenRouterInferenceUsage;
@@ -377,6 +357,7 @@ export class OpenRouterClient {
     const prepared = options?.userContent
       ? await this.prepareMessages(requestedModel, messages, options)
       : prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl);
+    const cacheWriteTtl = requestCacheWriteTtl(prepared);
     const requestStartedAt = Date.now();
     const response = await this.fetchCompletion({
       model: requestedModel,
@@ -397,18 +378,18 @@ export class OpenRouterClient {
 
     if (data.error) {
       const preGeneration = isPreGenerationEnvelope(data);
-      const inference = preGeneration ? undefined : this.readInferenceFacts(data);
+      const inference = preGeneration ? undefined : this.readInferenceFacts(data, cacheWriteTtl);
       throw this.toApiError(data.error, undefined, undefined, preGeneration, inference);
     }
 
     // An HTTP success can carry billed usage even when it has no answer.
     if (!Array.isArray(data.choices) || !isRecord(data.choices[0]?.message)) {
       throw new OpenRouterApiError('No response from OpenRouter API', undefined, undefined, undefined,
-        undefined, true, this.readInferenceFacts(data));
+        undefined, true, this.readInferenceFacts(data, cacheWriteTtl));
     }
 
     const usage = this.toTokenUsage(data.usage);
-    const inferenceUsage = readInferenceUsage(data.usage);
+    const inferenceUsage = withCacheWriteTtl(readInferenceUsage(data.usage, data.provider), cacheWriteTtl);
     const { reasoningTokens } = inferenceUsage;
     const servedModelId = reportedModelId(data.model);
     const servedServiceTier = reportedServiceTier(data.service_tier);
@@ -487,6 +468,7 @@ export class OpenRouterClient {
     const prepared = options?.userContent
       ? await this.prepareMessages(requestedModel, messages, options)
       : prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl);
+    const cacheWriteTtl = requestCacheWriteTtl(prepared);
     const requestStartedAt = Date.now();
     const response = await this.fetchCompletion({
       model: requestedModel,
@@ -582,9 +564,10 @@ export class OpenRouterClient {
           if (finish) {
             finishReason = finish;
           }
-          if (parsed.usage) {
+          if (parsed.usage || parsed.provider !== undefined) {
             // Providers can send accounting in several partial frames. Only a validated update replaces a known field.
-            inferenceUsage = { ...inferenceUsage, ...readInferenceUsage(parsed.usage) };
+            inferenceUsage = withCacheWriteTtl(
+              mergeInferenceUsage(inferenceUsage, readInferenceUsage(parsed.usage, parsed.provider)), cacheWriteTtl);
           }
           const chunkModel = reportedModelId(parsed.model);
           const namesNewModel = chunkModel !== undefined && chunkModel !== servedModelId;
@@ -699,9 +682,11 @@ export class OpenRouterClient {
     );
   }
 
-  private readInferenceFacts(data?: Partial<OpenRouterResponse>): OpenRouterInferenceFacts {
+  private readInferenceFacts(
+    data?: Partial<OpenRouterResponse>, cacheWriteTtl?: InferenceCacheWriteTtl
+  ): OpenRouterInferenceFacts {
     return {
-      inferenceUsage: readInferenceUsage(data?.usage),
+      inferenceUsage: withCacheWriteTtl(readInferenceUsage(data?.usage, data?.provider), cacheWriteTtl),
       servedModelId: reportedModelId(data?.model),
       servedServiceTier: reportedServiceTier(data?.service_tier)
     };

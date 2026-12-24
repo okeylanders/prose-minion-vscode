@@ -1,3 +1,5 @@
+import type { InferenceCharges } from '@messages';
+import { executionCharges } from '@orchestration/ExecutionCharges';
 /**
  * ProofreadService — the Proofread pass's model calls (ADR 2026-10-21 D6).
  *
@@ -40,7 +42,7 @@ import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
-import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { reasoningCeiling, reasoningRequest, typicalAskThinking, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { approvedDraftEditCall, liveCatalogPrices, type DraftEditPriceSource, type DraftEditModelEstimate, type DraftEditRoute } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -110,13 +112,15 @@ export type ProofreadRunResult =
   | { readonly kind: 'unconfigured' }
   /** The level was `off`, and the catalog marks the run's model as always reasoning: nothing was sent (PR #181 F-01). */
   | { readonly kind: 'reasoning-required'; readonly model: string }
-  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage }
+  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   | {
       readonly kind: 'completed';
       /** One per requested chunk, in order. */
       readonly chunks: readonly ProofreadChunkResult[];
       readonly interrupted?: ProofreadInterruption;
       readonly usage?: TokenUsage;
+      /** Who billed the calls, from their evidence (#88). */
+      readonly charges?: InferenceCharges;
     };
 
 export class ProofreadService {
@@ -151,12 +155,14 @@ export class ProofreadService {
       ]);
     }
     const calls = request.chunks.length;
-    const outputTokens = calls * (PROMPT_BUDGETS.proofread.typicalOutputTokens + Math.round(reasoningBudget(level) / 2));
+    const ask = reasoningRequest(level, PROMPT_BUDGETS.proofread.outputTokens, await this.reasoningCatalog.facts(model));
+    const thinking = typicalAskThinking(ask);
+    const outputTokens = calls * (PROMPT_BUDGETS.proofread.typicalOutputTokens + thinking);
     const rates = await this.prices.pricing(model, serviceTier).catch(() => undefined);
     return {
       kind: 'ready',
       estimate: {
-        model, serviceTier, requestedServiceTier, reasoningBudgeted: level !== 'off', calls, inputTokens, outputTokens,
+        model, serviceTier, requestedServiceTier, reasoningBudgeted: level !== 'off', ask, calls, inputTokens, outputTokens,
         ...(rates ? { rates, usd: inputTokens * rates.promptUsdPerToken + outputTokens * rates.completionUsdPerToken } : {})
       }
     };
@@ -176,9 +182,11 @@ export class ProofreadService {
     }
     const systemMessage = await this.promptLoader.loadPrompts([...PROOFREAD_PROMPTS]);
     const presenter = presentOnce(this.recoveryPresenter);
-    const ask = reasoningRequest(level, PROMPT_BUDGETS.proofread.outputTokens);
+    const ask = request.approval?.ask
+      ?? reasoningRequest(level, PROMPT_BUDGETS.proofread.outputTokens, await this.reasoningCatalog.facts(model));
     const usages: Array<TokenUsage | undefined> = [];
     const answered: ExecutionResult[] = [];
+    const failures: unknown[] = [];
     let interrupted: ProofreadInterruption | undefined;
     let ended = false;
     const limit = pLimit(PROMPT_BUDGETS.proofread.concurrency);
@@ -199,6 +207,7 @@ export class ProofreadService {
       try {
         result = await this.call(engine, model, ask, systemMessage, buildUserMessage(chunk, contextOf(request, chunk)), request);
       } catch (error) {
+        failures.push(error);
         interrupted ??= draftEditInterruptionOf(error, 'chunks');
         this.log.appendLine(`[Proofread] ${request.label}: chunk ${index + 1} not sent: ${interrupted.message}`);
         return { kind: 'unsent' };
@@ -208,7 +217,7 @@ export class ProofreadService {
       if (result.cancelled) {
         return { kind: 'unsent' };
       }
-      return this.read(result, ask.maxTokens, request.label, index, presenter);
+      return this.read(result, reasoningCeiling(ask), request.label, index, presenter);
     })));
 
     const thinking = reportedThinking(answered);
@@ -216,14 +225,16 @@ export class ProofreadService {
       this.log.appendLine(`[Proofread] ${request.label}: the model reported ${thinking.toLocaleString('en-US')} tokens of thinking across ${answered.length} chunk${answered.length === 1 ? '' : 's'}`);
     }
     const usage = sumTokenUsage(usages);
+    const charges = executionCharges(answered, failures);
     if (request.signal?.aborted) {
-      return { kind: 'cancelled', ...(usage ? { usage } : {}) };
+      return { kind: 'cancelled', ...(usage ? { usage } : {}), ...(charges ? { charges } : {}) };
     }
     return {
       kind: 'completed',
       chunks: results,
       ...(interrupted ? { interrupted } : {}),
-      ...(usage ? { usage } : {})
+      ...(usage ? { usage } : {}),
+      ...(charges ? { charges } : {})
     };
   }
 
@@ -243,6 +254,7 @@ export class ProofreadService {
         } : {}),
         temperature: 0,
         maxTokens: ask.maxTokens,
+        thinkingAllowance: ask.thinkingAllowance,
         reasoning: ask.reasoning,
         ...(signal ? { signal } : {})
       }

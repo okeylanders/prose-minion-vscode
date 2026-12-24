@@ -70,6 +70,8 @@
  * board's name.
  */
 
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import * as path from 'node:path';
 import type {
   LightboxBoard,
@@ -297,6 +299,7 @@ export class LightboxBoardLibrary {
       lenses: entry.lenses,
       staleLenses: entry.staleLenses,
       ...(entry.costUsd !== undefined ? { costUsd: entry.costUsd } : {}),
+      ...(entry.charges ? { cost: describeInferenceCharges(entry.charges, catalogInferenceRates) } : {}),
       ...(entry.models.length > 0 ? { models: entry.models } : {}),
       onScreen: latest?.savedFileId !== undefined && entry.fileId === latest.savedFileId
     }));

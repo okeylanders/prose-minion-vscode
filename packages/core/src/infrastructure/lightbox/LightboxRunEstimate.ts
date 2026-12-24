@@ -26,8 +26,9 @@ import type {
   LightboxReadingGroupId,
   LightboxRunEstimate
 } from '@messages';
-import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import type { RunCompletionChoice } from '@orchestration/AgentRunContracts';
 import { LIGHTBOX_LENSES } from '@shared/constants/lightbox';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { estimateRequestTokens, measureContextWindow } from '@orchestration/RequestContextPreflight';
 
@@ -41,7 +42,7 @@ export interface LightboxModelFacts {
   model?: string;
   contextLength?: number;
   pricing?: LightboxModelPricing;
-  completion?: Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>;
+  completion?: RunCompletionChoice;
 }
 
 /** One call's exact messages, ready to measure (and to send). */
@@ -93,6 +94,8 @@ export function lightboxEstimateKey(inputs: LightboxPricedInputs): string {
     inputs.facts.completion?.serviceTier ?? null,
     inputs.facts.completion?.requestedServiceTier ?? null,
     inputs.facts.completion?.reasoning ?? null,
+    inputs.facts.completion?.thinkingAllowance ?? null,
+    typicalThinkingTokens(inputs.facts.completion?.thinkingAllowance),
     inputs.facts.contextLength ?? null,
     inputs.facts.pricing?.promptUsdPerToken ?? null,
     inputs.facts.pricing?.completionUsdPerToken ?? null,
@@ -178,7 +181,7 @@ interface MeasuredCall {
 
 function measureCall(call: LightboxPreparedCall, facts: LightboxModelFacts, columnCount: number): MeasuredCall {
   const reserved = PROMPT_BUDGETS.lightbox.groupOutputTokens;
-  const expected = lightboxExpectedOutputTokens(call.lenses, columnCount);
+  const expected = lightboxExpectedOutputTokens(call.lenses, columnCount) + typicalThinkingTokens(facts.completion?.thinkingAllowance);
   const messages = [
     { role: 'system' as const, content: call.systemMessage },
     { role: 'user' as const, content: call.userMessage }

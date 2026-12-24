@@ -247,6 +247,14 @@ export interface AgentRunOptions {
   readonly onCapabilityStatus?: (message: string, tickerMessage?: string) => void;
   readonly temperature?: number;
   readonly maxTokens?: number;
+  /**
+   * Room for thinking on top of `maxTokens`, which stays the reply's own
+   * ceiling (addendum 2026-12-22 T1). It belongs to the `reasoning` it came
+   * with, so a caller that carries one carries both. Each call trims it to
+   * what the window and the model's output limit leave; it is never a reason
+   * to refuse one.
+   */
+  readonly thinkingAllowance?: number;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly onToken?: StreamingTokenCallback;
@@ -401,6 +409,9 @@ export interface ExecutionResult {
 
 /** A provider ended a stream after user-visible prose had already arrived. */
 export const AGENT_RUN_INTERRUPTED_FINISH_REASON = 'provider-interrupted' as const;
+
+/** A scope's speed and reasoning as one run sends them, with the thinking room that reasoning needs. */
+export type RunCompletionChoice = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'thinkingAllowance'>;
 
 /** What the engine appends to a reply cut off at its output ceiling: a rule, then the notice. */
 export { AGENT_RUN_TRUNCATED_NOTICE, AGENT_RUN_TRUNCATED_SUFFIX } from '@shared/constants/agentRunTruncation';

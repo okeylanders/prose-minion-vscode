@@ -1,3 +1,5 @@
+import type { InferenceCharges } from '@messages';
+import { executionCharges } from '@orchestration/ExecutionCharges';
 /**
  * CraftFlagsService — the Craft Flags pass's model calls (ADR 2026-10-21,
  * Amendment 2026-10-26: Slice 3c).
@@ -40,7 +42,7 @@ import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { AgentRunOptions, ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
-import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
+import { reasoningCeiling, reasoningRequest, typicalAskThinking, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { approvedDraftEditCall, type DraftEditRates, type DraftEditPriceSource, type DraftEditModelEstimate } from '@services/draftEdit/DraftEditPricing';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -104,6 +106,8 @@ export interface CraftFlagsRunRequest extends CraftFlagsSpeed {
   readonly reasoning?: ReasoningLevel;
   /** Whether the approved estimate included reasoning. Direct unpriced calls resolve support themselves. */
   readonly reasoningBudgeted?: boolean;
+  /** The approved estimate's own request, sent as it was priced. Absent on a direct unpriced call. */
+  readonly ask?: ReasoningRequest;
   /**
    * Whether the gesture's document is still the lifetime it read: asked once
    * the prompts are ready, just before the calls are sent, with nothing
@@ -124,6 +128,7 @@ export type CraftFlagsModelEstimate = DraftEditModelEstimate;
 export type CraftFlagsEstimate = CraftFlagsModelEstimate | (CraftFlagsEstimateCounts & {
   readonly model?: never;
   readonly reasoningBudgeted?: never;
+  readonly ask?: never;
   readonly serviceTier?: never;
   readonly requestedServiceTier?: never;
   readonly usd?: never;
@@ -145,13 +150,15 @@ export type CraftFlagsRunResult =
   | { readonly kind: 'unconfigured' }
   /** The gesture's document closed, reopened or changed language before anything was sent. */
   | { readonly kind: 'ended' }
-  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage }
+  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   | {
       readonly kind: 'completed';
       /** One per requested category, in order. */
       readonly calls: readonly CraftFlagsCallResult[];
       readonly interrupted?: DraftEditInterruption;
       readonly usage?: TokenUsage;
+      /** Who billed the calls, from their evidence (#88). */
+      readonly charges?: InferenceCharges;
     };
 
 export class CraftFlagsService {
@@ -184,8 +191,8 @@ export class CraftFlagsService {
       return { calls, inputTokens, outputTokens: calls * typicalOutput };
     }
     const reasoningBudgeted = await this.shouldBudgetReasoning(model);
-    // Typical thinking is half the level's budget, an assumption for pricing.
-    const thinking = reasoningBudgeted ? Math.round(reasoningBudget(craftFlagsReasoningLevelOf(request.reasoning)) / 2) : 0;
+    const ask = await this.askOf(model, request.reasoning, reasoningBudgeted);
+    const thinking = typicalAskThinking(ask);
     const outputTokens = calls * (typicalOutput + thinking);
     const pricing = await this.pricingOf(model, speed?.serviceTier);
     return {
@@ -194,6 +201,7 @@ export class CraftFlagsService {
       inputTokens,
       outputTokens,
       reasoningBudgeted,
+      ask,
       ...speed,
       ...(pricing ? { rates: pricing, usd: inputTokens * pricing.promptUsdPerToken + outputTokens * pricing.completionUsdPerToken } : {})
     };
@@ -206,11 +214,8 @@ export class CraftFlagsService {
       return { kind: 'unconfigured' };
     }
     const speed = Object.prototype.hasOwnProperty.call(request, 'serviceTier') ? request : await this.captureSpeed(request.model);
-    const reasoningBudgeted = request.reasoningBudgeted ?? await this.shouldBudgetReasoning(request.model);
-    const replyTokens = PROMPT_BUDGETS.craftFlags.outputTokens;
-    const ask = reasoningBudgeted
-      ? reasoningRequest(craftFlagsReasoningLevelOf(request.reasoning), replyTokens)
-      : { maxTokens: replyTokens };
+    const ask = request.ask
+      ?? await this.askOf(request.model, request.reasoning, request.reasoningBudgeted ?? await this.shouldBudgetReasoning(request.model));
     const systemMessages = await Promise.all(request.categories.map((category) => this.systemMessage(category)));
     // The calls below start in this same turn, so this answers for every one of them.
     if (request.stillCurrent && !request.stillCurrent()) {
@@ -219,6 +224,7 @@ export class CraftFlagsService {
     const presenter = presentOnce(this.recoveryPresenter);
     const usages: Array<TokenUsage | undefined> = [];
     const answered: ExecutionResult[] = [];
+    const failures: unknown[] = [];
     let interrupted: DraftEditInterruption | undefined;
 
     const calls = await Promise.all(request.categories.map(async (category, index): Promise<CraftFlagsCallResult> => {
@@ -229,6 +235,7 @@ export class CraftFlagsService {
       try {
         result = await this.call(engine, request, speed, ask, systemMessages[index], buildCraftFlagsMessage(category, request.passage, request.breaks));
       } catch (error) {
+        failures.push(error);
         interrupted ??= draftEditInterruptionOf(error, 'categories');
         this.log.appendLine(`[CraftFlags] ${request.label}: ${category} not sent: ${interrupted.message}`);
         return { kind: 'unsent' };
@@ -238,7 +245,7 @@ export class CraftFlagsService {
       if (result.cancelled) {
         return { kind: 'unsent' };
       }
-      return this.read(result, ask.maxTokens, request.label, category, presenter);
+      return this.read(result, reasoningCeiling(ask), request.label, category, presenter);
     }));
 
     const thinking = reportedThinking(answered);
@@ -246,10 +253,21 @@ export class CraftFlagsService {
       this.log.appendLine(`[CraftFlags] ${request.label}: the model reported ${thinking.toLocaleString('en-US')} tokens of thinking across ${answered.length} call${answered.length === 1 ? '' : 's'}`);
     }
     const usage = sumTokenUsage(usages);
+    const charges = executionCharges(answered, failures);
     if (request.signal?.aborted) {
-      return { kind: 'cancelled', ...(usage ? { usage } : {}) };
+      return { kind: 'cancelled', ...(usage ? { usage } : {}), ...(charges ? { charges } : {}) };
     }
-    return { kind: 'completed', calls, ...(interrupted ? { interrupted } : {}), ...(usage ? { usage } : {}) };
+    return {
+      kind: 'completed', calls, ...(interrupted ? { interrupted } : {}), ...(usage ? { usage } : {}),
+      ...(charges ? { charges } : {})
+    };
+  }
+
+  private async askOf(model: string, level: ReasoningLevel | undefined, budgeted: boolean): Promise<ReasoningRequest> {
+    const replyTokens = PROMPT_BUDGETS.craftFlags.outputTokens;
+    return budgeted
+      ? reasoningRequest(craftFlagsReasoningLevelOf(level), replyTokens, await this.reasoningCatalog.facts(model))
+      : { maxTokens: replyTokens };
   }
 
   private async shouldBudgetReasoning(model: string): Promise<boolean> {
@@ -283,7 +301,7 @@ export class CraftFlagsService {
     }
   }
 
-  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly reasoning?: never }, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
+  private call(engine: AgentRunEngine, request: CraftFlagsRunRequest, speed: CraftFlagsSpeed, ask: ReasoningRequest, systemMessage: string, userMessage: string): Promise<ExecutionResult> {
     const { model, signal } = request;
     return engine.runInitial({
       toolName: 'craft-flags',
@@ -294,6 +312,7 @@ export class CraftFlagsService {
         model,
         temperature: CRAFT_FLAGS_TEMPERATURE,
         maxTokens: ask.maxTokens,
+        thinkingAllowance: ask.thinkingAllowance,
         serviceTier: speed.serviceTier,
         requestedServiceTier: speed.requestedServiceTier,
         ...(request.approvedCard ? { admitProviderRequest: approvedDraftEditCall(speed.serviceTier, request) } : {}),

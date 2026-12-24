@@ -71,6 +71,16 @@ describe('estimateLightboxRun', () => {
     expect(estimate.largestFittingWords).toBeUndefined();
   });
 
+  it('counts typical thinking in each call, keeps the fit to the reply alone, and keys the room', () => {
+    const facts = { model: 'provider/model', contextLength: 200_000, pricing: PRICES };
+    const thinking = { ...facts, completion: { thinkingAllowance: 40_000 } };
+    const [plain, some] = [estimateLightboxRun(input(3_000, facts)), estimateLightboxRun(input(3_000, thinking))];
+    expect(some.groups[0].expectedOutputTokens - plain.groups[0].expectedOutputTokens).toBe(10_000);
+    expect(some.groups[0].reservedOutputTokens).toBe(plain.groups[0].reservedOutputTokens);
+    const key = (value: typeof facts) => lightboxEstimateKey({ boardId: 'b', contentHash: 'h', lensesOff: [], contextRevision: 0, facts: value });
+    expect(key(thinking)).not.toBe(key(facts));
+  });
+
   it('refuses a chapter too large for the window, with the reason and the largest size that fits', () => {
     const estimate = estimateLightboxRun(input(40_000, { model: 'provider/small', contextLength: 32_000, pricing: PRICES }));
     expect(estimate.fit).toBe('too-large');

@@ -212,11 +212,11 @@ describe('LightboxApp: the Opinion (Slice 4D)', () => {
     });
     const frame = opinionFrame();
     const head = frame.querySelector('.pm-lb-tile-head') as HTMLElement;
-    const analyze = within(head).getByRole('button', { name: 'Re-analyze, call F: Opinion · ≈ $0.05 · input at digest limit' });
+    const analyze = within(head).getByRole('button', { name: 'Re-analyze, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more' });
     expect(analyze.textContent).toBe('Re-analyze≈ $0.05');
     expect(analyze.getAttribute('aria-disabled')).toBeNull();
     // An approximate total, never a cap; the tooltip says what its input is priced at (PR #166 F-01).
-    expect(analyze.getAttribute('title')).toBe('Re-analyze, call F: Opinion · ≈ $0.05 · input at digest limit');
+    expect(analyze.getAttribute('title')).toBe('Re-analyze, call F: Opinion · ≈ $0.05 · input at digest limit · thinking can cost more');
     // The header's Re-analyze replaces the tile's own "Re-read the Opinion".
     expect(within(frame).queryByRole('button', { name: 'Re-read the Opinion' })).toBeNull();
     fireEvent.click(analyze);

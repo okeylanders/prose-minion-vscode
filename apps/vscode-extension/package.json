@@ -2,7 +2,7 @@
   "name": "prose-minion",
   "displayName": "Prose Minion: Writing Toolkit",
   "description": "AI prose analysis and writing assistant for fiction authors. Dialogue suggestions, context-aware dictionary, comprehensive prose metrics, style flags, word frequency, and manuscript search. Metrics/search work offline—no API key needed.",
-  "version": "2.20.0",
+  "version": "2.21.0",
   "license": "SEE LICENSE IN LICENSE",
   "publisher": "OkeyLanders",
   "repository": {
@@ -421,12 +421,12 @@
           "type": "string",
           "enum": ["light", "standard", "deep"],
           "enumDescriptions": [
-            "A little thinking: a budget of about 1,000 tokens.",
-            "Some thinking: a budget of about 4,000 tokens.",
-            "Much thinking: a budget of about 12,000 tokens; slower and costlier."
+            "A little thinking.",
+            "Some thinking.",
+            "Much thinking: slower and costlier."
           ],
           "default": "standard",
-          "markdownDescription": "How much reasoning **Prose Minion: Craft Flags** requests for each category when the model supports it. Standard allows about 4,000 reasoning tokens per call in addition to the reply budget. Light reduces the estimated cost. An older `off` setting uses Standard.",
+          "markdownDescription": "How much reasoning **Prose Minion: Craft Flags** requests for each category when the model supports it. Thinking gets its own room on top of the reply and is billed. Light reduces the estimated cost. An older `off` setting uses Standard.",
           "order": 5.75
         },
         "proseMinion.proofread.fixReview": {
@@ -480,12 +480,12 @@
           "enum": ["off", "light", "standard", "deep"],
           "enumDescriptions": [
             "No thinking: the model answers at once. Refused, with nothing sent, on a model that always thinks.",
-            "A little thinking: a budget of about 1,000 tokens.",
-            "Some thinking: a budget of about 4,000 tokens.",
-            "Much thinking: a budget of about 12,000 tokens; slower and costlier."
+            "A little thinking.",
+            "Some thinking.",
+            "Much thinking: slower and costlier."
           ],
           "default": "light",
-          "markdownDescription": "How much a thinking model may think before it proofreads each passage. The budget comes on top of the reply's own room, so thinking never cuts a reply short on a model that honors it. Models differ: some take only a rough level. A model the OpenRouter catalog marks as always thinking cannot be asked for `off`: Proofread then sends nothing and says so, and you choose a level or another model. If a reply is still cut off, the Output panel says how much went to thinking. Models that do not think ignore this.",
+          "markdownDescription": "How much a thinking model may think before it proofreads each passage. Thinking gets its own room on top of the reply's and is billed. Models differ in how closely they follow the level. A model the OpenRouter catalog marks as always thinking cannot be asked for `off`: Proofread then sends nothing and says so, and you choose a level or another model. If a reply is still cut off, the Output panel says how much went to thinking. Models that do not think ignore this.",
           "order": 5.55
         },
         "proseMinion.categoryModel": {
@@ -497,16 +497,19 @@
             "meta/muse-spark-1.3",
             "meta/muse-wonder",
             "meta/muse-ember",
+            "meta/muse-glimmer-1.5",
             "anthropic/claude-sonnet-4.5",
             "anthropic/claude-sonnet-4.6",
             "anthropic/claude-sonnet-5",
             "anthropic/claude-sonnet-5.5",
+            "anthropic/claude-sonnet-5.6",
             "anthropic/claude-haiku-4.5",
             "anthropic/claude-haiku-5.5",
             "anthropic/claude-opus-4.5",
             "anthropic/claude-opus-4.6",
             "anthropic/claude-opus-4.8",
             "anthropic/claude-opus-5.5",
+            "anthropic/claude-opus-5.6",
             "anthropic/claude-fable-5.2",
             "openai/gpt-5.4-mini",
             "openai/gpt-5.4-nano",
@@ -538,6 +541,7 @@
             "google/gemini-4-argon",
             "google/gemini-4-carbon",
             "google/gemini-4-hydrogen",
+            "google/gemini-helium",
             "google/gemini-4-neon",
             "google/gemini-2.5-flash",
             "google/gemini-2.5-pro",
@@ -551,6 +555,9 @@
             "amazon/ergo-1.0",
             "tencent/hy4",
             "tencent/hy4-flash",
+            "tencent/hy4.1-flash",
+            "subquadratic/subq-savant-1.5",
+            "prime-intellect/intellect-4",
             "inclusionai/ling-3.2-flash:free",
             "stepfun/step-3.7-flash",
             "stepfun/step-5-preview",
@@ -562,6 +569,8 @@
             "qwen/qwen4-max",
             "mistralai/mistral-small-2603",
             "mistralai/mistral-medium-3-5",
+            "mistralai/mistral-5-flash",
+            "mistralai/mistral-5-nano",
             "openai/gpt-5.2",
             "openai/gpt-5.2-pro",
             "openai/gpt-5.4",
@@ -628,7 +637,7 @@
           "default": 10000,
           "minimum": 100,
           "maximum": 100000,
-          "description": "Maximum length of AI responses",
+          "description": "Maximum length of a reply, in tokens. A model that thinks first gets extra room for it, set by its Reasoning level, and that thinking is billed on top.",
           "order": 8
         },
         "proseMinion.claudeCacheTtl": {

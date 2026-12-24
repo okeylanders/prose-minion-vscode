@@ -169,6 +169,18 @@ describe('AgentRunEngine', () => {
     ]);
   });
 
+  it('records a BYOK call\'s provider charge, cache writes and provider beside OpenRouter\'s fee (#88)', async () => {
+    const model = 'anthropic/claude-haiku-4.5';
+    const byok = { billedCostUsd: 0, promptTokens: 4414, cachedPromptTokens: 0, cacheWriteTokens: 4401, outputTokens: 4,
+      byok: true, upstreamCostUsd: 0.00553425, servedProvider: 'Anthropic', cacheWriteTtl: '5m' as const };
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Final', inferenceUsage: byok });
+    const result = await engine.runInitial({
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: 'standard' }
+    });
+    expect(result.inferenceCalls).toEqual([{ purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard', ...byok }]);
+  });
+
   it('retains earlier paid evidence and marks an ambiguously failed request with unknown cost', async () => {
     const model = 'placeholder/model';
     client.createChatCompletion

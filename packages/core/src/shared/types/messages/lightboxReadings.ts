@@ -14,6 +14,7 @@
  * never come from a model.
  */
 
+import type { InferenceCharges } from './inferenceContext';
 import type { TokenUsage } from './tokenUsage';
 import type { LightboxStaleLens } from './lightboxStale';
 import type { LightboxEarlierLens, LightboxLensProvenance } from './lightboxProvenance';
@@ -387,6 +388,8 @@ export interface LightboxReadingGroup {
   model?: string;
   /** Usage of every call this group has made on this board, summed. */
   usage?: TokenUsage;
+  /** Who billed every call this group has made on this board (#88; ADR 2026-11-29 addendum D6e). */
+  charges?: InferenceCharges;
   /** Ordered; closed `kind` union. */
   tiles: LightboxReadingTile[];
   withheldBlocks: LightboxWithheldBlock[];

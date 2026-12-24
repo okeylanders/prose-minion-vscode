@@ -1,4 +1,6 @@
 /** One complete, preflighted Assistant request. No conversation, guide round or automatic retry. */
+import type { InferenceCharges } from '@messages';
+import { executionCharges } from '@orchestration/ExecutionCharges';
 import { createHash } from 'node:crypto';
 import type { WorkshopToolId } from '@messages';
 import type { DialogueMicrobeatAssistant } from '@/tools/assist/dialogueMicrobeatAssistant';
@@ -6,6 +8,7 @@ import type { ProseAssistant } from '@/tools/assist/proseAssistant';
 import type { WritingToolsAssistant } from '@/tools/assist/writingToolsAssistant';
 import { AnalysisResultFactory, type AnalysisResult } from '@/domain/models/AnalysisResult';
 import { countWords } from '@/utils/textUtils';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import { inferenceCallsFromError, type AgentRunEngine } from '@orchestration/AgentRunEngine';
@@ -21,6 +24,8 @@ export interface ReportBatchCallResult {
   readonly status: 'success' | 'failed' | 'stopped';
   readonly result?: AnalysisResult;
   readonly costUsd?: number;
+  /** Who billed the call (#88; ADR 2026-11-29 addendum D6e), summed into the receipt. */
+  readonly charges?: InferenceCharges;
 }
 export interface PreparedReportBatchCall {
   readonly model: string;
@@ -44,7 +49,8 @@ const valid = (n: number | undefined): n is number => n !== undefined && Number.
 
 function charge(calls?: ExecutionResult['inferenceCalls'] | ReturnType<typeof inferenceCallsFromError>, usage?: ExecutionResult['usage']) {
   const amount = calls?.length ? calls[0].billedCostUsd : usage?.isEstimate ? undefined : usage?.costUsd;
-  return valid(amount) ? { costUsd: amount } : {};
+  const charges = calls?.length || usage ? executionCharges([{ inferenceCalls: calls ? [...calls] : undefined, usage }]) : undefined;
+  return { ...(valid(amount) && { costUsd: amount }), ...(charges && { charges }) };
 }
 
 export async function prepareReportBatchCall(
@@ -87,17 +93,19 @@ export async function prepareReportBatchCall(
     { role: 'system', content: request.systemMessage }, { role: 'user', content: request.userMessage }
   ], length, options.maxTokens);
   if (window && exceedsContextWindow(window)) { return 'too-large'; }
+  // The reply's whole ceiling, and thinking's typical share: a heavy run can cost more, and the card says so.
+  const thinking = typicalThinkingTokens(preferences.thinkingAllowance);
   const estimate = window && rates && valid(rates.promptUsdPerToken) && valid(rates.completionUsdPerToken)
-    ? window.requestTokens * rates.promptUsdPerToken + window.outputTokens * rates.completionUsdPerToken : undefined;
+    ? window.requestTokens * rates.promptUsdPerToken + (window.outputTokens + thinking) * rates.completionUsdPerToken : undefined;
   const usd = valid(estimate) ? estimate : undefined;
-  const basis = JSON.stringify([options, preferences, rates, route]);
+  const basis = JSON.stringify([options, preferences, thinking, rates, route]);
   const fingerprint = createHash('sha256').update(JSON.stringify([
     toolId, generation, model, request, basis, ceiling, bytes, limits.characters, measured?.section
   ])).digest('hex');
   const current = () => usd !== undefined && !lifetime.aborted && engine.providerDetached === lifetime
     && manager.getGeneration('assistant') === generation && manager.getEngine('assistant') === engine
     && manager.getResolvedModel('assistant') === model && engine.getModel() === model
-    && basis === JSON.stringify([optionsNow(), manager.cachedRunPreferences('assistant', model),
+    && basis === JSON.stringify([optionsNow(), manager.cachedRunPreferences('assistant', model), thinking,
       getModelRunPricing(model, preferences.serviceTier), getModelRunTokenLimits(model, preferences.serviceTier)]);
   let used = false;
   return {
@@ -115,13 +123,13 @@ export async function prepareReportBatchCall(
         source.addEventListener('abort', forward, { once: true });
         if (source.aborted) { forward(); }
       }
-      let cost: { costUsd?: number } = {};
+      let cost: { costUsd?: number; charges?: InferenceCharges } = {};
       try {
         const response = await engine.runInitial({
           ...request, policy: AGENT_RUN_POLICIES.assistantWithoutResources,
           options: {
             model, maxTokens: options.maxTokens, temperature: options.temperature, signal: abort,
-            serviceTier: preferences.serviceTier, requestedServiceTier: preferences.requestedServiceTier, reasoning: preferences.reasoning,
+            serviceTier: preferences.serviceTier, requestedServiceTier: preferences.requestedServiceTier, reasoning: preferences.reasoning, thinkingAllowance: preferences.thinkingAllowance,
             admitProviderRequest(actual) {
               if (sent || abort.aborted || !current() || actual !== preferences.serviceTier || !admit()) { return false; }
               sent = true;

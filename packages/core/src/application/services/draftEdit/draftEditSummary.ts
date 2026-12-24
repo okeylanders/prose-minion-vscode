@@ -1,3 +1,6 @@
+import type { InferenceCharges, TokenUsage } from '@messages';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
+import { describeInferenceCharges, formatUsd, type InferenceRatesOf } from '@shared/utils/inferenceCost';
 /**
  * The words a host shows for a Draft Edit outcome (ADR 2026-10-21 D8): one
  * notification line, with counts and cost. Pure, so every host words a run
@@ -40,7 +43,7 @@ export function describeDraftEditOutcome(outcome: DraftEditOutcome, documentLabe
     case 'changed':
       return { level: 'warning', message: `${documentLabel} changed before Proofread could start, so nothing was sent. Run it again.`, hasFlags: false };
     case 'cancelled': {
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       return { level: 'info', message: `Proofread cancelled. No flags changed${cost ? ` (spent ${cost})` : ''}.`, hasFlags: false };
     }
     case 'closed': {
@@ -49,7 +52,7 @@ export function describeDraftEditOutcome(outcome: DraftEditOutcome, documentLabe
       if (rejected) {
         parts.push(rejected);
       }
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       if (cost) {
         parts.push(cost);
       }
@@ -79,7 +82,7 @@ export function describeDraftEditOutcome(outcome: DraftEditOutcome, documentLabe
       if (rejected) {
         parts.push(rejected);
       }
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       if (cost) {
         parts.push(cost);
       }
@@ -184,7 +187,19 @@ export function rejectedPart({ saved, unsaved }: DraftEditRejectedChunks): strin
   return `${plural(total, 'part')} unreadable: ${saved} saved for recovery, ${unsaved} not saved (see the Prose Minion output)`;
 }
 
-/** A cost the provider reported, or '' when it is unknown (never a made-up $0). */
-export function costOf(costUsd: number | undefined): string {
-  return costUsd === undefined ? '' : `$${costUsd.toFixed(4)}`;
+/**
+ * A run's cost in the one cost helper's words (#88), or '' when it is
+ * unknown (never a made-up $0). A run whose calls carried evidence says who
+ * billed them; one without (an older outcome) reads OpenRouter's reported
+ * total, as before.
+ */
+export function costOf(
+  run: { readonly usage?: TokenUsage; readonly charges?: InferenceCharges },
+  ratesOf: InferenceRatesOf = catalogInferenceRates
+): string {
+  // A run with a call on the writer's key reads its charges' words; one without reads as D6 did.
+  if (run.charges?.byok) {
+    return describeInferenceCharges(run.charges, ratesOf).text;
+  }
+  return run.usage?.costUsd === undefined ? '' : formatUsd(run.usage.costUsd);
 }

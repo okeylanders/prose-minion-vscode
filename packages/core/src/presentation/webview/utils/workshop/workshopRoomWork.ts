@@ -2,12 +2,18 @@
  * What a Workshop room holds that an Open must never destroy (#74 U4), and
  * whether an in-tab Open may replace the room (U2). Pure.
  *
- * Work is New's rule: a conversation, to-dos or a live guest (what New's
- * confirmation already guards), or an excerpt, a shelved excerpt or context
- * files (what a full reset also guards). A "Session started" divider alone
- * is not a conversation. The host names the same rule once as
- * `workshopRoomHoldsWork` and keeps a displaced room by it (U3).
+ * Work is interaction (ADR 2026-11-25 D6d): what the writer or a persona
+ * did. A conversation, to-dos or a live guest (what New's confirmation
+ * already guards), an excerpt, a shelved excerpt or a context file the
+ * writer added (what a full reset also guards), or a staged message
+ * attachment. A "Session started" divider alone is not a conversation, and
+ * the pinned files the room seed installed (`seeded`) are not the writer's.
+ * The host names the same rule once as `workshopRoomHoldsWork` and keeps a
+ * displaced room by it (U3); a test holds the two together.
  */
+
+import type { WorkshopContextAttachmentSnapshot, WorkshopPersonaGuestSnapshot } from '@messages';
+import { workshopWriterContextAttachmentCount } from '@shared/utils/workshopRoomWork';
 
 export interface WorkshopRoomWorkFacts {
   hasHostConversation: boolean;
@@ -20,6 +26,10 @@ export interface WorkshopRoomWorkFacts {
   hasExcerpt: boolean;
   hasShelvedExcerpt: boolean;
   contextAttachmentCount: number;
+  /** Of the context attachments, the pinned files the room seed installed, which hold no work. */
+  seededContextAttachmentCount: number;
+  /** Pills staged above the composer for the next message. */
+  stagedAttachmentCount: number;
 }
 
 export interface WorkshopRoomWork {
@@ -28,9 +38,11 @@ export interface WorkshopRoomWork {
   /** An excerpt, a shelved excerpt or context files: a full reset asks first. */
   hasWorkingSet: boolean;
   /**
-   * Work an Open must keep (U4): the two above, except that a session
-   * marker alone is no conversation. New's own confirmation still counts it,
-   * unchanged; the host's `workshopRoomHoldsWork` skips it the same way.
+   * Work an Open must keep (U4, D6d): the two above, except that a session
+   * marker alone is no conversation and the seed's pinned files are not the
+   * writer's, plus any staged message attachment. New's own confirmation
+   * still counts the marker and the seeded files, unchanged; the host's
+   * `workshopRoomHoldsWork` skips them the same way.
    */
   holdsWork: boolean;
 }
@@ -41,7 +53,39 @@ export function workshopRoomWork(facts: WorkshopRoomWorkFacts): WorkshopRoomWork
   return {
     hasReplaceableSessionState: others || facts.turnCount > 0,
     hasWorkingSet,
-    holdsWork: others || facts.turnCount > facts.sessionMarkerCount || hasWorkingSet
+    holdsWork: others || facts.turnCount > facts.sessionMarkerCount || facts.hasExcerpt || facts.hasShelvedExcerpt ||
+      facts.contextAttachmentCount > facts.seededContextAttachmentCount || facts.stagedAttachmentCount > 0
+  };
+}
+
+/** What the webview holds of a room, as the host's session state sends it. */
+export interface WorkshopRoomWorkSource {
+  hasHostConversation: boolean;
+  turns: ReadonlyArray<Parameters<typeof isWorkshopSessionMarkerTurn>[0]>;
+  /** Turns outside the snapshot window. */
+  hiddenTurns: number;
+  todos: ReadonlyArray<unknown>;
+  personaGuests: ReadonlyArray<Pick<WorkshopPersonaGuestSnapshot, 'liveness'>>;
+  excerpt?: unknown;
+  shelvedExcerpt?: unknown;
+  contextAttachments: ReadonlyArray<Pick<WorkshopContextAttachmentSnapshot, 'seeded'>>;
+  /** The pills staged above the composer for the next message. */
+  pendingMessageAttachments: ReadonlyArray<unknown>;
+}
+
+/** The facts `workshopRoomWork` reads, from the room on screen. The one mapping WorkshopApp and the tests use. */
+export function workshopRoomWorkFacts(room: WorkshopRoomWorkSource): WorkshopRoomWorkFacts {
+  return {
+    hasHostConversation: room.hasHostConversation,
+    turnCount: room.turns.length + room.hiddenTurns,
+    sessionMarkerCount: room.turns.filter(isWorkshopSessionMarkerTurn).length,
+    todoCount: room.todos.length,
+    liveGuestCount: room.personaGuests.filter((guest) => guest.liveness === 'live').length,
+    hasExcerpt: !!room.excerpt,
+    hasShelvedExcerpt: !!room.shelvedExcerpt,
+    contextAttachmentCount: room.contextAttachments.length,
+    seededContextAttachmentCount: room.contextAttachments.length - workshopWriterContextAttachmentCount(room.contextAttachments),
+    stagedAttachmentCount: room.pendingMessageAttachments.length
   };
 }
 

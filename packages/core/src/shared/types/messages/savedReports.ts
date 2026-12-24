@@ -1,3 +1,4 @@
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 /** The Assistant asks about a source once. Further requests carry only a host binding and row identity. */
 import type { MessageEnvelope, MessageType } from './base';
 import type { WorkshopToolId } from './workshop/participants';
@@ -22,6 +23,8 @@ export interface SavedReportRow {
   model: string;
   selection?: { startLine: number; endLine: number };
   costUsd?: number;
+  /** The report's cost in the one cost helper's words (#88): derived on the host, never stored. */
+  cost?: InferenceCostView;
   standing: 'current' | 'earlier' | 'unsaved' | 'unavailable';
 }
 
@@ -53,7 +56,7 @@ export type SavedReportsResult =
   | { kind: 'unavailable' | 'failed' };
 
 export type SavedReportsReply =
-  | { kind: 'refresh'; reason: 'source-changed' | 'saved' | 'save-failed'; sourceKey?: string }
+  | { kind: 'refresh'; reason: 'source-changed' | 'saved' | 'save-failed' | 'deleted'; sourceKey?: string }
   | (SavedReportsResult & { requestId: string });
 
 export interface SavedReportsReplyMessage extends MessageEnvelope<SavedReportsReply> {

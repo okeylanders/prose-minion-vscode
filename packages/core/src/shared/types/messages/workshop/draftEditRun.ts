@@ -1,4 +1,6 @@
 /** One flag-only request, with the same file vocabulary as problems.read (ADR 2026-11-19 D29). */
+import type { InferenceCharges } from '../inferenceContext';
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { MessageEnvelope, MessageType } from '../base';
 import type { WorkshopCapabilityFileTarget } from '@shared/types/workshopCapabilities';
 import type { CraftFlagCategory } from '@/domain/models/CraftFlag';
@@ -29,6 +31,10 @@ export type WorkshopDraftEditCard = WorkshopDraftEditRequest & {
 
 export type WorkshopDraftEditResult = {
   readonly costUsd?: number;
+  /** Who billed the run's calls (ADR 2026-11-29 addendum D6e): optional, exact, forward-only. */
+  readonly charges?: InferenceCharges;
+  /** The charges in the one cost helper's words: derived when the turn is sent to the webview, never stored. */
+  readonly cost?: InferenceCostView;
   /** Set with the writer message that carried the report to this card's author. */
   readonly deliveredWith?: string;
 } & (

@@ -1,7 +1,7 @@
 /** Focused Sprint 06B use case: isolated tool report, then host synthesis. */
 
 import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
-import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, workshopAdmittedChoice, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
@@ -173,6 +173,18 @@ export class RunWorkshopToolSidePass {
         events.error(`${toolLabel} didn’t run.`, plain.startsWith(lead) ? plain.slice(lead.length) : plain);
         return;
       }
+      if (result.replySource === 'host-fallback') {
+        // No report came back, so there is nothing to synthesize: the writer reads why, and no second call is made.
+        const turn = this.analysisSidePass.recordNoWriterReport({ requestId: toolRequestId, result, truncated });
+        this.outputChannel.appendLine(`[RunWorkshopToolSidePass] No report: ${toolRequestId} (${toolLabel}, finish=${result.finishReason ?? 'unknown'}, `
+          + `${turn ? 'no synthesis' : 'discarded: session was reset or the run preempted'})`);
+        events.streamCompleted(toolRequestId, turn ? result.content : '', !turn, turn && result.usage, turn && truncated);
+        if (turn) {
+          events.turnCompleted(turn);
+          reportAdopted = true;
+        }
+        return;
+      }
       if (!result.conversationId) {
         this.session.abandonRun(toolRequestId);
         events.streamCompleted(toolRequestId, '', true);
@@ -299,7 +311,7 @@ export class RunWorkshopToolSidePass {
           sessionChanged: events.sessionChanged
         }
       });
-      const choice = model.options instanceof Promise ? await model.options : model.options;
+      const choice = model.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
       const synthesis = hostConversationId
         ? await this.assistantToolService.continueConversation(hostConversationId, hostMessage, {

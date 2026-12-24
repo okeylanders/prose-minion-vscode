@@ -5,6 +5,15 @@ import * as path from 'path';
 import { RECOMMENDED_MODELS } from '@providers/OpenRouterModels';
 
 const EXPECTED_SHARED_MODEL_IDS = [
+  'tencent/hy4.1-flash',
+  'anthropic/claude-opus-5.6',
+  'anthropic/claude-sonnet-5.6',
+  'subquadratic/subq-savant-1.5',
+  'prime-intellect/intellect-4',
+  'meta/muse-glimmer-1.5',
+  'google/gemini-helium',
+  'mistralai/mistral-5-flash',
+  'mistralai/mistral-5-nano',
   'google/gemini-4-neon',
   'openai/gpt-6.2-sol',
   'openai/gpt-6.2-sol-pro',

@@ -128,7 +128,7 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
 import type { ModelRunPreferences } from '@messages';
-import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopAdmittedChoice, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
@@ -403,7 +403,9 @@ export class WorkshopRoomHandler {
     private readonly images?: WorkshopImagePorts,
     draftEditRunStarter?: WorkshopSliceCompositionDependencies['draftEditRunStarter'],
     reportBatch?: WorkshopSliceCompositionDependencies['reportBatch'],
-    private readonly creation?: WorkshopSliceCompositionDependencies['creation']
+    private readonly creation?: WorkshopSliceCompositionDependencies['creation'],
+    /** The Reports tab (ADR 2026-12-15 addendum R1): the window's one `SavedReports`, built in `extension.ts`. */
+    savedReports?: WorkshopSliceCompositionDependencies['savedReports']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -446,6 +448,7 @@ export class WorkshopRoomHandler {
         ...(closeWorkshopRoom ? { closeWorkshopRoom } : {}),
         workshopHighlights: this.workshopHighlights,
         ...(this.images && { images: this.images }),
+        ...(savedReports && { savedReports }),
         outputChannel: this.outputChannel
       },
       {
@@ -995,7 +998,7 @@ export class WorkshopRoomHandler {
       });
 
       try {
-        const choice = model.options instanceof Promise ? await model.options : model.options;
+        const choice = model.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model.options;
         assertWorkshopDispatchAvailable(model, controller.signal);
         const result = await this.assistantToolService.startWorkshopGuestConversation({
           personaId,
@@ -1643,9 +1646,12 @@ export class WorkshopRoomHandler {
     this.sendStatus(statusMessage);
 
     // A directed run's reply is never shown (ADR 2026-11-10 D5): its tokens go nowhere.
+    // Results and a Try again are rolled back when not adopted, so their exchange waits for that (ADR 2026-07-10, addendum 2026-12-22b T9).
+    let commitHeld: (() => boolean) | undefined;
+    const holdRetention = delivery || retry ? { deferRetention: (commit: () => boolean) => { commitHeld = commit; } } : {};
     const onToken = directedRun && !delivery && !retry ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
     try {
-      const choice = model?.options instanceof Promise ? await model.options : model?.options;
+      const choice = model?.options instanceof Promise ? await workshopAdmittedChoice(model.options, controller.signal) : model?.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
       this.assertImagesStillAdmitted(sendImages, model);
       // From here the images go to a model: a session file may name them, so no removed pill takes their files (P10).
@@ -1657,6 +1663,7 @@ export class WorkshopRoomHandler {
             capability: participantCapability,
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
+            ...holdRetention,
             contextTally,
             ...choice
           })
@@ -1681,6 +1688,7 @@ export class WorkshopRoomHandler {
             capability: participantCapability!,
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
+            ...holdRetention,
             contextTally,
             ...choice
           });
@@ -1718,6 +1726,7 @@ export class WorkshopRoomHandler {
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) })
           : undefined,
         ...delivery?.completion(),
+        ...(commitHeld ? { commitRetained: commitHeld } : {}),
         ...(retry ? { notAdopted: 'rollback' as const, trailerRetryAnswer: { sourceTurnId: retry.sourceTurnId } } : {}),
         reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
         nextPromptOpen: this.conversationSettingsService.optionalInstructions().nextPrompt,

@@ -132,7 +132,8 @@ describe('Workshop passage search', () => {
   it('gives up a run that is not adopted inside completion, never after it', () => {
     const completion = read(path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopRunCompletion.ts'));
     // Every non-adoption branch goes through the one switch; none calls abandonRun directly.
-    expect(completion.match(/giveUp\(\);/g)).toHaveLength(3);
+    // Stopped, no key, nothing retained, and a run that answered nothing (ADR 2026-07-10, addendum 2026-12-22b T9).
+    expect(completion.match(/giveUp\(\);/g)).toHaveLength(4);
     expect(completion.match(/session\.abandonRun\(/g)).toHaveLength(1);
     expect(completion).toContain("input.notAdopted !== 'rollback' || !session.rollbackMessageRun(requestId)");
   });

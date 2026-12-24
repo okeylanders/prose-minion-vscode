@@ -212,6 +212,8 @@ export interface WorkshopRunCompletionInput {
    * it; `rollback` removes it, where the run is given up and while it is still the active run. Names no feature.
    */
   notAdopted?: 'abandon' | 'rollback';
+  /** Commit the run's held exchange (the engine's `deferRetention`), once the reply is adopted; absent, the engine already committed it. */
+  commitRetained?: () => boolean;
   /** The receipt this reply carries when it answers a delivery of search results (D19a): stamped in the reply's own commit. */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
   categorySearchDelivery?: WorkshopCategorySearchDelivery;
@@ -256,6 +258,20 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       copy.retentionFailedError,
       'The participant response did not return a retained conversation.'
     );
+    return undefined;
+  }
+
+  // No usable reply: the host wrote the line (ADR 2026-07-10, addendum 2026-12-22b T9). The run says so, never the text.
+  const hostWritten = result.replySource === 'host-fallback';
+  if (hostWritten && input.notAdopted === 'rollback') {
+    // It answers nothing, so the card or warning it was for stays to be pressed again; the writer reads why.
+    giveUp();
+    if (input.createsRetainedConversation && result.conversationId) {
+      input.discardConversation(result.conversationId);
+    }
+    events.streamCompleted(requestId, '', true);
+    events.error(`${label} sent no reply.`, result.content);
+    input.log(`Run answered nothing: ${requestId} (${label}, finish=${result.finishReason ?? 'unknown'}); rolled back`);
     return undefined;
   }
 
@@ -465,6 +481,13 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       `Discarded zombie completion: ${requestId} (${label}) — session was reset or the run preempted mid-stream`
     );
     return undefined;
+  }
+  if (hostWritten) {
+    turn = session.recordHostWrittenReply(turn.id) ?? turn;
+  }
+  // Adopted: only now is a held exchange retained, before the mark that describes it is recorded.
+  if (input.commitRetained && !input.commitRetained()) {
+    input.log(`Reply adopted without its retained exchange (${label})`);
   }
   // What a Try again needs, in the reply's own commit (ADR 2026-12-04 D4, D5): the dropped frames' text, host-only.
   const droppedFrames = workshopDroppedTrailerFrames(result.content, controls.trailerFrames, turn.trailerOutcomes);

@@ -21,23 +21,33 @@
  */
 
 import type { ReasoningLevel } from '@/domain/models/ReasoningLevel';
+import { getCachedReasoningFacts, type ModelReasoningFacts } from '@providers/ModelReasoningFacts';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import type { LogSink } from '@/platform';
 
+/** How a level is asked for: undefined when the catalog can't say. The live one never rejects. */
+export interface ReasoningFactsCatalog {
+  facts(model: string): Promise<ModelReasoningFacts | undefined>;
+}
+
 /** What a caller reads of a model's reasoning: the live catalog in the extension, a fake in tests. */
-export interface ReasoningCatalog {
+export interface ReasoningCatalog extends ReasoningFactsCatalog {
   /** True when the catalog marks `model` as always reasoning; false when it says it is not; undefined when it cannot say. */
   alwaysReasons(model: string): Promise<boolean | undefined>;
 }
 
 /** Whether a live model advertises reasoning support at all. */
-export interface ReasoningSupportCatalog {
+export interface ReasoningSupportCatalog extends ReasoningFactsCatalog {
   supportsReasoning(model: string): Promise<boolean | undefined>;
 }
 
 /** The live catalog, fetched once if nothing has fetched it yet (a free request, never billable). */
 export function liveCatalogReasoning(log: LogSink): ReasoningCatalog & ReasoningSupportCatalog {
   return {
+    async facts(model: string): Promise<ModelReasoningFacts | undefined> {
+      await OpenRouterModels.fetchModels(log);
+      return getCachedReasoningFacts(model);
+    },
     async alwaysReasons(model: string): Promise<boolean | undefined> {
       await OpenRouterModels.fetchModels(log);
       return OpenRouterModels.getCachedAlwaysReasons(model);

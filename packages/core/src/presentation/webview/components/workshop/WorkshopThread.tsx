@@ -275,7 +275,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
         // direct_tool_response is also participant 'tool' but must never grow a
         // report-only quick-action bar (PR #72 review #8).
         const quickActionToolId =
-          turn.artifact === 'tool_report' && turn.toolId ? turn.toolId : null;
+          turn.artifact === 'tool_report' && turn.toolId && !turn.noMessage ? turn.toolId : null;
 
         return (
           <React.Fragment key={turn.id}>

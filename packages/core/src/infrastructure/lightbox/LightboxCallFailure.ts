@@ -70,7 +70,7 @@ export function describeLightboxCallFailure(error: unknown): LightboxCallFailure
   if (error instanceof AgentRunUnavailableError) {
     return {
       category: error.reason,
-      message: unavailableMessage(error.reason, error.retryAfterSeconds),
+      message: unavailableMessage(error.reason, error.retryAfterSeconds, error.reservedThinking),
       log: error.reason
     };
   }
@@ -133,14 +133,16 @@ export function describeLightboxHostFailure(error: unknown, stage: 'setup' | 'ch
   }
 }
 
-function unavailableMessage(reason: AgentRunUnavailableReason, retryAfterSeconds?: number): string {
+function unavailableMessage(reason: AgentRunUnavailableReason, retryAfterSeconds?: number, reservedThinking = false): string {
   switch (reason) {
     case 'missing-credentials':
       return 'Add an OpenRouter API key in Settings to run AI analyses.';
     case 'authentication':
       return 'OpenRouter rejected the saved API key. Update it in Settings, then read the rest.';
     case 'insufficient-credits':
-      return 'The OpenRouter account has too few credits for this call. Add credits, then read the rest.';
+      return reservedThinking
+        ? 'The OpenRouter account has too few credits for the most this call could cost, thinking included. Add credits, or lower the model\'s Reasoning, then read the rest.'
+        : 'The OpenRouter account has too few credits for this call. Add credits, then read the rest.';
     case 'token-budget-exceeded':
       return 'OpenRouter stopped the call at the API key\'s token limit. Adjust the limit, then read the rest.';
     case 'context-window-exceeded':

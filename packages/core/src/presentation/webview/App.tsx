@@ -257,7 +257,7 @@ export const App: React.FC = () => {
         <div className="pm-header-usage">
           <AccountBalancePill
             balance={accountBalance}
-            lastRequestCostUsd={tokenTracking.lastRequestCostUsd}
+            lastRequestCost={tokenTracking.lastRequestCost}
             expanded={balancesExpanded}
             onToggle={() => setBalancesExpanded((v) => !v)}
           />
