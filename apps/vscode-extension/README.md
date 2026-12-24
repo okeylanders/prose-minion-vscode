@@ -34,7 +34,9 @@
 
 In the Workshop, choose **Sessions → Saved reports…** to see every report Prose Minion has saved on your files, from the Assistant, the Workshop and batches. Group them by **File**, **Date** or **Tool**, and show the newest per tool or every version. Search by file or tool name, or for words inside the reports themselves. **Open** reads a report without running the tool again, and an earlier version offers the current one. **Delete** asks first and never touches your chapter.
 
-<!-- ARTWORK: the Reports tab, grouped by file, and a search with a hit inside a report's text (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/17188bbe4a5783712d4c5b27dbe22fc71cee6ace/screenshots/readme/workshop-reports-tab.png" alt="The Workshop’s Saved reports screen on its Reports tab, beside Bookmarks, To-dos, and Reactions, grouped by File: a search box for file names, tools, and report text; Group by File, Date, or Tool; Show with Newest per tool and All versions; Version filters; then chapters/07-a-mad-tea-party.md with its Restraint & Resonance and Verbs & Vitality reports, each with its date, where it came from, model, cost, and Open. Below, the same tab after searching for “pepper”: the Restraint & Resonance report is found by its text, with the words around the match shown under it and the match highlighted. The files, reports, snippets, prices, and model name are demo content." width="100%"/>
+</p>
 
 ### Two new writing tools
 
@@ -44,19 +46,25 @@ In the Workshop, choose **Sessions → Saved reports…** to see every report Pr
 
 Find both under **Craft & Voice** in the Assistant's Writing Tools and the Workshop's **Tools**, or ask a persona to run one.
 
-<!-- ARTWORK: both tools in the picker, and an excerpt of each report on made-up text (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/17188bbe4a5783712d4c5b27dbe22fc71cee6ace/screenshots/readme/writing-tools-restraint-verbs.png" alt="The Workshop’s Writing tools picker showing the Restraint & Resonance and Verbs & Vitality cards beside Scansion under Craft & Voice. Beside it, part of a Restraint & Resonance report: the Volume Ladder, with a stretch as written, a Quieter version, a Plainest version, what is heard and lost at each, and a recommended rung. Below, part of a Verbs & Vitality report: a candidate sentence, where its energy sits, Minimal, Structural, and Discovery versions, a recommendation, and its cost. Both reports are written by hand on made-up Alice-style text to show the format; no model wrote them." width="100%"/>
+</p>
 
 ### Reports that finish
 
 On the default settings, a model could spend its whole limit thinking and return an empty or cut-off report, and you were still billed. **Max tokens** is now the length of the reply, and thinking gets its own room on top, set by the model's Reasoning level. That thinking is billed too, so a run can use more tokens than the setting, and prices shown before a run now count a typical amount of it. If a model still spends everything thinking, you're told why and which settings to change, and nothing is built on the missing reply.
 
-<!-- ARTWORK: the Max Tokens setting's new wording, and the message shown when a model spends its reply thinking (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/17188bbe4a5783712d4c5b27dbe22fc71cee6ace/screenshots/readme/reports-that-finish.png" alt="The Max Tokens setting, set to 10000, with its description: Maximum length of a reply. A model that thinks first gets extra room for it, set by its Reasoning level, and that thinking is billed on top. A notice appears when a reply is cut off. Beside it, a Fresh run in the Workshop that returned no report: the line reads The model spent 18,000 of its 18,000 output tokens thinking and reached its limit before it wrote a reply. Lower its Reasoning in the model picker, raise Max Tokens in settings, or choose another model. The run and its token counts are demo content." width="100%"/>
+</p>
 
 ### Costs that say who billed you
 
 If you use your own OpenAI or Anthropic key through OpenRouter, requests on that key used to read "$0.00". Now each cost names who billed it, such as **$0.04, billed to your OpenAI key**. When the provider's charge isn't reported, you see an estimate marked "≈". A reply that mixes your key and OpenRouter's own capacity shows each part. The same words appear on Workshop replies, saved reports, batches, Proofread and Craft Flags, and Lightbox boards.
 
-<!-- ARTWORK: a reply's usage line and call table on the writer's own key, and a saved report's cost line (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/06e15802488461e6fddaef38e43ab6abf968a813/screenshots/readme/costs-own-key.png" alt="Two of Jill’s replies in the Workshop. The first has the usage line $0.04 · your Anthropic key. The second reads ≈ $0.0426 · your keys + OpenRouter · 3 calls. Beside them, the second reply’s usage table: one call estimated and billed to your Anthropic key, one billed to your OpenAI key, one billed by OpenRouter, a total, and a sentence listing each part. Below, a saved Restraint & Resonance report’s row in the Reports tab, ending $0.06, billed to your Anthropic key. The conversation, token counts, prices, and model name are demo content." width="100%"/>
+</p>
 
 **Untouched tabs leave nothing behind.** Closing a Workshop tab you never used no longer adds an entry to **Unsaved Sessions**, and opening a saved session from one uses that tab.
 
