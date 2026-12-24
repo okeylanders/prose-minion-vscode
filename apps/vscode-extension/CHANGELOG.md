@@ -7,6 +7,7 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 ### Added
 
 - **Two new writing tools.** Restraint & Resonance weighs what a passage could lose so its strongest lines are heard, and Verbs & Vitality reads where each sentence's energy sits. Both name what to keep before suggesting any change.
+- **Nine more OpenRouter models.** The writing, Workshop, and Category Search pickers now include Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Hy4.1 Flash, INTELLECT-4, Mistral 5 Flash, Mistral 5 Nano, Muse Glimmer 1.5, and SubQ Savant 1.5. SubQ offers a 4.19M-token context window and requires allowing provisional providers in OpenRouter.
 
 ### Fixed
 

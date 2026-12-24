@@ -206,6 +206,33 @@ describe('a run\'s thinking on the wire', () => {
     expect(sent[1].max_tokens).toBe(16_000);
   });
 
+  it('uses the live SubQ context window while respecting its separate completion limit', async () => {
+    const subq = 'subquadratic/subq-savant-1.5';
+    models = async () => ({ ok: true, json: async () => ({ data: [
+      CATALOG[0],
+      row(subq, {
+        context_length: 4_194_304,
+        top_provider: { context_length: 4_194_304, max_completion_tokens: 32_768 },
+        reasoning: { mandatory: true, supported_efforts: ['high', 'medium', 'low', 'minimal'], default_effort: 'high' }
+      })
+    ] }) });
+    const request = {
+      toolName: 'report',
+      systemMessage: 'System',
+      userMessage: 'a'.repeat(4_400_000),
+      policy: AGENT_RUN_POLICIES.assistantWithoutResources,
+      options: { maxTokens: 10_000 }
+    };
+
+    const smaller = await engineFor(ALWAYS);
+    await expect(smaller.runInitial(request)).rejects.toMatchObject({ reason: 'context-window-exceeded' });
+    expect(sent).toHaveLength(0);
+
+    const larger = await engineFor(subq, { reasoningEffort: 'high' });
+    await expect(larger.runInitial(request)).resolves.toMatchObject({ content: 'A report.' });
+    expect(sent.map(wire => wire.max_tokens)).toEqual([32_768]);
+  });
+
   it.each([false, true])('says so when a reply is all thinking (streamed: %s)', async (streamed) => {
     reply = { content: '', finish_reason: 'length', reasoning: 18_000, output: 18_000 };
     const shown: string[] = [];

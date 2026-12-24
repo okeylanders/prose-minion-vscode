@@ -56,7 +56,7 @@ export interface CuratedOpenRouterModel {
 
 /**
  * Curated list of models for Category Search.
- * Includes both direct and reasoning models that have proven useful for
+ * Includes both direct and reasoning models for
  * semantic matching; the selected model owns its own reasoning behavior.
  */
 export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
@@ -91,6 +91,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: 'Low-cost 1M-context reasoning model for category matching; prose quality in Prose Minion is unverified'
   },
   {
+    id: 'meta/muse-glimmer-1.5',
+    name: 'Muse Glimmer 1.5',
+    family: 'Muse',
+    description: 'Open-weight 1M-context reasoner for structured category matching.'
+  },
+  {
     id: 'anthropic/claude-sonnet-4.5',
     name: 'Claude Sonnet 4.5',
     family: 'Claude Sonnet',
@@ -112,7 +118,13 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     id: 'anthropic/claude-sonnet-5.5',
     name: 'Claude Sonnet 5.5',
     family: 'Claude Sonnet',
-    description: 'Newest 1M-context Sonnet model for everyday prose analysis, writing assistance, and long-context editorial work'
+    description: '1M-context Sonnet model for everyday prose analysis, writing assistance, and long-context editorial work'
+  },
+  {
+    id: 'anthropic/claude-sonnet-5.6',
+    name: 'Claude Sonnet 5.6',
+    family: 'Claude Sonnet',
+    description: '1M-context Anthropic model with mandatory reasoning for category matching across long passages.'
   },
   {
     id: 'anthropic/claude-haiku-4.5',
@@ -149,6 +161,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     name: 'Claude Opus 5.5',
     family: 'Claude Opus',
     description: '1M-context premium reasoner for difficult category matching and long editorial inputs'
+  },
+  {
+    id: 'anthropic/claude-opus-5.6',
+    name: 'Claude Opus 5.6',
+    family: 'Claude Opus',
+    description: '1M-context flagship with mandatory reasoning for complex category matching.'
   },
   {
     id: 'anthropic/claude-fable-5.2',
@@ -349,6 +367,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: '1M-context multimodal model with mandatory reasoning for category matching; prose quality in Prose Minion is unverified'
   },
   {
+    id: 'google/gemini-helium',
+    name: 'Gemini Helium',
+    family: 'Gemini',
+    description: '1M-context successor to Gemini Hydrogen with mandatory reasoning and structured output for category matching.'
+  },
+  {
     id: 'google/gemini-4-neon',
     name: 'Gemini 4 Neon',
     family: 'Gemini 4',
@@ -415,6 +439,24 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: 'Low-cost 1M-context model with optional reasoning for category matching; prose quality in Prose Minion is unverified'
   },
   {
+    id: 'tencent/hy4.1-flash',
+    name: 'Hy4.1 Flash',
+    family: 'Tencent Hy',
+    description: 'Low-cost 1M-context model with optional reasoning for category matching.'
+  },
+  {
+    id: 'subquadratic/subq-savant-1.5',
+    name: 'SubQ Savant 1.5',
+    family: 'SubQ',
+    description: '4.19M-context model with mandatory reasoning for searching across long documents. OpenRouter requires allowing provisional providers.'
+  },
+  {
+    id: 'prime-intellect/intellect-4',
+    name: 'INTELLECT-4',
+    family: 'INTELLECT',
+    description: 'Open-weight 1M-context text reasoner for structured category matching.'
+  },
+  {
     id: 'inclusionai/ling-3.2-flash:free',
     name: 'Ling 3.2 Flash (free)',
     family: 'Ling',
@@ -479,6 +521,18 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     name: 'Mistral Medium 3.5',
     family: 'Mistral Medium',
     description: 'Mid-premium Mistral model for more complex category matching and structured prose analysis'
+  },
+  {
+    id: 'mistralai/mistral-5-flash',
+    name: 'Mistral 5 Flash',
+    family: 'Mistral 5',
+    description: 'Low-cost 1M-context model with mandatory reasoning and structured output for category matching.'
+  },
+  {
+    id: 'mistralai/mistral-5-nano',
+    name: 'Mistral 5 Nano',
+    family: 'Mistral 5',
+    description: 'Low-cost 1M-context model with mandatory reasoning for high-volume category matching.'
   },
   {
     id: 'openai/gpt-5.2',
@@ -633,6 +687,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     description: 'Low-cost 1M-context multimodal model with mandatory reasoning. An opt-in choice for editorial and utility work; prose quality in Prose Minion is unverified.'
   },
   {
+    id: 'meta/muse-glimmer-1.5',
+    name: 'Muse Glimmer 1.5',
+    family: 'Muse',
+    description: 'Open-weight 30B model with 1M context and mandatory reasoning. Try it for structured feedback and mixed-media context.'
+  },
+  {
     id: 'anthropic/claude-opus-4.1',
     name: 'Claude Opus 4.1',
     family: 'Claude Opus',
@@ -672,7 +732,13 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     id: 'anthropic/claude-sonnet-5.5',
     name: 'Claude Sonnet 5.5',
     family: 'Claude Sonnet',
-    description: 'Anthropic\'s newest Sonnet model with 1M context and mandatory reasoning for everyday prose analysis, writing assistance, and sustained editorial conversations.'
+    description: 'Anthropic\'s Sonnet model with 1M context and mandatory reasoning for everyday prose analysis, writing assistance, and sustained editorial conversations.'
+  },
+  {
+    id: 'anthropic/claude-sonnet-5.6',
+    name: 'Claude Sonnet 5.6',
+    family: 'Claude Sonnet',
+    description: '1M-context Sonnet with mandatory reasoning. Try it for everyday prose analysis and sustained editorial conversations.'
   },
   {
     id: 'anthropic/claude-fable-5',
@@ -727,6 +793,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'Claude Opus 5.5',
     family: 'Claude Opus',
     description: 'Premium 1M-context reasoner for sustained manuscript critique and complex editorial work.'
+  },
+  {
+    id: 'anthropic/claude-opus-5.6',
+    name: 'Claude Opus 5.6',
+    family: 'Claude Opus',
+    description: '1M-context Anthropic flagship with mandatory reasoning. Try it for manuscript critique and revision planning.'
   },
   {
     id: 'upstage/solar-mini4',
@@ -817,6 +889,24 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'Hy4 Flash',
     family: 'Tencent Hy',
     description: 'Low-cost 1M-context text and image model with optional reasoning and structured output. An opt-in choice for editorial work; prose quality in Prose Minion is unverified.'
+  },
+  {
+    id: 'tencent/hy4.1-flash',
+    name: 'Hy4.1 Flash',
+    family: 'Tencent Hy',
+    description: 'Low-cost 1M-context Tencent model with text and image input and optional reasoning. Try it for frequent editorial checks.'
+  },
+  {
+    id: 'subquadratic/subq-savant-1.5',
+    name: 'SubQ Savant 1.5',
+    family: 'SubQ',
+    description: '4.19M context and 32K maximum output, with mandatory reasoning. Try it for questions across long documents. OpenRouter requires allowing provisional providers.'
+  },
+  {
+    id: 'prime-intellect/intellect-4',
+    name: 'INTELLECT-4',
+    family: 'INTELLECT',
+    description: 'Open-weight 1M-context text model with mandatory reasoning. Try it for multi-step analysis and long-document questions.'
   },
   {
     id: 'inclusionai/ling-3.2-flash:free',
@@ -913,6 +1003,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'Gemini 4 Hydrogen',
     family: 'Gemini 4',
     description: '1M-context multimodal model with mandatory reasoning and structured output. An opt-in choice for long-document analysis; prose quality in Prose Minion is unverified.'
+  },
+  {
+    id: 'google/gemini-helium',
+    name: 'Gemini Helium',
+    family: 'Gemini',
+    description: '1M-context successor to Gemini Hydrogen with mandatory reasoning and multimodal input. Try it for document analysis and Workshop conversations.'
   },
   {
     id: 'google/gemini-4-neon',
@@ -1315,6 +1411,18 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'Mistral Medium 3.5',
     family: 'Mistral Medium',
     description: 'Newer medium-tier Mistral model. Stronger agentic workflow and instruction-following option for structured edits, critique, and multilingual prose.'
+  },
+  {
+    id: 'mistralai/mistral-5-flash',
+    name: 'Mistral 5 Flash',
+    family: 'Mistral 5',
+    description: 'Low-cost 1M-context model with text and image input and mandatory reasoning. Try it for structured critique and multilingual editing.'
+  },
+  {
+    id: 'mistralai/mistral-5-nano',
+    name: 'Mistral 5 Nano',
+    family: 'Mistral 5',
+    description: 'Lower-cost Mistral 5 model with 1M context and mandatory reasoning. Try it for quick checks and dictionary alternatives.'
   },
   {
     id: 'mistralai/mistral-small-2603',
