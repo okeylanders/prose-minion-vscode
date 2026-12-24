@@ -36,6 +36,7 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 - A session with a reply made in 2.21.0 requires 2.21.0 or later, and so can any session 2.21.0 saves in a project with pinned context. A report saved by 2.21.0, and a Lightbox board it analyzed, also need 2.21.0 to be read. Update every installation that shares the project.
 - A run can use more tokens than **Max tokens** suggests, because thinking is billed on top. To spend less, lower the model's Reasoning level.
+- Replies and reports from before 2.21.0 keep the cost they were saved with, so older ones on your own key still read "$0.00".
 - If you already raised **Max tokens** to avoid empty reports, you can set it back to the 10,000 default.
 
 ## [2.20.0] - 2026-12-15
