@@ -152,8 +152,40 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'reports-tab-search',
+        alt: 'The Reports tab of the saved-items screen, beside Bookmarks, To-dos and Reactions: “pepper” in the search box, Group by File, Date or Tool, and Show with Newest per tool and All versions',
+        maxWidthPx: 250,
+        ratio: '1008 / 450',
+        callouts: [
+          { label: '1', leftPercent: 50.2, topPercent: 4.3, widthPercent: 15.7, heightPercent: 17.3 },
+          { label: '2', leftPercent: 7.7, topPercent: 25.6, widthPercent: 55.5, heightPercent: 19.1 },
+          { label: '3', leftPercent: 68.2, topPercent: 46.9, widthPercent: 29.6, heightPercent: 16 },
+          { label: '4', leftPercent: 16.1, topPercent: 67.4, widthPercent: 47.1, heightPercent: 15.1 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'reports-tab-text-hit',
+        alt: 'A Restraint & Resonance report on chapters/07-a-mad-tea-party.md found by its text: the words around “pepper” under the report’s date and model, with Delete and Open',
+        maxWidthPx: 225,
+        ratio: '1008 / 600',
+        callouts: [
+          { label: '5', leftPercent: 15.5, topPercent: 44.3, widthPercent: 76.4, heightPercent: 14.8 },
+          { label: '6', leftPercent: 15.5, topPercent: 78.7, widthPercent: 13.1, heightPercent: 13.3 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Reports', detail: 'every saved report in the project, beside Bookmarks, To-dos and Reactions.' },
+      { label: '2', term: 'Search', detail: 'matches file and tool names, and words inside the reports.' },
+      { label: '3', term: 'Group by', detail: 'File, Date or Tool.' },
+      { label: '4', term: 'Show', detail: 'the newest report from each tool, or all versions.' },
+      { label: '5', term: 'A hit in the text', detail: 'the words around the match, from inside the report.' },
+      { label: '6', term: 'Open', detail: 'reads the report without running the tool again.' }
+    ]
   },
   {
     title: 'New: Restraint & Resonance, and Verbs & Vitality',
@@ -173,8 +205,45 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'tools-restraint-verbs',
+        alt: 'The Writing tools picker’s Craft & Voice group: Scansion, then the new Restraint & Resonance and Verbs & Vitality cards with their descriptions',
+        maxWidthPx: 205,
+        ratio: '1084 / 632',
+        callouts: [
+          { label: '1', leftPercent: 50.3, topPercent: 2, widthPercent: 48.6, heightPercent: 47.7 },
+          { label: '2', leftPercent: 1.1, topPercent: 50.6, widthPercent: 48.6, heightPercent: 47.7 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'restraint-volume-ladder',
+        alt: 'Part of a Restraint & Resonance report on made-up text: the Volume Ladder, with the stretch as written, then a Quieter version, what is heard now and what is lost',
+        maxWidthPx: 225,
+        ratio: '956 / 610',
+        callouts: [
+          { label: '3', leftPercent: 2.1, topPercent: 62.3, widthPercent: 95.8, heightPercent: 17.2 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'verbs-parked-energy',
+        alt: 'Part of a Verbs & Vitality report on made-up text: a candidate sentence, where its energy sits, then a Minimal version',
+        maxWidthPx: 225,
+        ratio: '956 / 416',
+        callouts: [
+          { label: '4', leftPercent: 7.1, topPercent: 44.7, widthPercent: 90.8, heightPercent: 25.3 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Restraint & Resonance', detail: 'under Craft & Voice in Tools.' },
+      { label: '2', term: 'Verbs & Vitality', detail: 'in the same group.' },
+      { label: '3', term: 'Quieter', detail: 'a Volume Ladder rung, with the surplus cut.' },
+      { label: '4', term: 'Where the energy sits', detail: 'the words holding the action, not the verb.' }
+    ]
   },
   {
     title: 'New: Reports that finish',
@@ -194,8 +263,32 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'settings-max-tokens',
+        alt: 'The Max Tokens setting, 10000: Maximum length of a reply. A model that thinks first gets extra room for it, set by its Reasoning level, and that thinking is billed on top',
+        maxWidthPx: 320,
+        ratio: '1254 / 447',
+        callouts: [
+          { label: '1', leftPercent: 2.4, topPercent: 54.5, widthPercent: 95.2, heightPercent: 38.3 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'no-reply-at-limit',
+        alt: 'A Fresh run in the Workshop that returned no report: the app’s line says the model spent its output tokens thinking, and to lower Reasoning, raise Max Tokens or choose another model',
+        maxWidthPx: 310,
+        ratio: '1016 / 536',
+        callouts: [
+          { label: '2', leftPercent: 4.9, topPercent: 33.1, widthPercent: 90.2, heightPercent: 42.2 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Max Tokens', detail: 'the length of the reply. Thinking gets its own room on top.' },
+      { label: '2', term: 'The app’s line', detail: 'says the model spent its limit thinking, and which settings to change.' }
+    ]
   },
   {
     title: 'New: Costs that say who billed you',
@@ -215,8 +308,34 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'reply-cost-own-key',
+        alt: 'Jill’s reply with its usage line: $0.04, your Anthropic key, 6,200 fresh, 0 cached',
+        maxWidthPx: 320,
+        ratio: '1008 / 310',
+        callouts: [
+          { label: '1', leftPercent: 29.5, topPercent: 31.6, widthPercent: 65.9, heightPercent: 17.9 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'reply-cost-call-table',
+        alt: 'A reply’s usage table with three calls: an estimate billed to your Anthropic key, a charge billed to your OpenAI key and one billed by OpenRouter, a total, and a sentence that lists each part',
+        maxWidthPx: 270,
+        ratio: '940 / 1024',
+        callouts: [
+          { label: '2', leftPercent: 79.3, topPercent: 11.1, widthPercent: 16.9, heightPercent: 54.8 },
+          { label: '3', leftPercent: 3.8, topPercent: 65.5, widthPercent: 92.3, heightPercent: 8.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Usage line', detail: 'the cost, and the key that was billed.' },
+      { label: '2', term: 'Cost', detail: 'each call’s figure and who billed it. ≈ marks an estimate.' },
+      { label: '3', term: 'Each part', detail: 'your keys and OpenRouter, listed separately.' }
+    ]
   },
   {
     title: 'New: Untouched tabs, and smaller touches',
@@ -237,8 +356,38 @@ const PAGES: readonly NoticePage[] = [
       </>
     ),
     wellTitle: 'Where to look',
-    media: [],
-    legend: []
+    media: [
+      {
+        kind: 'figure',
+        shot: 'launcher-unsaved-sessions',
+        alt: 'The sidebar’s Workshop sessions menu, open from the arrow beside Workshop: Recent Saved Sessions, then Unsaved Sessions with one session and its last message, and Manage…',
+        maxWidthPx: 200,
+        ratio: '936 / 864',
+        callouts: [
+          { label: '1', leftPercent: 86.6, topPercent: 2.8, widthPercent: 10.9, heightPercent: 17.9 },
+          { label: '2', leftPercent: 4.2, topPercent: 48.5, widthPercent: 91.7, heightPercent: 35.1 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'tools-technical-descriptions',
+        alt: 'The Writing tools picker’s Technical group: Style, Editor, Continuity and Fresh, each with its description',
+        maxWidthPx: 260,
+        ratio: '1084 / 632',
+        callouts: [
+          { label: '3', leftPercent: 1.1, topPercent: 1.9, widthPercent: 48.6, heightPercent: 47.7 },
+          { label: '4', leftPercent: 1.1, topPercent: 50.6, widthPercent: 48.6, heightPercent: 47.7 },
+          { label: '5', leftPercent: 50.3, topPercent: 50.6, widthPercent: 48.6, heightPercent: 47.7 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Workshop sessions', detail: 'the arrow beside Workshop in the sidebar.' },
+      { label: '2', term: 'Unsaved Sessions', detail: 'only tabs you worked in. An untouched tab leaves no entry.' },
+      { label: '3', term: 'Style', detail: 'tense drift, POV breaks and register shifts.' },
+      { label: '4', term: 'Continuity', detail: 'logic inside the scene: positions, props and timeline.' },
+      { label: '5', term: 'Fresh', detail: 'whether a reader keeps going.' }
+    ]
   },
   /* 2.20.0 pages, now primers. */
   {

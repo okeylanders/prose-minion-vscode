@@ -48,14 +48,14 @@ describe('WorkshopNoticeModal', () => {
 
   /* ADR 2026-09-30, Sprint 03 kickoff decision 5: the release's new pages lead. */
 
-  /* 2.21.0's pages lead. */
+  /* 2.21.0's pages lead, each with its call-outs labelled by its legend. */
   it.each([
     ['Notice 1', ['Sessions → Saved reports…', 'File', 'Date', 'Tool', 'without running the tool again', 'words inside the reports', 'all versions']],
     ['Notice 2', ['Craft & Voice', 'Restraint & Resonance', 'Verbs & Vitality', 'only cuts', 'what to keep']],
     ['Notice 3', ['Max tokens', 'length of the reply', 'Reasoning', 'billed on top', 'which settings']],
     ['Notice 4', ['your own OpenAI or Anthropic key', 'billed to your OpenAI key', '≈', 'Lightbox boards']],
     ['Notice 5', ['Unsaved Sessions', 'pinned context', 'press New', 'said', 'nine more models']]
-  ])('explains the 2.21 change on %s as new', (dot, terms) => {
+  ])('explains the 2.21 change on %s as new and labels its call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
     const prose = copy().textContent?.replace(/\s+/g, ' ');
@@ -63,6 +63,11 @@ describe('WorkshopNoticeModal', () => {
       expect(prose).toContain(term);
     }
     expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· new$/);
+
+    const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
+    expect(callouts.length).toBeGreaterThan(0);
+    const rows = within(legend()).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstChild?.textContent)).toEqual(callouts.map((box) => box.textContent));
   });
 
   /* 2.20.0's pages stay on as primers, each with its call-outs labelled by its legend. */
@@ -819,6 +824,11 @@ describe('WorkshopNoticeModal', () => {
     });
 
     it.each([
+      ['Notice 1', ['reports-tab-search', 'reports-tab-text-hit']],
+      ['Notice 2', ['tools-restraint-verbs', 'restraint-volume-ladder', 'verbs-parked-energy']],
+      ['Notice 3', ['settings-max-tokens', 'no-reply-at-limit']],
+      ['Notice 4', ['reply-cost-own-key', 'reply-cost-call-table']],
+      ['Notice 5', ['launcher-unsaved-sessions', 'tools-technical-descriptions']],
       ['Notice 6', ['saved-reports-list', 'report-batch-card']],
       ['Notice 7', ['create-file-card', 'create-file-created']],
       ['Notice 8', ['draft-edit-card', 'draft-edit-result']],
