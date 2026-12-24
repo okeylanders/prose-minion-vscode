@@ -124,18 +124,126 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
-  /* 2.20.0 pages. */
+  /* 2.21.0 pages. */
   {
-    title: 'New: Saved reports, and a batch of them',
+    title: 'New: Every saved report in one place',
     tag: 'new',
     upgradeWarning: (
       <>
-        <b>Coming from 2.19? Back up your sessions before you continue.</b>{' '}
-        Copy the entire <code>prose-minion/sessions/</code> folder, including <code>assets/</code>.
-        Update every installation that opens these sessions. A session holding one of
-        2.20&rsquo;s new cards can be unreadable in 2.19.
+        <b>Update every computer that shares this project before opening its sessions.</b>{' '}
+        Once a session has a reply made in 2.21, 2.20 can&rsquo;t open it. To be able to go back,
+        copy the entire <code>prose-minion/sessions/</code> folder, including{' '}
+        <code>assets/</code>, before you continue.
       </>
     ),
+    body: (
+      <>
+        Choose <b>Sessions → Saved reports…</b> to see every report Prose Minion has saved on your
+        files, from the Assistant, the Workshop and batches. Group them by <b>File</b>,{' '}
+        <b>Date</b> or <b>Tool</b>. <b>Open</b> reads a report without running the tool again, and{' '}
+        <b>Delete</b> asks first and never touches your chapter.
+      </>
+    ),
+    note: (
+      <>
+        Search by file or tool name, or for words inside the reports themselves. <b>Show</b>{' '}
+        switches between the newest report from each tool and all versions, and an earlier version
+        offers the current one.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Restraint & Resonance, and Verbs & Vitality',
+    tag: 'new',
+    body: (
+      <>
+        Two writing tools join <b>Craft &amp; Voice</b>. <b>Restraint &amp; Resonance</b> asks what
+        a passage could lose so its strongest lines are heard. It only cuts, uses plainer words or
+        moves a line. <b>Verbs &amp; Vitality</b> asks where each sentence&rsquo;s energy sits: in
+        the verb, or somewhere quieter.
+      </>
+    ),
+    note: (
+      <>
+        Both list what to keep before they suggest a change. Run either from <b>Tools</b>, or ask a
+        persona to run one on a passage or a chapter.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Reports that finish',
+    tag: 'new',
+    body: (
+      <>
+        On the default settings, a model could use its whole limit thinking and return an empty
+        report. <b>Max tokens</b> is now the length of the reply, and thinking gets its own room on
+        top, set by the model&rsquo;s <b>Reasoning</b> level.
+      </>
+    ),
+    note: (
+      <>
+        Thinking is billed on top of the reply, and a price shown before a run counts a typical
+        amount of it. If a model still spends everything thinking, you see why and which settings
+        to change, and no persona comments on a report that never came.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Costs that say who billed you',
+    tag: 'new',
+    body: (
+      <>
+        If you use your own OpenAI or Anthropic key through OpenRouter, a cost now names that key,
+        such as &ldquo;$0.04, billed to your OpenAI key&rdquo;, where it used to read
+        &ldquo;$0.00&rdquo;.
+      </>
+    ),
+    note: (
+      <>
+        When the provider&rsquo;s charge isn&rsquo;t reported, you see an estimate marked
+        &ldquo;≈&rdquo;. A reply that mixes your key and OpenRouter&rsquo;s own capacity shows each
+        part. Saved reports, batches, Proofread, Craft Flags and Lightbox boards use the same words.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Untouched tabs, and smaller touches',
+    tag: 'new',
+    body: (
+      <>
+        Close a Workshop tab you never used and it leaves nothing under <b>Unsaved Sessions</b>,
+        even in a project with pinned context. Open a saved session from one and it opens in that
+        tab.
+      </>
+    ),
+    note: (
+      <>
+        A tab from before this update can still count its pinned files until you press <b>New</b>{' '}
+        in it. Decision Points leaves plain <i>said</i>, <i>told</i> and <i>asked</i> alone, six
+        tools have corrected descriptions under <b>Tools</b>, and nine more models join the
+        pickers.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  /* 2.20.0 pages, now primers. */
+  {
+    title: 'Saved reports, and a batch of them',
+    tag: 'primer',
     body: (
       <>
         Prose Minion now keeps a copy of each finished analysis of a file or a selection. In the
@@ -185,8 +293,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A persona proposes a new file',
-    tag: 'new',
+    title: 'A persona proposes a new file',
+    tag: 'primer',
     body: (
       <>
         Ask for a character note, a theme document, or a new chapter. The card shows the group,
@@ -238,8 +346,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A persona asks for Proofread or Craft Flags',
-    tag: 'new',
+    title: 'A persona asks for Proofread or Craft Flags',
+    tag: 'primer',
     body: (
       <>
         Try &ldquo;Proofread the file behind this excerpt&rdquo; or &ldquo;Check Chapter 7 for
@@ -288,8 +396,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Searches that page, and reads with line numbers',
-    tag: 'new',
+    title: 'Searches that page, and reads with line numbers',
+    tag: 'primer',
     body: (
       <>
         A persona&rsquo;s search of your project files now pages through every match, 20 at a
@@ -335,8 +443,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Tidier context rows, and smaller touches',
-    tag: 'new',
+    title: 'Tidier context rows, and smaller touches',
+    tag: 'primer',
     body: (
       <>
         In <b>Material → Context</b>, each file takes its own row, with its × at the right. Remove

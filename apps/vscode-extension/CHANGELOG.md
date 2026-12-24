@@ -2,12 +2,25 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
-## [Unreleased]
+## [2.21.0] - 2026-12-24
+
+### Updating from 2.20.0
+
+- **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.0, 2.20.0 can't open it. That is true for everyone, whichever OpenRouter key you use. In a project with pinned context, a session 2.21.0 saves can be refused even before its first reply. 2.21.0 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
+- **Before updating, close VS Code and copy the entire `prose-minion/sessions/` folder**, including any `assets/` folder. To go back to 2.20.0, keep newer work separately and restore that copy with VS Code closed.
+- The Workshop startup tour opens again after this update, with the 2.21.0 pages first.
 
 ### Added
 
-- **Two new writing tools.** Restraint & Resonance weighs what a passage could lose so its strongest lines are heard, and Verbs & Vitality reads where each sentence's energy sits. Both name what to keep before suggesting any change.
+- **Every saved report in one place.** In the Workshop, choose **Sessions → Saved reports…** to see every report Prose Minion has saved on your files, from the Assistant, the Workshop and batches. Group them by **File**, **Date** or **Tool**, and show the newest per tool or every version. Search by file or tool name, or for words inside the reports themselves. **Open** reads a report without running the tool again, and **Delete** asks first and never touches your chapter.
+- **Two new writing tools.** Restraint & Resonance weighs what a passage could lose so its strongest lines are heard, and Verbs & Vitality reads where each sentence's energy sits. Both name what to keep before suggesting any change. Find them under **Craft & Voice** in the Assistant's Writing Tools and the Workshop's **Tools**.
 - **Nine more OpenRouter models.** The writing, Workshop, and Category Search pickers now include Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Hy4.1 Flash, INTELLECT-4, Mistral 5 Flash, Mistral 5 Nano, Muse Glimmer 1.5, and SubQ Savant 1.5. SubQ offers a 4.19M-token context window and requires allowing provisional providers in OpenRouter.
+
+### Changed
+
+- **Costs say who billed you.** If you use your own OpenAI or Anthropic key through OpenRouter, a request on that key used to read "$0.00". Now it shows the provider's charge, such as "$0.04, billed to your OpenAI key". When the provider's charge isn't reported, you see an estimate marked "≈", or "Cost unavailable" when there is nothing to estimate from. A reply that mixes your key and OpenRouter's own capacity shows each part. The same words appear on Workshop replies, saved reports, batches, Proofread and Craft Flags, and Lightbox boards.
+- **Max tokens now means the length of the reply.** Room for thinking is added on top of it, set by the model's Reasoning level.
+- Placeholders, Decision Points, Style, Continuity, Gestures and Fresh have corrected descriptions in the Workshop's **Tools** picker and in help. The tools work as before.
 
 ### Fixed
 
@@ -15,6 +28,15 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 - Prices shown before a run now count a typical amount of thinking, and say that thinking can cost more than shown.
 - **When a model still spends its whole reply thinking, nothing is built on it.** In the Workshop, a tool that wrote no report is no longer followed by a second paid reply about it, and the app's message is no longer passed to the persona as if it had said it. The Dictionary no longer saves such a lookup, and a fast entry says which sections are missing and why.
 - When OpenRouter refuses a request for insufficient credits, the message says that room for thinking counts toward what it reserves, and which settings lower it.
+- **A Workshop tab you never used leaves nothing behind.** Closing one no longer adds an entry to **Unsaved Sessions**, even in a project with pinned context, and opening a saved session from an untouched tab uses that tab. A tab or closed room from before this update can still count its pinned files: press **New** in the tab, or **Delete** the old entry.
+- Decision Points no longer flags plain *said*, *told* or *asked*, or suggests a louder tag in their place.
+- Files Workshop creates and saved reports now get your system's normal permissions instead of owner-only. Files made in 2.20.0 keep the permissions they have.
+
+### Upgrade notes
+
+- A session with a reply made in 2.21.0 requires 2.21.0 or later, and so can any session 2.21.0 saves in a project with pinned context. A report saved by 2.21.0, and a Lightbox board it analyzed, also need 2.21.0 to be read. Update every installation that shares the project.
+- A run can use more tokens than **Max tokens** suggests, because thinking is billed on top. To spend less, lower the model's Reasoning level.
+- If you already raised **Max tokens** to avoid empty reports, you can set it back to the 10,000 default.
 
 ## [2.20.0] - 2026-12-15
 

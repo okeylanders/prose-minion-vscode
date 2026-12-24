@@ -2,11 +2,25 @@
 
 ## About this reference
 
-Reference version: 2.20.0
+Reference version: 2.21.0
 
 Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics and Dictionary. Open Workshop for an ongoing conversation about a draft. Use **New Workshop Tab** to keep a second room open beside it. Open Lightbox for a board of measurements and readings about one chapter. For proofreading and line notes, right-click a Markdown or plain-text editor and open the Prose Minion submenu.
 
 Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. A persona can also answer "What's new?" or "When did this change?" from the release notes that ship with Prose Minion: it reads the newest release's notes, or searches every release for a feature's name, and names the release it read. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
+
+## What's new in 2.21.0
+
+Choose **Sessions → Saved reports…** in the Workshop to see every report Prose Minion has saved on your files. Group them by file, date or tool, search their names or their text, and open one without running the tool again. See **All your saved reports** in the Workshop help.
+
+Two new writing tools join **Craft & Voice**. **Restraint & Resonance** asks what a passage could lose so its strongest lines are heard, and **Verbs & Vitality** asks where each sentence's energy sits. See **Restraint & Resonance** and **Verbs & Vitality** in the Assistant's help.
+
+Reports no longer come back empty because the model used up its limit thinking. **Max tokens** is now the length of the reply, and thinking gets its own room on top, which is billed too. If a model still spends everything thinking, you're told why and nothing is built on it. See **Settings and models** and **Speed, price and reasoning**.
+
+If you use your own OpenAI or Anthropic key through OpenRouter, a cost now says what that provider charged you instead of "$0.00", with an estimate marked "≈" when the charge wasn't reported. See **Using your OpenAI or Claude account**.
+
+A Workshop tab you never used leaves nothing under **Unsaved Sessions**, and opening a saved session from it uses that tab. Decision Points leaves plain *said*, *told* and *asked* alone. Files Workshop creates, and saved reports, get your system's normal permissions. Nine more models join the pickers.
+
+**Update every computer that shares a project before opening its sessions.** 2.20.0 can't open a session once 2.21.0 has replied in it. See **Saved sessions across versions and windows** in the Workshop help. The Workshop startup tour opens again after this update, with the 2.21.0 pages first.
 
 ## What's new in 2.20.0
 
@@ -18,7 +32,7 @@ A persona can ask to run Proofread or Craft Flags on a file. The card shows the 
 
 A persona's project search pages through every match, a file read can carry line numbers, and search results send only the sections a persona asks for. Context files are full-width rows, and Save session can suggest a name after a Tools run.
 
-The Workshop startup tour opens again after this update, with the 2.20.0 pages first. See **Saved sessions across versions and windows** in the Workshop help for upgrade guidance.
+See **Saved sessions across versions and windows** in the Workshop help for upgrade guidance.
 
 ## What's new in 2.19.0
 
