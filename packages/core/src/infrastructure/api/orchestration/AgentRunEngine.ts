@@ -511,7 +511,19 @@ export class AgentRunEngine {
     // Whether the latest call reported usage: only then does a total describe the history this turn commits (PR #285 F-02).
     let finalCallMeasured = false;
     let peakPromptTokens = 0;
+    // Corrections since a capability request was last answered, and in the whole run (addendum 2026-12-24).
     let correctionTurns = 0;
+    let runCorrectionTurns = 0;
+    const maxRunCorrectionTurns = policy.maxCorrectionTurnsPerRun ?? policy.maxCorrectionTurns;
+    const correctionsSpent = (): boolean => correctionTurns >= policy.maxCorrectionTurns || runCorrectionTurns >= maxRunCorrectionTurns;
+    const countCorrection = (after: string): void => {
+      correctionTurns += 1;
+      runCorrectionTurns += 1;
+      this.outputChannel?.appendLine(
+        `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} ` +
+        `(${runCorrectionTurns}/${maxRunCorrectionTurns} this run) after a rejected ${after}.`
+      );
+    };
     let remindCapabilityProtocol = false;
     // Captured before the first request, with nothing awaited between: a
     // selection change during the run must not relabel it (D7; PR #144 F-03).
@@ -686,18 +698,15 @@ export class AgentRunEngine {
         return last;
       }
       artifacts.push(...(capability.handleInvalidRequest?.(rejection) ?? []));
-      if (correctionTurns >= policy.maxCorrectionTurns) {
+      if (correctionsSpent()) {
         const fallback = 'The assistant could not complete its tool request. Please try again; if the problem continues, try another model.';
         this.outputChannel?.appendLine(
-          `[AgentRunEngine] ${policy.id} exhausted ${policy.maxCorrectionTurns} correction turn(s).`
+          `[AgentRunEngine] ${policy.id} has no correction turn left (${correctionTurns}/${policy.maxCorrectionTurns} in a row, ${runCorrectionTurns}/${maxRunCorrectionTurns} this run).`
         );
         runOptions.onToken?.(fallback);
         return { ...last, content: fallback, visibleContent: fallback, invalidRequest: undefined, hostFallback: true };
       }
-      correctionTurns += 1;
-      this.outputChannel?.appendLine(
-        `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} after a rejected capability request.`
-      );
+      countCorrection('capability request');
       // The words may be awaited (ADR 2026-12-04 D9): asked only after the correction is counted, and a Stop meanwhile ends the run stopped.
       const instruction = await capability.invalidRequestInstruction(rejection);
       if (this.isAborted(runOptions.signal)) {
@@ -736,6 +745,8 @@ export class AgentRunEngine {
           const call: OpenRouterMessage = { role: 'assistant', content: this.privateSafe(capability, last.content) };
           const fulfillment = await this.fulfillCapability(capability, request, provider,
             body => currentMessages([call, { role: 'user', content: frame(body) }]), runOptions);
+          // The model wrote a request the capability could read, so a later slip is a new one.
+          correctionTurns = 0;
           totalUsage = this.addUsage(totalUsage, fulfillment.usage);
           recordNestedCalls(fulfillment);
           artifacts.push(...fulfillment.artifacts);
@@ -807,17 +818,14 @@ export class AgentRunEngine {
         if (verdict === undefined) {
           break;
         }
-        if (verdict === AGENT_FINAL_REPLY_REFUSED || correctionTurns >= policy.maxCorrectionTurns) {
+        if (verdict === AGENT_FINAL_REPLY_REFUSED || correctionsSpent()) {
           finalReplyRejected = true;
           this.outputChannel?.appendLine(
             `[AgentRunEngine] ${policy.id} final reply ${verdict === AGENT_FINAL_REPLY_REFUSED ? 'refused' : 'rejected with no correction turn left'}; nothing retained.`
           );
           break;
         }
-        correctionTurns += 1;
-        this.outputChannel?.appendLine(
-          `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} after a rejected final reply.`
-        );
+        countCorrection('final reply');
         // The correction request replays the rejected reply; retained history keeps the owner's form of it (PR #252 F-02).
         rejectedFinalReplies.push({ index: pendingMessages.length, content: checked });
         last = await recoverInvalidRequest(await runInstructedTurn(last, verdict, 'correction'));

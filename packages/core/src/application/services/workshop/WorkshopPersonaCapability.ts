@@ -89,7 +89,7 @@ import {
 import type { WorkshopMessageAttachment } from './WorkshopSessionRecords';
 import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
-import { WorkshopCapabilityCorrection, type WorkshopCapabilityRepairPorts } from '@/application/services/workshop/WorkshopCapabilityCorrection';
+import { WorkshopCapabilityCorrection, workshopRejectionField, type WorkshopCapabilityRepairPorts } from '@/application/services/workshop/WorkshopCapabilityCorrection';
 import {
   WORKSHOP_CADENCE_SENTENCES_REQUIRED,
   WORKSHOP_MEASURE_EVIDENCE_FRAMING,
@@ -802,8 +802,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       return [];
     }
 
-    const field = operation === 'problems.read' || ['measure', 'saved'].includes(workshopCapabilityFamily(operation))
-      ? undefined : rejection.field;
+    const field = operation === 'problems.read' ? undefined : workshopRejectionField(rejection);
     const requestSummary = field
       ? `${operation} rejected (${rejection.reason}: ${field})`
       : `${operation} rejected (${rejection.reason})`;

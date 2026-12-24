@@ -27,7 +27,10 @@ export interface RunPolicy {
   readonly capabilityCatalog: CapabilityCatalog;
   readonly retention: ConversationRetention;
   readonly maxCapabilityRounds: number;
+  /** Corrections in a row: the count starts again once a capability request has been read and answered. */
   readonly maxCorrectionTurns: number;
+  /** Corrections in the whole run, however many requests were answered between them. Absent, `maxCorrectionTurns`: the count never starts again. */
+  readonly maxCorrectionTurnsPerRun?: number;
   readonly onCapabilityLimit: CapabilityLimitBehavior;
   readonly visibleArtifact: 'final-response' | 'status-only';
   readonly cleanupOwner: 'engine' | 'workshop-session';

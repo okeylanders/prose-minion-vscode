@@ -395,6 +395,14 @@ and [evidence settlement](2026-11-27-capability-evidence-window.md).
   Read in. Use the ordinary private capability card and round limits.
   No provider call, paid lookup, automatic follow-up or change to
   the store belongs to discovery.
+- *Amended 2026-12-24:* a rejected saved-record request is corrected as other
+  requests are. The persona and its card are told the field when the
+  operation's grammar has it, never a name the persona made up. A
+  `reports.catalog` request with no group is told both places the group can
+  go. The repair helper is asked, under `proseMinion.workshop.toolCallRepair`,
+  with every path, label, query and id as a placeholder; that call is the
+  correction's, not discovery's. It can fix a request's form but never adds a
+  value the persona left out.
 - Put item, byte and fallback limits in `PROMPT_BUDGETS`. Parse pages
   with `workshopCapabilityPage`. Count before paging. Emit the complete
   escaped next call with page incremented and all filters preserved only
