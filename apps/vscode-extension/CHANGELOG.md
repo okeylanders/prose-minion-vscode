@@ -19,12 +19,12 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 ### Changed
 
 - **Costs say who billed you.** If you use your own OpenAI or Anthropic key through OpenRouter, a request on that key used to read "$0.00". Now it shows the provider's charge, such as "$0.04, billed to your OpenAI key". When the provider's charge isn't reported, you see an estimate marked "≈", or "Cost unavailable" when there is nothing to estimate from. A reply that mixes your key and OpenRouter's own capacity shows each part. The same words appear on Workshop replies, saved reports, batches, Proofread and Craft Flags, and Lightbox boards.
-- **Max tokens now means the length of the reply.** Room for thinking is added on top of it, set by the model's Reasoning level.
+- **Max Tokens now means the length of the reply.** Room for thinking is added on top of it, set by the model's Reasoning level.
 - Placeholders, Decision Points, Style, Continuity, Gestures and Fresh have corrected descriptions in the Workshop's **Tools** picker and in help. The tools work as before.
 
 ### Fixed
 
-- **Reports no longer come back empty because the model used up its limit thinking.** In 2.19 and 2.20, writers on the default settings could get an empty or cut-off report, or a cut-off dictionary entry, and still be billed. Thinking now gets its own room on top of **Max tokens**, which means the length of the reply. Thinking is billed on top of the reply, so a run can use more tokens than that setting. If a model still spends everything thinking, you're told so and which settings to change.
+- **Reports no longer come back empty because the model used up its limit thinking.** In 2.19 and 2.20, writers on the default settings could get an empty or cut-off report, or a cut-off dictionary entry, and still be billed. Thinking now gets its own room on top of **Max Tokens**, which means the length of the reply. Thinking is billed on top of the reply, so a run can use more tokens than that setting. If a model still spends everything thinking, you're told so and which settings to change.
 - Prices shown before a run now count a typical amount of thinking, and say that thinking can cost more than shown.
 - **When a model still spends its whole reply thinking, nothing is built on it.** In the Workshop, a tool that wrote no report is no longer followed by a second paid reply about it, and the app's message is no longer passed to the persona as if it had said it. The Dictionary no longer saves such a lookup, and a fast entry says which sections are missing and why.
 - When OpenRouter refuses a request for insufficient credits, the message says that room for thinking counts toward what it reserves, and which settings lower it.
@@ -35,9 +35,9 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 ### Upgrade notes
 
 - A session with a reply made in 2.21.0 requires 2.21.0 or later, and so can any session 2.21.0 saves in a project with pinned context. A report saved by 2.21.0, and a Lightbox board it analyzed, also need 2.21.0: 2.20.0 leaves them out of its lists, says how many it couldn't read, and doesn't change the files. Update every installation that shares the project.
-- A run can use more tokens than **Max tokens** suggests, because thinking is billed on top. To spend less, lower the model's Reasoning level.
+- A run can use more tokens than **Max Tokens** suggests, because thinking is billed on top. To spend less, lower the model's Reasoning level.
 - Replies and reports from before 2.21.0 keep the cost they were saved with, so older ones on your own key still read "$0.00".
-- If you already raised **Max tokens** to avoid empty reports, you can set it back to the 10,000 default.
+- If you already raised **Max Tokens** to avoid empty reports, you can set it back to the 10,000 default.
 
 ## [2.20.0] - 2026-12-15
 

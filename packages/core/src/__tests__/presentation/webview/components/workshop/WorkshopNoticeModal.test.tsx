@@ -52,7 +52,7 @@ describe('WorkshopNoticeModal', () => {
   it.each([
     ['Notice 1', ['Sessions → Saved reports…', 'File', 'Date', 'Tool', 'without running the tool again', 'words inside the reports', 'all versions']],
     ['Notice 2', ['Craft & Voice', 'Restraint & Resonance', 'Verbs & Vitality', 'only cuts', 'what to keep']],
-    ['Notice 3', ['Max tokens', 'length of the reply', 'Reasoning', 'billed on top', 'which settings']],
+    ['Notice 3', ['Max Tokens', 'length of the reply', 'Reasoning', 'billed on top', 'which settings']],
     ['Notice 4', ['your own OpenAI or Anthropic key', 'billed to your OpenAI key', '≈', 'Lightbox boards']],
     ['Notice 5', ['Unsaved Sessions', 'pinned context', 'press New', 'said', 'nine more models']]
   ])('explains the 2.21 change on %s as new and labels its call-outs', (dot, terms) => {

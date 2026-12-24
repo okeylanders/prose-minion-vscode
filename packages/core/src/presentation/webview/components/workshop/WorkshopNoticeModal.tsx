@@ -251,7 +251,7 @@ const PAGES: readonly NoticePage[] = [
     body: (
       <>
         On the default settings, a model could use its whole limit thinking and return an empty
-        report. <b>Max tokens</b> is now the length of the reply, and thinking gets its own room on
+        report. <b>Max Tokens</b> is now the length of the reply, and thinking gets its own room on
         top, set by the model&rsquo;s <b>Reasoning</b> level.
       </>
     ),
