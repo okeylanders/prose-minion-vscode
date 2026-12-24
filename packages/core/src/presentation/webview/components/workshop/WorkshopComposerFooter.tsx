@@ -1,3 +1,4 @@
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import * as React from 'react';
 import type { LabeledContextBudgetSnapshot, OpenRouterBalance, TokenUsage } from '@messages';
 import { fullTabBalanceTitle } from '@components/fulltab/FullTabHeaderStatus';
@@ -8,7 +9,7 @@ import { WorkshopFooterStat } from './WorkshopFooterStat';
 
 export interface WorkshopWindowStats {
   usage: TokenUsage;
-  lastRequestCostUsd?: number;
+  lastRequestCost?: InferenceCostView;
   openrouter: OpenRouterBalance | null;
 }
 
@@ -19,7 +20,7 @@ interface WorkshopComposerFooterProps extends WorkshopWindowStats {
 }
 
 export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
-  coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCostUsd, openrouter
+  coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCost, openrouter
 }) => {
   const remainingMs = useCacheRemainingMs(cacheEstimate?.estimatedCacheExpiresAt);
   const expired = remainingMs === 0;
@@ -47,7 +48,7 @@ export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
         </WorkshopFooterStat>
         <WorkshopFooterStat
           label={`OpenRouter balance: ${typeof remaining === 'number' ? `$${remaining.toFixed(2)}` : 'unavailable'}`}
-          description={fullTabBalanceTitle(openrouter, lastRequestCostUsd)}>
+          description={fullTabBalanceTitle(openrouter, lastRequestCost)}>
           <span aria-hidden="true" className={`pm-ws-balance-dot ${openrouter?.status === 'ok' ? 'pm-ws-balance-dot-ok' : 'pm-ws-balance-dot-off'}`} />
           OpenRouter <b>{typeof remaining === 'number' ? `$ ${remaining.toFixed(2)}` : '$ —'}</b>
         </WorkshopFooterStat>

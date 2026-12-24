@@ -28,41 +28,63 @@ describe('WorkshopNoticeModal', () => {
   /** The media well's legend, which repeats the control names as call-outs. */
   const legend = () => document.querySelector('.pm-ws-notice-legend') as HTMLElement;
 
-  it('opens on the newest notice, page one of fifty-seven, with prev disabled', () => {
+  it('opens on the newest notice, page one of sixty-two, with prev disabled', () => {
     renderModal();
-    expect(screen.getByText(/^1 \/ 57/)).toBeTruthy();
-    expect(screen.getByText('New: Saved reports, and a batch of them')).toBeTruthy();
+    expect(screen.getByText(/^1 \/ 62/)).toBeTruthy();
+    expect(screen.getByText('New: Every saved report in one place')).toBeTruthy();
     const prev = screen.getByRole('button', { name: 'Previous notice' }) as HTMLButtonElement;
     expect(prev.disabled).toBe(true);
   });
 
-  it('warns about 2.19 compatibility and the whole-folder backup before the first Next', () => {
+  it('warns about 2.20 compatibility and the whole-folder backup before the first Next', () => {
     renderModal();
-    const warning = screen.getByText(/Back up your sessions before you continue/).parentElement;
+    const warning = screen.getByText(/Update every computer that shares this project/).parentElement;
     expect(warning?.textContent).toContain('prose-minion/sessions/');
     expect(warning?.textContent).toContain('assets/');
-    expect(warning?.textContent).toContain('unreadable in 2.19');
+    expect(warning?.textContent).toContain('2.20 can’t open it');
     fireEvent.click(screen.getByRole('button', { name: 'Next notice' }));
-    expect(screen.queryByText(/Back up your sessions before you continue/)).toBeNull();
+    expect(screen.queryByText(/Update every computer that shares this project/)).toBeNull();
   });
 
   /* ADR 2026-09-30, Sprint 03 kickoff decision 5: the release's new pages lead. */
 
-  /* 2.20.0's pages lead, each with its call-outs labelled by its legend. */
+  /* 2.21.0's pages lead, each with its call-outs labelled by its legend. */
   it.each([
-    ['Notice 1', ['Saved reports', 'Open', 'without running the tool again', 'dictionary entry', 'Fresh on each chapter', 'estimated price', 'Run', 'Stop', 'Reports: Save Automatically']],
-    ['Notice 2', ['character note', 'Create', 'Decline', 'never replaced', 'Remove', 'Trash', 'macOS or Linux', 'Windows it is unavailable', 'Suggested file edits']],
-    ['Notice 3', ['Proofread the file behind this excerpt', 'estimated price', 'Run', 'Problems', 'Stop', 'Cancel', 'progress notification', 'counts']],
-    ['Notice 4', ['20 at a time', 'how many files matched', 'real line numbers', 'sections a persona asks for', 'Category Search card']],
-    ['Notice 5', ['Material → Context', 'own row', 'next ×', 'Save session', 'Tools run', 'Copy replacement']]
-  ])('explains the 2.20 change on %s as new and labels its call-outs', (dot, terms) => {
+    ['Notice 1', ['Sessions → Saved reports…', 'File', 'Date', 'Tool', 'without running the tool again', 'words inside the reports', 'all versions']],
+    ['Notice 2', ['Craft & Voice', 'Restraint & Resonance', 'Verbs & Vitality', 'only cuts', 'what to keep']],
+    ['Notice 3', ['Max Tokens', 'length of the reply', 'Reasoning', 'billed on top', 'which settings']],
+    ['Notice 4', ['your own OpenAI or Anthropic key', 'billed to your OpenAI key', '≈', 'Lightbox boards']],
+    ['Notice 5', ['Unsaved Sessions', 'pinned context', 'press New', 'said', 'nine more models']]
+  ])('explains the 2.21 change on %s as new and labels its call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
     const prose = copy().textContent?.replace(/\s+/g, ' ');
     for (const term of terms) {
       expect(prose).toContain(term);
     }
-    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 57`)).parentElement?.textContent).toMatch(/· new$/);
+    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· new$/);
+
+    const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
+    expect(callouts.length).toBeGreaterThan(0);
+    const rows = within(legend()).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstChild?.textContent)).toEqual(callouts.map((box) => box.textContent));
+  });
+
+  /* 2.20.0's pages stay on as primers, each with its call-outs labelled by its legend. */
+  it.each([
+    ['Notice 6', ['Saved reports', 'Open', 'without running the tool again', 'dictionary entry', 'Fresh on each chapter', 'estimated price', 'Run', 'Stop', 'Reports: Save Automatically']],
+    ['Notice 7', ['character note', 'Create', 'Decline', 'never replaced', 'Remove', 'Trash', 'macOS or Linux', 'Windows it is unavailable', 'Suggested file edits']],
+    ['Notice 8', ['Proofread the file behind this excerpt', 'estimated price', 'Run', 'Problems', 'Stop', 'Cancel', 'progress notification', 'counts']],
+    ['Notice 9', ['20 at a time', 'how many files matched', 'real line numbers', 'sections a persona asks for', 'Category Search card']],
+    ['Notice 10', ['Material → Context', 'own row', 'next ×', 'Save session', 'Tools run', 'Copy replacement']]
+  ])('keeps the 2.20 change on %s as a primer and labels its call-outs', (dot, terms) => {
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: dot }));
+    const prose = copy().textContent?.replace(/\s+/g, ' ');
+    for (const term of terms) {
+      expect(prose).toContain(term);
+    }
+    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· primer$/);
 
     const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
     expect(callouts.length).toBeGreaterThan(0);
@@ -72,11 +94,11 @@ describe('WorkshopNoticeModal', () => {
 
   /* 2.19.0's and 2.18.0's pages stay on as primers, with their call-outs intact. */
   it.each([
-    ['Notice 6', ['Attach image…', 'paste an image', 'drop image', 'Up to four', 'sees images', 'nothing is sent', 'Open in editor tab', 'prose-minion/sessions/assets/']],
-    ['Notice 7', ['Workshop and Lightbox tabs', 'light, dark, or high contrast', 'Theme', 'The setting was renamed', 'pin it again']],
-    ['Notice 8', ['faint text', 'Tab', 'Esc', 'never sent unless you send it', 'Conversation settings → Advanced → Next prompt suggestions']],
-    ['Notice 9', ['Drawings in replies', 'off by default', 'What’s new?', 'release notes']],
-    ['Notice 10', ['git pull', 'reloads in place', '(local recovery)', 'Reload', 'Save mine as a copy', 'never interrupted', 'Save again', 'Close']]
+    ['Notice 11', ['Attach image…', 'paste an image', 'drop image', 'Up to four', 'sees images', 'nothing is sent', 'Open in editor tab', 'prose-minion/sessions/assets/']],
+    ['Notice 12', ['Workshop and Lightbox tabs', 'light, dark, or high contrast', 'Theme', 'The setting was renamed', 'pin it again']],
+    ['Notice 13', ['faint text', 'Tab', 'Esc', 'never sent unless you send it', 'Conversation settings → Advanced → Next prompt suggestions']],
+    ['Notice 14', ['Drawings in replies', 'off by default', 'What’s new?', 'release notes']],
+    ['Notice 15', ['git pull', 'reloads in place', '(local recovery)', 'Reload', 'Save mine as a copy', 'never interrupted', 'Save again', 'Close']]
   ])('keeps the 2.19 change on %s as a primer and labels its call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
@@ -84,7 +106,7 @@ describe('WorkshopNoticeModal', () => {
     for (const term of terms) {
       expect(prose).toContain(term);
     }
-    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 57`)).parentElement?.textContent).toMatch(/· primer$/);
+    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· primer$/);
 
     const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
     expect(callouts.length).toBeGreaterThan(0);
@@ -93,14 +115,14 @@ describe('WorkshopNoticeModal', () => {
   });
 
   it.each([
-    ['Notice 11', ['Metrics → Cadence', 'Selection', 'Active File', 'Measure', 'on your machine, for free', 'sags, consonant pileups, breaths, and twin sentences', 'for the whole project']],
-    ['Notice 12', ['Listen', 'an estimated price', 'checks every claim against the measured sentences', 'Cadence model (Listen)', 'Scansion Report', 'Quick Diagnostic', 'each make one model call']],
-    ['Notice 13', ['how often you use a word', 'prose statistics, style flags, word frequency, word search, and cadence', 'Selected Text', 'no separate model call']],
-    ['Notice 14', ['Save session', 'alice-ch3.md - Jill - Nov 4, 2026', 'Topics discussed', 'It never replaces what you typed', 'Changes performed', 'Workshop › Helper Drafts']],
-    ['Notice 15', ['Sessions → To-dos…', 'Complete', 'Dismiss', 'Reopen', 'Undo', 'Sessions → Reactions…', 'a tab for each', 'Open at message', 'the room you are in stays put']],
-    ['Notice 16', ['a warning under the reply', 'Dismiss', 'Try again', 'on the latest reply', 'only the request’s shape', 'Workshop › Tool Call Repair', 'brings forward the tab that already has it']],
-    ['Notice 17', ['Ctrl+F', '⌘F', 'earlier turns included', 'this conversation and your saved sessions', 'Material', 'Searched', 'Read in', 'Press a row to go to its card']],
-    ['Notice 18', ['never loses an unsaved room', 'only when there is nothing to lose', 'Branch from here', 'Branch in new tab instead', 'Choose file', 'Paste', 'Choose…', 'runs on your machine']]
+    ['Notice 16', ['Metrics → Cadence', 'Selection', 'Active File', 'Measure', 'on your machine, for free', 'sags, consonant pileups, breaths, and twin sentences', 'for the whole project']],
+    ['Notice 17', ['Listen', 'an estimated price', 'checks every claim against the measured sentences', 'Cadence model (Listen)', 'Scansion Report', 'Quick Diagnostic', 'each make one model call']],
+    ['Notice 18', ['how often you use a word', 'prose statistics, style flags, word frequency, word search, and cadence', 'Selected Text', 'no separate model call']],
+    ['Notice 19', ['Save session', 'alice-ch3.md - Jill - Nov 4, 2026', 'Topics discussed', 'It never replaces what you typed', 'Changes performed', 'Workshop › Helper Drafts']],
+    ['Notice 20', ['Sessions → To-dos…', 'Complete', 'Dismiss', 'Reopen', 'Undo', 'Sessions → Reactions…', 'a tab for each', 'Open at message', 'the room you are in stays put']],
+    ['Notice 21', ['a warning under the reply', 'Dismiss', 'Try again', 'on the latest reply', 'only the request’s shape', 'Workshop › Tool Call Repair', 'brings forward the tab that already has it']],
+    ['Notice 22', ['Ctrl+F', '⌘F', 'earlier turns included', 'this conversation and your saved sessions', 'Material', 'Searched', 'Read in', 'Press a row to go to its card']],
+    ['Notice 23', ['never loses an unsaved room', 'only when there is nothing to lose', 'Branch from here', 'Branch in new tab instead', 'Choose file', 'Paste', 'Choose…', 'runs on your machine']]
   ])('explains the writer’s choices on %s and labels its call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
@@ -109,7 +131,7 @@ describe('WorkshopNoticeModal', () => {
       expect(prose).toContain(term);
     }
 
-    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 57`)).parentElement?.textContent).toMatch(/· primer$/);
+    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· primer$/);
 
     const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
     expect(callouts.length).toBeGreaterThan(0);
@@ -119,12 +141,12 @@ describe('WorkshopNoticeModal', () => {
 
   /* The v2.17.0 pages stay on as primers, with their choices and call-outs intact. */
   it.each([
-    ['Notice 19', ['Workshop', 'opens another room', 'New Workshop Tab', 'Recent Saved Sessions', 'Unsaved Sessions', 'Branch from here', 'focus the tab that should receive it']],
-    ['Notice 20', ['Speed & price', 'Economy', 'Standard', 'Fast', 'Reasoning', 'Pin', 'Pinned', 'A new speed starts a new cache']],
-    ['Notice 21', ['fresh', 'cached', 'breakdown by call', 'a cost for every call', 'about three minutes', 'Tokens Processed', 'retry at Standard']],
-    ['Notice 22', ['Workshop asks before anything is drawn', 'Apply highlights', 'Skip', 'Problems', 'Show', 'Clear', 'Highlights never change your text', 'Proofread and Craft Flags marks']],
-    ['Notice 23', ['Category Search', 'Nothing runs until you choose Run', 'counts them in your text', 'Send partial results', 'Open report', 'Discard', 'one paid search at a time']],
-    ['Notice 24', ['500 characters or more', 'Pasted text', 'clipboard button', 'send the pill on its own', 'separate bubbles', 'which part you meant', 'the whole reply', 'preferred name']]
+    ['Notice 24', ['Workshop', 'opens another room', 'New Workshop Tab', 'Recent Saved Sessions', 'Unsaved Sessions', 'Branch from here', 'focus the tab that should receive it']],
+    ['Notice 25', ['Speed & price', 'Economy', 'Standard', 'Fast', 'Reasoning', 'Pin', 'Pinned', 'A new speed starts a new cache']],
+    ['Notice 26', ['fresh', 'cached', 'breakdown by call', 'a cost for every call', 'about three minutes', 'Tokens Processed', 'retry at Standard']],
+    ['Notice 27', ['Workshop asks before anything is drawn', 'Apply highlights', 'Skip', 'Problems', 'Show', 'Clear', 'Highlights never change your text', 'Proofread and Craft Flags marks']],
+    ['Notice 28', ['Category Search', 'Nothing runs until you choose Run', 'counts them in your text', 'Send partial results', 'Open report', 'Discard', 'one paid search at a time']],
+    ['Notice 29', ['500 characters or more', 'Pasted text', 'clipboard button', 'send the pill on its own', 'separate bubbles', 'which part you meant', 'the whole reply', 'preferred name']]
   ])('keeps %s as a v2.17.0 primer with its choices and call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
@@ -133,7 +155,7 @@ describe('WorkshopNoticeModal', () => {
       expect(prose).toContain(term);
     }
 
-    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 57`)).parentElement?.textContent).toMatch(/· primer$/);
+    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· primer$/);
 
     const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
     expect(callouts.length).toBeGreaterThan(0);
@@ -143,11 +165,11 @@ describe('WorkshopNoticeModal', () => {
 
   /* The v2.16.0 pages stay on as primers, with their choices and call-outs intact. */
   it.each([
-    ['Notice 25', ['Estimate', 'Run', 'Organize the results', 'numbered citations jump to the passages']],
-    ['Notice 26', ['If the plan changes', 'every planned read finishes and the room is free', 'send partial results', 'Open report']],
-    ['Notice 27', ['Done', 'Dismissed', 'Undo', 'while the change still applies', 'Recover…', 'separate local recovery session']],
-    ['Notice 28', ['trusted Git workspace', 'two commits', 'draft saved on disk', 'Material → Read in']],
-    ['Notice 29', ['Suggest from my folders', 'folder and file names', 'match counts and example files', 'Apply', 'user settings']]
+    ['Notice 30', ['Estimate', 'Run', 'Organize the results', 'numbered citations jump to the passages']],
+    ['Notice 31', ['If the plan changes', 'every planned read finishes and the room is free', 'send partial results', 'Open report']],
+    ['Notice 32', ['Done', 'Dismissed', 'Undo', 'while the change still applies', 'Recover…', 'separate local recovery session']],
+    ['Notice 33', ['trusted Git workspace', 'two commits', 'draft saved on disk', 'Material → Read in']],
+    ['Notice 34', ['Suggest from my folders', 'folder and file names', 'match counts and example files', 'Apply', 'user settings']]
   ])('keeps %s as a primer with its choices and call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
@@ -156,7 +178,7 @@ describe('WorkshopNoticeModal', () => {
       expect(prose).toContain(term);
     }
 
-    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 57`)).parentElement?.textContent).toMatch(/· primer$/);
+    expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 62`)).parentElement?.textContent).toMatch(/· primer$/);
 
     const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
     expect(callouts.length).toBeGreaterThan(0);
@@ -166,9 +188,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps the context breakdown as a primer: parts, estimates, and Conversation as the rest', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 30' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 35' }));
 
-    expect(screen.getByText(/30 \/ 57/).parentElement?.textContent).toBe('30 / 57 · primer');
+    expect(screen.getByText(/35 \/ 62/).parentElement?.textContent).toBe('35 / 62 · primer');
     expect(within(copy()).getByText('By part')).toBeTruthy();
     expect(within(copy()).getByText(/opens to its pieces/)).toBeTruthy();
     const note = document.querySelector('.pm-ws-notice-note')?.textContent ?? '';
@@ -186,9 +208,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps earlier turns as a primer: pages in place, and bookmarks that jump within the limit', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 31' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 36' }));
 
-    expect(screen.getByText(/31 \/ 57/).parentElement?.textContent).toBe('31 / 57 · primer');
+    expect(screen.getByText(/36 \/ 62/).parentElement?.textContent).toBe('36 / 62 · primer');
     expect(within(copy()).getByText('Show earlier turns')).toBeTruthy();
     expect(within(copy()).getByText('Earlier in thread')).toBeTruthy();
     const note = document.querySelector('.pm-ws-notice-note')?.textContent ?? '';
@@ -201,9 +223,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps @ mentions as a primer: the pill is what gets sent', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 32' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 37' }));
 
-    expect(screen.getByText(/32 \/ 57/).parentElement?.textContent).toBe('32 / 57 · primer');
+    expect(screen.getByText(/37 \/ 62/).parentElement?.textContent).toBe('37 / 62 · primer');
     expect(within(copy()).getByText('Browse project…')).toBeTruthy();
     expect(within(copy()).getByText(/goes with your next\s+message only/)).toBeTruthy();
     const note = document.querySelector('.pm-ws-notice-note')?.textContent ?? '';
@@ -216,9 +238,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps the memory controls and help answers as a primer', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 33' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 38' }));
 
-    expect(screen.getByText(/33 \/ 57/).parentElement?.textContent).toBe('33 / 57 · primer');
+    expect(screen.getByText(/38 \/ 62/).parentElement?.textContent).toBe('38 / 62 · primer');
     for (const name of ['Suggest notes', 'Sparingly', 'Readily', 'Aggressively', 'List at the start of each conversation', 'Standard', 'Larger', 'Largest']) {
       expect(within(copy()).getByText(name)).toBeTruthy();
     }
@@ -232,10 +254,10 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Selected Text as a primer: one message, the excerpt untouched, the old command renamed', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 34' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 39' }));
     expect(screen.getByText('Selected Text on a message')).toBeTruthy();
 
-    expect(screen.getByText(/34 \/ 57/).parentElement?.textContent).toBe('34 / 57 · primer');
+    expect(screen.getByText(/39 \/ 62/).parentElement?.textContent).toBe('39 / 62 · primer');
     expect(within(copy()).getByText('Include selected text')).toBeTruthy();
     expect(within(copy()).getByText('Add Selection to Workshop Message')).toBeTruthy();
     expect(within(copy()).getByText(/goes with that one message/)).toBeTruthy();
@@ -253,9 +275,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps bigger reads, the folding rail, and Re-read from file as a primer', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 35' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 40' }));
 
-    expect(screen.getByText(/35 \/ 57/).parentElement?.textContent).toBe('35 / 57 · primer');
+    expect(screen.getByText(/40 \/ 62/).parentElement?.textContent).toBe('40 / 62 · primer');
     expect(within(copy()).getByText(/read up to ten files in one go/)).toBeTruthy();
     expect(within(copy()).getByText('Side pane')).toBeTruthy();
     expect(within(copy()).getByText('Re-read from file')).toBeTruthy();
@@ -268,9 +290,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Dictionary history search as a primer: it asks no model', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 36' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 41' }));
 
-    expect(screen.getByText(/36 \/ 57/).parentElement?.textContent).toBe('36 / 57 · primer');
+    expect(screen.getByText(/41 \/ 62/).parentElement?.textContent).toBe('41 / 62 · primer');
     expect(within(copy()).getByText('Lookup history')).toBeTruthy();
     expect(within(copy()).getByText('Also search definitions')).toBeTruthy();
     expect(document.querySelector('.pm-ws-notice-note')?.textContent).toBe(
@@ -282,10 +304,10 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps suggested edits as a primer: cards the writer applies, chips that ask for them', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 37' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 42' }));
     expect(screen.getByText('Suggested edits you apply')).toBeTruthy();
 
-    expect(screen.getByText(/37 \/ 57/).parentElement?.textContent).toBe('37 / 57 · primer');
+    expect(screen.getByText(/42 \/ 62/).parentElement?.textContent).toBe('42 / 62 · primer');
     expect(within(copy()).getByText('Apply')).toBeTruthy();
     expect(within(copy()).getByText('Review in editor…')).toBeTruthy();
     expect(within(copy()).getByText('Decline')).toBeTruthy();
@@ -310,9 +332,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Project Memory as a primer: off until turned on, saved by the writer, held when personal', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 38' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 43' }));
 
-    expect(screen.getByText(/38 \/ 57/).parentElement?.textContent).toBe('38 / 57 · primer');
+    expect(screen.getByText(/43 \/ 62/).parentElement?.textContent).toBe('43 / 62 · primer');
     expect(within(copy()).getByText('Ask first')).toBeTruthy();
     expect(within(copy()).getByText('Save and tell me')).toBeTruthy();
     expect(within(copy()).getByText('Save to memory…')).toBeTruthy();
@@ -330,9 +352,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Pinned context as a primer: a starting template, with the three session starts', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 39' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 44' }));
 
-    expect(screen.getByText(/39 \/ 57/).parentElement?.textContent).toBe('39 / 57 · primer');
+    expect(screen.getByText(/44 \/ 62/).parentElement?.textContent).toBe('44 / 62 · primer');
     /* The title, now without "New:", and the tab's name in the copy. */
     expect(within(copy()).getAllByText('Pinned context')).toHaveLength(2);
     expect(within(copy()).getByText(/removing a\s+file there doesn’t unpin it/)).toBeTruthy();
@@ -344,9 +366,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps bookmarks, reactions, and the rail tabs as a primer', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 40' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 45' }));
 
-    expect(screen.getByText(/40 \/ 57/).parentElement?.textContent).toBe('40 / 57 · primer');
+    expect(screen.getByText(/45 \/ 62/).parentElement?.textContent).toBe('45 / 62 · primer');
     expect(within(copy()).getByText('Material')).toBeTruthy();
     expect(within(copy()).getByText('Notes')).toBeTruthy();
     expect(within(copy()).getByText('Bookmarks…')).toBeTruthy();
@@ -361,10 +383,10 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps the Lightbox as a primer: measured free, readings priced first, quotes checked', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 41' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 46' }));
 
     expect(screen.getByText('Lightbox')).toBeTruthy();
-    expect(screen.getByText(/41 \/ 57/).parentElement?.textContent).toBe('41 / 57 · primer');
+    expect(screen.getByText(/46 \/ 62/).parentElement?.textContent).toBe('46 / 62 · primer');
     expect(within(copy()).getByText('Open File in Lightbox')).toBeTruthy();
     expect(within(copy()).getByText('Open Selection in Lightbox')).toBeTruthy();
     expect(within(copy()).getByText('Prose Minion')).toBeTruthy();
@@ -390,9 +412,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Draft Edit as a primer: Proofread flags and fixes you tick, Craft Flags priced first', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 42' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 47' }));
 
-    expect(screen.getByText(/42 \/ 57/).parentElement?.textContent).toBe('42 / 57 · primer');
+    expect(screen.getByText(/47 \/ 62/).parentElement?.textContent).toBe('47 / 62 · primer');
     expect(screen.getByText('Proofread and Craft Flags')).toBeTruthy();
     expect(within(copy()).getByText('Prose Minion')).toBeTruthy();
     expect(within(copy()).getByText('Proofread and Flag')).toBeTruthy();
@@ -420,9 +442,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Show vs. Tell as a primer: a five-position continuum, four groups, and the writer commits', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 43' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 48' }));
 
-    expect(screen.getByText(/43 \/ 57/).parentElement?.textContent).toBe('43 / 57 · primer');
+    expect(screen.getByText(/48 \/ 62/).parentElement?.textContent).toBe('48 / 62 · primer');
     expect(screen.getByText('Show vs. Tell Playground')).toBeTruthy();
     expect(within(copy()).getByText('Widgets')).toBeTruthy();
     expect(within(copy()).getByText('State it')).toBeTruthy();
@@ -448,9 +470,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Chromatic Palettes as a primer: the switch, literal and evocative, personas leave it out', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 44' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 49' }));
 
-    expect(screen.getByText(/44 \/ 57/).parentElement?.textContent).toBe('44 / 57 · primer');
+    expect(screen.getByText(/49 \/ 62/).parentElement?.textContent).toBe('49 / 62 · primer');
     expect(screen.getByRole('heading', { name: 'Chromatic Palettes' })).toBeTruthy();
     expect(within(copy()).getByText(/a name, a short definition, and its hex value/)).toBeTruthy();
     expect(within(copy()).getByText('literal')).toBeTruthy();
@@ -474,9 +496,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps transcript export as a primer: three formats, saved under prose-minion/exports', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 45' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 50' }));
 
-    expect(screen.getByText(/45 \/ 57/).parentElement?.textContent).toBe('45 / 57 · primer');
+    expect(screen.getByText(/50 \/ 62/).parentElement?.textContent).toBe('50 / 62 · primer');
     expect(screen.getByText('Export a conversation')).toBeTruthy();
     expect(within(copy()).getByText('Sessions → Export…')).toBeTruthy();
     expect(within(copy()).getByText('Markdown')).toBeTruthy();
@@ -503,9 +525,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps session recall as a primer, reading saved records, without the v2.9.0 note', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 46' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 51' }));
 
-    expect(screen.getByText(/46 \/ 57/).parentElement?.textContent).toBe('46 / 57 · primer');
+    expect(screen.getByText(/51 \/ 62/).parentElement?.textContent).toBe('51 / 62 · primer');
     expect(screen.getByText('Personas can read your saved sessions')).toBeTruthy();
     expect(within(copy()).getByText(/other sessions you’ve saved by\s+name in this project/)).toBeTruthy();
     expect(within(copy()).getByText(/list and search those sessions, read the turns that matter/)).toBeTruthy();
@@ -527,9 +549,9 @@ describe('WorkshopNoticeModal', () => {
   /* The tour is the writer's full guide: earlier releases' pages stay on as primers. */
   it('keeps Craft Steering as a primer, pointing at Tools and its Craft & Voice card', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 50' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 55' }));
 
-    expect(screen.getByText(/50 \/ 57/).parentElement?.textContent).toBe('50 / 57 · primer');
+    expect(screen.getByText(/55 \/ 62/).parentElement?.textContent).toBe('55 / 62 · primer');
     expect(screen.getByText('Craft Steering', { selector: 'h2' })).toBeTruthy();
     expect(within(copy()).getByText('Steering the Craft')).toBeTruthy();
     expect(within(copy()).getByText(/judged by their effect, not smoothed away/)).toBeTruthy();
@@ -549,9 +571,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps Topic & Related Lexicon as a primer, and says personas leave it out', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 51' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 56' }));
 
-    expect(screen.getByText(/51 \/ 57/).parentElement?.textContent).toBe('51 / 57 · primer');
+    expect(screen.getByText(/56 \/ 62/).parentElement?.textContent).toBe('56 / 62 · primer');
     expect(screen.getByText('Topic & Related Lexicon', { selector: 'h2' })).toBeTruthy();
     expect(within(copy()).getByText(/Dictionary entries can end with an encyclopedia entry/)).toBeTruthy();
     expect(within(copy()).getByText(/possible reference books for each\s+topic/)).toBeTruthy();
@@ -570,9 +592,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps the larger context budgets as a primer, without the v2.8.0 upgrade note', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 48' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
 
-    expect(screen.getByText(/48 \/ 57/).parentElement?.textContent).toBe('48 / 57 · primer');
+    expect(screen.getByText(/53 \/ 62/).parentElement?.textContent).toBe('53 / 62 · primer');
     expect(screen.getByText('Room for more context')).toBeTruthy();
     expect(within(copy()).getByText('100,000 words')).toBeTruthy();
     expect(within(copy()).getByText('seven attachments')).toBeTruthy();
@@ -590,9 +612,9 @@ describe('WorkshopNoticeModal', () => {
 
   it('keeps prompt caching as a primer: the clock is an estimate, the cached count is evidence', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 47' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 52' }));
 
-    expect(screen.getByText(/47 \/ 57/).parentElement?.textContent).toBe('47 / 57 · primer');
+    expect(screen.getByText(/52 \/ 62/).parentElement?.textContent).toBe('52 / 62 · primer');
     expect(screen.getByText('Prompt caching, with a cache clock')).toBeTruthy();
     expect(within(copy()).getByText(/supported Alibaba\/Qwen routes/)).toBeTruthy();
     expect(within(copy()).getByText(/Other providers\s+keep their own caching/)).toBeTruthy();
@@ -616,16 +638,21 @@ describe('WorkshopNoticeModal', () => {
      first and in their original order, ahead of the standing tour. */
   it('orders the tour newest first, then earlier releases, then the standing tour', () => {
     renderModal();
-    const titles = Array.from({ length: 57 }, (_, index) => {
+    const titles = Array.from({ length: 62 }, (_, index) => {
       fireEvent.click(screen.getByRole('button', { name: `Notice ${index + 1}` }));
       return copy().querySelector('h2')?.textContent;
     });
     expect(titles).toEqual([
-      'New: Saved reports, and a batch of them',
-      'New: A persona proposes a new file',
-      'New: A persona asks for Proofread or Craft Flags',
-      'New: Searches that page, and reads with line numbers',
-      'New: Tidier context rows, and smaller touches',
+      'New: Every saved report in one place',
+      'New: Restraint & Resonance, and Verbs & Vitality',
+      'New: Reports that finish',
+      'New: Costs that say who billed you',
+      'New: Untouched tabs, and smaller touches',
+      'Saved reports, and a batch of them',
+      'A persona proposes a new file',
+      'A persona asks for Proofread or Craft Flags',
+      'Searches that page, and reads with line numbers',
+      'Tidier context rows, and smaller touches',
       'Show a persona a picture',
       'The tabs follow your VS Code theme',
       'A suggested next message',
@@ -681,21 +708,21 @@ describe('WorkshopNoticeModal', () => {
     ]);
   });
 
-  /* Every page title after 2.20's five lead pages drops "New:". */
+  /* Every page title after 2.21's five lead pages drops "New:". */
   it('marks only the five lead pages as new', () => {
     renderModal();
-    const tags = Array.from({ length: 57 }, (_, index) => {
+    const tags = Array.from({ length: 62 }, (_, index) => {
       fireEvent.click(screen.getByRole('button', { name: `Notice ${index + 1}` }));
-      return screen.getByText(new RegExp(`^${index + 1} / 57`)).parentElement?.textContent;
+      return screen.getByText(new RegExp(`^${index + 1} / 62`)).parentElement?.textContent;
     });
-    expect(tags.filter((tag) => tag?.endsWith('· new'))).toEqual(['1 / 57 · new', '2 / 57 · new', '3 / 57 · new', '4 / 57 · new', '5 / 57 · new']);
+    expect(tags.filter((tag) => tag?.endsWith('· new'))).toEqual(['1 / 62 · new', '2 / 62 · new', '3 / 62 · new', '4 / 62 · new', '5 / 62 · new']);
   });
 
   it('keeps rewind, edit, and branch as a primer, without the old release note', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 49' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 54' }));
 
-    expect(screen.getByText(/49 \/ 57/).parentElement?.textContent).toBe('49 / 57 · primer');
+    expect(screen.getByText(/54 \/ 62/).parentElement?.textContent).toBe('54 / 62 · primer');
     expect(screen.getByText('Rewind, edit, and branch')).toBeTruthy();
     expect(within(copy()).getByText('Rewind to here')).toBeTruthy();
     expect(within(copy()).getByText('Edit from here')).toBeTruthy();
@@ -707,7 +734,7 @@ describe('WorkshopNoticeModal', () => {
 
   it('draws the thread\'s own actions, called out to match the legend', () => {
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 49' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 54' }));
 
     const rows = Array.from(document.querySelectorAll('.pm-ws-notice-actions'));
     expect(rows.map((row) => row.querySelector('.pm-ws-notice-actions-caption')?.textContent))
@@ -731,21 +758,21 @@ describe('WorkshopNoticeModal', () => {
     renderModal();
     const next = screen.getByRole('button', { name: 'Next notice' }) as HTMLButtonElement;
     fireEvent.click(next);
-    expect(screen.getByText(/^2 \/ 57/)).toBeTruthy();
-    expect(screen.getByText('New: A persona proposes a new file')).toBeTruthy();
+    expect(screen.getByText(/^2 \/ 62/)).toBeTruthy();
+    expect(screen.getByText('New: Restraint & Resonance, and Verbs & Vitality')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 52' }));
-    expect(screen.getByText(/52 \/ 57/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 57' }));
+    expect(screen.getByText(/57 \/ 62/)).toBeTruthy();
     expect(screen.getByText('Welcome to the Workshop beta')).toBeTruthy();
     expect(screen.getByText(/never changes project files on its own/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
-    expect(screen.getByText(/53 \/ 57/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
+    expect(screen.getByText(/58 \/ 62/)).toBeTruthy();
     expect(screen.getByText('Start with an open project folder')).toBeTruthy();
     expect(within(copy()).getByText(/Prose Minion Settings/)).toBeTruthy();
     expect(within(copy()).getByText(/individual chapter files/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 57' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 62' }));
     expect(screen.getByText('Agents can work with your project')).toBeTruthy();
     expect(screen.getByText(/do not need to attach every file by hand/)).toBeTruthy();
     /* Widgets ship; the browser no longer claims nothing launches. */
@@ -757,13 +784,13 @@ describe('WorkshopNoticeModal', () => {
   it('explains host choice, model guidance, conversation settings, and persona-run tools', () => {
     renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 54' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 59' }));
     expect(screen.getByText('Choose a host, then invite guests')).toBeTruthy();
     expect(within(copy()).getByText('Gemini 3.6 Flash')).toBeTruthy();
     expect(within(copy()).getByText('GPT-5.6 Terra')).toBeTruthy();
     expect(within(copy()).getByText('GPT-5.6 Sol')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 55' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 60' }));
     expect(within(copy()).getByText(/Conversation Controller/)).toBeTruthy();
     expect(within(copy()).getByText(/About you/)).toBeTruthy();
     expect(within(copy()).getByText(/clickable citation pill/)).toBeTruthy();
@@ -772,7 +799,7 @@ describe('WorkshopNoticeModal', () => {
        must survive a design re-pull. */
     expect(within(copy()).getByText(/comfortable sharing/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notice 56' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notice 61' }));
     expect(screen.getByText('Tools — run them directly, or ask a persona')).toBeTruthy();
     expect(within(copy()).getByText(/specific line, variation, or question/)).toBeTruthy();
   });
@@ -785,7 +812,7 @@ describe('WorkshopNoticeModal', () => {
         )
       };
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 52' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 57' }));
 
       const shots = screen.getAllByRole('img') as HTMLImageElement[];
       expect(shots.length).toBeGreaterThan(0);
@@ -797,42 +824,47 @@ describe('WorkshopNoticeModal', () => {
     });
 
     it.each([
-      ['Notice 1', ['saved-reports-list', 'report-batch-card']],
-      ['Notice 2', ['create-file-card', 'create-file-created']],
-      ['Notice 3', ['draft-edit-card', 'draft-edit-result']],
-      ['Notice 4', ['numbered-read-card', 'category-search-sections']],
-      ['Notice 5', ['context-rows', 'assistant-whole-file-excerpt']],
-      ['Notice 6', ['image-pills-staged', 'image-sent-thumbnails']],
-      ['Notice 7', ['theme-toggle-light', 'theme-toggle-high-contrast']],
-      ['Notice 8', ['next-prompt-ghost', 'advanced-drawings-next-prompt']],
-      ['Notice 9', ['advanced-drawings-next-prompt', 'drawing-in-reply']],
-      ['Notice 10', ['session-file-changed']],
-      ['Notice 25', ['passage-search-scope', 'passage-search-estimate']],
-      ['Notice 26', ['workshop-passage-search-proposal', 'workshop-passage-search-partial']],
-      ['Notice 27', ['todo-status-receipt']],
-      ['Notice 28', ['history-compare']],
-      ['Notice 29', ['context-paths-review']],
-      ['Notice 30', ['context-by-part']],
-      ['Notice 31', ['earlier-turns-control', 'bookmarks-earlier-in-thread']],
-      ['Notice 32', ['composer-at-mention', 'composer-at-mention-pill']],
-      ['Notice 33', ['memory-suggest-notes', 'help-read-card']],
-      ['Notice 34', ['selected-text-composer', 'selected-text-sent']],
-      ['Notice 35', ['multi-file-read-card', 'rail-collapsed']],
-      ['Notice 36', ['dictionary-history-search']],
-      ['Notice 37', ['reply-edit-offers', 'file-edit-card']],
-      ['Notice 38', ['memory-suggested-card', 'memory-sheet-draft']],
-      ['Notice 39', ['pinned-context-tab', 'context-pinned-pills']],
-      ['Notice 40', ['bookmarks-screen', 'reaction-palette']],
-      ['Notice 41', ['lightbox-run-line', 'lightbox-checked-evidence']],
-      ['Notice 42', ['draft-edit-menu', 'proofread-refactor-preview']],
-      ['Notice 43', ['show-vs-tell-continuum', 'show-vs-tell-kept-variant']],
-      ['Notice 44', ['dictionary-palette-switch', 'dictionary-palette-entry']],
-      ['Notice 45', ['sessions-menu-export', 'export-transcript-formats']],
-      ['Notice 46', ['recall-card-and-reply']],
-      ['Notice 47', ['composer-cache-clock', 'reply-cached-badge', 'settings-cache-duration']],
-      ['Notice 48', ['attach-menu', 'message-attachment-slots', 'context-intake-meter']],
-      ['Notice 50', ['composer-controls', 'tools-craft-steering']],
-      ['Notice 51', ['dictionary-topic-switch', 'dictionary-topic-entry']]
+      ['Notice 1', ['reports-tab-search', 'reports-tab-text-hit']],
+      ['Notice 2', ['tools-restraint-verbs', 'restraint-volume-ladder', 'verbs-parked-energy']],
+      ['Notice 3', ['settings-max-tokens', 'no-reply-at-limit']],
+      ['Notice 4', ['reply-cost-own-key', 'reply-cost-call-table']],
+      ['Notice 5', ['launcher-unsaved-sessions', 'tools-technical-descriptions']],
+      ['Notice 6', ['saved-reports-list', 'report-batch-card']],
+      ['Notice 7', ['create-file-card', 'create-file-created']],
+      ['Notice 8', ['draft-edit-card', 'draft-edit-result']],
+      ['Notice 9', ['numbered-read-card', 'category-search-sections']],
+      ['Notice 10', ['context-rows', 'assistant-whole-file-excerpt']],
+      ['Notice 11', ['image-pills-staged', 'image-sent-thumbnails']],
+      ['Notice 12', ['theme-toggle-light', 'theme-toggle-high-contrast']],
+      ['Notice 13', ['next-prompt-ghost', 'advanced-drawings-next-prompt']],
+      ['Notice 14', ['advanced-drawings-next-prompt', 'drawing-in-reply']],
+      ['Notice 15', ['session-file-changed']],
+      ['Notice 30', ['passage-search-scope', 'passage-search-estimate']],
+      ['Notice 31', ['workshop-passage-search-proposal', 'workshop-passage-search-partial']],
+      ['Notice 32', ['todo-status-receipt']],
+      ['Notice 33', ['history-compare']],
+      ['Notice 34', ['context-paths-review']],
+      ['Notice 35', ['context-by-part']],
+      ['Notice 36', ['earlier-turns-control', 'bookmarks-earlier-in-thread']],
+      ['Notice 37', ['composer-at-mention', 'composer-at-mention-pill']],
+      ['Notice 38', ['memory-suggest-notes', 'help-read-card']],
+      ['Notice 39', ['selected-text-composer', 'selected-text-sent']],
+      ['Notice 40', ['multi-file-read-card', 'rail-collapsed']],
+      ['Notice 41', ['dictionary-history-search']],
+      ['Notice 42', ['reply-edit-offers', 'file-edit-card']],
+      ['Notice 43', ['memory-suggested-card', 'memory-sheet-draft']],
+      ['Notice 44', ['pinned-context-tab', 'context-pinned-pills']],
+      ['Notice 45', ['bookmarks-screen', 'reaction-palette']],
+      ['Notice 46', ['lightbox-run-line', 'lightbox-checked-evidence']],
+      ['Notice 47', ['draft-edit-menu', 'proofread-refactor-preview']],
+      ['Notice 48', ['show-vs-tell-continuum', 'show-vs-tell-kept-variant']],
+      ['Notice 49', ['dictionary-palette-switch', 'dictionary-palette-entry']],
+      ['Notice 50', ['sessions-menu-export', 'export-transcript-formats']],
+      ['Notice 51', ['recall-card-and-reply']],
+      ['Notice 52', ['composer-cache-clock', 'reply-cached-badge', 'settings-cache-duration']],
+      ['Notice 53', ['attach-menu', 'message-attachment-slots', 'context-intake-meter']],
+      ['Notice 55', ['composer-controls', 'tools-craft-steering']],
+      ['Notice 56', ['dictionary-topic-switch', 'dictionary-topic-entry']]
     ])('shows the feature screenshots on %s', (dot, names) => {
       window.proseMinionAssets = {
         noticeShots: Object.fromEntries(
@@ -851,7 +883,7 @@ describe('WorkshopNoticeModal', () => {
 
     it('renders one call-out per legend row, positioned in percentages', () => {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 54' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 59' }));
 
       const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
       expect(callouts).toHaveLength(4);
@@ -868,12 +900,12 @@ describe('WorkshopNoticeModal', () => {
 
     it('survives a host that never stamped the screenshots', () => {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 52' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 57' }));
       const shots = screen.getAllByRole('img') as HTMLImageElement[];
       expect(shots.length).toBeGreaterThan(0);
       shots.forEach((img) => expect(img.getAttribute('src')).toBe(''));
       /* The tour still pages — a missing asset costs a picture, not the box. */
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 55' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 60' }));
       expect(screen.getByText("Set the room's conversation style")).toBeTruthy();
     });
 
@@ -886,7 +918,7 @@ describe('WorkshopNoticeModal', () => {
      */
     it('keeps the setup page narrow enough that both shots fit without scrolling', () => {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
 
       const figures = Array.from(
         document.querySelectorAll('.pm-ws-notice-figure')
@@ -944,7 +976,7 @@ describe('WorkshopNoticeModal', () => {
 
     it('shows the Conversation Controller tabs as three captioned thumbnails', () => {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 55' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 60' }));
 
       const captions = Array.from(document.querySelectorAll('.pm-ws-notice-thumb figcaption'));
       expect(captions.map((node) => node.textContent)).toEqual([
@@ -958,7 +990,7 @@ describe('WorkshopNoticeModal', () => {
   describe('project-configuration guide', () => {
     it('is reachable from the setup notice and returns to the same page', () => {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
 
       fireEvent.click(screen.getByRole('button', { name: /How to configure your project/ }));
 
@@ -968,13 +1000,13 @@ describe('WorkshopNoticeModal', () => {
       expect(screen.queryByText('Start with an open project folder')).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: /Back to the tour/ }));
-      expect(screen.getByText(/53 \/ 57/)).toBeTruthy();
+      expect(screen.getByText(/58 \/ 62/)).toBeTruthy();
       expect(screen.getByText('Start with an open project folder')).toBeTruthy();
     });
 
     it('is reachable from the agents notice and returns to the LAST page', () => {
       renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 57' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 62' }));
 
       fireEvent.click(screen.getByRole('button', { name: /Context Resource Paths/ }));
       expect(screen.getByRole('dialog', { name: 'How to configure your project' })).toBeTruthy();
@@ -982,7 +1014,7 @@ describe('WorkshopNoticeModal', () => {
       /* The boundary page is where an index-reset or PAGES.length - 1 off-by-one
          hides while passing on an interior page (PR #94 review, Cal). */
       fireEvent.click(screen.getByRole('button', { name: /Back to the tour/ }));
-      expect(screen.getByText(/57 \/ 57/)).toBeTruthy();
+      expect(screen.getByText(/62 \/ 62/)).toBeTruthy();
       expect(screen.getByText('Agents can work with your project')).toBeTruthy();
       const next = screen.getByRole('button', { name: 'Next notice' }) as HTMLButtonElement;
       expect(next.disabled).toBe(true);
@@ -996,12 +1028,12 @@ describe('WorkshopNoticeModal', () => {
     it('renders the guide-link sentences with correct spacing and punctuation', () => {
       renderModal();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
       expect(document.querySelector('.pm-ws-notice-guide-note')?.textContent).toBe(
         'Then follow How to configure your project for the whole walkthrough.'
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 57' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 62' }));
       expect(document.querySelector('.pm-ws-notice-guide-note')?.textContent).toBe(
         'Project-file reading depends on the paths set in Context Resource Paths.'
       );
@@ -1010,7 +1042,7 @@ describe('WorkshopNoticeModal', () => {
     it('keeps "Don\'t show again" checked across a trip through the guide', () => {
       const { onDismiss } = renderModal();
       fireEvent.click(screen.getByRole('checkbox'));
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
 
       fireEvent.click(screen.getByRole('button', { name: /How to configure your project/ }));
       fireEvent.click(screen.getByRole('button', { name: /Back to the tour/ }));
@@ -1022,7 +1054,7 @@ describe('WorkshopNoticeModal', () => {
 
     it('closes on Escape without touching the notice dismissal', () => {
       const { onClose, onDismiss } = renderModal();
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
       fireEvent.click(screen.getByRole('button', { name: /How to configure your project/ }));
 
       fireEvent.keyDown(window, { key: 'Escape' });
@@ -1051,7 +1083,7 @@ describe('WorkshopNoticeModal', () => {
       const { unmount } = render(
         <WorkshopNoticeModal open onClose={jest.fn()} onDismiss={jest.fn()} />
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Notice 53' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notice 58' }));
 
       fireEvent.click(screen.getByRole('button', { name: /How to configure your project/ }));
       await Promise.resolve();

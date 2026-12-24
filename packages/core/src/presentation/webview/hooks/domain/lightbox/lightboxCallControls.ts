@@ -51,7 +51,8 @@ import {
 } from '@shared/constants/lightbox';
 import { lightboxOpinionNothingToWeigh } from '@shared/constants/lightboxOpinion';
 import { lightboxLensView } from '@hooks/domain/lightbox/lightboxReadings';
-import { formatLightboxCost, LIGHTBOX_RUN_BUSY, LIGHTBOX_RUN_NO_KEY, lightboxCallTooLargeReason } from '@hooks/domain/lightbox/lightboxRunLine';
+import { formatLightboxCost, LIGHTBOX_RUN_BUSY, LIGHTBOX_RUN_NO_KEY,
+  LIGHTBOX_THINKING_NOTE, lightboxCallTooLargeReason } from '@hooks/domain/lightbox/lightboxRunLine';
 
 /** One call's run control, a widget's or the Lenses panel's. */
 export interface LightboxCallControl {
@@ -168,7 +169,7 @@ function control(input: LightboxCallControlsInput, parts: ControlParts): Lightbo
   const cost = call ? lightboxCallCost(call) : undefined;
   const { reason, blocked } = availability(input, parts, call);
   const lensNames = parts.lenses.map(lightboxLensLabel).join(', ');
-  const priced = cost ? ` · ${cost}${call?.inputBound === 'digest' ? ` · ${LIGHTBOX_DIGEST_INPUT_NOTE}` : ''}` : '';
+  const priced = cost ? ` · ${cost}${call?.inputBound === 'digest' ? ` · ${LIGHTBOX_DIGEST_INPUT_NOTE}` : ''} · ${LIGHTBOX_THINKING_NOTE}` : '';
   return {
     group: parts.group,
     lenses: parts.lenses,

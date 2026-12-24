@@ -37,8 +37,8 @@ describe('the run line', () => {
   it('states the call count and the estimated cost before the first press', () => {
     expect(line(makeBoard(8))).toEqual({
       status: 'idle',
-      note: '3 calls · est. $0.04',
-      action: { label: 'Run AI analyses', scope: { mode: 'all' }, cost: '3 calls · est. $0.04', disabled: false }
+      note: '3 calls · est. $0.04 · thinking can cost more',
+      action: { label: 'Run AI analyses', scope: { mode: 'all' }, cost: '3 calls · est. $0.04 · thinking can cost more', disabled: false }
     });
   });
 
@@ -167,16 +167,16 @@ describe('the run line', () => {
     const view = line(board);
     expect(view.status).toBe('stopped');
     expect(view.note).toContain('stopped, finished groups kept');
-    expect(view.action).toEqual({ label: 'Finish', scope: { mode: 'rest' }, cost: '2 calls · est. $0.03', disabled: false });
-    expect(view.secondaryAction).toEqual({ label: 'Re-analyze all', scope: { mode: 'all' }, cost: '3 calls · est. $0.04', disabled: false });
+    expect(view.action).toEqual({ label: 'Finish', scope: { mode: 'rest' }, cost: '2 calls · est. $0.03 · thinking can cost more', disabled: false });
+    expect(view.secondaryAction).toEqual({ label: 'Re-analyze all', scope: { mode: 'all' }, cost: '3 calls · est. $0.04 · thinking can cost more', disabled: false });
   });
 
   it('offers Finish after one call ran on its own, priced for the calls not back yet (Slice 4I), and Re-analyze all beside it (Slice 4M)', () => {
     const board = withGroups(makeBoard(8), [emptyLightboxReadingGroup('A'), readGroup('B'), emptyLightboxReadingGroup('C')]);
     const view = line(board);
     expect(view.status).toBe('done');
-    expect(view.action).toMatchObject({ label: 'Finish', scope: { mode: 'rest' }, cost: '2 calls · est. $0.03' });
-    expect(view.secondaryAction).toMatchObject({ label: 'Re-analyze all', scope: { mode: 'all' }, cost: '3 calls · est. $0.04', disabled: false });
+    expect(view.action).toMatchObject({ label: 'Finish', scope: { mode: 'rest' }, cost: '2 calls · est. $0.03 · thinking can cost more' });
+    expect(view.secondaryAction).toMatchObject({ label: 'Re-analyze all', scope: { mode: 'all' }, cost: '3 calls · est. $0.04 · thinking can cost more', disabled: false });
   });
 
   describe('Re-analyze all beside Finish (Slice 4M, epic decision 53)', () => {
@@ -191,8 +191,8 @@ describe('the run line', () => {
       const view = line(oneFailed());
       expect(view).toMatchObject({
         status: 'done',
-        action: { label: 'Finish', scope: { mode: 'rest' }, cost: '1 call · est. $0.01', disabled: false },
-        secondaryAction: { label: 'Re-analyze all', scope: { mode: 'all' }, cost: '3 calls · est. $0.04', disabled: false }
+        action: { label: 'Finish', scope: { mode: 'rest' }, cost: '1 call · est. $0.01 · thinking can cost more', disabled: false },
+        secondaryAction: { label: 'Re-analyze all', scope: { mode: 'all' }, cost: '3 calls · est. $0.04 · thinking can cost more', disabled: false }
       });
       expect(lightboxRunLineReasons(view)).toEqual({ shown: [] });
     });
@@ -209,7 +209,7 @@ describe('the run line', () => {
         ...emptyLightboxReadingGroup(group), status: 'cancelled' as const, error: 'Stopped before this group came back.'
       })));
       const view = line(stoppedAtOnce);
-      expect(view.action).toMatchObject({ label: 'Finish', scope: { mode: 'rest' }, cost: '3 calls · est. $0.04' });
+      expect(view.action).toMatchObject({ label: 'Finish', scope: { mode: 'rest' }, cost: '3 calls · est. $0.04 · thinking can cost more' });
       expect(view.secondaryAction).toBeUndefined();
     });
 
@@ -230,7 +230,7 @@ describe('the run line', () => {
       const estimate = makeEstimate({ fit: 'too-large', reason: 'Group A would send about 90,000 tokens…' });
       estimate.groups[0].fit = 'too-large';
       const view = line(oneFailed(), { estimate });
-      expect(view.action).toEqual({ label: 'Finish', scope: { mode: 'rest' }, cost: '1 call · est. $0.01', disabled: false });
+      expect(view.action).toEqual({ label: 'Finish', scope: { mode: 'rest' }, cost: '1 call · est. $0.01 · thinking can cost more', disabled: false });
       expect(view.secondaryAction).toMatchObject({ disabled: true, reason: 'Group A would send about 90,000 tokens…' });
       expect(lightboxRunLineReasons(view)).toEqual({
         shown: [{ id: 'pm-lb-run-reason-all', text: 'Re-analyze all: Group A would send about 90,000 tokens…' }],
@@ -283,7 +283,7 @@ describe('the run line', () => {
 
   it('offers a tile\'s re-read only when its lens is on and its own call is priced and fits (PR #149 F-08)', () => {
     const base = { estimate: makeEstimate(), lens: 'motif' as const, lensesOff: [], providerPaused: false, running: false };
-    expect(lightboxRereadAvailability(base)).toEqual({ note: '1 call · est. $0.01' });
+    expect(lightboxRereadAvailability(base)).toEqual({ note: '1 call · est. $0.01 · thinking can cost more' });
     expect(lightboxRereadAvailability({ ...base, lensesOff: ['motif'] })).toEqual({
       reason: 'The Theme & motif lens is off. Turn it on in the rail to re-analyze this tile.'
     });
@@ -305,7 +305,7 @@ describe('the run line', () => {
     expect(formatLightboxCost(0.0412)).toBe('$0.04');
     expect(formatLightboxCost(0.001)).toBe('< $0.01');
     expect(lightboxCallsNote([])).toBe('measure only · free');
-    expect(lightboxRereadNote(makeEstimate(), 'motif')).toBe('1 call · est. $0.01');
+    expect(lightboxRereadNote(makeEstimate(), 'motif')).toBe('1 call · est. $0.01 · thinking can cost more');
     expect(lightboxRereadNote(makeEstimate(), 'voice')).toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import type { InferenceCharges } from '@messages';
 /**
  * Draft Edit — the engine that turns intent into anchored, reviewable edits
  * on the writer's document (ADR 2026-10-21).
@@ -166,9 +167,9 @@ export type DraftEditOutcome =
   | { readonly kind: 'busy' }
   /** The document was no longer open at the version the gesture read, so nothing was sent. */
   | { readonly kind: 'changed' }
-  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage }
+  | { readonly kind: 'cancelled'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   /** The document closed while the model worked, so nothing was shown (PR #171 F-04). */
-  | { readonly kind: 'closed'; readonly rejectedChunks: DraftEditRejectedChunks; readonly usage?: TokenUsage }
+  | { readonly kind: 'closed'; readonly rejectedChunks: DraftEditRejectedChunks; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   | {
       readonly kind: 'completed';
       /** Issues shown. */
@@ -188,6 +189,8 @@ export type DraftEditOutcome =
       /** A Fix run's fixes; absent for Flag. */
       readonly fix?: DraftEditFixReport;
       readonly usage?: TokenUsage;
+      /** Who billed the run's calls, from their evidence (#88). */
+      readonly charges?: InferenceCharges;
     };
 
 /** The languages Draft Edit reads (and the editor menus offer it for). */

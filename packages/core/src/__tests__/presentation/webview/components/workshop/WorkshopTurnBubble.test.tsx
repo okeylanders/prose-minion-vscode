@@ -757,7 +757,7 @@ describe('WorkshopTurnBubble variation cards', () => {
       });
 
       const line = screen.getByRole('button', {
-        name: 'Economy + Standard. Cost $0.090. 2 calls. 400 fresh prompt tokens, 2,100 read from cache.'
+        name: 'Economy + Standard. Cost $0.09. 2 calls. 400 fresh prompt tokens, 2,100 read from cache.'
       });
       expect(line.textContent).not.toMatch(/processed/);
       expect(line.querySelector('.pm-ws-usage-fallback')?.textContent).toBe('Standard');
@@ -769,7 +769,7 @@ describe('WorkshopTurnBubble variation cards', () => {
       expect(details().getByRole('table', { name: 'Usage by call' })).toBeTruthy();
       expect(details().getByRole('rowheader', { name: '1. Capability call' })).toBeTruthy();
       expect(details().getByRole('rowheader', { name: '2. Reply' })).toBeTruthy();
-      expect(totalRow()).toEqual(['400', '2,100', '700', '$0.090']);
+      expect(totalRow()).toEqual(['400', '2,100', '700', '$0.09']);
       expect(details().getByText('3,200 tokens processed')).toBeTruthy();
       expect(details().getByText(/Out includes 300 reasoning tokens/)).toBeTruthy();
       fireEvent.keyDown(document, { key: 'Escape' });
@@ -781,11 +781,11 @@ describe('WorkshopTurnBubble variation cards', () => {
         inferenceCalls: [{ purpose: 'reply', calledServiceTier: 'standard', billedCostUsd: 0,
           promptTokens: 90, cachedPromptTokens: 0, outputTokens: 10, reasoningTokens: 0 }]
       });
-      expect(trigger().getAttribute('aria-label')).toBe('Cost $0.000. 90 fresh prompt tokens, 0 read from cache.');
+      expect(trigger().getAttribute('aria-label')).toBe('Cost $0.00. 90 fresh prompt tokens, 0 read from cache.');
       expect(trigger().textContent).toContain('0 cached');
       expect(trigger().textContent).not.toMatch(/Standard|call/);
       fireEvent.click(trigger());
-      expect(totalRow()).toEqual(['90', '0', '10', '$0.000']);
+      expect(totalRow()).toEqual(['90', '0', '10', '$0.00']);
       expect(details().getByText(/Out includes 0 reasoning tokens/)).toBeTruthy();
       fireEvent.click(trigger());
       expect(screen.queryByRole('tooltip')).toBeNull();
@@ -819,6 +819,30 @@ describe('WorkshopTurnBubble variation cards', () => {
       expect(details().getByText(`Reported cache reads: ${cachedTokens.toLocaleString()} tokens. Reported cache writes: 0 tokens.`)).toBeTruthy();
       expect(details().queryByRole('table')).toBeNull();
       expect(screen.getByRole('tooltip').textContent).not.toContain('$0.123');
+    });
+
+    it('says whose key a BYOK reply billed, never $0.00, with the host’s estimate marked (#88)', () => {
+      const call = { purpose: 'reply' as const, calledServiceTier: 'standard' as const, billedCostUsd: 0, promptTokens: 4414,
+        cachedPromptTokens: 0, cacheWriteTokens: 4401, outputTokens: 4, byok: true, servedProvider: 'Anthropic' };
+      const view = (text: string) => ({ text, figure: '≈ $0.0055', payer: 'your Anthropic key', approximate: true, complete: true, byok: true, parts: [], estimatedCalls: 1, unavailableCalls: 0 });
+      renderUsage({
+        inferenceCalls: [call],
+        costView: { total: view('≈ $0.0055, estimated, billed to your Anthropic key'), calls: [view('≈ $0.0055, estimated, billed to your Anthropic key')] }
+      });
+      expect(trigger().getAttribute('aria-label')).toBe('Cost ≈ $0.0055, estimated, billed to your Anthropic key. 4,414 fresh prompt tokens, 0 read from cache.');
+      expect(trigger().textContent).not.toContain('$0.00 ');
+      fireEvent.focus(trigger());
+      expect(totalRow()).toEqual(['4,414', '0', '4', '≈ $0.0055your Anthropic key']);
+      expect(details().getAllByLabelText('≈ $0.0055, estimated, billed to your Anthropic key')).toHaveLength(2);
+      expect(trigger().textContent).toContain('≈ $0.0055 · your Anthropic key');
+      expect(details().getByText(/or to your own provider key when you bring one/)).toBeTruthy();
+    });
+
+    it('prices nothing it was not sent: a BYOK reply without the host’s view reads unavailable, never zero', () => {
+      renderUsage({ inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0, promptTokens: 14, cachedPromptTokens: 0,
+        cacheWriteTokens: 0, outputTokens: 2, byok: true, servedProvider: 'OpenAI' }] });
+      expect(trigger().getAttribute('aria-label')).toContain('Cost unavailable, billed to your OpenAI key.');
+      expect(trigger().getAttribute('aria-label')).not.toContain('Cost Cost');
     });
 
     it('leaves replies with no usage evidence without a usage stop', () => {
@@ -1002,6 +1026,20 @@ describe('WorkshopTurnBubble variation cards', () => {
     expect(screen.getByLabelText('Capability metadata').textContent).toContain('128 of 512 bytes read');
     expect(screen.getByLabelText('Capability metadata').textContent).toContain('project-resource limits');
     expect(screen.queryByRole('button', { name: /talk directly/i })).toBeNull();
+  });
+
+  it.each([[undefined, 1], [true, 0]] as const)('calls a reply cut short only when it holds the participant\'s words (noMessage: %s)', (noMessage, notices) => {
+    render(
+      <WorkshopTurnBubble
+        turn={{ ...assistantTurn('The model spent it all thinking.'), truncated: true, noMessage }}
+        quickActionToolId={null}
+        onQuickAction={jest.fn()}
+        onTalkDirectly={jest.fn()}
+        onCopy={jest.fn()}
+        onSave={jest.fn()}
+      />
+    );
+    expect(screen.queryAllByText(/hit the max-token limit and was truncated/)).toHaveLength(notices);
   });
 
   it('names a token limit, not project-resource limits, for a truncated dictionary result', () => {

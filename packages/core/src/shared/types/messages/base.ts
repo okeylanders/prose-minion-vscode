@@ -307,6 +307,8 @@ export enum MessageType {
   WORKSHOP_REACTION_PAGE = 'workshop_reaction_page',
   WORKSHOP_REQUEST_LIVE_REACTIONS = 'workshop_request_live_reactions',
   WORKSHOP_LIVE_REACTIONS = 'workshop_live_reactions',
+  WORKSHOP_REPORT_BROWSER_REQUEST = 'workshop_report_browser_request',
+  WORKSHOP_REPORT_BROWSER_REPLY = 'workshop_report_browser_reply',
   WORKSHOP_MEMORY_PROPOSAL_ACTION = 'workshop_memory_proposal_action',
   // Workshop Persona File Edits: Apply, Review in editor…, Decline and Preview (epic Slice 4a)
   WORKSHOP_FILE_EDIT_ACTION = 'workshop_file_edit_action',

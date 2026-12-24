@@ -299,6 +299,8 @@ export interface WorkshopSliceCompositionDependencies {
   closeWorkshopRoom?: (roomId: string) => boolean;
   /** Images on a message (ADR 2026-12-09 D5): the window's image files and the record of which a removed pill may take. */
   images?: import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImagePorts;
+  /** The Reports tab (ADR 2026-12-15 addendum R1): the window's one `SavedReports`, built in extension.ts. */
+  savedReports?: import('@handlers/domain/workshop/WorkshopReportBrowserHandler').WorkshopReportBrowserPorts;
   outputChannel: LogSink;
 }
 

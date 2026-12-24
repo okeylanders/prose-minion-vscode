@@ -12,6 +12,7 @@ const MODEL = 'test/model';
 
 function catalogSaying(answer: boolean | undefined | Error): ReasoningCatalog & { alwaysReasons: jest.Mock } {
   return {
+    facts: async () => undefined,
     alwaysReasons: jest.fn(async () => {
       if (answer instanceof Error) {
         throw answer;

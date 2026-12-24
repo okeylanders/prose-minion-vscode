@@ -17,7 +17,7 @@ import type {
 } from '@messages';
 import { PASSAGE_SEARCH_UNSEARCHED_REASONS } from '@shared/types/messages/passageSearch';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 
 const number = (value: number): string => value.toLocaleString('en-US');
 const plural = (count: number, one: string, many = `${one}s`): string => `${number(count)} ${count === 1 ? one : many}`;
@@ -51,6 +51,7 @@ export function passageSearchEstimateDetails(estimate: PassageSearchEstimateView
   const changed = passageSearchChangedFilesLine(estimate.changedFiles);
   return [
     `${plural(estimate.files, 'file')} to read. The price is an estimate, not a limit.`,
+    THINKING_PRICE_NOTE,
     PASSAGE_SEARCH_RETRY_COST_NOTE,
     ...(changed ? [changed] : []),
     ...(estimate.organizeAllowance ? ['It includes an allowance for organizing the results.'] : []),

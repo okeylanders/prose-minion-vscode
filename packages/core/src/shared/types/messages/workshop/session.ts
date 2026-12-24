@@ -1,4 +1,5 @@
 import type { WorkshopDrawingRefusal } from '@shared/utils/workshopDrawingPolicy';
+import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { WorkshopPersonaStreamPresentation } from '../streaming';
 /** Workshop session, excerpt, turn, todo, and persistence-facing contracts. */
@@ -546,6 +547,12 @@ export interface WorkshopTurn {
    */
   trailerWarning?: WorkshopTrailerWarningView;
   /**
+   * What this reply's calls cost and who billed them, in words (#88; ADR
+   * 2026-11-29 addendum D6c, D6d): derived on the host from `inferenceCalls`
+   * and the catalog's rates when the turn is sent, never stored.
+   */
+  costView?: WorkshopTurnCostView;
+  /**
    * The writer dismissed this reply's warning (ADR 2026-12-04 D2): optional
    * and exact, on a host or guest reply that holds a warning. Never told to
    * the persona, and never sent to the webview.
@@ -627,11 +634,16 @@ export interface WorkshopTurn {
    */
   reactionOnly?: WorkshopReactionId;
   /**
-   * A persona reply that held nothing to show: only a reaction trailer that
-   * was dropped (persona reactions off, no writer message to react to, a
-   * full session, an unknown id; PR #247 M1). Its content is the host's
-   * neutral line, and the writer cannot react to it. Host and guest replies
-   * only; never beside `reactionOnly`.
+   * The host wrote this turn's words, because its participant sent none:
+   * - a persona reply that was only a reaction trailer that was dropped
+   *   (persona reactions off, no writer message to react to, a full session,
+   *   an unknown id; PR #247 M1);
+   * - a persona's or tool's run that ended with no usable reply, all of it
+   *   thinking for one (ADR 2026-07-10, addendum 2026-12-22b T9).
+   *
+   * Set from the run's outcome, never from the text. No one may react to it,
+   * and no other participant is shown its content as that participant's
+   * words. Never beside `reactionOnly`, nor on a capability card.
    */
   noMessage?: true;
 }
@@ -1407,4 +1419,10 @@ export interface WorkshopSessionRecoveryNoticeMessage extends MessageEnvelope<{
   message: string;
 }> {
   type: MessageType.WORKSHOP_SESSION_RECOVERY_NOTICE;
+}
+
+/** A reply's charges as the webview shows them: the whole, then each call (never stored). */
+export interface WorkshopTurnCostView {
+  total: InferenceCostView;
+  calls: InferenceCostView[];
 }

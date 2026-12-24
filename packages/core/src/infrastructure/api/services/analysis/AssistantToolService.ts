@@ -47,6 +47,7 @@ import {
 } from '@orchestration/AgentRunEngine';
 import {
   AgentRunOptions,
+  RunCompletionChoice,
   AgentUserContentResolver,
   AgentFinalReplyCheck,
   CapabilityContextWindow,
@@ -98,7 +99,7 @@ import type { ScansionReports } from '@services/analysis/scansion/ScansionReport
 /**
  * Options for streaming analysis operations
  */
-export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'userContent'> {
+export interface AnalysisStreamingOptions extends RunCompletionChoice, Pick<AgentRunOptions, 'userContent'> {
   /** Model captured by the caller for this persona run. */
   model?: string;
   /** AbortSignal for cancellation support */
@@ -137,6 +138,8 @@ export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'service
     retained: (content: string) => string;
     deferRetention?: (commit: () => boolean) => void;
   };
+  /** The engine's, for a run whose reply needs no check: the owner commits the exchange once it adopts the reply, or never. */
+  deferRetention?: (commit: () => boolean) => void;
   /** The run's measure of its opening message, committed with the turn (ADR 2026-11-18 D6). */
   contextTally?: WorkshopContextTallyRecorder;
 }
@@ -751,7 +754,8 @@ export class AssistantToolService {
           model: streamingOptions.model,
           serviceTier: streamingOptions.serviceTier,
           requestedServiceTier: streamingOptions.requestedServiceTier,
-          reasoning: streamingOptions.reasoning
+          reasoning: streamingOptions.reasoning,
+          thinkingAllowance: streamingOptions.thinkingAllowance
         }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
@@ -761,7 +765,7 @@ export class AssistantToolService {
         tools: webTools,
         retainedAssistantContentSanitizer: streamingOptions.finalReply?.retained ?? sanitizeWorkshopReplyForRetention,
         finalReplyCheck: streamingOptions.finalReply?.check,
-        deferRetention: streamingOptions.finalReply?.deferRetention,
+        deferRetention: streamingOptions.finalReply?.deferRetention ?? streamingOptions.deferRetention,
         contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot()),
         // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
         ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
@@ -834,7 +838,8 @@ export class AssistantToolService {
           model: streamingOptions.model,
           serviceTier: streamingOptions.serviceTier,
           requestedServiceTier: streamingOptions.requestedServiceTier,
-          reasoning: streamingOptions.reasoning
+          reasoning: streamingOptions.reasoning,
+          thinkingAllowance: streamingOptions.thinkingAllowance
         }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
@@ -910,7 +915,8 @@ export class AssistantToolService {
           model: streamingOptions.model,
           serviceTier: streamingOptions.serviceTier,
           requestedServiceTier: streamingOptions.requestedServiceTier,
-          reasoning: streamingOptions.reasoning
+          reasoning: streamingOptions.reasoning,
+          thinkingAllowance: streamingOptions.thinkingAllowance
         }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
@@ -921,7 +927,7 @@ export class AssistantToolService {
         retainedAssistantContentSanitizer: streamingOptions?.finalReply?.retained
           ?? (content => sanitizeWorkshopReplyForRetention(content, capability?.catalog === 'workshopPersona')),
         finalReplyCheck: streamingOptions?.finalReply?.check,
-        deferRetention: streamingOptions?.finalReply?.deferRetention,
+        deferRetention: streamingOptions?.finalReply?.deferRetention ?? streamingOptions?.deferRetention,
         contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot()),
         // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
         ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })

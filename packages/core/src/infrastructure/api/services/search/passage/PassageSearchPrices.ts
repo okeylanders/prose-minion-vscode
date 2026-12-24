@@ -5,13 +5,13 @@
  * catalog in the extension, a fake in tests, which never reach it.
  */
 
-import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import type { RunCompletionChoice } from '@orchestration/AgentRunContracts';
 import { getModelRunPricing } from '@providers/ModelRunCapabilities';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import type { LogSink } from '@/platform';
 import type { PassageSearchPricing } from '@services/search/passage/PassageSearchContracts';
 
-export type PassageSearchCompletion = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>;
+export type PassageSearchCompletion = RunCompletionChoice;
 
 // Explicitly absent values also freeze the choice when the engine admits a later call.
 export const AUTOMATIC_PASSAGE_COMPLETION: PassageSearchCompletion = { serviceTier: undefined, reasoning: undefined };

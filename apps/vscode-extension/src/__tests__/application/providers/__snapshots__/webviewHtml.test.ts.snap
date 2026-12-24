@@ -126,7 +126,18 @@ exports[`getWebviewHtml pins the sidebar surface output — the extraction promi
         "numbered-read-card": "https://webview.test/ext/assets/workshop-notices/numbered-read-card.png",
         "category-search-sections": "https://webview.test/ext/assets/workshop-notices/category-search-sections.png",
         "context-rows": "https://webview.test/ext/assets/workshop-notices/context-rows.png",
-        "assistant-whole-file-excerpt": "https://webview.test/ext/assets/workshop-notices/assistant-whole-file-excerpt.png"
+        "assistant-whole-file-excerpt": "https://webview.test/ext/assets/workshop-notices/assistant-whole-file-excerpt.png",
+        "reports-tab-search": "https://webview.test/ext/assets/workshop-notices/reports-tab-search.png",
+        "reports-tab-text-hit": "https://webview.test/ext/assets/workshop-notices/reports-tab-text-hit.png",
+        "tools-restraint-verbs": "https://webview.test/ext/assets/workshop-notices/tools-restraint-verbs.png",
+        "restraint-volume-ladder": "https://webview.test/ext/assets/workshop-notices/restraint-volume-ladder.png",
+        "verbs-parked-energy": "https://webview.test/ext/assets/workshop-notices/verbs-parked-energy.png",
+        "settings-max-tokens": "https://webview.test/ext/assets/workshop-notices/settings-max-tokens.png",
+        "no-reply-at-limit": "https://webview.test/ext/assets/workshop-notices/no-reply-at-limit.png",
+        "reply-cost-own-key": "https://webview.test/ext/assets/workshop-notices/reply-cost-own-key.png",
+        "reply-cost-call-table": "https://webview.test/ext/assets/workshop-notices/reply-cost-call-table.png",
+        "launcher-unsaved-sessions": "https://webview.test/ext/assets/workshop-notices/launcher-unsaved-sessions.png",
+        "tools-technical-descriptions": "https://webview.test/ext/assets/workshop-notices/tools-technical-descriptions.png"
       }
     };
   </script>

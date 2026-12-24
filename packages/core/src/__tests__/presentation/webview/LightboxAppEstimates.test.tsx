@@ -87,7 +87,7 @@ describe('LightboxApp: estimates, progress and Stop belong to their board (PR #1
     const askedForA = lastRequest();
     answer(askedForA, estimateFor(A));
     expect(press().disabled).toBe(false);
-    expect(lensCost()).toBe('3 calls · est. $0.04');
+    expect(lensCost()).toBe('3 calls · est. $0.04 · thinking can cost more');
 
     fromHost(MessageType.LIGHTBOX_BOARD, { board: B, refusal: null });
     // B's estimate is pending: nothing to press, and no price from A.

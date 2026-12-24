@@ -54,6 +54,8 @@ interface WorkshopSessionsMenuProps {
   onBrowseTodos?: () => void;
   /** The Reactions tab (ADR 2026-12-04 D10), under To-dos; absent, no item. */
   onBrowseReactions?: () => void;
+  /** The Reports tab (#86 phase 1), under Reactions; absent, no item. */
+  onBrowseReports?: () => void;
   /**
    * Opens the project memory manager straight from the menu, under Bookmarks,
    * so a look at saved memories needs no detour through Conversation settings.
@@ -99,6 +101,7 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
   onBrowseBookmarks,
   onBrowseTodos,
   onBrowseReactions,
+  onBrowseReports,
   onBrowseMemory,
   onOpenSession
 }) => {
@@ -197,6 +200,11 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
       {onBrowseReactions && (
         <SavedItemsMenu.Item icon="sparkle" onSelect={onBrowseReactions}>
           Reactions…
+        </SavedItemsMenu.Item>
+      )}
+      {onBrowseReports && (
+        <SavedItemsMenu.Item icon="doc" onSelect={onBrowseReports}>
+          Saved reports…
         </SavedItemsMenu.Item>
       )}
       {onBrowseMemory && (

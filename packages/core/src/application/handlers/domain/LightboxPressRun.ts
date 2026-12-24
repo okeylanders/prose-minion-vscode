@@ -27,6 +27,7 @@
  */
 
 import type { LogSink } from '@/platform';
+import { inferenceChargeKeyCalls } from '@shared/utils/inferenceCharges';
 import type { LightboxActiveRun, LightboxLensId, LightboxReadingGroupId, LightboxRunProgress } from '@messages';
 import type { LightboxService } from '@/infrastructure/lightbox/LightboxService';
 import type { LightboxPressSnapshot } from '@/infrastructure/lightbox/LightboxPressSnapshot';
@@ -123,10 +124,14 @@ export function lightboxPressRun(inputs: LightboxPressRunInputs): LightboxPressR
         return;
       }
       inputs.onFinished(started.token, groupsBack);
-      const cost = summary.usage?.costUsd;
+      // A call on the writer's own key reports $0 from OpenRouter: log its count, never a misleading zero (#88).
+      const byokCalls = summary.outcomes.reduce((sum, outcome) =>
+        sum + (outcome.charges?.byok?.keys.reduce((calls, key) => calls + inferenceChargeKeyCalls(key), 0) ?? 0), 0);
+      const cost = byokCalls > 0 ? undefined : summary.usage?.costUsd;
       outputChannel.appendLine(
         `[LightboxReadingHandler] Run ${started.token} finished: ${summary.outcomes.length} groups, ` +
-          `${summary.usage?.totalTokens ?? 0} tokens${cost !== undefined ? `, $${cost.toFixed(4)}` : ''}`
+          `${summary.usage?.totalTokens ?? 0} tokens${cost !== undefined ? `, $${cost.toFixed(4)}` : ''}` +
+          (byokCalls > 0 ? `, ${byokCalls} BYOK calls` : '')
       );
       inputs.postProgress({ ...progress(started.token), phase: 'finished' });
     }

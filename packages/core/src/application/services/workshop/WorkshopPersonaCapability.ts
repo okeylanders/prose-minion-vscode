@@ -1045,9 +1045,9 @@ export class WorkshopPersonaCapability implements AgentCapability<
     );
     if (this.turn.signal.aborted) throw this.abortError(lookup.inferenceCalls);
     const failed = lookup.outcome === undefined
-      ? isApiKeyNotConfiguredWarning(lookup.content) || lookup.content.startsWith('Error:') : lookup.outcome !== 'entry';
+      ? isApiKeyNotConfiguredWarning(lookup.content) || lookup.content.startsWith('Error:') : lookup.outcome !== 'entry' || lookup.replySource === 'host-fallback';
     if (!failed && lookup.outcome === 'entry') {
-      if (lookup.replySource !== 'host-fallback' && (!lookup.finishReason || lookup.finishReason === 'stop')) {
+      if (!lookup.finishReason || lookup.finishReason === 'stop') {
         this.stageLookup(stage, {
           origin: 'workshop', request: { word: request.word, context, includeEncyclopedia: false, includePalettes: false, mode: 'standard' },
           modelIds: lookup.modelId ? [lookup.modelId] : lookup.model?.servedModelIds ?? [],
@@ -1207,6 +1207,8 @@ export class WorkshopPersonaCapability implements AgentCapability<
     }
     const failed =
       analysis.hostRefusal === true ||
+      // The host's line for a reply with no words is no report (ADR 2026-07-10, addendum 2026-12-22b T9).
+      analysis.replySource === 'host-fallback' ||
       isApiKeyNotConfiguredWarning(analysis.content) ||
       analysis.content.startsWith('Error:');
     // This door is intentionally non-conversational. Defensively discard a

@@ -43,6 +43,7 @@ import { WorkshopTrailerFrameHelperService } from '@/application/services/worksh
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import { WorkshopTodoBrowserHandler } from '@handlers/domain/workshop/WorkshopTodoBrowserHandler';
 import { WorkshopReactionBrowserHandler } from '@handlers/domain/workshop/WorkshopReactionBrowserHandler';
+import { WorkshopReportBrowserHandler } from '@handlers/domain/workshop/WorkshopReportBrowserHandler';
 import { WorkshopProjectMemoryHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryHandler';
 import { WorkshopProjectMemoryManagerHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import { WorkshopSavedTurnMemoryHandler } from '@handlers/domain/workshop/WorkshopSavedTurnMemoryHandler';
@@ -120,6 +121,7 @@ export class WorkshopSliceComposition {
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
   private readonly reactionBrowserHandler: WorkshopReactionBrowserHandler;
+  private readonly reportBrowserHandler: WorkshopReportBrowserHandler;
   private readonly projectMemoryHandler: WorkshopProjectMemoryHandler;
   private readonly projectMemoryManagerHandler: WorkshopProjectMemoryManagerHandler;
   private readonly savedTurnMemoryHandler: WorkshopSavedTurnMemoryHandler;
@@ -467,6 +469,8 @@ export class WorkshopSliceComposition {
       (message) => host.reportRouteError('workshop.reaction', message, undefined, 'WorkshopReactionBrowserHandler'),
       savedScreens
     );
+    // The Reports tab (ADR 2026-12-15 addendum R1): the window's one SavedReports, reads and the writer's delete, never the gate.
+    this.reportBrowserHandler = new WorkshopReportBrowserHandler(dependencies.savedReports, postMessage, outputChannel);
     // Project memory's write routes (ADR 2026-11-04 D13; Slice 3).
     this.projectMemoryHandler = new WorkshopProjectMemoryHandler(
       session,
@@ -633,6 +637,7 @@ export class WorkshopSliceComposition {
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
     this.reactionBrowserHandler.registerRoutes(router);
+    this.reportBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
     this.sessionFileSyncHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopSessionFileSyncHandler'));
@@ -758,6 +763,7 @@ export class WorkshopSliceComposition {
     this.bookmarkBrowserHandler.dispose();
     this.todoBrowserHandler.dispose();
     this.reactionBrowserHandler.dispose();
+    this.reportBrowserHandler.dispose();
     this.memoryDraftHandler.dispose();
     this.sessionDraftHandler.dispose();
     this.draftEdit.dispose();

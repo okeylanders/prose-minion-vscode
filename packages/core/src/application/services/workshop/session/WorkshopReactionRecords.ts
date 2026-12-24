@@ -118,8 +118,9 @@ export function assertWorkshopReactionsShape(value: unknown): void {
 
 /**
  * Strict structure of a turn's `noMessage` (PR #247 M1): exactly `true`, on
- * a host or guest reply (a message or a synthesis), never beside
- * `reactionOnly`.
+ * a host or guest reply (a message or a synthesis) or a tool's own turn (its
+ * report or a direct reply; ADR 2026-07-10, addendum 2026-12-22b T9), never
+ * beside `reactionOnly`.
  */
 export function assertWorkshopNoMessageShape(
   value: unknown,
@@ -129,9 +130,11 @@ export function assertWorkshopNoMessageShape(
   if (value !== true) {
     shapeError(path, 'true');
   }
-  if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
-    || (turn.artifact !== 'persona_message' && turn.artifact !== 'persona_synthesis') || turn.capability !== undefined) {
-    shapeError(path, 'a mark on a persona reply');
+  const persona = (turn.participant === 'host' || turn.participant === 'guest')
+    && (turn.artifact === 'persona_message' || turn.artifact === 'persona_synthesis');
+  const tool = turn.participant === 'tool' && (turn.artifact === 'tool_report' || turn.artifact === 'direct_tool_response');
+  if (turn.role !== 'assistant' || (!persona && !tool) || turn.capability !== undefined) {
+    shapeError(path, 'a mark on a persona or tool reply');
   }
   if (turn.reactionOnly !== undefined) {
     shapeError(path, 'absent beside reactionOnly');

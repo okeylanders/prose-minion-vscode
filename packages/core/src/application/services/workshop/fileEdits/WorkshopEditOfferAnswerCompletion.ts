@@ -164,6 +164,10 @@ export function completeWorkshopEditOfferRun(input: WorkshopRunCompletionInput, 
 
   // The engine's check refused a cut-off reply and retained nothing (PR #252 F-01); completion reads the same fact.
   if (isAgentRunIncomplete(result.finishReason)) {
+    if (result.replySource === 'host-fallback') {
+      // Not one word came back: the host's line says why, and which settings help (ADR 2026-07-10, addendum 2026-12-22b T9).
+      events.error(`${label} sent no reply.`, result.content);
+    }
     return fail('cut-off', `finish=${result.finishReason === 'length' ? 'length' : 'interrupted'}`);
   }
   const read = readWorkshopEditOfferAnswer(result.content);

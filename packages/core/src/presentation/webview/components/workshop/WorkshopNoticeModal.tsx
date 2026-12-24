@@ -124,18 +124,275 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
-  /* 2.20.0 pages. */
+  /* 2.21.0 pages. */
   {
-    title: 'New: Saved reports, and a batch of them',
+    title: 'New: Every saved report in one place',
     tag: 'new',
     upgradeWarning: (
       <>
-        <b>Coming from 2.19? Back up your sessions before you continue.</b>{' '}
-        Copy the entire <code>prose-minion/sessions/</code> folder, including <code>assets/</code>.
-        Update every installation that opens these sessions. A session holding one of
-        2.20&rsquo;s new cards can be unreadable in 2.19.
+        <b>Update every computer that shares this project before opening its sessions.</b>{' '}
+        Once a session has a reply made in 2.21, 2.20 can&rsquo;t open it. To be able to go back,
+        copy the entire <code>prose-minion/sessions/</code> folder, including{' '}
+        <code>assets/</code>, before you continue.
       </>
     ),
+    body: (
+      <>
+        Choose <b>Sessions → Saved reports…</b> to see every report Prose Minion has saved on your
+        files, from the Assistant, the Workshop and batches. Group them by <b>File</b>,{' '}
+        <b>Date</b> or <b>Tool</b>. <b>Open</b> reads a report without running the tool again, and{' '}
+        <b>Delete</b> asks first and never touches your chapter.
+      </>
+    ),
+    note: (
+      <>
+        Search by file or tool name, or for words inside the reports themselves. <b>Show</b>{' '}
+        switches between the newest report from each tool and all versions, and an earlier version
+        offers the current one.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'reports-tab-search',
+        alt: 'The Reports tab of the saved-items screen, beside Bookmarks, To-dos and Reactions: “pepper” in the search box, Group by File, Date or Tool, and Show with Newest per tool and All versions',
+        maxWidthPx: 250,
+        ratio: '1008 / 450',
+        callouts: [
+          { label: '1', leftPercent: 50.2, topPercent: 4.3, widthPercent: 15.7, heightPercent: 17.3 },
+          { label: '2', leftPercent: 7.7, topPercent: 25.6, widthPercent: 55.5, heightPercent: 19.1 },
+          { label: '3', leftPercent: 68.2, topPercent: 46.9, widthPercent: 29.6, heightPercent: 16 },
+          { label: '4', leftPercent: 16.1, topPercent: 67.4, widthPercent: 47.1, heightPercent: 15.1 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'reports-tab-text-hit',
+        alt: 'A Restraint & Resonance report on chapters/07-a-mad-tea-party.md found by its text: the words around “pepper” under the report’s date and model, with Delete and Open',
+        maxWidthPx: 225,
+        ratio: '1008 / 600',
+        callouts: [
+          { label: '5', leftPercent: 15.5, topPercent: 44.3, widthPercent: 76.4, heightPercent: 14.8 },
+          { label: '6', leftPercent: 15.5, topPercent: 78.7, widthPercent: 13.1, heightPercent: 13.3 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Reports', detail: 'every saved report in the project, beside Bookmarks, To-dos and Reactions.' },
+      { label: '2', term: 'Search', detail: 'matches file and tool names, and words inside the reports.' },
+      { label: '3', term: 'Group by', detail: 'File, Date or Tool.' },
+      { label: '4', term: 'Show', detail: 'the newest report from each tool, or all versions.' },
+      { label: '5', term: 'A hit in the text', detail: 'the words around the match, from inside the report.' },
+      { label: '6', term: 'Open', detail: 'reads the report without running the tool again.' }
+    ]
+  },
+  {
+    title: 'New: Restraint & Resonance, and Verbs & Vitality',
+    tag: 'new',
+    body: (
+      <>
+        Two writing tools join <b>Craft &amp; Voice</b>. <b>Restraint &amp; Resonance</b> asks what
+        a passage could lose so its strongest lines are heard. It only cuts, uses plainer words or
+        moves a line. <b>Verbs &amp; Vitality</b> asks where each sentence&rsquo;s energy sits: in
+        the verb, or somewhere quieter.
+      </>
+    ),
+    note: (
+      <>
+        Both list what to keep before they suggest a change. Run either from <b>Tools</b>, or ask a
+        persona to run one on a passage or a chapter.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'tools-restraint-verbs',
+        alt: 'The Writing tools picker’s Craft & Voice group: Scansion, then the new Restraint & Resonance and Verbs & Vitality cards with their descriptions',
+        maxWidthPx: 205,
+        ratio: '1084 / 632',
+        callouts: [
+          { label: '1', leftPercent: 50.3, topPercent: 2, widthPercent: 48.6, heightPercent: 47.7 },
+          { label: '2', leftPercent: 1.1, topPercent: 50.6, widthPercent: 48.6, heightPercent: 47.7 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'restraint-volume-ladder',
+        alt: 'Part of a Restraint & Resonance report on made-up text: the Volume Ladder, with the stretch as written, then a Quieter version, what is heard now and what is lost',
+        maxWidthPx: 225,
+        ratio: '956 / 610',
+        callouts: [
+          { label: '3', leftPercent: 2.1, topPercent: 62.3, widthPercent: 95.8, heightPercent: 17.2 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'verbs-parked-energy',
+        alt: 'Part of a Verbs & Vitality report on made-up text: a candidate sentence, where its energy sits, then a Minimal version',
+        maxWidthPx: 225,
+        ratio: '956 / 416',
+        callouts: [
+          { label: '4', leftPercent: 7.1, topPercent: 44.7, widthPercent: 90.8, heightPercent: 25.3 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Restraint & Resonance', detail: 'under Craft & Voice in Tools.' },
+      { label: '2', term: 'Verbs & Vitality', detail: 'in the same group.' },
+      { label: '3', term: 'Quieter', detail: 'a Volume Ladder rung, with the surplus cut.' },
+      { label: '4', term: 'Where the energy sits', detail: 'the words holding the action, not the verb.' }
+    ]
+  },
+  {
+    title: 'New: Reports that finish',
+    tag: 'new',
+    body: (
+      <>
+        On the default settings, a model could use its whole limit thinking and return an empty
+        report. <b>Max Tokens</b> is now the length of the reply, and thinking gets its own room on
+        top, set by the model&rsquo;s <b>Reasoning</b> level.
+      </>
+    ),
+    note: (
+      <>
+        Thinking is billed on top of the reply, and a price shown before a run counts a typical
+        amount of it. If a model still spends everything thinking, you see why and which settings
+        to change, and no persona comments on a report that never came.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'settings-max-tokens',
+        alt: 'The Max Tokens setting, 10000: Maximum length of a reply. A model that thinks first gets extra room for it, set by its Reasoning level, and that thinking is billed on top',
+        maxWidthPx: 320,
+        ratio: '1254 / 447',
+        callouts: [
+          { label: '1', leftPercent: 2.4, topPercent: 54.5, widthPercent: 95.2, heightPercent: 38.3 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'no-reply-at-limit',
+        alt: 'A Fresh run in the Workshop that returned no report: the app’s line says the model spent its output tokens thinking, and to lower Reasoning, raise Max Tokens or choose another model',
+        maxWidthPx: 310,
+        ratio: '1016 / 536',
+        callouts: [
+          { label: '2', leftPercent: 4.9, topPercent: 33.1, widthPercent: 90.2, heightPercent: 42.2 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Max Tokens', detail: 'the length of the reply. Thinking gets its own room on top.' },
+      { label: '2', term: 'The app’s line', detail: 'says the model spent its limit thinking, and which settings to change.' }
+    ]
+  },
+  {
+    title: 'New: Costs that say who billed you',
+    tag: 'new',
+    body: (
+      <>
+        If you use your own OpenAI or Anthropic key through OpenRouter, a cost now names that key,
+        such as &ldquo;$0.04, billed to your OpenAI key&rdquo;, where it used to read
+        &ldquo;$0.00&rdquo;.
+      </>
+    ),
+    note: (
+      <>
+        When the provider&rsquo;s charge isn&rsquo;t reported, you see an estimate marked
+        &ldquo;≈&rdquo;. A reply that mixes your key and OpenRouter&rsquo;s own capacity shows each
+        part. Saved reports, batches, Proofread, Craft Flags and Lightbox boards use the same words.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'reply-cost-own-key',
+        alt: 'Jill’s reply with its usage line: $0.04, your Anthropic key, 6,200 fresh, 0 cached',
+        maxWidthPx: 320,
+        ratio: '1008 / 310',
+        callouts: [
+          { label: '1', leftPercent: 29.5, topPercent: 31.6, widthPercent: 65.9, heightPercent: 17.9 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'reply-cost-call-table',
+        alt: 'A reply’s usage table with three calls: an estimate billed to your Anthropic key, a charge billed to your OpenAI key and one billed by OpenRouter, a total, and a sentence that lists each part',
+        maxWidthPx: 270,
+        ratio: '940 / 1024',
+        callouts: [
+          { label: '2', leftPercent: 79.3, topPercent: 11.1, widthPercent: 16.9, heightPercent: 54.8 },
+          { label: '3', leftPercent: 3.8, topPercent: 65.5, widthPercent: 92.3, heightPercent: 8.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Usage line', detail: 'the cost, and the key that was billed.' },
+      { label: '2', term: 'Cost', detail: 'each call’s figure and who billed it. ≈ marks an estimate.' },
+      { label: '3', term: 'Each part', detail: 'your keys and OpenRouter, listed separately.' }
+    ]
+  },
+  {
+    title: 'New: Untouched tabs, and smaller touches',
+    tag: 'new',
+    body: (
+      <>
+        Close a Workshop tab you never used and it leaves nothing under <b>Unsaved Sessions</b>,
+        even in a project with pinned context. Open a saved session from one and it opens in that
+        tab.
+      </>
+    ),
+    note: (
+      <>
+        A tab from before this update can still count its pinned files until you press <b>New</b>{' '}
+        in it. Decision Points leaves plain <i>said</i>, <i>told</i> and <i>asked</i> alone, six
+        tools have corrected descriptions under <b>Tools</b>, and nine more models join the
+        pickers.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'launcher-unsaved-sessions',
+        alt: 'The sidebar’s Workshop sessions menu, open from the arrow beside Workshop: Recent Saved Sessions, then Unsaved Sessions with one session and its last message, and Manage…',
+        maxWidthPx: 200,
+        ratio: '936 / 864',
+        callouts: [
+          { label: '1', leftPercent: 86.6, topPercent: 2.8, widthPercent: 10.9, heightPercent: 17.9 },
+          { label: '2', leftPercent: 4.2, topPercent: 48.5, widthPercent: 91.7, heightPercent: 35.1 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'tools-technical-descriptions',
+        alt: 'The Writing tools picker’s Technical group: Style, Editor, Continuity and Fresh, each with its description',
+        maxWidthPx: 260,
+        ratio: '1084 / 632',
+        callouts: [
+          { label: '3', leftPercent: 1.1, topPercent: 1.9, widthPercent: 48.6, heightPercent: 47.7 },
+          { label: '4', leftPercent: 1.1, topPercent: 50.6, widthPercent: 48.6, heightPercent: 47.7 },
+          { label: '5', leftPercent: 50.3, topPercent: 50.6, widthPercent: 48.6, heightPercent: 47.7 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Workshop sessions', detail: 'the arrow beside Workshop in the sidebar.' },
+      { label: '2', term: 'Unsaved Sessions', detail: 'only tabs you worked in. An untouched tab leaves no entry.' },
+      { label: '3', term: 'Style', detail: 'tense drift, POV breaks and register shifts.' },
+      { label: '4', term: 'Continuity', detail: 'logic inside the scene: positions, props and timeline.' },
+      { label: '5', term: 'Fresh', detail: 'whether a reader keeps going.' }
+    ]
+  },
+  /* 2.20.0 pages, now primers. */
+  {
+    title: 'Saved reports, and a batch of them',
+    tag: 'primer',
     body: (
       <>
         Prose Minion now keeps a copy of each finished analysis of a file or a selection. In the
@@ -185,8 +442,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A persona proposes a new file',
-    tag: 'new',
+    title: 'A persona proposes a new file',
+    tag: 'primer',
     body: (
       <>
         Ask for a character note, a theme document, or a new chapter. The card shows the group,
@@ -238,8 +495,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: A persona asks for Proofread or Craft Flags',
-    tag: 'new',
+    title: 'A persona asks for Proofread or Craft Flags',
+    tag: 'primer',
     body: (
       <>
         Try &ldquo;Proofread the file behind this excerpt&rdquo; or &ldquo;Check Chapter 7 for
@@ -288,8 +545,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Searches that page, and reads with line numbers',
-    tag: 'new',
+    title: 'Searches that page, and reads with line numbers',
+    tag: 'primer',
     body: (
       <>
         A persona&rsquo;s search of your project files now pages through every match, 20 at a
@@ -335,8 +592,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Tidier context rows, and smaller touches',
-    tag: 'new',
+    title: 'Tidier context rows, and smaller touches',
+    tag: 'primer',
     body: (
       <>
         In <b>Material → Context</b>, each file takes its own row, with its × at the right. Remove

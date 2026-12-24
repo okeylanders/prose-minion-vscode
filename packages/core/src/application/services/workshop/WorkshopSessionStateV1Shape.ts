@@ -375,9 +375,12 @@ function assertContextAttachment(value: unknown, path: string): void {
     value,
     path,
     ['id', 'kind', 'origin', 'label', 'words', 'content', 'addedAt'],
-    ['relativePath', 'configuredResource', 'truncation', 'sourceUri']
+    ['relativePath', 'configuredResource', 'truncation', 'sourceUri', 'seeded']
   );
   stringAt(attachment.id, `${path}.id`);
+  if (attachment.seeded !== undefined && attachment.seeded !== true) {
+    shapeError(`${path}.seeded`, 'true when present');
+  }
   enumAt(attachment.kind, `${path}.kind`, ['text', 'file']);
   enumAt(attachment.origin, `${path}.origin`, ['writer', 'wizard']);
   stringAt(attachment.label, `${path}.label`);

@@ -180,6 +180,7 @@ packages/core/src/
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
                 ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
+                ├── reportBrowser.ts        # The Reports tab: every saved report a page of files at a time, open, delete, open file (ADR 2026-12-15 addendum)
                 ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
@@ -919,10 +920,10 @@ The `resources/` directory contains:
 
 **Release branches** (Okey, 2026-12-01): a release starts as a branch, never ends as one.
 
-- **The next release's branch** (`release/vX.Y.0`, today `release/v2.20.0`) is cut from `main` when the previous release ships.
+- **The next release's branch** (`release/vX.Y.0`, today `release/v2.21.0`) is cut from `main` when the previous release ships.
 - **Epics and features merge into it, not into `main`.**
   - New epic branches are cut from it, and their PRs target it.
-  - Merging into it is Okey's decision. He can delegate it. For a PR whose head branch is listed in the release's review queue (`.todo/releases/v2.20.0-review-queue.md`), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
+  - Merging into it is Okey's decision. He can delegate it. For a PR whose head branch is listed in the release's review queue (`.todo/releases/v2.21.0-review-queue.md`), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
 - **`main` is what has shipped.**
   - The release branch merges into `main` when the version is published.
   - Then the next release's branch is cut.
@@ -1179,12 +1180,131 @@ while Workshop features are under active development. Follow [ADR
   await and before stopping the run it replaces. `workshopPersonaAdmission`
   resolves endpoint capabilities against that snapshot. Recheck cancellation
   and pinned-model availability before dispatch. Pass the admitted model
-  through `AgentRunOptions.model` and the tier and reasoning through run
-  completion options for every round. Keep the engine feature-neutral.
+  through `AgentRunOptions.model` and the tier, reasoning and thinking
+  allowance through run completion options for every round. Keep the engine feature-neutral.
 - `inferenceCalls` records each physical call once. Preserve provider-reported
-  zeroes and any usage observed before interruption or cancellation. Show a
-  whole-turn bill only when every call reports OpenRouter's billed `usage.cost`.
+  zeroes and any usage observed before interruption or cancellation. A turn's
+  bill follows the cost rules below (**Costs and your own provider key**).
   Composer prices and the cache clock are estimates.
+
+### Thinking allowance
+
+Follow [ADR 2026-07-10](docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md)'s
+addenda of 2026-12-22 (T1–T12) when touching a call's `maxTokens`, its
+reasoning, or a price shown before a run:
+
+- **`maxTokens` is the reply's ceiling.** OpenRouter counts thinking against
+  the same `max_tokens`, so the engine sends `maxTokens + thinkingAllowance`.
+  The engine adds and trims; it names no feature, model or setting.
+- **The allowance travels with its `reasoning`** (`RunCompletionChoice`). Every
+  scope gets both from `completionPreferences`, a persona run from
+  `workshopPersonaAdmission`. A caller that copies one field by field copies
+  both. A caller that sends its own `reasoning` gets no allowance unless it
+  passes one from `ReasoningRequest.ts`, the only reader of the table.
+- **Effort is the lever; a budget is not a cap.** The Claude 5.5 models ignore
+  `reasoning.max_tokens`. `reasoningRequest(level, reply, facts)` sends an
+  effort where the catalog lists one, and a budget only otherwise.
+- **Facts come from `getCachedReasoningFacts`,** never a field read of the
+  catalog row. An absent `default_enabled` is "not said", never "off": Haiku
+  5.5 thinks without being asked. A model the catalog can't describe gets
+  `high`'s room and no guessed effort; an effort the writer picked is still sent.
+- **A run waits for the catalog** (8 seconds at most) before it chooses,
+  capturing the saved choice first. A Stop ends the wait with nothing sent
+  (`untilAborted`).
+- **An allowance never refuses a request.** Fit is tested on the reply alone,
+  and each call trims the allowance to the window and the output limit. A
+  run's `timeoutMs` is its reply's time: the engine adds the allowance's.
+- **An approval carries the request it priced** (`ask`, or a frozen completion
+  choice). Never resolve facts again at dispatch.
+- **Prices count `typicalThinkingTokens`,** a quarter of the allowance, inside
+  the plan's key, and every price that asks for a go-ahead says
+  `THINKING_PRICE_NOTE`. Never price an allowance whole or call it a cap.
+- **A reply with no words at the ceiling is the host's line**
+  (`noReplyAtCeilingNotice`, `host-fallback`), so it is never saved as a report.
+- **Nothing is built on a `host-fallback` reply** (addendum 2026-12-22b, T9 and
+  T10). Decide from `replySource`, never by matching text.
+  - Retained history holds `AGENT_RUN_NO_REPLY_NOTE` in the reply's place, one
+    fixed constant, written by the engine for every host-written fallback.
+  - A Workshop turn it ends with carries `noMessage`: the host wrote its words.
+    Other participants, export and recall never read them as that
+    participant's (`workshopNoMessageRoomLine`).
+  - A writer's tool run makes no synthesis call, discards its conversation and
+    leaves an earlier report's sidecar alone. It is the one commit turn with
+    no retained-history mark; `workshopRetainedHistoryKeyForCommitTurn` says why.
+  - A directed run that is rolled back when not adopted holds its exchange with
+    `deferRetention`, so nothing of it stays in history.
+  - A persona's `analysis.run` or dictionary call is `failed`. The Dictionary
+    records nothing, and a fast block's words never name Max Tokens.
+- **A `402` is never retried without the allowance** (T11): the retry can come
+  back all thinking and still be billed. The message names Reasoning and Max
+  Tokens (`AgentRunUnavailableError.reservedThinking`).
+- **Thinking room is trimmed to a speed's own limit only for Economy and Fast**
+  (T12). `getModelRunTokenLimits` is the smallest endpoint's, so on Standard one
+  tiny provider would leave no room. A limit under the reply itself is ignored.
+- **Logs** carry token counts only.
+
+### Costs and your own provider key
+
+Follow [ADR 2026-11-29](docs/adr/2026-11-29-workshop-room-controls.md)'s
+addendum of 2026-12-16 (D6a–D6e; #88, lane B of 2.21) when touching what a
+call cost, who billed it, or any surface that shows a spent amount:
+
+- **One reader.** `readInferenceUsage` (`providers/OpenRouterInferenceUsage.ts`)
+  reads `usage` and the response's `provider` strictly; absent means unknown.
+  `upstreamCostUsd` is read **only beside `is_byok: true`**: on a call OpenRouter
+  billed itself the response repeats `cost` there. A stream folds its frames
+  through `mergeInferenceUsage`. `cacheWriteTtl` is the request's own cache
+  mark, kept only beside a reported cache write.
+- **The record.** `inferenceCalls` rows gain `byok`, `upstreamCostUsd`,
+  `cacheWriteTokens`, `servedProvider` and `cacheWriteTtl`: optional, exact,
+  forward-only, no `schemaVersion` bump. `workshop-session-v2-before-byok-cost{,-rolling}.json`
+  must keep reading. `billedCostUsd` stays OpenRouter's own charge (its fee, on
+  a BYOK call).
+- **One summary, one helper, one table of words.** Rows become an
+  `InferenceCharges` summary only through `summarizeInferenceCharges`
+  (`shared/utils/inferenceCharges.ts`), bounded and additive
+  (`addInferenceCharges`), one key per serving provider (at most 4 named,
+  then one neutral key that names no provider), each call's counts checked
+  before it joins a group; a run's results through `executionCharges`
+  (`orchestration/ExecutionCharges.ts`). Every spent amount is shown through
+  `describeInferenceCharges` (`shared/utils/inferenceCost.ts`), whose words live
+  only in `shared/constants/inferenceCostWords.ts`, and every exact figure
+  through `formatUsd`. A pre-run estimate is not a bill and keeps
+  `formatApproximateUsd`.
+- **Never "$0.00" for a BYOK call.** Its provider part is reported ("$0.04,
+  billed to your OpenAI key"), estimated from its tokens at the catalog's rates
+  (`catalogInferenceRates`, `OpenRouterModels.getCachedTokenRates`: prompt,
+  completion, cache read, cache write by lifetime; output is `completion_tokens`
+  as the provider bills it, never plus reasoning), marked "≈ … estimated", or unavailable when a rate,
+  count or lifetime is missing. Never a guess, and an unknown part is never
+  folded into zero. Only a call with affirmative Standard evidence (served
+  Standard, or no served tier after an explicit Standard request) is priced at
+  the catalog's rates. Automatic with no tier returned, Economy, Fast, or a
+  `:nitro` or `:floor` route is unavailable (`atCatalogRates` in
+  `inferenceCharges.ts`).
+- **A total only when every part has a figure** (D6d). A mixed turn names each
+  payer; OpenRouter's BYOK fee shows when above zero. A call not marked BYOK
+  reads exactly as D6 read it, and so does a record with no BYOK call: the
+  batch receipt's "$0.0031 reported · 1 unknown", the Draft Edit card's and
+  the notifications' OpenRouter figure. Charges' words replace them only
+  beside `charges.byok`.
+- **Estimates are never stored** (B6). A Workshop turn's words are the host's
+  `costView`, derived in `workshopTurnForWebview` and refused by the session
+  codec; the window's last request is `lastRequestCost`. A Try again chain
+  merges its calls' views in the webview with no rates.
+- **A stored scalar cost gains `charges`, never a second meaning** (D6e):
+  saved reports, the batch receipt, Lightbox board groups and Draft Edit
+  records. A record without it keeps today's words. Each is held by a fixture
+  from before the field (`saved-report-v1-before-charges.json`,
+  `workshop-session-v2-before-{batch,draft-edit}-charges{,-rolling}.json`,
+  `board-v1.json`), and a webview's words (`cost` on a receipt, a Draft Edit
+  result, a saved-report row, a Reports tab row or a board row) are derived on
+  the host and refused by every codec. A saved report's cost line, in the
+  sidebar list, the Reports tab and its sheet, is drawn only by
+  `savedReportCostWords` (`utils/savedReportWords.ts`). A Lightbox `sumUsage`
+  leaves a cost unknown when a call reported none, never zero.
+- **Logs** carry flags and counts (BYOK or not, estimates unavailable), never
+  an amount beside a turn id, report or text.
 
 ### Workshop tab ownership
 
@@ -1205,7 +1325,9 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
   - **A new writer of session files** is covered for free: its writes reach the tab that follows the file. A new file beside the sessions must fail both session-name rules, or a tab will read it as its own.
 - A rolling checkpoint belongs to a durable room slot. The legacy slot uses `current.json`. The named session id keeps its identity across tabs, renames and restore. A named open reveals the tab that owns it.
 - Disk writes to any rolling slot, legacy or UUID, check the expected bytes or absence under a slot-specific on-disk claim. A conflict forks the latest losing edit to a separate named recovery. The registry keeps dirty rooms discoverable when a close fails and retains folderless/multi-root rooms for same-host reopen.
-- An Open from inside a tab never destroys a room with work (#74; ADR 2026-11-25 D6). Work is New's rule: a conversation, to-dos, a live guest, an excerpt, a shelved excerpt or context files (`workshopRoomWork` in the webview, `workshopRoomHoldsWork` on the host). The in-tab Open replaces the room only when there is nothing to lose: an empty room, or a named session whose autosave shows Saved. Otherwise it goes to the tab that has the session, or a new one, through `openWorkshopSavedSessionElsewhere`. A new door that opens a saved session from a tab goes through that function. As a safety net, `promoteNamedSession` keeps a displaced room with another identity and work in a fresh UUID rolling slot (`WorkshopSessionStore.keepClosedRoom`, the claimed rolling write), so it lists under Unsaved Sessions. A failed write stops the Open.
+- An Open from inside a tab never destroys a room with work (#74; ADR 2026-11-25 D6). **Work is interaction** (D6d, 2.21): a turn past the start marker, a provider conversation, to-dos, a live guest, an excerpt, a shelved excerpt, a context file the writer added, a staged message attachment or a pending Branch edit (`workshopRoomWork` over `workshopRoomWorkFacts` in the webview, `workshopRoomHoldsWork` on the host; `WorkshopUntouchedRoom.test.ts` holds them together, and holds that `workshopRoomHoldsWork` implies the close and list rule `hasWorkshopRoomWork`). An unsent composer draft is not work.
+- **What the host seeds is not work.** The pinned-context room seed adds each file with `seeded: true` (optional, exact, forward-only on a context attachment), and `isWorkshopWriterContextAttachment` (`shared/utils/workshopRoomWork.ts`) is the one predicate every work rule reads. Never infer it from today's pinned list. The mark stays through a re-read and a moved file, and nothing changes it mid-room; only a file the writer adds is unmarked. At a room start, New's top-up marks each carried pinned file it re-reads (`WorkshopContextFileRefreshInput.seeded`, set only by the seed). A checkpoint from before 2.21 has no mark, so its pinned files count until its first New or full reset: the stated limit. An untouched secondary tab therefore reads `empty` at close, and the registry's trim removes its slot and index through `deleteUnsavedRoom(…, 'empty')`; it never lists under Unsaved Sessions.
+- The in-tab Open replaces the room only when there is nothing to lose: an empty room, or a named session whose autosave shows Saved. Otherwise it goes to the tab that has the session, or a new one, through `openWorkshopSavedSessionElsewhere`. A new door that opens a saved session from a tab goes through that function. As a safety net, `promoteNamedSession` keeps a displaced room with another identity and anything Unsaved Sessions would list (`hasWorkshopRoomWork`, the close rule, wider than the Open rule; D6d) in a fresh UUID rolling slot (`WorkshopSessionStore.keepClosedRoom`, the claimed rolling write), so it lists under Unsaved Sessions. A failed write stops the Open.
 - The Lightbox tray and its Open action follow the selected Workshop owner. Reconcile a lost acknowledgement only through the destination captured before the source reread and its original room generation or delivery receipt.
 - The window token counter and last completed request price are global. The reply’s own usage comes through its run completion callback.
 - On shutdown, stop every room's producers and await every outstanding flush. Closing or cancelling one room must leave the other rooms running.
@@ -2688,6 +2810,12 @@ queued work even when the Workshop checkpoint fails.
   The adapter pins the source and checks its identity, directory and bytes
   before calling `FileSystem.publishExclusive` synchronously. The caller
   still owns the private stage. Never retry with a provider rename.
+  A published name takes the folder's ordinary file mode, like the
+  session files: `stageMode.ts` creates the stage `0o666`, narrows it to
+  `0o600` before any byte and restores the kernel's mode through the
+  held descriptor just before the link. Never read the umask with
+  `process.umask()`; it races other threads. Stage and probe folders
+  stay `0700` ([amendment of 2026-12-16](docs/adr/2026-12-15-exclusive-file-publication.md#amendment-2026-12-16-published-names-get-the-default-mode)).
   A corrupt or newer version stays in place. With
   zero or multiple workspace folders, Remote, WSL, a linked ancestor,
   or an unsupported provider or volume, show Session only. Use the
@@ -2740,6 +2868,10 @@ Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D9–D13.
 - Persist only the request, receipt and delivery state on the original
   turn. Check exact counts, preserve accepted saves and keep the discovery
   hint with its requesting persona. Never replay a consumed hint.
+
+### Writing tools registry
+
+`WRITING_TOOL_DEFINITIONS` (`shared/constants/writingTools.ts`) is the one place a writing tool is added ([ADR 2026-07-03 addendum of 2026-12-19](docs/adr/2026-07-03-assistant-editor-tab.md#addendum-2026-12-19-one-writing-tool-registry-w1w8), W1–W8). It is declared `satisfies Record<WritingToolsFocus, …>`, in catalog order. Each entry holds the label, group, the Workshop palette's `description`, the sidebar's `sidebarDescription`, help's `helpPhrase`, the `statusLabel` and the saved-file `filePrefix`. `isWritingToolsFocus`, `WORKSHOP_TOOL_CATALOG`, `isWorkshopToolId`, the sidebar's All tools rows, the "Streaming …" label, `WORKSHOP_RESULT_TOOL_NAMES` and `ASSISTANT_RESULT_FILE_PREFIXES` derive from it. A new tool also needs its `WritingToolsFocus` member, `focus/<id>.md`, an icon in `workshopToolIcons.ts`, the three prompt `Record`s in `writingToolsAssistant.ts`, its id in `analysis-capability.md`, "{label} for {helpPhrase}" in help's Workshop tool list (`help/workshop.md`, which personas read) and a help section. The compiler, `writingToolRegistrySync.test.ts` and `writingToolHelpSync.test.ts` point to each. Ids, labels, status labels, result names and file prefixes are saved or shown formats: never change one in place. Write each description from what the tool's prompt does. `writingToolRegistryPin.test.tsx` pins every derived value. Restraint & Resonance and Verbs & Vitality (#89) each keep their report's section titles in two places, the focus file's template and the fallback's "Sections, in order" line, and name the tools they defer to by label; `writingToolReportSync.test.ts` holds both to one list and to the catalog. Restraint & Resonance only keeps, cuts, plains or moves text, and Verbs & Vitality states no counts: keep those rules in all four of a tool's prompt texts (role, instruction, focus file and fallback), which the same test checks. A single inflated sentence against a plain baseline is Style's from both, and one both too loud and parked goes to whichever report's fix it needs (design D7); the same test holds that in both copies of both prompts.
 
 ### Scansion writing tool
 
@@ -2918,6 +3050,9 @@ settings tab, or how a room start attaches it:
   - Over budget, each file that fits attaches, in order; nothing is
     truncated. A carried file whose re-read fails keeps its body and is
     reported as kept.
+  - Each file the seed adds carries `seeded: true`, so a room holding only
+    them holds no work (ADR 2026-11-25 D6d; see **Workshop tab
+    ownership**). A re-read in its slot keeps the slot's mark.
 - **The tab never sends a path.** It names files by catalog key, attachment
   id or an entry key into the list as read.
   - A request's message-shape bound (1,000 items) is not the list's bound.
@@ -3003,7 +3138,10 @@ staged, or how Apply writes it:
   setting. Use the prospective group resolver and the window's
   `ProjectFileCreateService` for all filesystem effects. The writer
   presses Create or confirms Remove. Checkpoint the exact attempt in each
-  recoverable session first. Keep publication exclusive. Verify the
+  recoverable session first. Keep publication exclusive, through the
+  same `stageMode.ts` steps as saved reports: the file gets the folder's
+  ordinary mode, folders Create makes get `mkdir`'s default, and the
+  private attempt and remove folders stay `0700`. Verify the
   receipt, file and live editors before moving unchanged work to Trash.
   Preserve folders whenever ownership or empty-only cleanup is uncertain
   and explain why. Keep recovery paths private. Read back in-flight
@@ -3604,6 +3742,46 @@ anything the three tabs share:
 - **Logs** carry request ids and counts; never a message's text or a title.
 - **Personas read reactions through `transcript.reactions`** (D11), never the
   tab's routes: the tab is the writer's own view. See **Workshop Session Recall**.
+
+### Workshop Reports Tab
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md)'s addendum of
+2026-12-16 (R1–R12; #86 phase 1) when touching **Sessions → Saved
+reports…**, the saved-items screen's fourth tab:
+
+- **One route owner per panel, the window's one service.**
+  `WorkshopReportBrowserHandler` (composed by `WorkshopSliceComposition`)
+  answers `WORKSHOP_REPORT_BROWSER_REQUEST` (`page`, `open`, `delete`,
+  `open-file`, `search`, `cancel`) over `CoreServices.savedReports`. No
+  room revision and no session gate: a report belongs to a file, not a
+  room. The sidebar's `SavedReportsHandler` is separate and unchanged.
+- **A walk is the host's** (`savedReports/SavedReportWalk`). It lists
+  `prose-minion/reports/files/` once (`SavedReportTree`), snapshots a
+  folder's record names when first reached, and reads records from a
+  folder-and-record position. Pages and searches stop strictly before the
+  record that would cross `PROMPT_BUDGETS.savedReportsBrowser`, always move
+  one record, and take turns. What stays fixed until Refresh is R3's rule.
+- **Issued is the only authority.** The webview names a walk, a file key,
+  and a row's id and revision the walk sent; Open, Delete (D5's claim,
+  through `SavedReports.deleteAt`) and Open file resolve their address from
+  the walk. No answer carries a root, a path, a URI, a session key, a digest
+  or, but for `open`, Markdown.
+- **Records are decoded against the path they claim** and kept only in that
+  path's folder; anything else is counted, never named or touched.
+- **The text search runs on the host** over the walk's whole listing:
+  folded substring (`findFoldedMatches`), never a pattern; the query clipped
+  to `queryCharacters`; ids and `foldedSnippet` snippets
+  (`shared/utils/foldedSnippet.ts`, shared with the dictionary history's
+  search); a hit in a file no page has read brings its row; `continueFrom`
+  resumes. The webview takes only the newest answer. The name filter covers
+  only the rows the webview holds.
+- **Shared parts, opt-in.** `SavedItemRow`'s `noRename` and
+  `SavedItemBrowserModal`'s `renderGroupLabel`; without them the other tabs'
+  markup is unchanged. The tab's rules live in `savedScreens.css`.
+- **The cost line is `savedReportCostWords`** (`utils/savedReportWords.ts`),
+  shared with the Assistant's browser: one call site for cost words.
+- **Logs** carry the action, counts and closed outcomes; never a query, a
+  snippet, a path, a label or report text.
 
 ### Workshop File History
 
@@ -4600,11 +4778,12 @@ when touching Proofread, Craft Flags, or anything that reads, flags, or
   all four `REASONING_LEVELS`. Craft Flags reads `CRAFT_FLAGS_REASONING_LEVELS`
   (light, standard, deep) and defaults a historical `off` setting to
   `standard`. A sync test checks the manifest choices and defaults.
-  For a positive level, `reasoningRequest` adds the requested thinking budget
-  to the reply ceiling. Craft Flags consults the live model catalog and binds
-  the model and budget to its cost confirmation. It omits reasoning when the
-  catalog identifies a model without that capability and uses the requested
-  budget if the catalog cannot tell.
+  For a positive level, `reasoningRequest` sends an effort with room on top
+  of the reply where the catalog lists that effort, else a token budget (see
+  **Thinking allowance**). Craft Flags consults the live model catalog and
+  binds the model and that choice to its cost confirmation. It omits reasoning
+  when the catalog identifies a model without that capability and uses the
+  token budget if the catalog cannot tell.
   Proofread Off sends `effort: 'none'` when available. It refuses that setting
   on a model marked `reasoning.mandatory`. The helper uses a light budget
   for a mandatory-reasoning model (helper ADR 2026-11-05 D1).
@@ -4758,8 +4937,8 @@ small model job, or touching the memory sheet's automatic draft:
   handlers call it. Its scope is `helper` (`proseMinion.helperModel`), which
   follows Proofread's model until picked.
 - **Reasoning is off** (D1, amended 2026-11-06). Every call asks for `off`.
-  A model the live catalog marks as always reasoning gets the `light` budget
-  on top of the ceiling, never `off` and never a refusal. The catalog read
+  A model the live catalog marks as always reasoning gets the `light` level
+  with room on top of the ceiling, never `off` and never a refusal. The catalog read
   runs inside the call's timed window. Reasoning tokens are logged as a
   count, never added to `TokenUsage`.
 - **Stops are checked where they can land** (PR #228 F-01, PR #242 F-01).

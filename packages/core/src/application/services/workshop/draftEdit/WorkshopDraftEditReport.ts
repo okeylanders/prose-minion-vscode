@@ -34,7 +34,11 @@ export function draftEditRefusal(card: WorkshopDraftEditCard, refusal: DraftEdit
 export function draftEditReport(run: Extract<DraftEditRunResult, { kind: 'ran' }>, excluded: number): WorkshopDraftEditResult {
   const outcome = run.outcome;
   const costUsd = 'usage' in outcome ? outcome.usage?.costUsd : undefined;
-  const cost = costUsd !== undefined && Number.isFinite(costUsd) && costUsd >= 0 ? { costUsd } : {};
+  const charges = 'charges' in outcome ? outcome.charges : undefined;
+  const cost = {
+    ...(costUsd !== undefined && Number.isFinite(costUsd) && costUsd >= 0 && { costUsd }),
+    ...(charges && { charges })
+  };
   if (outcome.kind === 'closed' || outcome.kind === 'cancelled') {
     return { kind: outcome.kind, ...cost };
   }

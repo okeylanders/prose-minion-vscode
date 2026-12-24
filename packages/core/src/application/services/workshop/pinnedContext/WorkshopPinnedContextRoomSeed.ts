@@ -16,8 +16,10 @@
  *   - files go in pinned order. A file the room already carries (the shared
  *     match rule, or the aggregate's own duplicate key) is re-read in its
  *     slot through `refreshContextFileAttachments`; any other is added
- *     through `addContextAttachment`. Carried attachments that are not
- *     pinned are left alone;
+ *     through `addContextAttachment`. Either way the file is marked
+ *     `seeded` (ADR 2026-11-25 D6d): at a room start its body is the
+ *     seed's read. A carried file left out of the re-read keeps the mark it
+ *     had. Carried attachments that are not pinned are left alone;
  *   - every file goes through the aggregate's budget and duplicate guards.
  *     One that doesn't fit is left out and the next is tried; nothing is
  *     truncated to fit (D6). A carried file whose re-read is left out keeps
@@ -226,14 +228,21 @@ export class WorkshopPinnedContextRoomSeed implements WorkshopRoomSeed {
       truncation: file.input.truncation,
       sourceUri: file.input.sourceUri ?? carried.sourceUri ?? '',
       relativePath: file.input.relativePath ?? file.entry.path,
-      configuredResource: file.input.configuredResource
+      configuredResource: file.input.configuredResource,
+      // At a room start a carried pinned file's body is the seed's read, what any fresh room would hold: the
+      // seed's, not the writer's work (ADR 2026-11-25 D6d). This also marks files a pre-2.21 checkpoint carried.
+      seeded: true
     }]);
     return refreshed.ok ? file.input.words : undefined;
   }
 
-  /** Add through the aggregate's guards; the words it holds, or undefined over budget. */
+  /**
+   * Add through the aggregate's guards; the words it holds, or undefined over
+   * budget. The seed marks what it adds (`seeded`), so the room knows the
+   * file is the host's and not the writer's work (ADR 2026-11-25 D6d).
+   */
   private attach(file: Extract<WorkshopPinnedFileRead, { state: 'ready' }>, room: WorkshopRoomSeedTarget): number | undefined {
-    const added = room.addContextAttachment(file.input);
+    const added = room.addContextAttachment({ ...file.input, seeded: true });
     if (added.ok) {
       return added.attachment.words;
     }

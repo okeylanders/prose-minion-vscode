@@ -20,15 +20,6 @@ export function fmtUsd(value: number): string {
   return signedUsd(value, 2);
 }
 
-/**
- * USD with sub-cent precision (3dp) for tiny per-request costs (e.g. `$0.014`),
- * routed through the same source of truth as `fmtUsd` so the "Last request" line
- * and the balance can't drift on sign/format. Named `Precise` (not `Micro`): the
- * extra digit is milli-scale (10⁻³), not SI micro (10⁻⁶).
- */
-export function fmtUsdPrecise(value: number): string {
-  return signedUsd(value, 3);
-}
 
 /** Tone hint for the headline amount — drives muted/zero styling. */
 export type BalanceTone = 'normal' | 'muted' | 'zero';

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FileSystem, PrivateFileOperation } from '@prose-minion/core';
+import { holdPrivate, type PublishedMode, restoreForPublication, STAGE_CREATION_MODE } from './stageMode';
 
 const inspect = (name: string) => fs.lstatSync(name, { bigint: true });
 const same = (one: fs.BigIntStats, two: fs.BigIntStats) => one.dev === two.dev && one.ino === two.ino;
@@ -45,13 +46,20 @@ export async function prepareLocalFile(
     if (!identity.isDirectory() || !same(current, identity)) { throw new Error('The private directory changed.'); }
   };
   let handle: fs.promises.FileHandle | undefined;
+  let published: PublishedMode;
+  let written = false;
   let attempted = false;
   let recovering = false;
   const release = async () => {
     try {
       checkDirectory();
       if (handle && (publishing || recovering) && fs.lstatSync(entry, { throwIfNoEntry: false })) {
-        verify(handle.fd, entry, expected);
+        if (publishing && !written) {
+          // Never complete, so never publishable: remove our own inode whatever it holds.
+          if (!same(fs.fstatSync(handle.fd, { bigint: true }), inspect(entry))) { throw new Error('The staged file changed.'); }
+        } else {
+          verify(handle.fd, entry, expected);
+        }
         if (!publishing) {
           // This includes a rename that moved the file and then threw. Preserve an occupied rollback.
           publish(entry, filePath);
@@ -69,14 +77,20 @@ export async function prepareLocalFile(
   try {
     checkDirectory();
     const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
-    handle = await fs.promises.open(publishing ? entry : filePath, publishing ? 'wx+' : flags, 0o600);
-    if (publishing) { await handle.writeFile(expected); }
+    handle = await fs.promises.open(publishing ? entry : filePath, publishing ? 'wx+' : flags, STAGE_CREATION_MODE);
+    if (publishing) {
+      published = holdPrivate(handle.fd);
+      await handle.writeFile(expected);
+      written = true;
+    }
     return {
       commit() {
         if (attempted || !handle) { throw new Error('Operation no longer available.'); }
         attempted = true;
         checkDirectory();
         if (publishing) {
+          // A saved report gets the folder's ordinary file mode, like the session files.
+          restoreForPublication(handle.fd, published);
           verify(handle.fd, entry, expected);
           publish(entry, filePath);
           verify(handle.fd, filePath, expected);

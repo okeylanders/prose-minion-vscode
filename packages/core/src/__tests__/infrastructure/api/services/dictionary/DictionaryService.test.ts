@@ -92,6 +92,16 @@ describe('DictionaryService', () => {
       });
     });
 
+    it.each(lookups)('marks a %s lookup that came back all thinking as failed, with its line and its bill', async (_mode, lookup) => {
+      const { service } = await buildLookupService(jest.fn().mockResolvedValue({
+        content: 'The model spent it all thinking.', finishReason: 'length', replySource: 'host-fallback', inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0.02 }]
+      }));
+
+      await expect(lookup(service)).resolves.toMatchObject({
+        content: 'The model spent it all thinking.', outcome: 'failed', inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0.02 }]
+      });
+    });
+
     it.each(lookups)('marks a truncated %s lookup as an entry', async (_mode, lookup) => {
       const { service } = await buildLookupService(
         jest.fn().mockResolvedValue({ content: '# Entr', finishReason: 'length' })
@@ -435,6 +445,47 @@ describe('DictionaryService', () => {
     expect(result.result.indexOf('# ai advisory notes')).toBeGreaterThan(
       result.result.indexOf('# special focus')
     );
+  });
+
+  const fastService = (runInitial: jest.Mock) => new DictionaryService(
+    { ensureInitialized: jest.fn().mockResolvedValue(undefined), getEngine: () => ({ runInitial }) } as any,
+    { getPromptLoader: () => ({ loadPrompts: async (paths: string[]) => paths[0] }) } as any, {} as any
+  );
+  const allThinking = {
+    content: 'The model spent 19,500 of its 19,500 output tokens thinking. Raise Max Tokens in settings.', replySource: 'host-fallback',
+    finishReason: 'length', usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 }, inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0.01 }]
+  };
+
+  it('fails a block that came back all thinking, says why in words that fit its fixed ceiling, keeps its bill, and never sends it twice', async () => {
+    const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => toolName === 'dictionary-fast-definition'
+      ? allThinking : { content: `# ${toolName}`, finishReason: 'stop', replySource: 'provider' });
+    const result = await fastService(runInitial).generateParallelDictionary('threshold');
+    expect(result.metadata).toMatchObject({ totalBlocks: 16, successCount: 15, partialFailures: ['definition'] });
+    expect(runInitial).toHaveBeenCalledTimes(16);
+    expect(result.missingSections).toMatch(/^1 of 16 sections is missing\. Definition: .*Lower its Reasoning.*or choose another model\.$/);
+    expect(result.missingSections).not.toContain('Max Tokens');
+    // What is saved holds neither the host's line nor the note.
+    expect(result.result).not.toMatch(/thinking|missing/);
+    expect(result.inferenceCalls).toContainEqual(expect.objectContaining({ billedCostUsd: 0.01 }));
+  });
+
+  it('says why in the result itself when no section was written, so nothing is recorded', async () => {
+    const result = await fastService(jest.fn(async () => allThinking)).generateParallelDictionary('threshold');
+    expect(result.metadata.successCount).toBe(0);
+    expect(result.result).toContain('16 of 16 sections are missing.');
+    expect(result.missingSections).toBeUndefined();
+  });
+
+  it('loses only the block that ran past its time, keeps the rest, and never sends it twice', async () => {
+    const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => toolName === 'dictionary-fast-definition'
+      ? { content: '', cancelled: true } : { content: `# ${toolName}`, finishReason: 'stop' });
+    const service = new DictionaryService(
+      { ensureInitialized: jest.fn().mockResolvedValue(undefined), getEngine: () => ({ runInitial }) } as any,
+      { getPromptLoader: () => ({ loadPrompts: async (paths: string[]) => paths[0] }) } as any, {} as any
+    );
+    const { metadata } = await service.generateParallelDictionary('threshold');
+    expect(metadata).toMatchObject({ totalBlocks: 16, successCount: 15 });
+    expect(runInitial).toHaveBeenCalledTimes(16);
   });
 
   it('records each parallel block attempt in dispatch order and withholds an incomplete bill', async () => {

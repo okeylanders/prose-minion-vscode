@@ -2,11 +2,25 @@
 
 ## About this reference
 
-Reference version: 2.20.0
+Reference version: 2.21.0
 
 Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics and Dictionary. Open Workshop for an ongoing conversation about a draft. Use **New Workshop Tab** to keep a second room open beside it. Open Lightbox for a board of measurements and readings about one chapter. For proofreading and line notes, right-click a Markdown or plain-text editor and open the Prose Minion submenu.
 
 Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. A persona can also answer "What's new?" or "When did this change?" from the release notes that ship with Prose Minion: it reads the newest release's notes, or searches every release for a feature's name, and names the release it read. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
+
+## What's new in 2.21.0
+
+Choose **Sessions → Saved reports…** in the Workshop to see every report Prose Minion has saved on your files. Group them by file, date or tool, search their names or their text, and open one without running the tool again. See **All your saved reports** in the Workshop help.
+
+Two new writing tools join **Craft & Voice**. **Restraint & Resonance** asks what a passage could lose so its strongest lines are heard, and **Verbs & Vitality** asks where each sentence's energy sits. See **Restraint & Resonance** and **Verbs & Vitality** in the Assistant's help.
+
+Reports no longer come back empty because the model used up its limit thinking. **Max Tokens** is now the length of the reply, and thinking gets its own room on top, which is billed too. If a model still spends everything thinking, you're told why and nothing is built on it. See **Settings and models** and **Speed, price and reasoning**.
+
+If you use your own OpenAI or Anthropic key through OpenRouter, a cost now says what that provider charged you instead of "$0.00", with an estimate marked "≈" when the charge wasn't reported. See **Using your OpenAI or Claude account**.
+
+A Workshop tab you never used leaves nothing under **Unsaved Sessions**, and opening a saved session from it uses that tab. Decision Points leaves plain *said*, *told* and *asked* alone. Files Workshop creates, and saved reports, get your system's normal permissions. Nine more models join the pickers.
+
+**Update every computer that shares a project before opening its sessions.** 2.20.0 can't open a session once 2.21.0 has replied in it. See **Saved sessions across versions and windows** in the Workshop help. The Workshop startup tour opens again after this update, with the 2.21.0 pages first.
 
 ## What's new in 2.20.0
 
@@ -18,7 +32,7 @@ A persona can ask to run Proofread or Craft Flags on a file. The card shows the 
 
 A persona's project search pages through every match, a file read can carry line numbers, and search results send only the sections a persona asks for. Context files are full-width rows, and Save session can suggest a name after a Tools run.
 
-The Workshop startup tour opens again after this update, with the 2.20.0 pages first. See **Saved sessions across versions and windows** in the Workshop help for upgrade guidance.
+See **Saved sessions across versions and windows** in the Workshop help for upgrade guidance.
 
 ## What's new in 2.19.0
 
@@ -74,11 +88,11 @@ Choose the assistant model for the Assistant and Workshop personas. Dictionary, 
 
 Where you have not chosen a model, the Assistant, Workshop personas and conversation widgets use Claude Sonnet 5.5, Dictionary uses Claude Haiku 5.5 and Context uses GPT-6.2 Sol. A model you already chose stays in place. Sonnet 5.5 and GPT-6.2 Sol always reason, which can add response time and tokens.
 
-Temperature controls variation in generation. Max tokens limits response length. Context window trimming sizes the input for supported analysis tools. Include craft guides adds writing guidance at the cost of input tokens. Retained Claude conversations can reuse cached input. Choose a five-minute or one-hour cache in General settings. When you reopen a saved Workshop conversation, it keeps its OpenRouter routing key. If its estimated cache window is still open on the selected model, the Workshop clock shows the remaining time. A branch or rewind can reuse the shared prompt prefix within that window. The cached count on a reply shows the reuse the provider actually reported.
+Temperature controls variation in generation. Max Tokens limits the length of a reply. A model that thinks before it answers gets extra room for that, set by its Reasoning level, and the thinking is billed on top. If a model still spends all its room thinking, you see why instead of an empty reply. Lower its Reasoning, raise Max Tokens or choose another model. In the Workshop, the persona doesn't comment on a report that never came. The Dictionary doesn't save that lookup, and a fast entry names the sections it is missing. Context window trimming sizes the input for supported analysis tools. Include craft guides adds writing guidance at the cost of input tokens. Retained Claude conversations can reuse cached input. Choose a five-minute or one-hour cache in General settings. When you reopen a saved Workshop conversation, it keeps its OpenRouter routing key. If its estimated cache window is still open on the selected model, the Workshop clock shows the remaining time. A branch or rewind can reuse the shared prompt prefix within that window. The cached count on a reply shows the reuse the provider actually reported.
 
 ## Saved reports
 
-In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
+In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. To see every saved report in the project, choose **Sessions → Saved reports…** in the Workshop ([All your saved reports](workshop.md#all-your-saved-reports)). The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
 
 **Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** displays the saved Markdown without running the analysis again. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
 
@@ -98,15 +112,17 @@ Prose Minion reaches its models through OpenRouter, so it always needs an OpenRo
 
 BYOK needs an API key from the provider's developer platform: OpenAI's API platform or Anthropic's Console. A ChatGPT or Claude subscription is not an API key, and it can't be used this way.
 
+When a request runs on your own key, Prose Minion shows what the provider charged you, never "$0.00": for example **$0.04, billed to your OpenAI key**. OpenRouter reports that charge with the request. When it doesn't, Prose Minion estimates it from the request's tokens at the model's listed rates, cache reads and writes included, and marks it: **≈ $0.04, estimated, billed to your Anthropic key**. An estimate uses today's listed rates, so it can change when a price does. Without a listed rate it reads **Cost unavailable**, never a guess. If OpenRouter charged its own BYOK fee, the fee shows beside the provider's charge. OpenRouter can still serve a request from its own capacity, for example a model only another host offers, and that request shows as billed by OpenRouter. A reply that mixes both shows each part and their total. Apart from that fee, requests on your own key don't draw on your OpenRouter balance.
+
 Then choose that provider's models in Prose Minion's Settings as usual, such as an `anthropic/…` or `openai/…` model ID.
 
 ## Speed, price and reasoning
 
 In the model picker, select a model. The **Settings for** panel below the model list names the selected model and tool. Choose **Speed & price** and **Reasoning** there. Each choice applies immediately. Select **Done** to close the picker. When you open the picker from Settings or an unpinned room, it remembers your choices for that model and tool. Returning to the model restores them. Each card compares input and output prices per million tokens. **Catalog** marks the published price for that exact model. **Standard** marks a rate shared by its Standard endpoints. If those endpoints disagree, the card shows **pricing unavailable**. The free edition of a model has its own prices and choices.
 
-Economy requests a discounted endpoint. Standard uses ordinary routing. Fast requests a priority endpoint at its advertised price. Percentages are approximate. Availability comes from the model’s endpoints. Economy is unavailable on discounted reduced-precision builds. If Economy is busy, a request can run at Standard and cost more. If the endpoint check fails, select **Try again**. The tool uses Standard and the provider’s default reasoning while the choices are unavailable.
+Economy requests a discounted endpoint. Standard uses ordinary routing. Fast requests a priority endpoint at its advertised price. Percentages are approximate. Availability comes from the model’s endpoints. Economy is unavailable on discounted reduced-precision builds. If Economy is busy, a request can run at Standard and cost more. If the endpoint check fails, select **Try again**. The tool uses Standard while the choices are unavailable. It still sends the reasoning level you picked. If you picked none and the model catalog can’t be reached, the provider’s default applies.
 
-Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. A speed change starts another cache. Opening the picker from a pinned Workshop room lets you change that room’s model, speed and reasoning. Choosing a new model starts a new cache. See [Pin a model to a session](workshop.md#pin-a-model-to-a-session).
+Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. Thinking is billed as output, on top of the reply. A price shown before a run counts a typical amount of it, so a run where the model thinks for longer can cost more than shown. If your OpenRouter balance is low, a request can be refused for insufficient credits even when it would have cost less than you have, because OpenRouter reserves the most it could cost, room for thinking included. Add credits, or lower Reasoning or Max Tokens. A speed change starts another cache. Opening the picker from a pinned Workshop room lets you change that room’s model, speed and reasoning. Choosing a new model starts a new cache. See [Pin a model to a session](workshop.md#pin-a-model-to-a-session).
 
 ## Appearance and diagnostics
 

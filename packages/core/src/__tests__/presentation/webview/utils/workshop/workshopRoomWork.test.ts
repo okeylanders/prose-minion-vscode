@@ -12,7 +12,7 @@ import {
 
 const empty: WorkshopRoomWorkFacts = {
   hasHostConversation: false, turnCount: 0, sessionMarkerCount: 0, todoCount: 0, liveGuestCount: 0,
-  hasExcerpt: false, hasShelvedExcerpt: false, contextAttachmentCount: 0
+  hasExcerpt: false, hasShelvedExcerpt: false, contextAttachmentCount: 0, seededContextAttachmentCount: 0, stagedAttachmentCount: 0
 };
 
 describe('workshopRoomWork', () => {
@@ -24,7 +24,9 @@ describe('workshopRoomWork', () => {
     ['only an excerpt', { hasExcerpt: true }],
     ['only a shelved excerpt', { hasShelvedExcerpt: true }],
     ['only context files', { contextAttachmentCount: 2 }],
-    ['only an excerpt and context files', { hasExcerpt: true, contextAttachmentCount: 1 }]
+    ['only an excerpt and context files', { hasExcerpt: true, contextAttachmentCount: 1 }],
+    ['a context file the writer added beside seeded ones', { contextAttachmentCount: 3, seededContextAttachmentCount: 2 }],
+    ['only a staged message attachment', { stagedAttachmentCount: 1 }]
   ] as const)('counts %s as work', (_name, facts) => {
     expect(workshopRoomWork({ ...empty, ...facts }).holdsWork).toBe(true);
   });
@@ -32,6 +34,13 @@ describe('workshopRoomWork', () => {
   it('holds no work in an empty room, or one with only its session marker', () => {
     expect(workshopRoomWork(empty).holdsWork).toBe(false);
     expect(workshopRoomWork({ ...empty, turnCount: 1, sessionMarkerCount: 1 }).holdsWork).toBe(false);
+  });
+
+  it('holds no work in a room with only the pinned files the seed installed (ADR 2026-11-25 D6d)', () => {
+    const seeded = { ...empty, turnCount: 1, sessionMarkerCount: 1, contextAttachmentCount: 2, seededContextAttachmentCount: 2 };
+    expect(workshopRoomWork(seeded).holdsWork).toBe(false);
+    // New and the full reset still ask first, unchanged.
+    expect(workshopRoomWork(seeded)).toMatchObject({ hasReplaceableSessionState: true, hasWorkingSet: true });
   });
 
   it('leaves New’s own confirmation exactly as it was: any turn, the marker included, still asks', () => {

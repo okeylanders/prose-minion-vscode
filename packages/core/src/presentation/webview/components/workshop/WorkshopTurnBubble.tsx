@@ -698,7 +698,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
         <WorkshopTurnUsage turn={turn} />
       </div>
       {tierNotice && <p className="pm-ws-turn-fallback"><Icon name="info" size={12} /> {tierNotice}</p>}
-      {turn.truncated && (
+      {turn.truncated && !turn.noMessage && (
         <p className="pm-ws-turn-truncated">Response hit the max-token limit and was truncated.</p>
       )}
       {!turn.capability && turn.analysisInputs && capabilityMetadata.length > 0 && (

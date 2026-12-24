@@ -76,7 +76,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.craftFlags.reasoning | string | "standard" | How much reasoning **Prose Minion: Craft Flags** requests for each category when the model supports it. Standard allows about 4,000 reasoning tokens per call in addition to the reply budget. Light reduces the estimated cost. An older `off` setting uses Standard. |
+| proseMinion.craftFlags.reasoning | string | "standard" | How much reasoning **Prose Minion: Craft Flags** requests for each category when the model supports it. Thinking gets its own room on top of the reply and is billed. Light reduces the estimated cost. An older `off` setting uses Standard. |
 
 ## Setting proofread fix review
 
@@ -106,7 +106,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.proofread.reasoning | string | "light" | How much a thinking model may think before it proofreads each passage. The budget comes on top of the reply's own room, so thinking never cuts a reply short on a model that honors it. Models differ: some take only a rough level. A model the OpenRouter catalog marks as always thinking cannot be asked for `off`: Proofread then sends nothing and says so, and you choose a level or another model. If a reply is still cut off, the Output panel says how much went to thinking. Models that do not think ignore this. |
+| proseMinion.proofread.reasoning | string | "light" | How much a thinking model may think before it proofreads each passage. Thinking gets its own room on top of the reply's and is billed. Models differ in how closely they follow the level. A model the OpenRouter catalog marks as always thinking cannot be asked for `off`: Proofread then sends nothing and says so, and you choose a level or another model. If a reply is still cut off, the Output panel says how much went to thinking. Models that do not think ignore this. |
 
 ## Setting category model
 
@@ -148,7 +148,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.maxTokens | number | 10000 | Maximum length of AI responses |
+| proseMinion.maxTokens | number | 10000 | Maximum length of a reply, in tokens. A model that thinks first gets extra room for it, set by its Reasoning level, and that thinking is billed on top. |
 
 ## Setting claude cache ttl
 

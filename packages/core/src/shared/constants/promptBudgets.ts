@@ -209,6 +209,32 @@ export interface PromptBudgets {
     itemBytes: number;
     fallbackTokens: number;
   }>;
+  /**
+   * The Workshop's Reports tab (ADR 2026-12-15, addendum R9): a walk over the
+   * report tree, a page of files at a time, and the host's text search.
+   */
+  readonly savedReportsBrowser: Readonly<{
+    /** File folders one walk lists. */
+    listedFiles: number;
+    /** Files one page reads. */
+    filesPerPage: number;
+    /** Record names a walk keeps of one file's folder; the rest are counted, never read (PR #503 P3-4). */
+    recordsPerFolder: number;
+    /** Rows one page carries. */
+    pageRows: number;
+    /** Report bytes one page reads. */
+    pageBytes: number;
+    /** Folded query characters a text search reads. */
+    queryCharacters: number;
+    /** Report bodies one search reads. */
+    searchReports: number;
+    /** Report bytes one search reads. */
+    searchBytes: number;
+    /** Snippets per matching report. */
+    snippetsPerReport: number;
+    /** Characters per snippet. */
+    snippetCharacters: number;
+  }>;
   /** Bounds for a page of current file diagnostics. Text limits use UTF-16 code units. */
   readonly workshopProblems: Readonly<{
     rowsPerPage: number;
@@ -1039,6 +1065,25 @@ export interface PromptBudgets {
     light: number;
     standard: number;
     deep: number;
+    /**
+     * The room thinking gets on top of a reply's ceiling, by the effort it is
+     * asked for (ADR 2026-07-10, addendum 2026-12-22 T2). Room, never a cap
+     * the model is held to: on a 240-word scene `high` used 8,063 to 13,773.
+     */
+    allowance: Readonly<{ low: number; medium: number; high: number; max: number }>;
+    /**
+     * The share of an allowance a price shown before a run counts as thinking
+     * (T6). An estimate from 2026-12-22's live runs on Sonnet 5.5: three at
+     * `high` thought for 20%, 32% and 34% of its allowance, one at `medium`
+     * and nine at `low` for none. A run can think for more, and the price says so.
+     */
+    typicalShare: number;
+    /**
+     * The time each token of an allowance adds to a run's own timeout, so
+     * thinking isn't cut off by a clock set for the reply. The live runs wrote
+     * 4 to 15 ms a token.
+     */
+    allowanceMsPerToken: number;
   }>;
 }
 
@@ -1158,6 +1203,18 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopCapabilityPaging: { pageDigits: 9 },
   workshopLens: { catalogItems: 50, readSections: 7 },
   workshopSaved: { catalogItems: 20, readItems: 8, itemBytes: 256 * 1024, fallbackTokens: 16_000 },
+  savedReportsBrowser: {
+    listedFiles: 5_000,
+    filesPerPage: 40,
+    recordsPerFolder: 5_000,
+    pageRows: 2_000,
+    pageBytes: 32 * 1024 * 1024,
+    queryCharacters: 100,
+    searchReports: 500,
+    searchBytes: 32 * 1024 * 1024,
+    snippetsPerReport: 2,
+    snippetCharacters: 240
+  },
   workshopProblems: { rowsPerPage: 16, sourceCharacters: 80, messageCharacters: 800, quoteCharacters: 240 },
   workshopHistory: {
     logPageCommits: 20,
@@ -1600,6 +1657,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   reasoning: {
     light: 1_024,
     standard: 4_000,
-    deep: 12_000
+    deep: 12_000,
+    allowance: { low: 8_000, medium: 16_000, high: 40_000, max: 64_000 },
+    typicalShare: 0.25,
+    allowanceMsPerToken: 10
   }
 };

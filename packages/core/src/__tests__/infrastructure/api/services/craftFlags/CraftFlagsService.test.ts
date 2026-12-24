@@ -52,7 +52,7 @@ function createService(replies: Reply[], options: { engine?: boolean; prices?: C
   const recovery = { capture: jest.fn(async () => ({ filePath: '/project/prose-minion/recovery/x.txt', toolName: 'craft-flags', storageScope: 'project' })) };
   const presenter = { present: jest.fn(async () => undefined) };
   const log = { appendLine: jest.fn() };
-  const catalog = options.catalog ?? { supportsReasoning: jest.fn(async () => undefined) };
+  const catalog = options.catalog ?? { facts: async () => undefined, supportsReasoning: jest.fn(async () => undefined) };
   const service = new CraftFlagsService(manager as never, promptLoader as never, prices, catalog, recovery as never, presenter, log as never);
   return { service, runInitial, engine, manager, catalog, promptLoader, prices, recovery, presenter, log };
 }
@@ -93,7 +93,8 @@ describe('CraftFlagsService.flag', () => {
     expect(result).toEqual({
       kind: 'completed',
       calls: [{ kind: 'read', findings: [expect.objectContaining({ category: 'cliche', kind: 'cliche' })], malformed: 0, notesWithheld: 0 }],
-      usage: expect.objectContaining(USAGE)
+      usage: expect.objectContaining(USAGE),
+      charges: { calls: 1, openRouter: { usd: 0.02, unknownCalls: 0 } }
     });
   });
 
@@ -238,7 +239,8 @@ describe('CraftFlagsService.flag', () => {
       return { usedGuides: [], requestedResources: [], artifacts: [], finishReason: 'stop', usage: USAGE, content: '', cancelled: true };
     });
     await expect(service.flag({ ...request, signal: controller.signal }))
-      .resolves.toEqual({ kind: 'cancelled', usage: expect.objectContaining(USAGE) });
+      .resolves.toEqual({ kind: 'cancelled', usage: expect.objectContaining(USAGE),
+        charges: { calls: 1, openRouter: { usd: 0.02, unknownCalls: 0 } } });
   });
 
   it('sends nothing for a run cancelled before it began', async () => {
@@ -265,6 +267,7 @@ describe('CraftFlagsService.estimate', () => {
       calls: 1,
       inputTokens,
       outputTokens,
+      ask: { maxTokens: 12_000, thinkingAllowance: 0, reasoning: { maxTokens: 4_000 } },
       reasoningBudgeted: true,
       rates: { promptUsdPerToken: 0.000003, completionUsdPerToken: 0.000015 },
       usd: inputTokens * 0.000003 + outputTokens * 0.000015
@@ -325,7 +328,7 @@ describe('CraftFlagsService.estimate', () => {
 
 describe('Craft Flags model reasoning support', () => {
   it('looks up the approved model when running without a previous estimate', async () => {
-    const catalog = { supportsReasoning: jest.fn(async (model: string) => model !== APPROVED) };
+    const catalog = { facts: async () => undefined, supportsReasoning: jest.fn(async (model: string) => model !== APPROVED) };
     const { service, runInitial } = createService([{ content: replyOf() }], { catalog });
     const result = await service.flag({ ...request, reasoning: 'deep' });
 
@@ -337,7 +340,7 @@ describe('Craft Flags model reasoning support', () => {
   });
 
   it('omits thinking from the price when the live model lacks reasoning', async () => {
-    const catalog = { supportsReasoning: jest.fn(async () => false) };
+    const catalog = { facts: async () => undefined, supportsReasoning: jest.fn(async () => false) };
     const { service } = createService([], { catalog });
     const estimate = await service.estimate({ ...request, reasoning: 'deep' });
 

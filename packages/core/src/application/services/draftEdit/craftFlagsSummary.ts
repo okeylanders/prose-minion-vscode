@@ -6,7 +6,7 @@
  */
 
 import type { CraftFlagsOutcome } from '@/domain/models/CraftFlag';
-import { formatApproximateUsd } from '@shared/utils/approximateUsd';
+import { formatApproximateUsd, THINKING_PRICE_NOTE } from '@shared/utils/approximateUsd';
 import type { CraftFlagsRunPlan } from '@/application/services/draftEdit/CraftFlagsUseCase';
 import { costOf, plural, rejectedPart, type DraftEditSummary } from '@/application/services/draftEdit/draftEditSummary';
 
@@ -27,7 +27,7 @@ export function describeCraftFlagsPlan(plan: Extract<CraftFlagsRunPlan, { kind: 
   const tier = estimate.serviceTier === 'economy' ? ' on Economy' : estimate.serviceTier === 'fast' ? ' on Fast' : '';
   const price = estimate.usd === undefined ? 'price unknown: the model catalog has no live price for it' : formatApproximateUsd(estimate.usd);
   const fallback = estimate.serviceTier === 'economy' ? ' OpenRouter may charge the Standard price if Economy is busy.' : '';
-  return `${reads}. That is ${plural(estimate.calls, 'request')}${model}${tier} (${price}).${fallback}`;
+  return `${reads}. That is ${plural(estimate.calls, 'request')}${model}${tier} (${price}).${estimate.usd === undefined ? '' : ` ${THINKING_PRICE_NOTE}`}${fallback}`;
 }
 
 /** One line for the writer; `documentLabel` is a path or "untitled document", never the text. */
@@ -48,13 +48,13 @@ export function describeCraftFlagsOutcome(outcome: CraftFlagsOutcome, documentLa
     case 'changed':
       return { level: 'warning', message: `${documentLabel} changed before Craft Flags could start, so nothing was sent. Run it again.`, hasFlags: false };
     case 'cancelled': {
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       return { level: 'info', message: `Craft Flags cancelled. No flags changed${cost ? ` (spent ${cost})` : ''}.`, hasFlags: false };
     }
     case 'closed': {
       const parts = [`${documentLabel} was closed or changed language before Craft Flags finished, so no flags were shown`];
       const rejected = rejectedPart(outcome.rejectedCalls);
-      const cost = costOf(outcome.usage?.costUsd);
+      const cost = costOf(outcome);
       return { level: 'warning', message: `${[...parts, rejected, cost].filter(Boolean).join(' · ')}.`, hasFlags: false };
     }
     case 'completed': {
@@ -70,7 +70,7 @@ export function describeCraftFlagsOutcome(outcome: CraftFlagsOutcome, documentLa
         unplaced > 0 ? `${unplaced} not placed` : '',
         outcome.notesWithheld > 0 ? `${plural(outcome.notesWithheld, 'note')} not shown as written` : '',
         rejectedPart(outcome.rejectedCalls),
-        costOf(outcome.usage?.costUsd)
+        costOf(outcome)
       ];
       let message = parts.filter(Boolean).join(' · ');
       if (outcome.interrupted) {

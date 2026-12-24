@@ -116,7 +116,7 @@ describe('saving (epic decision 27)', () => {
 
     expect(host.savedFiles()).toEqual([READ]);
     expect((await tab.shelf('board-1')).shelf.boards).toEqual([
-      { fileId: READ, name: NAME, savedAt: SAVED_AT(1), source: SOURCE, wordCount: 508, lenses: EVERY_LENS, staleLenses: [], costUsd: 0.07, models: ['provider/model-v1'], onScreen: true }
+      { fileId: READ, name: NAME, savedAt: SAVED_AT(1), source: SOURCE, wordCount: 508, lenses: EVERY_LENS, staleLenses: [], costUsd: 0.07, cost: expect.objectContaining({ text: '$0.07', byok: false }), models: ['provider/model-v1'], onScreen: true }
     ]);
     // The file holds exactly the board on screen, and its text, under the name its first save gave it.
     expect(savedBoard(host, READ)).toEqual({ board: host.service.currentBoard(), text: CHAPTER });

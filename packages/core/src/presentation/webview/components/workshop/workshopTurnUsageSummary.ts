@@ -16,7 +16,6 @@ function callUsage(call: InferenceCallEvidence) {
     purpose: call.purpose,
     tier: call.reportedServiceTier,
     requestedTier: call.calledServiceTier,
-    cost: amount(call.billedCostUsd),
     fresh: prompt !== undefined && cached !== undefined ? prompt - cached : undefined,
     cached,
     output,
@@ -26,7 +25,7 @@ function callUsage(call: InferenceCallEvidence) {
 }
 
 type CallUsage = ReturnType<typeof callUsage>;
-type Metric = 'cost' | 'fresh' | 'cached' | 'output' | 'reasoning' | 'processed';
+type Metric = 'fresh' | 'cached' | 'output' | 'reasoning' | 'processed';
 
 /** Every metric has its own completeness requirement. One missing value leaves that total unknown. */
 function sumKnown(rows: readonly CallUsage[], metric: Metric): number | undefined {
@@ -50,7 +49,6 @@ export function summarizeWorkshopTurnUsage(calls: readonly InferenceCallEvidence
     tiers: seenTiers,
     tierIncomplete: tiers.has(undefined),
     standardFallback: calls.some(call => call.standardFallback !== undefined),
-    cost: sumKnown(rows, 'cost'),
     fresh: sumKnown(rows, 'fresh'),
     cached: sumKnown(rows, 'cached'),
     output: sumKnown(rows, 'output'),
