@@ -3,15 +3,17 @@
  * returns the middle of a Workshop session's name (#3) and its Topics
  * discussed (#18). Code chooses and projects the messages it reads, lists
  * the changes the host already counted, and builds the name from the
- * excerpt's file name and the room's start date: the model never writes
- * either fact.
+ * excerpt's file name and the room's start date: the model is asked for
+ * neither.
  *
- * - `nameSummary`: one line, 1–10 words, within `nameSummaryCharacters`, and
- *   no date (no four-digit year, no month name beside a number).
+ * - `nameSummary`: one line within `nameSummaryCharacters`. What it says is
+ *   never judged: its length in words is the prompt's ask, and a date is fine,
+ *   since the writer sees the name before anything is saved and can change it.
  * - `topics`: one line, within the summary's own bound
  *   (`PROMPT_BUDGETS.workshopSessionDescription.topicsCharacters`).
  *
- * A fault drops the answer, named by its kind, never repaired.
+ * A name that can't be used is left out alone, its fault named (`nameFault`),
+ * and the topics are kept. Any other fault drops the answer. Nothing is repaired.
  */
 
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -20,6 +22,7 @@ import {
   helperExactFields,
   helperLine,
   type HelperDecoded,
+  type HelperReplyFault,
   type HelperTaskPolicy
 } from '@services/helper/HelperTaskPolicy';
 
@@ -39,44 +42,34 @@ export interface SessionDraftInput {
 }
 
 export interface SessionDraft {
-  readonly nameSummary: string;
+  /** Absent when the reply's name could not be used; the default name stays. */
+  readonly nameSummary?: string;
+  /** Why the name was left out, for the log. Present exactly when `nameSummary` is absent. */
+  readonly nameFault?: HelperReplyFault;
   readonly topics: string;
 }
 
 export const SESSION_DRAFT_FIELDS = ['nameSummary', 'topics'] as const;
-export const SESSION_DRAFT_NAME_WORDS = { min: 1, max: 10 } as const;
 
 const BUDGET = PROMPT_BUDGETS.helper['session-draft'];
-const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december';
-const YEAR = /\b(1[5-9]|2\d)\d{2}\b/;
-const MONTH_BESIDE_NUMBER = new RegExp(`\\b(${MONTHS})\\.?\\s+\\d{1,2}\\b|\\b\\d{1,2}(st|nd|rd|th)?\\s+(${MONTHS})\\b`, 'i');
-
-/** Whether a name's middle names a date: code adds the room's own. */
-export function sessionDraftHoldsDate(text: string): boolean {
-  return YEAR.test(text) || MONTH_BESIDE_NUMBER.test(text);
-}
 
 export function decodeSessionDraft(root: Readonly<Record<string, unknown>>): HelperDecoded<SessionDraft> {
-  const shape = helperExactFields(root, SESSION_DRAFT_FIELDS);
+  // The name is read apart, so a missing one costs only itself.
+  const shape = helperExactFields({ nameSummary: undefined, ...root }, SESSION_DRAFT_FIELDS);
   if (shape) {
     return { ok: false, fault: shape };
-  }
-  const nameSummary = helperLine(root.nameSummary, BUDGET.nameSummaryCharacters, PROJECT_MEMORY_NOT_ONE_LINE);
-  if (!nameSummary.ok) {
-    return nameSummary;
-  }
-  const words = nameSummary.value.split(/\s+/).filter(Boolean).length;
-  if (words < SESSION_DRAFT_NAME_WORDS.min || words > SESSION_DRAFT_NAME_WORDS.max) {
-    return { ok: false, fault: 'word-count' };
-  }
-  if (sessionDraftHoldsDate(nameSummary.value)) {
-    return { ok: false, fault: 'holds-a-date' };
   }
   const topics = helperLine(root.topics, PROMPT_BUDGETS.workshopSessionDescription.topicsCharacters, PROJECT_MEMORY_NOT_ONE_LINE);
   if (!topics.ok) {
     return topics;
   }
-  return { ok: true, value: { nameSummary: nameSummary.value, topics: topics.value } };
+  const name: HelperDecoded<string> = root.nameSummary === undefined
+    ? { ok: false, fault: 'missing-field' }
+    : helperLine(root.nameSummary, BUDGET.nameSummaryCharacters, PROJECT_MEMORY_NOT_ONE_LINE);
+  return {
+    ok: true,
+    value: { ...(name.ok ? { nameSummary: name.value } : { nameFault: name.fault }), topics: topics.value }
+  };
 }
 
 export function buildSessionDraftInput(input: SessionDraftInput): Readonly<Record<string, unknown>> {

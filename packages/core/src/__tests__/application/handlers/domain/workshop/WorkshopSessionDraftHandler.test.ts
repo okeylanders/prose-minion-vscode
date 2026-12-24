@@ -50,7 +50,7 @@ const CAPABILITY: WorkshopTurn = {
 };
 // 23:50 on Nov 4 in Los Angeles: already Nov 5 in UTC.
 const START = { startedAt: Date.parse('2026-11-05T07:50:00Z'), timezone: 'America/Los_Angeles' };
-const DRAFT: SessionDraft = { nameSummary: 'The Rabbit’s watch runs backward', topics: 'When the watch starts running backward, and why.' };
+const DRAFT = { nameSummary: 'The Rabbit’s watch runs backward', topics: 'When the watch starts running backward, and why.' } satisfies SessionDraft;
 
 interface SetupOptions {
   readonly enabled?: unknown;
@@ -263,12 +263,21 @@ describe('WorkshopSessionDraftHandler (ADR 2026-12-04 D7; ADR 2026-11-05 amendme
   });
 
   it('fails quietly: no key, a fault or an error answer `failed`, and land nothing', async () => {
-    for (const result of [{ kind: 'unconfigured' } as const, { kind: 'rejected', fault: 'holds-a-date' } as const, new Error('boom')]) {
+    for (const result of [{ kind: 'unconfigured' } as const, { kind: 'rejected', fault: 'over-bound' } as const, new Error('boom')]) {
       const { ask, posted, sessions } = setup({ result });
       await ask({});
       expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'failed' }]);
       expect(sessions.acceptMachineTopics).not.toHaveBeenCalled();
     }
+  });
+
+  it('keeps the topics and answers no name when the draft\'s name could not be used', async () => {
+    const { ask, posted, sessions, logged } = setup({ result: { kind: 'drafted', value: { nameFault: 'over-bound', topics: DRAFT.topics } } });
+    await ask({});
+    expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'drafted', topics: expect.objectContaining({ text: DRAFT.topics, by: 'helper' }) }]);
+    expect(posted[0]).not.toHaveProperty('name');
+    expect(sessions.acceptMachineTopics).toHaveBeenCalledWith(posted[0].topics);
+    expect(logged()).toContain('name left out: over-bound');
   });
 
   it('drafts a saved session\'s topics from its file, by id, and only offers them', async () => {

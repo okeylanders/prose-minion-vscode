@@ -1,7 +1,7 @@
 # A number that looks like a year drops the whole session draft
 
 **Date:** 2026-12-04
-**Status:** Open
+**Status:** Fixed on `fix/session-draft-keeps-topics`, for 2.21.1. Archive once merged.
 **Priority:** Low
 **Found in:** PR #414 (release review P3-1; Workshop session names and summaries, #3 + #18, slice 4)
 
@@ -23,6 +23,10 @@ Either or both:
 2. **Narrow the year rule** to dates as dates: a year beside a month name or a day, or a full numeric date. A bare four-digit number stays allowed.
 
 Option 1 alone already stops the topics from being lost.
+
+## Resolution (2026-12-24)
+
+It came up in normal use, beside the same loss from the 10-word limit. Okey chose to judge nothing a name says: the date rule and the word count are both gone, so option 2 and the second criterion below no longer apply. Option 1 is done for every other name fault.
 
 ## Completion criteria
 
