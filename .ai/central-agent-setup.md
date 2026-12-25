@@ -3825,6 +3825,8 @@ reports…**, the saved-items screen's fourth tab:
 - **Shared parts, opt-in.** `SavedItemRow`'s `noRename` and
   `SavedItemBrowserModal`'s `renderGroupLabel`; without them the other tabs'
   markup is unchanged. The tab's rules live in `savedScreens.css`.
+  Its rows' last line wraps, so the cost is never cut; the shared row still
+  cuts with an ellipsis everywhere else (`costLinesLayout.test.ts`).
 - **The cost line is `savedReportCostWords`** (`utils/savedReportWords.ts`),
   shared with the Assistant's browser: one call site for cost words.
 - **Logs** carry the action, counts and closed outcomes; never a query, a
