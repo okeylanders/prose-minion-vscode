@@ -201,7 +201,8 @@ export class WorkshopSessionFileReadError extends Error {
  * whatever shows or logs it names no file, title or field. Recall matches it by name.
  */
 export class WorkshopSessionNewerVersionError extends WorkshopSessionFileReadError {
-  constructor(fileName: string) {
+  /** `sessionId` is the file's own, read past what wouldn't decode, so one session is never refused for another's file. */
+  constructor(fileName: string, readonly sessionId?: string) {
     super(fileName, 'newer-version');
     this.name = 'WorkshopSessionNewerVersionError';
     this.message = `This session ${NEWER_VERSION_CAUSE}`;
@@ -220,7 +221,7 @@ export interface WorkshopSessionListResult {
    * list is still valid for metadata matches; it is not a complete grep.
    */
   searchTruncated: boolean;
-  /** Session files with no usable search index that wouldn't decode, so no row stands for them. */
+  /** Session files with no usable search index that wouldn't decode or are too large to, so no row stands for them. */
   unreadable: number;
 }
 
@@ -233,7 +234,7 @@ interface BrowserFullRead {
   session?: WorkshopPersistedSessionV2;
   /** The browser chose not to parse this valid-looking large file. */
   limited: boolean;
-  /** The file is there and couldn't be read as a session. */
+  /** The file is there and no session came of it: it wouldn't decode, or is past the bound. */
   unreadable?: true;
 }
 
@@ -344,7 +345,7 @@ export class WorkshopSessionStore {
       let id = index?.sessionId;
       if (!id) {
         try { id = (await this.readSessionFileExact(path.join(paths.sessionsDirectory, name), name))?.session.sessionId; }
-        catch (error) { this.skip(name, errorMessage(error)); }
+        catch (error) { this.skipFailed(name, error); }
       }
       if (id) { named.set(id, named.has(id) ? null : name); }
     }
@@ -372,7 +373,7 @@ export class WorkshopSessionStore {
           }
         }
       } catch (error) {
-        this.skip(name, errorMessage(error));
+        this.skipFailed(name, error);
       }
       if (claim?.state === 'recovery-required') { row.recoveryToken = claim.token; }
       rows.push(row);
@@ -1066,12 +1067,18 @@ export class WorkshopSessionStore {
     const cacheKey = this.namedSessionCacheKey(paths, sessionId);
     const cached = this.namedSessionPaths.get(cacheKey);
     if (cached) {
-      const decoded = await this.readSessionFileExact(cached.filePath, cached.fileName);
+      let replaced = false;
+      const decoded = await this.readSessionFileExact(cached.filePath, cached.fileName).catch((error) => {
+        // Another session's file, from a newer version, now has this name.
+        replaced = error instanceof WorkshopSessionNewerVersionError && error.sessionId !== undefined && error.sessionId !== sessionId;
+        if (!replaced) { throw error; }
+        return undefined;
+      });
       if (decoded?.session.sessionId === sessionId) {
         return { ...cached, ...decoded };
       }
       // Replaced by another session: resolve afresh. Missing: keep the name, the lock a missing read takes (D6e).
-      if (decoded) { this.namedSessionPaths.delete(cacheKey); }
+      if (decoded || replaced) { this.namedSessionPaths.delete(cacheKey); }
     }
     // Exact actions are not browser listing/search: scan all named files so an
     // existing session beyond the browser's safety window cannot be shadowed
@@ -1099,7 +1106,10 @@ export class WorkshopSessionStore {
     if (!found && entries.failures.length > 0 && !options.ignoreUnreadable) {
       // A malformed file may own the requested durable id. Exact operations
       // cannot honestly report "not found" until every named envelope was read.
-      throw entries.failures[0];
+      // A newer version is the reason only for the session's own file. Another file's says nothing about this one.
+      const own = entries.failures.find(failure => failure instanceof WorkshopSessionNewerVersionError && failure.sessionId === sessionId);
+      const other = entries.failures.find(failure => !(failure instanceof WorkshopSessionNewerVersionError));
+      throw own ?? other ?? new WorkshopSessionFileReadError('file', 'another saved session couldn’t be read, so this one couldn’t be confirmed.');
     }
     return found;
   }
@@ -1153,7 +1163,7 @@ export class WorkshopSessionStore {
     const failures: WorkshopSessionFileReadError[] = [];
     // Files ruled out by an index that names no source: unverified (amendment 2026-12-09 B2).
     const ruledOutUnverified: string[] = [];
-    const decodeInto = async (fileName: string, requested = false): Promise<void> => {
+    const decodeInto = async (fileName: string): Promise<void> => {
       const filePath = this.namedPath(paths, fileName);
       try {
         const decoded = await this.readSessionFileExact(filePath, fileName);
@@ -1164,8 +1174,7 @@ export class WorkshopSessionStore {
         const failure = error instanceof WorkshopSessionFileReadError
           ? error
           : new WorkshopSessionFileReadError(fileName, errorMessage(error));
-        // The requested session's own file says more than another file that wouldn't read.
-        if (requested) { failures.unshift(failure); } else { failures.push(failure); }
+        failures.push(failure);
         this.skipFailed(fileName, failure);
       }
     };
@@ -1182,7 +1191,7 @@ export class WorkshopSessionStore {
         if (!searchIndex.source) { ruledOutUnverified.push(fileName); }
         continue;
       }
-      await decodeInto(fileName, searchIndex !== undefined);
+      await decodeInto(fileName);
     }
     // An index never alone makes a "missing" verdict (B2): before answering that no file holds
     // the session, read the files an unverified index ruled out.
@@ -1345,7 +1354,7 @@ export class WorkshopSessionStore {
     const full = await this.readSessionFileForBrowser(fullPath, fileName);
     throwIfAborted(signal);
     if (!full.session) {
-      // With no index to list it from, a file that won't decode would be missing without a word.
+      // With no index to list it from, a file that won't decode, or is too large to try, would be missing without a word.
       return { searchTruncated: full.limited && query !== undefined, ...(full.unreadable && { unreadable: true as const }) };
     }
     return this.browserSummaryForSession(full.session, fileName, query);
@@ -1408,7 +1417,7 @@ export class WorkshopSessionStore {
         throw error;
       }
       if (error instanceof PersistedFormatUnknownError) {
-        throw new WorkshopSessionNewerVersionError(displayName);
+        throw new WorkshopSessionNewerVersionError(displayName, rawSessionId(bytes));
       }
       throw new WorkshopSessionFileReadError(displayName, errorMessage(error));
     }
@@ -1423,12 +1432,12 @@ export class WorkshopSessionStore {
       const stat = await this.fileSystem.stat(filePath);
       if (stat.size > this.limits.maximumFileBytes) {
         this.skip(displayName, `file exceeds ${this.limits.maximumFileBytes} byte browser bound`);
-        return { limited: true };
+        return { limited: true, unreadable: true };
       }
       const bytes = await this.fileSystem.readFile(filePath);
       if (bytes.byteLength > this.limits.maximumFileBytes) {
         this.skip(displayName, `file exceeds ${this.limits.maximumFileBytes} byte browser bound`);
-        return { limited: true };
+        return { limited: true, unreadable: true };
       }
       return {
         session: decodeWorkshopPersistedSessionCheckpoint(
@@ -1457,7 +1466,7 @@ export class WorkshopSessionStore {
       return index;
     } catch (error) {
       if (!isMissingFileError(error)) {
-        this.skip(displayName, errorMessage(error));
+        this.skipIndex(error);
       }
       this.noteIndexNeeded(expectedFullFileName);
       return undefined;
@@ -1693,9 +1702,22 @@ export class WorkshopSessionStore {
     this.skip(fileName, errorMessage(error));
   }
 
+  /** An index is rebuilt, so its log needs only why it was passed over: its name carries a title, and the parser's words a field. */
+  private skipIndex(error: unknown): void {
+    const reason = error instanceof WorkshopSessionSearchIndexStaleError ? 'stale'
+      : error instanceof PersistedFormatUnknownError ? 'newer-version' : 'unreadable';
+    this.log.appendLine(`[WorkshopSessionStore] Skipped a search index: ${reason}`);
+  }
+
   private skip(fileName: string, reason: string): void {
     this.log.appendLine(`[WorkshopSessionStore] Skipped ${fileName}: ${reason}`);
   }
+}
+
+/** The id a session file claims, though the rest of it wouldn't decode. */
+function rawSessionId(bytes: Uint8Array): string | undefined {
+  const value: unknown = JSON.parse(decoder.decode(bytes));
+  return isRecord(value) && typeof value.sessionId === 'string' ? value.sessionId : undefined;
 }
 
 function decodeSessionFile(bytes: Uint8Array, displayName: string): WorkshopPersistedSessionCheckpointDecodeResult {

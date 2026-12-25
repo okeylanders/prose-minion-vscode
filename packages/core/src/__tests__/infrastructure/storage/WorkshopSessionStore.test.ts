@@ -704,7 +704,39 @@ describe('WorkshopSessionStore', () => {
       // A window that hasn't listed it yet finds it by reading the folder.
       await expect(createStore().readNamed('from-later')).rejects.toMatchObject(refused);
       expect(logLines).toContain('[WorkshopSessionStore] Skipped a saved session: newer-version');
-      expect(logLines.join('\n')).not.toMatch(new RegExp(`${fileName}|laterField|Tea party`));
+      expect(logLines.join('\n')).not.toMatch(new RegExp(`${fileName.replace(/\.json$/, '')}|laterField|Tea party`));
+    });
+
+    it('logs its unknown index by reason too, with no name or field', async () => {
+      const store = createStore();
+      const fileName = await newer(store, () => undefined);
+      const index = path.join(sessionsDirectory, fileName.replace(/\.json$/, '.summary.json'));
+      fileSystem.setJson(index, { ...JSON.parse(new TextDecoder().decode(await fileSystem.readFile(index))), laterField: true });
+      await createStore().list();
+      expect(logLines).toContain('[WorkshopSessionStore] Skipped a search index: newer-version');
+      expect(logLines.join('\n')).not.toMatch(/tea-party|laterField/);
+    });
+
+    it.each([
+      ['damaged', 'before'], ['damaged', 'after'], ['deleted', 'before'], ['deleted', 'after']
+    ])('is never the reason given for another session that is %s, saved %s it', async (state, order) => {
+      const store = createStore();
+      const mine = async () => path.join(sessionsDirectory, (await store.saveNamed(session('mine', 'Croquet'))).fileName);
+      let file = order === 'before' ? await mine() : '';
+      await newer(store, value => { value.laterField = true; });
+      file ||= await mine();
+      if (state === 'damaged') { fileSystem.setJson(file, { schemaVersion: 2 }); } else { await fileSystem.delete(file); }
+      for (const reader of [store, createStore()]) {
+        const refused = await reader.readNamed('mine').catch((error: Error) => error) as Error;
+        expect(refused.name).toBe('WorkshopSessionFileReadError');
+        expect(refused.message).not.toMatch(/newer version|tea-party/);
+        await expect(reader.readNamed('from-later')).rejects.toMatchObject({ name: 'WorkshopSessionNewerVersionError' });
+      }
+    });
+
+    it('is counted when it is too large to try and has no index that fits', async () => {
+      await newer(createStore(), value => { value.laterField = 'x'.repeat(5 * 1024 * 1024); });
+      await expect(createStore().list()).resolves.toMatchObject({ sessions: [], unreadable: 1 });
     });
 
     it('keeps the ordinary refusal for a damaged file', async () => {
@@ -1032,7 +1064,7 @@ describe('WorkshopSessionStore', () => {
       ])
     });
     expect(logLines).toEqual(expect.arrayContaining([
-      expect.stringContaining(saved.fileName.replace(/\.json$/, '.summary.json'))
+      expect.stringContaining('Skipped a search index: ')
     ]));
   });
 

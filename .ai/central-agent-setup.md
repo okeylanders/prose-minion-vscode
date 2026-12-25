@@ -3557,10 +3557,13 @@ know throws `PersistedFormatUnknownError` from the shared codec helpers
 - **Its message is the writer's words** (`shared/constants/newerVersionWords`):
   it may be from a newer version, so update. It names no file, title or field,
   so whatever shows or logs it is safe. Keep "Try again" for what a retry can fix.
+- **Only the session's own file gives that reason.** The refusal carries the id
+  the file claims (`rawSessionId`); another file's never explains why this
+  session can't open. An index is passed over by reason alone, with no name.
 - **A new way to open a saved session** answers it apart from `failed`, as
   `newer-version` does for a link.
 - **Files that can't be read are counted, never silent.** The session browser
-  counts files with no usable index that won't decode. Every such count
+  counts files with no usable index that won't decode or are too large to try. Every such count
   (sessions, reports, boards) adds `newerVersionHint`, a possibility only.
 
 ### Workshop To-do Status
