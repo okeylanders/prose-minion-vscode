@@ -37,7 +37,8 @@ function fixture(virtual: boolean) {
     } : undefined
   });
   const reports = new SavedReports(new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() }), {
-    workspace, fileSystem, settings: createFakeSettings(), shell: createFakeShellService(), editor: createFakeEditorContext()
+    workspace, fileSystem, settings: createFakeSettings(), shell: createFakeShellService(), editor: createFakeEditorContext(),
+    log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
   }, () => virtual ? undefined : { text: live });
   const createProvider = jest.fn().mockResolvedValue({ listResources: () => [file] });
   const capability = new WorkshopSavedCapability({

@@ -499,7 +499,9 @@ example. The engine (`HelperAgentService`) gets no branch.
   Promise<string>`.** `recoverInvalidRequest` (`AgentRunEngine`) awaits it
   after the budget check and after it counts the correction, so an
   exhausted budget never asks for one, and the correction budget
-  (`maxCorrectionTurns`) is unchanged.
+  (`maxCorrectionTurns`) is unchanged. *Amended 2026-12-24:* the budget
+  starts again after an answered request, up to a run total
+  ([the engine ADR's addendum](2026-07-10-agent-run-engine-and-resource-catalogs.md#addendum-2026-12-24-a-correction-budget-that-starts-again)).
 - **After the await the engine checks cancellation** as it does after any
   await, and a stopped run ends stopped.
 - **The engine names no feature.** It does not know a helper exists: the
@@ -562,6 +564,9 @@ example. The engine (`HelperAgentService`) gets no branch.
   - **The engine reads only the persona's next reply,** so a call quoted in a
     correction never runs (`AgentRunEngine.test.ts`, "never runs a request
     the words quote").
+  - **One stray `</>` is not a fault** (2026-12-24). An empty closing tag
+    directly after the call's own, with nothing after it, is ignored when the
+    call is read. Any other trailing text is still `mixed-content`.
 
 ### D10. A trailer written as a call gets that trailer's form, with no model
 

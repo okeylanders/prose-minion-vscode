@@ -59,6 +59,12 @@ export interface ShellService {
    */
   openFileInDefaultApp(filePath: string): Promise<void>;
   /**
+   * Show one setting (its full id, `proseMinion.reports.saveAutomatically`) in
+   * the host's own settings, so the writer sees which level sets it. Changes
+   * nothing. Rejects when the host cannot show it.
+   */
+  openSetting(id: string): Promise<void>;
+  /**
    * Open the host's single-file picker. Resolves to the chosen file, or
    * undefined when the user dismisses the dialog (dismissal is not an error).
    * `filters` maps display names to extension lists, mirroring

@@ -106,6 +106,23 @@ describe('AgentRunEngine: the final-reply check', () => {
     expect(kept.slice(3)).toEqual(['[retained] Let me think about it.', INSTRUCTION, '[retained] Yes']);
   });
 
+  it('has a correction for the final reply when a request was answered after an earlier one, and none past the run\'s total', async () => {
+    replies(INVALID, REQUEST, 'Let me think about it.', 'Yes');
+    expect((await run(jest.fn(oneWord))).content).toBe('Yes');
+
+    // Rejected, answered, three times over: the run's total is spent before the final reply is read.
+    const before = history();
+    replies(INVALID, REQUEST, INVALID, REQUEST, INVALID, REQUEST, 'Let me think about it.', 'Never reached');
+    const spent = await run(jest.fn(oneWord));
+    expect(spent.finalReplyRejected).toBe(true);
+    expect(history()).toEqual(before);
+  });
+
+  it('with no request answered between, a rejected request leaves the final reply no correction', async () => {
+    replies(INVALID, 'Let me think about it.', 'Never reached');
+    expect((await run(jest.fn(oneWord))).finalReplyRejected).toBe(true);
+  });
+
   it('with no sanitizer, retains the rejected reply as it was replayed', async () => {
     replies('She was.', 'Yes');
     await engine.continueConversation({

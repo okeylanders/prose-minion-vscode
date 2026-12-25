@@ -577,3 +577,28 @@ With a 10,000-token reply, the first three would get no thinking room.
 - Search results and Try again rolled back, then pressed again.
 - A `402` with and without an allowance, on a mocked transport.
 - A Standard model with one tiny endpoint, and a Fast one with a low limit.
+
+## Addendum 2026-12-24: A correction budget that starts again
+
+**Problem.** A persona turn may make up to `callsPerTurn` (15) capability
+calls, but had one correction for all of them. In one run, the fourth
+`help.*` call was sound but for a stray `</>` after it, and took the
+correction. Two calls later a `reports.catalog` request left out its group.
+With nothing left, the run ended on the host's line, and the model was never
+told what was wrong. Four good results went unanswered.
+
+**Decision** (Okey, 2026-12-24).
+
+- **`maxCorrectionTurns` counts corrections in a row.** It starts again once a
+  capability request has been read and answered. An answer that refuses or
+  finds nothing counts: a correction is about a request's form, and that one
+  was readable.
+- **`maxCorrectionTurnsPerRun` bounds the whole run.** It is optional. Absent,
+  it equals `maxCorrectionTurns`, so the count never starts again.
+- **Only `workshopHost` names one:** 1 in a row, 3 a run. Hosts and guests run
+  under it. The two-round policies are unchanged.
+- **A rejected final reply spends the same two counts** (ADR 2026-11-10 D5).
+- **The empty-turn recovery for native calls** keeps its own count.
+
+**Consequence.** A confused model can cost two more calls a turn than before.
+Two rejections with nothing answered between them still end the run.

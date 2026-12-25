@@ -2835,6 +2835,13 @@ queued work even when the Workshop checkpoint fails.
   revision before opening or deleting. Invalidate stale actions on source
   or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
   Only an explicit Open brings one report’s inert Markdown into the view.
+  - References live in memory, so the sidebar's `source` request also
+    carries its remembered `excerptUri`. It is a claim, read only when the
+    reference is unknown, and passes `browserSource`'s checks (D5a). No
+    other request, and no answer, carries a URI.
+  - While automatic saving is off the sidebar says so, with **Open
+    setting** (`savesAutomatically`, the `saving` push; D4a). A finished
+    analysis that is not saved logs one closed reason (`NotSaved`).
 
 ### Private saved records in Workshop
 
@@ -2857,6 +2864,12 @@ Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
 - Bound the entire evidence frame with `PROMPT_BUDGETS.workshopSaved`.
   Keep items whole and measure the next call and notices. Preserve filters
   on paging. Charge unknown-window allowance only after settlement.
+- A rejected request names its field to the persona and on the card only when
+  the operation's grammar has it (`isWorkshopSavedField`); any other name is
+  the caller's text. The repair helper is asked as for other families, and
+  never adds a value the persona left out, so a `reports.catalog` request
+  with no group is told where the group goes
+  (`WORKSHOP_REPORTS_GROUP_REQUIRED`).
 
 ### Workshop report batches
 
@@ -3507,6 +3520,15 @@ native call may become:
   `string | Promise<string>`; the engine asks only after counting the
   correction, checks the signal after the wait, and names no feature
   (`boundaries.test.ts`).
+  - **The budget starts again** ([ADR 2026-07-10](docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md),
+    addendum 2026-12-24). `maxCorrectionTurns` counts corrections in a row
+    and restarts once a request is read and answered;
+    `maxCorrectionTurnsPerRun` bounds the run. A persona has 1 in a row and
+    3 a run. A policy that names no run total never restarts. A rejected
+    final reply spends the same counts.
+  - **One empty `</>` directly after a call is ignored**
+    (`WorkshopCapabilityXmlDocument`); any other trailing text is
+    `mixed-content`.
   - The Workshop's words live in `WorkshopCapabilityCorrection`: today's
     words; a trailer written as a call gets its form from
     `WORKSHOP_TRAILER_FORMS`, with no model and never the name as written;

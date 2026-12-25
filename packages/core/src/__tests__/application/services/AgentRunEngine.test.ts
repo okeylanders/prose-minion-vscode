@@ -4,7 +4,7 @@ import {
   AgentRunUnavailableError
 } from '@orchestration/AgentRunEngine';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
-import { AgentCapability, CapabilityContextWindow } from '@orchestration/AgentRunContracts';
+import { AgentCapability, CapabilityContextWindow, RunPolicy } from '@orchestration/AgentRunContracts';
 import { measureContextWindow } from '@orchestration/RequestContextPreflight';
 import { wrapAgentFetchedArtifactEvidence } from '@/utils/workshopPromptFrames';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
@@ -1827,6 +1827,41 @@ describe('AgentRunEngine', () => {
       });
       expect(result.cancelled).toBe(true);
       expect(client.createChatCompletion).toHaveBeenCalledTimes(1);
+    });
+
+    describe('the correction budget (ADR 2026-07-10, addendum 2026-12-24)', () => {
+      const answer = async (policy: RunPolicy, ...contents: string[]) => {
+        const adapter = rejecting();
+        adapter.invalidRequestInstruction.mockImplementation(async () => 'Try again.');
+        contents.forEach((content) => client.createChatCompletion.mockResolvedValueOnce({ content }));
+        const result = await engine.runInitial({
+          toolName: 'host', systemMessage: 'System', userMessage: 'Look it up.', policy, capability: adapter
+        });
+        return { adapter, result };
+      };
+
+      it('starts again once a request is answered: a later slip is corrected too', async () => {
+        const { adapter, result } = await answer(AGENT_RUN_POLICIES.workshopHost,
+          INVALID, PERSONA_REQUEST, INVALID, PERSONA_REQUEST, 'Here is what I found.');
+        expect(result.content).toBe('Here is what I found.');
+        expect(adapter.invalidRequestInstruction).toHaveBeenCalledTimes(2);
+        expect(adapter.fulfill).toHaveBeenCalledTimes(2);
+      });
+
+      it('ends at the run\'s total, however many requests were answered between', async () => {
+        const total = AGENT_RUN_POLICIES.workshopHost.maxCorrectionTurnsPerRun!;
+        const { adapter, result } = await answer(AGENT_RUN_POLICIES.workshopHost,
+          ...Array.from({ length: total }, () => [INVALID, PERSONA_REQUEST]).flat(), INVALID, 'Never reached');
+        expect(adapter.invalidRequestInstruction).toHaveBeenCalledTimes(total);
+        expect(result.content).toContain('could not complete its tool request');
+      });
+
+      it('never starts again for a policy that names no run total', async () => {
+        const { adapter, result } = await answer({ ...AGENT_RUN_POLICIES.workshopHost, maxCorrectionTurnsPerRun: undefined },
+          INVALID, PERSONA_REQUEST, INVALID, 'Never reached');
+        expect(adapter.invalidRequestInstruction).toHaveBeenCalledTimes(1);
+        expect(result.content).toContain('could not complete its tool request');
+      });
     });
 
     it('never asks for words once the correction budget is spent', async () => {
