@@ -1,7 +1,7 @@
 # A number that looks like a year drops the whole session draft
 
 **Date:** 2026-12-04
-**Status:** Fixed on `fix/session-draft-keeps-topics`, for 2.21.1. Archive once merged.
+**Status:** Resolved in 2.21.1 by [#520](https://github.com/okeylanders/prose-minion-vscode/pull/520) (merged 2026-12-25 as `b64c147`). Archived.
 **Priority:** Low
 **Found in:** PR #414 (release review P3-1; Workshop session names and summaries, #3 + #18, slice 4)
 
