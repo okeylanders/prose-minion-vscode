@@ -262,6 +262,18 @@
   cursor: not-allowed;
 }
 
+/* A report's last line ends with its cost, so it wraps instead of being cut. Only this tab's rows do. */
+[data-pm-surface="workshop"] .pm-ws-reports-modal .pm-ws-session-row-meta {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  overflow: visible;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-reports-modal .pm-ws-session-row-meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 [data-pm-surface="workshop"] .pm-ws-report-row-file {
   display: flex;
   flex-wrap: wrap;
