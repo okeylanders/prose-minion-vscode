@@ -14,7 +14,6 @@
  */
 
 import * as React from 'react';
-import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import {
   WorkshopSessionAction,
   WorkshopSessionSummary
@@ -208,9 +207,9 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
           {unreadable > 0 && (
             <div className="pm-ws-sessions-truncated" role="status">
               {unreadable === 1
-                ? '1 saved session couldn’t be read and isn’t listed. It was left as it is.'
-                : `${unreadable.toLocaleString('en-US')} saved sessions couldn’t be read and aren’t listed. They were left as they are.`}
-              {` ${newerVersionHint(unreadable)}`}
+                ? '1 saved session couldn’t be listed and was left as it is. It may be damaged, too large, or from a newer version of Prose Minion.'
+                : `${unreadable.toLocaleString('en-US')} saved sessions couldn’t be listed and were left as they are. They may be damaged, too large, or from a newer version of Prose Minion.`}
+              {' If it’s a newer version, update to open '}{unreadable === 1 ? 'it.' : 'them.'}
             </div>
           )}
         </>

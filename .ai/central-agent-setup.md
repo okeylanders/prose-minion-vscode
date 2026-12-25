@@ -3563,8 +3563,9 @@ know throws `PersistedFormatUnknownError` from the shared codec helpers
 - **A new way to open a saved session** answers it apart from `failed`, as
   `newer-version` does for a link.
 - **Files that can't be read are counted, never silent.** The session browser
-  counts files with no usable index that won't decode or are too large to try. Every such count
-  (sessions, reports, boards) adds `newerVersionHint`, a possibility only.
+  counts files with no usable index that won't decode or are too large to try. Its
+  line names all three causes; the reports' and boards' counts add
+  `newerVersionHint`, a possibility only.
 
 ### Workshop To-do Status
 
