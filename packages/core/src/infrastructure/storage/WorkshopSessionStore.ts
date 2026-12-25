@@ -1067,13 +1067,15 @@ export class WorkshopSessionStore {
     const cacheKey = this.namedSessionCacheKey(paths, sessionId);
     const cached = this.namedSessionPaths.get(cacheKey);
     if (cached) {
+      let decoded: WorkshopPersistedSessionCheckpointDecodeResult | undefined;
       let replaced = false;
-      const decoded = await this.readSessionFileExact(cached.filePath, cached.fileName).catch((error) => {
+      try {
+        decoded = await this.readSessionFileExact(cached.filePath, cached.fileName);
+      } catch (error) {
         // Another session's file, from a newer version, now has this name.
         replaced = error instanceof WorkshopSessionNewerVersionError && error.sessionId !== undefined && error.sessionId !== sessionId;
         if (!replaced) { throw error; }
-        return undefined;
-      });
+      }
       if (decoded?.session.sessionId === sessionId) {
         return { ...cached, ...decoded };
       }
