@@ -171,10 +171,10 @@ const PAGES: readonly NoticePage[] = [
         shot: 'reports-tab-text-hit',
         alt: 'A Restraint & Resonance report on chapters/07-a-mad-tea-party.md found by its text: the words around “pepper” under the report’s date and model, with Delete and Open',
         maxWidthPx: 225,
-        ratio: '1008 / 600',
+        ratio: '1008 / 632',
         callouts: [
-          { label: '5', leftPercent: 15.5, topPercent: 44.3, widthPercent: 76.4, heightPercent: 14.8 },
-          { label: '6', leftPercent: 15.5, topPercent: 78.7, widthPercent: 13.1, heightPercent: 13.3 }
+          { label: '5', leftPercent: 15.5, topPercent: 47.1, widthPercent: 76.4, heightPercent: 14 },
+          { label: '6', leftPercent: 15.5, topPercent: 79.8, widthPercent: 13.1, heightPercent: 12.7 }
         ]
       }
     ],
@@ -324,10 +324,10 @@ const PAGES: readonly NoticePage[] = [
         shot: 'reply-cost-call-table',
         alt: 'A reply’s usage table with three calls: an estimate billed to your Anthropic key, a charge billed to your OpenAI key and one billed by OpenRouter, a total, and a sentence that lists each part',
         maxWidthPx: 270,
-        ratio: '940 / 1024',
+        ratio: '940 / 930',
         callouts: [
-          { label: '2', leftPercent: 79.3, topPercent: 11.1, widthPercent: 16.9, heightPercent: 54.8 },
-          { label: '3', leftPercent: 3.8, topPercent: 65.5, widthPercent: 92.3, heightPercent: 8.6 }
+          { label: '2', leftPercent: 72.5, topPercent: 12.2, widthPercent: 23.7, heightPercent: 50.2 },
+          { label: '3', leftPercent: 3.8, topPercent: 61.9, widthPercent: 92.3, heightPercent: 9.5 }
         ]
       }
     ],
