@@ -280,6 +280,31 @@ describe('WorkshopSessionDraftHandler (ADR 2026-12-04 D7; ADR 2026-11-05 amendme
     expect(logged()).toContain('name left out: over-bound');
   });
 
+  const nameless = { kind: 'drafted', value: { nameFault: 'over-bound', topics: 'What the Queen counted.' } } as const;
+
+  it('asks again on the next opening when the last draft had no name', async () => {
+    const { ask, posted, run } = setup();
+    run.mockResolvedValueOnce(nameless);
+    await ask({});
+    await ask({ requestId: 'draft-2' });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(posted[0]).not.toHaveProperty('name');
+    expect(posted[1]).toMatchObject({ requestId: 'draft-2', outcome: 'drafted', name: expect.stringContaining(DRAFT.nameSummary) });
+  });
+
+  it('drops an earlier named draft when Draft again brings none, so its older topics never return', async () => {
+    const { ask, posted, run } = setup();
+    await ask({});
+    run.mockResolvedValueOnce(nameless);
+    await ask({ requestId: 'draft-2', trigger: 'press' });
+    await ask({ requestId: 'draft-3' });
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(posted[2]).toMatchObject({ requestId: 'draft-3', outcome: 'drafted', name: posted[0].name });
+    // That one came with a name, so it serves the room as it stands.
+    await ask({ requestId: 'draft-4' });
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+
   it('drafts a saved session\'s topics from its file, by id, and only offers them', async () => {
     const saved = {
       workshop: { turns: EXCHANGE, todos: [], scope: 'open' },

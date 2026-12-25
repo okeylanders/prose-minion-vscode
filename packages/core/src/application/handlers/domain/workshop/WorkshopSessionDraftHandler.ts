@@ -18,7 +18,8 @@
  * - **The open room keeps its draft** by the machine rule (the coordinator's
  *   `acceptMachineTopics`); a saved session's row only has it offered.
  * - **One draft serves the room as it stands.** An opening answers from the
- *   last draft while the room's revision and ledger length are the same.
+ *   last draft while the room's revision and ledger length are the same. A
+ *   draft with no name is not reused.
  * - **One call at a time.** A newer request, `WORKSHOP_SESSION_DRAFT_CANCEL`
  *   and disposal abort the call in flight; a stopped call answers nothing
  *   and lands nothing (design Q4).
@@ -244,7 +245,10 @@ export class WorkshopSessionDraftHandler {
       const counts = `messages=${input.messages.length}${nameFault ? `; name left out: ${nameFault}` : ''}`;
       if (sessionId === undefined) {
         const landing = this.sessions.acceptMachineTopics(topics);
-        this.last = { revision: this.room.readRoomRevision(), turns: facts.turns.length, result: drafted };
+        // A draft with no name is not kept, so the next opening asks for one again. It also ends an earlier draft's
+        // turn: reusing that would put older topics over these.
+        this.last = name === undefined ? undefined
+          : { revision: this.room.readRoomRevision(), turns: facts.turns.length, result: drafted };
         this.answer(drafted, `topics ${landing}; ${counts}`);
       } else {
         this.sessions.offerSavedTopics(sessionId, topics);
