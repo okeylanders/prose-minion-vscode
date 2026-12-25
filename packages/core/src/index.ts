@@ -197,6 +197,7 @@ export {
   WorkshopSessionStore,
   WorkshopSessionStoreUnavailableError,
   WorkshopSessionFileReadError,
+  WorkshopSessionNewerVersionError,
   WorkshopNamedSessionNotFoundError,
   WorkshopNamedSessionIdentityConflictError
 } from '@/infrastructure/storage/WorkshopSessionStore';

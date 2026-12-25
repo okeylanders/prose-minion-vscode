@@ -86,7 +86,7 @@ describe('a run\'s thinking on the wire', () => {
   const run = async (model: string, options: AgentRunOptions = {}, preference?: Record<string, unknown>) =>
     (await engineFor(model, preference)).runInitial({
       toolName: 'report', systemMessage: 'System', userMessage: 'Alice waits.', policy: AGENT_RUN_POLICIES.assistantWithoutResources,
-      options: { maxTokens: 10_000, ...options }
+      options: { maxTokens: 10_000, maxTokensIsSetting: true, ...options }
     });
 
   it.each([
@@ -244,6 +244,15 @@ describe('a run\'s thinking on the wire', () => {
     if (streamed) { expect(shown.join('')).toBe(result.content); }
   });
 
+  it('leaves Max Tokens out of that line when the ceiling is the caller\'s own', async () => {
+    reply = { content: '', finish_reason: 'length', reasoning: 18_000, output: 18_000 };
+    const result = await run(ALWAYS, { maxTokensIsSetting: undefined });
+    expect(result.content).toMatch(/Lower its Reasoning in the model picker or choose another model\.$/);
+    reply = { content: 'Half a report', finish_reason: 'length', reasoning: 0, output: 10_000 };
+    expect((await run(ALWAYS, { maxTokensIsSetting: undefined })).content)
+      .toBe('Half a report\n\n---\n\n⚠️ Response truncated. It reached this request’s fixed length limit.');
+  });
+
   it('leaves a cut reply that has words its own notice', async () => {
     reply = { content: 'Half a report', finish_reason: 'length', reasoning: 17_000, output: 18_000 };
     const result = await run(ALWAYS);
@@ -286,6 +295,12 @@ describe('a run\'s thinking on the wire', () => {
         message: expect.stringMatching(/room for thinking included\. Add credits, or lower the model's Reasoning .* or Max Tokens/)
       });
       expect(sent).toHaveLength(1);
+    });
+
+    it('names Reasoning alone when the ceiling is the caller\'s own', async () => {
+      const refused = run(ALWAYS, { maxTokensIsSetting: undefined });
+      await expect(refused).rejects.toMatchObject({ reservedThinking: true, message: expect.stringMatching(/lower the model's Reasoning in the model picker, and try again\.$/) });
+      await expect(refused).rejects.not.toMatchObject({ message: expect.stringContaining('Max Tokens') });
     });
 
     it('keeps today\'s words when it asked for none', async () => {

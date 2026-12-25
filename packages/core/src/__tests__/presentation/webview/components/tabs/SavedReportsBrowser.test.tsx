@@ -171,6 +171,49 @@ describe('Saved reports entry and browser', () => {
     expect(screen.queryByText(/Automatic saving is off/)).toBeNull();
   });
 
+  describe('the save-failed warning', () => {
+    const warning = () => screen.queryByText(/Couldn’t save the latest report/);
+    const refresh = (reason: string, sourceKey: string) => reply({ kind: 'refresh', reason, sourceKey });
+    const openList = (sourceKey: string) => {
+      fireEvent.click(button(/^Saved reports/));
+      reply({ ...page, sourceKey });
+    };
+
+    it('outlives a delete made elsewhere, with the list open or closed, until a later save lands', () => {
+      start();
+      refresh('save-failed', 'file-1');
+      expect(warning()).toBeTruthy();
+      refresh('deleted', 'file-1');
+      reply(page);
+      expect(warning()).toBeTruthy();
+      act(() => reports.close());
+      refresh('deleted', 'file-1');
+      expect(last().action).toBe('source');
+      reply({ ...source, sourceKey: 'file-2', total: 2 });
+      openList('file-2');
+      expect(warning()).toBeTruthy();
+      refresh('saved', 'file-2');
+      expect(warning()).toBeNull();
+    });
+
+    it('leaves with its file, and hears of a save that landed during the lookup', () => {
+      start();
+      refresh('save-failed', 'file-1');
+      act(() => reports.bind());
+      reply({ ...source, sourceKey: 'file-2', lastSave: 'saved' });
+      openList('file-2');
+      expect(warning()).toBeNull();
+      act(() => reports.bind());
+      reply({ ...source, sourceKey: 'file-3', lastSave: 'save-failed' });
+      openList('file-3');
+      expect(warning()).toBeTruthy();
+      act(() => reports.bind());
+      reply({ ...source, sourceKey: 'other', displayPath: 'pepper.md' });
+      openList('other');
+      expect(warning()).toBeNull();
+    });
+  });
+
   it('offers Saved reports beside a whole file in its overlay', () => {
     render(<Assistant />);
     fireEvent.click(button('Choose file for the excerpt'));

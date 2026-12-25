@@ -16,12 +16,14 @@ import type { MessageEnvelope, MessageType } from '../base';
  *   is no longer in it.
  * - `session-gone`, `session-busy`, `recovery-required`,
  *   `ambiguous-session`: no tab opened (the design's frame 7).
+ * - `newer-version`: no tab opened; the file holds a field or version this
+ *   build doesn't know, so updating helps and trying again doesn't.
  * - `refused`: the press itself could not be read (`reason`).
  * - `failed`: the tab could not be opened.
  */
 export const WORKSHOP_SAVED_SESSION_OPEN_OUTCOMES = [
   'this-room', 'revealed', 'opened', 'turn-gone',
-  'session-gone', 'session-busy', 'recovery-required', 'ambiguous-session',
+  'session-gone', 'session-busy', 'recovery-required', 'newer-version', 'ambiguous-session',
   'refused', 'failed'
 ] as const;
 export type WorkshopSavedSessionOpenOutcome = typeof WORKSHOP_SAVED_SESSION_OPEN_OUTCOMES[number];

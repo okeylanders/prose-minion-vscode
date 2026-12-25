@@ -1358,6 +1358,8 @@ export interface WorkshopSessionsDataMessage extends MessageEnvelope<{
   truncated?: boolean;
   /** Content search inspected only a bounded prefix for at least one session. */
   searchTruncated?: boolean;
+  /** Session files that wouldn't read and have no row; absent for none. */
+  unreadable?: number;
 }> {
   type: MessageType.WORKSHOP_SESSIONS_DATA;
 }

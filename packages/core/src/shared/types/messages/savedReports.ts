@@ -55,7 +55,8 @@ export interface SavedReportsPage extends SavedReportsSource {
 }
 
 export type SavedReportsResult =
-  | ({ kind: 'source' } & SavedReportsSource)
+  /** `lastSave`: how the last save on this file went while it was being looked up, when one landed then. */
+  | ({ kind: 'source'; lastSave?: 'saved' | 'save-failed' } & SavedReportsSource)
   | ({ kind: 'list' } & SavedReportsPage)
   | { kind: 'open'; sourceKey: string; entry: SavedReportRow; markdown: string }
   | { kind: 'deleted'; sourceKey: string }

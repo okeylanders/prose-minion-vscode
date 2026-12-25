@@ -30,7 +30,8 @@ import { formatByteLimit, WorkshopNamedSessionBusyError, WorkshopNamedSessionLoc
 import { recoverWorkshopNamedSession, type WorkshopNamedSessionRecoveryOutcome } from '@/infrastructure/storage/WorkshopNamedSessionRecovery';
 import { withWorkshopNamedSessionLocks } from '@/infrastructure/storage/WorkshopNamedSessionLockRows';
 import { WORKSHOP_IMAGE_ASSETS_FOLDER, type WorkshopImageAssetsFolder } from '@/infrastructure/storage/WorkshopImageAssetStore';
-import { isRecord } from '@/application/services/workshop/persistedValidation';
+import { PersistedFormatUnknownError, isRecord } from '@/application/services/workshop/persistedValidation';
+import { NEWER_VERSION_CAUSE } from '@shared/constants/newerVersionWords';
 import {
   assertPersistedJsonNestingDepth
 } from '@/application/services/workshop/persistedJson';
@@ -195,6 +196,18 @@ export class WorkshopSessionFileReadError extends Error {
   }
 }
 
+/**
+ * A session file holding a field or version this build doesn't know. Its message is what the writer reads, so
+ * whatever shows or logs it names no file, title or field. Recall matches it by name.
+ */
+export class WorkshopSessionNewerVersionError extends WorkshopSessionFileReadError {
+  constructor(fileName: string) {
+    super(fileName, 'newer-version');
+    this.name = 'WorkshopSessionNewerVersionError';
+    this.message = `This session ${NEWER_VERSION_CAUSE}`;
+  }
+}
+
 export interface WorkshopSessionListResult {
   /** The rolling workspace checkpoint, when it exists and passed envelope validation. */
   current?: WorkshopStoredSessionSummary;
@@ -207,6 +220,8 @@ export interface WorkshopSessionListResult {
    * list is still valid for metadata matches; it is not a complete grep.
    */
   searchTruncated: boolean;
+  /** Session files with no usable search index that wouldn't decode, so no row stands for them. */
+  unreadable: number;
 }
 
 /**
@@ -218,6 +233,8 @@ interface BrowserFullRead {
   session?: WorkshopPersistedSessionV2;
   /** The browser chose not to parse this valid-looking large file. */
   limited: boolean;
+  /** The file is there and couldn't be read as a session. */
+  unreadable?: true;
 }
 
 interface StoredNamedSession {
@@ -799,7 +816,8 @@ export class WorkshopSessionStore {
         : {}),
       sessions: (await withWorkshopNamedSessionLocks(entries.sessions, await this.named.rowsIn(paths.sessionsDirectory), normalized, this.readLocked)).sort(compareSummariesNewestFirst),
       truncated: entries.truncated,
-      searchTruncated: entries.searchTruncated || current.searchTruncated
+      searchTruncated: entries.searchTruncated || current.searchTruncated,
+      unreadable: entries.unreadable
     };
   }
 
@@ -1135,7 +1153,7 @@ export class WorkshopSessionStore {
     const failures: WorkshopSessionFileReadError[] = [];
     // Files ruled out by an index that names no source: unverified (amendment 2026-12-09 B2).
     const ruledOutUnverified: string[] = [];
-    const decodeInto = async (fileName: string): Promise<void> => {
+    const decodeInto = async (fileName: string, requested = false): Promise<void> => {
       const filePath = this.namedPath(paths, fileName);
       try {
         const decoded = await this.readSessionFileExact(filePath, fileName);
@@ -1146,8 +1164,9 @@ export class WorkshopSessionStore {
         const failure = error instanceof WorkshopSessionFileReadError
           ? error
           : new WorkshopSessionFileReadError(fileName, errorMessage(error));
-        failures.push(failure);
-        this.skip(fileName, failure.message);
+        // The requested session's own file says more than another file that wouldn't read.
+        if (requested) { failures.unshift(failure); } else { failures.push(failure); }
+        this.skipFailed(fileName, failure);
       }
     };
     for (const fileName of names) {
@@ -1163,7 +1182,7 @@ export class WorkshopSessionStore {
         if (!searchIndex.source) { ruledOutUnverified.push(fileName); }
         continue;
       }
-      await decodeInto(fileName);
+      await decodeInto(fileName, searchIndex !== undefined);
     }
     // An index never alone makes a "missing" verdict (B2): before answering that no file holds
     // the session, read the files an unverified index ruled out.
@@ -1188,13 +1207,14 @@ export class WorkshopSessionStore {
     sessions: WorkshopStoredSessionSummary[];
     truncated: boolean;
     searchTruncated: boolean;
+    unreadable: number;
   }> {
     let directoryEntries: Array<[string, FileType]>;
     try {
       directoryEntries = await this.fileSystem.readDirectory(paths.sessionsDirectory);
     } catch (error) {
       if (isMissingFileError(error)) {
-        return { sessions: [], truncated: false, searchTruncated: false };
+        return { sessions: [], truncated: false, searchTruncated: false, unreadable: 0 };
       }
       throw error;
     }
@@ -1206,6 +1226,7 @@ export class WorkshopSessionStore {
     const boundedNames = names.slice(0, this.limits.maximumFiles);
     const sessions: WorkshopStoredSessionSummary[] = [];
     let searchTruncated = false;
+    let unreadable = 0;
 
     for (const fileName of boundedNames) {
       throwIfAborted(signal);
@@ -1232,12 +1253,14 @@ export class WorkshopSessionStore {
         );
       }
       searchTruncated ||= candidate.searchTruncated;
+      unreadable += candidate.unreadable ? 1 : 0;
     }
 
     return {
       sessions,
       truncated: names.length > boundedNames.length,
-      searchTruncated
+      searchTruncated,
+      unreadable
     };
   }
 
@@ -1299,7 +1322,7 @@ export class WorkshopSessionStore {
     searchIndex: WorkshopSessionSearchIndexV1 | undefined,
     query: string | undefined,
     signal?: AbortSignal
-  ): Promise<{ summary?: WorkshopStoredSessionSummary; searchTruncated: boolean }> {
+  ): Promise<{ summary?: WorkshopStoredSessionSummary; searchTruncated: boolean; unreadable?: true }> {
     throwIfAborted(signal);
     if (searchIndex) {
       const summary = workshopStoredSummaryFromSearchIndex(searchIndex);
@@ -1322,7 +1345,8 @@ export class WorkshopSessionStore {
     const full = await this.readSessionFileForBrowser(fullPath, fileName);
     throwIfAborted(signal);
     if (!full.session) {
-      return { searchTruncated: full.limited && query !== undefined };
+      // With no index to list it from, a file that won't decode would be missing without a word.
+      return { searchTruncated: full.limited && query !== undefined, ...(full.unreadable && { unreadable: true as const }) };
     }
     return this.browserSummaryForSession(full.session, fileName, query);
   }
@@ -1383,6 +1407,9 @@ export class WorkshopSessionStore {
       if (error instanceof WorkshopSessionFileReadError) {
         throw error;
       }
+      if (error instanceof PersistedFormatUnknownError) {
+        throw new WorkshopSessionNewerVersionError(displayName);
+      }
       throw new WorkshopSessionFileReadError(displayName, errorMessage(error));
     }
   }
@@ -1410,10 +1437,11 @@ export class WorkshopSessionStore {
         limited: false
       };
     } catch (error) {
-      if (!isMissingFileError(error)) {
-        this.skip(displayName, errorMessage(error));
+      if (isMissingFileError(error)) {
+        return { limited: false };
       }
-      return { limited: false };
+      this.skipFailed(displayName, error);
+      return { limited: false, unreadable: true };
     }
   }
 
@@ -1654,6 +1682,15 @@ export class WorkshopSessionStore {
         'exact-read bound. Move or remove this checkpoint before reopening Workshop.'
       );
     }
+  }
+
+  /** A newer version's file is skipped by its closed reason: its name carries a title, and the decoder's words a field. */
+  private skipFailed(fileName: string, error: unknown): void {
+    if (error instanceof PersistedFormatUnknownError || error instanceof WorkshopSessionNewerVersionError) {
+      this.log.appendLine('[WorkshopSessionStore] Skipped a saved session: newer-version');
+      return;
+    }
+    this.skip(fileName, errorMessage(error));
   }
 
   private skip(fileName: string, reason: string): void {

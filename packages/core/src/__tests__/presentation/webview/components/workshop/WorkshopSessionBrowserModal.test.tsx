@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { WorkshopSessionBrowserModal } from '@components/workshop/WorkshopSessionBrowserModal';
 import { WorkshopSessionSummary } from '@messages';
 
@@ -67,6 +67,18 @@ const renderModal = (
 };
 
 describe('WorkshopSessionBrowserModal', () => {
+  it('says when saved sessions could not be read, and that a newer version may be why', () => {
+    renderModal();
+    expect(screen.queryByText(/couldn’t be read/)).toBeNull();
+    cleanup();
+    renderModal({ unreadable: 1 });
+    expect(screen.getByText(/couldn’t be read/).textContent).toBe('1 saved session couldn’t be read and isn’t listed. It was left as it is. '
+      + 'It may have been saved by a newer version of Prose Minion. If so, update to open it.');
+    cleanup();
+    renderModal({ unreadable: 2 });
+    expect(screen.getByText(/couldn’t be read/).textContent).toMatch(/^2 saved sessions .* update to open them\.$/);
+  });
+
   it('renders the full browser with an always-visible named-session Open action', () => {
     renderModal();
 

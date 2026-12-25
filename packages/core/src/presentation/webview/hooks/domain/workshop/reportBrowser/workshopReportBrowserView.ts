@@ -13,6 +13,7 @@
  * Pure: the clock is the caller's.
  */
 
+import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import type { WorkshopReportCoverage, WorkshopReportFile, WorkshopReportRow, WorkshopReportSearchCoverage, WorkshopReportSnippet } from '@messages';
 import { foldSearchText } from '@shared/utils/foldedTextSearch';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
@@ -209,7 +210,7 @@ export function reportUnreadableLine(coverage: WorkshopReportCoverage | undefine
   }
   const parts: string[] = [];
   if (coverage.unreadable > 0) {
-    parts.push(`${plural(coverage.unreadable, 'report file', 'report files')} couldn’t be read and ${coverage.unreadable === 1 ? 'isn’t' : 'aren’t'} listed. ${coverage.unreadable === 1 ? 'It was' : 'They were'} left as ${coverage.unreadable === 1 ? 'it is' : 'they are'}.`);
+    parts.push(`${plural(coverage.unreadable, 'report file', 'report files')} couldn’t be read and ${coverage.unreadable === 1 ? 'isn’t' : 'aren’t'} listed. ${coverage.unreadable === 1 ? 'It was' : 'They were'} left as ${coverage.unreadable === 1 ? 'it is' : 'they are'}. ${newerVersionHint(coverage.unreadable)}`);
   }
   if (coverage.foldersUnreadable > 0) {
     parts.push(`${plural(coverage.foldersUnreadable, 'file’s reports', 'files’ reports')} couldn’t be listed and ${coverage.foldersUnreadable === 1 ? 'isn’t' : 'aren’t'} shown.`);

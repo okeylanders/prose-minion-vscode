@@ -308,6 +308,14 @@ called unavailable.
   reach past the open workspace. Every later request still names only the
   host's source key, row id and revision, and no answer carries a URI.
 
+#### D5b. The save-failed warning waits for a save (2026-12-25)
+
+The warning in the Assistant's list says the latest report couldn't be saved.
+Any refresh used to clear it, so deleting a report in the Reports tab did too.
+Only a later save on that file clears it now, or moving to another file. A
+save that lands while the file is being looked up sends no refresh, so the
+`source` answer says how it went (`lastSave`).
+
 ## Slice 02 · Discovery is private and free
 
 ### D6. Scope every report read

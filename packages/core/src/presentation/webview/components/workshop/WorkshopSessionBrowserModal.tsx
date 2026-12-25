@@ -14,6 +14,7 @@
  */
 
 import * as React from 'react';
+import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import {
   WorkshopSessionAction,
   WorkshopSessionSummary
@@ -42,6 +43,8 @@ interface WorkshopSessionBrowserModalProps {
   sessions: WorkshopSessionSummary[];
   truncated: boolean;
   searchTruncated: boolean;
+  /** Session files that wouldn't read, so no row shows them. */
+  unreadable?: number;
   pending: boolean;
   error?: string;
   query: string;
@@ -127,6 +130,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
   sessions,
   truncated,
   searchTruncated,
+  unreadable = 0,
   pending,
   error,
   query,
@@ -199,6 +203,14 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
             <div className="pm-ws-sessions-truncated" role="status">
               Content search is bounded for very large sessions. Metadata was searched
               completely, but a match deep in a long transcript may be omitted.
+            </div>
+          )}
+          {unreadable > 0 && (
+            <div className="pm-ws-sessions-truncated" role="status">
+              {unreadable === 1
+                ? '1 saved session couldn’t be read and isn’t listed. It was left as it is.'
+                : `${unreadable.toLocaleString('en-US')} saved sessions couldn’t be read and aren’t listed. They were left as they are.`}
+              {` ${newerVersionHint(unreadable)}`}
             </div>
           )}
         </>
