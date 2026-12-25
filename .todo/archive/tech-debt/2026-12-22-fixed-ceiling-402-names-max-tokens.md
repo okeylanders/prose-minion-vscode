@@ -1,7 +1,7 @@
 # A refused request with a fixed ceiling still says to lower Max Tokens
 
 **Date:** 2026-12-22
-**Status:** Identified. A wording fix: small enough to ride with any 2.21 change to the engine's messages, or later.
+**Status:** Resolved in 2.21.1 by [#522](https://github.com/okeylanders/prose-minion-vscode/pull/522) (merged 2026-12-25 as `e963353`). Archived.
 **Priority:** Low
 **Found in:** [#518 release review](https://github.com/okeylanders/prose-minion-vscode/pull/518#issuecomment-7967847176) (P3; a note was asked for before merge)
 
@@ -27,3 +27,7 @@ Also correct the ADR: the run engine's addendum (ADR 2026-07-10) says nothing is
 - No message for a request with a fixed ceiling names Max Tokens.
 - A test covers a refused fast block.
 - ADR 2026-07-10's addendum mentions the fast blocks' one resend.
+
+## Resolution
+
+A caller tells the engine when its ceiling came from the Max Tokens setting (`maxTokensIsSetting`), and only then do the engine's messages name it: the refusal over credits, the empty reply's line and the cut-off notice. The Workshop's reply reader recognizes both cut-off notices. ADR 2026-07-10's addendum now mentions the fast blocks' one resend.
