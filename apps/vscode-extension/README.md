@@ -28,7 +28,7 @@
 
 > **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.1, 2.20.0 can't open it, whichever OpenRouter key you use. In a project with pinned context, that can be true even before the first reply. 2.21.1 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
 >
-> 2.20.0 won't tell you that updating is the fix: a session may simply not open, and reports and boards go missing from its lists. Update that computer and they're back.
+> 2.20.0 won't tell you that updating is the fix: it says it could not read the session and names an "unknown field", and reports and boards go missing from its lists. Update that computer and they're back.
 >
 > **Back up first.** Close VS Code and copy each project's entire `prose-minion/sessions/` folder, including any `assets/` folder, to a safe location.
 
