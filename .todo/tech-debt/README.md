@@ -170,7 +170,7 @@ elsewhere.
 | Low–Medium | [A higher output ceiling can be refused on a low OpenRouter balance](../archive/tech-debt/2026-12-22-higher-ceiling-can-be-refused-on-low-balance.md) (#517 release review P3-3) | Resolved in 2.21 by #518; archived |
 | Low | [A refused request with a fixed ceiling still says to lower Max Tokens](2026-12-22-fixed-ceiling-402-names-max-tokens.md) (#518 release review P3) | Identified |
 | Low | [`parse5` 7.3.0 has a low-surrogate advisory (GHSA-wp8c-jm64-5g84)](2026-12-24-parse5-low-surrogate-advisory.md) (2.21.0 release prep, `npm audit`) | Open; contained by Find in chat's `try/catch`, left out of 2.21.0 |
-| Low | [After a reload, the Assistant says "File unavailable" for a restored excerpt whose file exists](2026-12-24-assistant-file-unavailable-after-reload.md) (2.21.0 installed smoke; the same in 2.20.0) | Identified |
+| Low | [After a reload, the Assistant says "File unavailable" for a restored excerpt whose file exists](../archive/tech-debt/2026-12-24-assistant-file-unavailable-after-reload.md) (2.21.0 installed smoke; the same in 2.20.0) | Resolved in 2.21.1 (#519) |
 | Low–Medium | [Opening a session from a newer version says "Try again"](2026-12-24-open-refused-session-says-try-again.md) (2.21.0 installed smoke) | Identified; proposed for 2.22 |
 | Low | [A reply's cost table breaks "OpenRouter" mid-word](2026-12-24-usage-table-breaks-openrouter-mid-word.md) (2.21.0 release artwork) | Identified; proposed for 2.22 |
 | Low–Medium | [The Reports tab cuts a row's last line, so its cost can be out of sight](2026-12-24-reports-tab-row-cuts-cost.md) (2.21.0 release artwork) | Identified; proposed for 2.22 |
