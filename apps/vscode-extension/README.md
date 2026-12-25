@@ -24,11 +24,15 @@
 
 ---
 
-## What's new in v2.21.0 — Every report in one place, two new writing tools, and reports that finish
+## What's new in v2.21.1 — Every report in one place, two new writing tools, and reports that finish
 
-> **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.0, 2.20.0 can't open it, whichever OpenRouter key you use. In a project with pinned context, that can be true even before the first reply. 2.21.0 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
+> **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.1, 2.20.0 can't open it, whichever OpenRouter key you use. In a project with pinned context, that can be true even before the first reply. 2.21.1 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
+>
+> 2.20.0 won't tell you that updating is the fix: a session may simply not open, and reports and boards go missing from its lists. Update that computer and they're back.
 >
 > **Back up first.** Close VS Code and copy each project's entire `prose-minion/sessions/` folder, including any `assets/` folder, to a safe location.
+
+**2.21.0 wasn't published on its own.** Everything in it is here, with a round of fixes.
 
 ### Every saved report in one place
 
@@ -69,6 +73,8 @@ If you use your own OpenAI or Anthropic key through OpenRouter, requests on that
 **Untouched tabs leave nothing behind.** Closing a Workshop tab you never used no longer adds an entry to **Unsaved Sessions**, and opening a saved session from one uses that tab.
 
 **Smaller touches.** Decision Points leaves plain *said*, *told* and *asked* alone. Six tools have corrected descriptions in the Workshop's **Tools** picker. Files Workshop creates, and saved reports, get your system's normal permissions.
+
+**Fixes along the way.** After a restart, the Assistant finds a restored file's saved reports again, and with automatic saving off it says so. **Save session** keeps the helper's topics when its suggested name can't be used. A persona gets more chances to correct a request that was turned down. And opening a session that a newer version may have saved now tells you to update.
 
 **New models.** Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Hy4.1 Flash, INTELLECT-4, Mistral 5 Flash, Mistral 5 Nano, Muse Glimmer 1.5 and SubQ Savant 1.5 join the pickers as opt-in choices.
 

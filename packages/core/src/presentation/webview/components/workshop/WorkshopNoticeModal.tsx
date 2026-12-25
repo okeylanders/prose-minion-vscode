@@ -124,7 +124,7 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
-  /* 2.21.0 pages. */
+  /* 2.21 pages (2.21.0 ships inside 2.21.1). */
   {
     title: 'New: Every saved report in one place',
     tag: 'new',

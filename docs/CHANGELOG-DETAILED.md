@@ -5,6 +5,38 @@ All notable changes to the Prose Minion VSCode extension will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.21.1] - 2026-12-25 — Fixes on 2.21.0, and the first public release since 2.20.0
+
+### Overview
+
+2.21.0 was accepted and merged into `main` (`52ebe5e`) but not published on its own (Okey, 2026-12-24), so every upgrade comes from 2.20.0 and the entry below ships inside this release. `release/v2.21.1` was cut from that merge. Four PRs merged into it, each approved by the release reviewer at its merged head with CI green ([review queue](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.1/.todo/releases/v2.21.1-review-queue.md)). No dependency, command or setting was added. The startup notice stays at `v18`, which no public build has shown.
+
+### Persona requests
+
+- Corrections reset once a request is answered, up to `maxCorrectionTurnsPerRun` (3) a run, `workshopHost` only; a rejected final reply spends the same counts. A rejected saved-record request names its field when the grammar has one by that name, and the repair helper may see it. One empty `</>` directly after a call is ignored; any other trailing text is refused. [#519](https://github.com/okeylanders/prose-minion-vscode/pull/519)
+
+### Saved reports
+
+- The sidebar's `source` request carries the remembered `excerptUri`, read only when the host doesn't know the reference and held to the existing `browserSource` checks ([ADR 2026-12-15](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.1/docs/adr/2026-12-15-saved-reports.md) D4a, D5a). It is the only saved-reports message with a URI. With `proseMinion.reports.saveAutomatically` off, the Assistant shows a note with **Open setting** (`ShellService`). [#519](https://github.com/okeylanders/prose-minion-vscode/pull/519)
+- Only a later successful save, or another file, clears the save-failed warning; a lookup reports how the last save went (`lastSave`). [#522](https://github.com/okeylanders/prose-minion-vscode/pull/522)
+
+### Session names and topics
+
+- `SessionDraftTask` no longer judges what a drafted name says. A missing, empty, overlong (80 characters) or multi-line name is left out alone, and the topics land (ADR 2026-11-05 D7). [#520](https://github.com/okeylanders/prose-minion-vscode/pull/520)
+
+### Cost lines
+
+- The usage table keeps words whole and wraps its second lines at spaces, inside the same 450 px cap. A Reports tab row's last line wraps; the rule names that tab alone. [#521](https://github.com/okeylanders/prose-minion-vscode/pull/521)
+
+### Messages
+
+- A session file with a field or later version this build doesn't know is the closed reason `newer-version` on every open path; `newerVersionWords.ts` holds the words. Counts of unreadable reports and boards add it as a possibility, and the session browser counts the files it can't list. [#522](https://github.com/okeylanders/prose-minion-vscode/pull/522)
+- A caller sets `maxTokensIsSetting` when its ceiling came from the setting; only then do the refusal, empty-reply and cut-off lines name Max Tokens ([ADR 2026-07-10](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.1/docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md)). [#522](https://github.com/okeylanders/prose-minion-vscode/pull/522)
+
+### Compatibility and audit
+
+Session, report and board formats are 2.21.0's, so the compatibility list below applies with 2.21.1 as the version writers have. `npm audit` findings are unchanged from 2.21.0's entry.
+
 ## [2.21.0] - 2026-12-24 — The Reports tab, two writing tools, a thinking allowance, and honest costs on your own key
 
 ### Overview

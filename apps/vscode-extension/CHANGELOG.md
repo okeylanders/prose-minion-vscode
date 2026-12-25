@@ -2,13 +2,35 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
-## [2.21.0] - 2026-12-24
+## [2.21.1] - 2026-12-25
 
 ### Updating from 2.20.0
 
-- **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.0, 2.20.0 can't open it. That is true for everyone, whichever OpenRouter key you use. In a project with pinned context, a session 2.21.0 saves can be refused even before its first reply. 2.21.0 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
+- **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.1, 2.20.0 can't open it. That is true for everyone, whichever OpenRouter key you use. In a project with pinned context, a session 2.21.1 saves can be refused even before its first reply. 2.20.0 won't tell you that updating is the fix: a session may simply not open, and reports and boards go missing from its lists with a count of files it couldn't read. Nothing is damaged. They open once that computer is updated.
 - **Before updating, close VS Code and copy the entire `prose-minion/sessions/` folder**, including any `assets/` folder. To go back to 2.20.0, keep newer work separately and restore that copy with VS Code closed.
-- The Workshop startup tour opens again after this update, with the 2.21.0 pages first.
+- **2.21.0 was not published on its own.** It ships inside 2.21.1, so read the 2.21.0 notes below too: every saved report in one place, two new writing tools, reports that no longer come back empty, costs that say who billed you, and nine more models.
+- The Workshop startup tour opens again after this update, with the new pages first.
+
+### Changed
+
+- With automatic saving off, the Assistant says **Automatic saving is off** beside **Saved reports**, with **Open setting** to change it.
+- Opening a session that a newer version may have saved now says to update Prose Minion, instead of "Try again". Counts of reports and Lightbox boards that couldn't be read mention the same possibility.
+- **Browse all sessions** says how many saved sessions it couldn't list. Before, they were missing without a word.
+
+### Fixed
+
+- A persona can correct a request that Prose Minion turned down later in the same turn too, up to three times, and is told which field was missing. Before, one small slip early on could end the turn at the next one.
+- After a restart, a whole file or selection restored in the Assistant shows its saved reports again, instead of "File unavailable".
+- **Save session** keeps the helper's topics when the name it suggested can't be used. Before, a suggested name with a date or too many words lost both.
+- A reply's cost table no longer breaks words, and a row in the **Reports** tab shows its whole cost in a narrow tab.
+- Messages about a cut-off or refused reply name **Max Tokens** only when that setting is the limit.
+- Deleting a report no longer clears the Assistant's warning that the latest report couldn't be saved. The warning stays until a save on that file works.
+
+## [2.21.0] - 2026-12-24
+
+### Shipped inside 2.21.1
+
+- 2.21.0 was not published on its own. For how to update from 2.20.0, see the 2.21.1 notes above.
 
 ### Added
 
@@ -34,9 +56,9 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ### Upgrade notes
 
-- A session with a reply made in 2.21.0 requires 2.21.0 or later, and so can any session 2.21.0 saves in a project with pinned context. A report saved by 2.21.0, and a Lightbox board it analyzed, also need 2.21.0: 2.20.0 leaves them out of its lists, says how many it couldn't read, and doesn't change the files. Update every installation that shares the project.
+- A session with a reply made in 2.21 requires 2.21 or later, and so can any session 2.21 saves in a project with pinned context. A report saved by 2.21, and a Lightbox board it analyzed, also need 2.21: 2.20.0 leaves them out of its lists, says how many it couldn't read, and doesn't change the files. Update every installation that shares the project.
 - A run can use more tokens than **Max Tokens** suggests, because thinking is billed on top. To spend less, lower the model's Reasoning level.
-- Replies and reports from before 2.21.0 keep the cost they were saved with, so older ones on your own key still read "$0.00".
+- Replies and reports from before 2.21 keep the cost they were saved with, so older ones on your own key still read "$0.00".
 - If you already raised **Max Tokens** to avoid empty reports, you can set it back to the 10,000 default.
 
 ## [2.20.0] - 2026-12-15
