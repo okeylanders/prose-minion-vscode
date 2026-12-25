@@ -534,6 +534,17 @@ When a call that carried an allowance is refused, the message says the
 reserve includes room for thinking, and to add credits, lower Reasoning or
 lower Max Tokens.
 
+*Amended 2026-12-25.* Max Tokens is named only when the call's ceiling came
+from that setting, since lowering it can't change a fixed one. The caller says
+so with `AgentRunOptions.maxTokensIsSetting`, and one that says nothing gets
+words without it. T7's line for an empty reply and the notice on a cut-off one
+follow the same rule.
+
+*Corrected 2026-12-25.* "Nothing is retried" is the engine's rule. The
+Dictionary resends a failed fast block once, unless it ran past its time, and that
+includes a `402`. The refused try cost nothing, and the resend asks for the
+same thinking room, so neither reason below applies to it.
+
 **Why no retry without the allowance.** The model may think through the whole
 reply and bill for it, which is the bug this ADR's addendum fixed, on an
 account that is nearly empty. On a priced run it would also send a request

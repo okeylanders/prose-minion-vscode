@@ -680,6 +680,81 @@ describe('WorkshopSessionStore', () => {
     ]));
   });
 
+  describe('a session a newer version may have saved', () => {
+    const newer = async (store: WorkshopSessionStore, change: (value: Record<string, any>) => void) => {
+      const saved = await store.saveNamed(session('from-later', 'Tea party'));
+      const file = path.join(sessionsDirectory, saved.fileName);
+      const value = JSON.parse(new TextDecoder().decode(await fileSystem.readFile(file)));
+      change(value);
+      fileSystem.setJson(file, value);
+      logLines.length = 0;
+      return saved.fileName;
+    };
+    const REFUSAL = 'This session may have been saved by a newer version of Prose Minion. Update Prose Minion to open it.';
+
+    it.each<[string, (value: Record<string, any>) => void]>([
+      ['an unknown field', value => { value.laterField = true; }],
+      ['an unknown field inside', value => { value.summary.laterField = true; }],
+      ['a later format version', value => { value.schemaVersion = 3; }]
+    ])('is refused for %s in words that name no file, title or field, and logged by its reason', async (_label, change) => {
+      const store = createStore();
+      const fileName = await newer(store, change);
+      const refused = { name: 'WorkshopSessionNewerVersionError', message: REFUSAL };
+      await expect(store.readNamed('from-later')).rejects.toMatchObject(refused);
+      // A window that hasn't listed it yet finds it by reading the folder.
+      await expect(createStore().readNamed('from-later')).rejects.toMatchObject(refused);
+      expect(logLines).toContain('[WorkshopSessionStore] Skipped a saved session: newer-version');
+      expect(logLines.join('\n')).not.toMatch(new RegExp(`${fileName.replace(/\.json$/, '')}|laterField|Tea party`));
+    });
+
+    it('logs its unknown index by reason too, with no name or field', async () => {
+      const store = createStore();
+      const fileName = await newer(store, () => undefined);
+      const index = path.join(sessionsDirectory, fileName.replace(/\.json$/, '.summary.json'));
+      fileSystem.setJson(index, { ...JSON.parse(new TextDecoder().decode(await fileSystem.readFile(index))), laterField: true });
+      await createStore().list();
+      expect(logLines).toContain('[WorkshopSessionStore] Skipped a search index: newer-version');
+      expect(logLines.join('\n')).not.toMatch(/tea-party|laterField/);
+    });
+
+    it.each([
+      ['damaged', 'before'], ['damaged', 'after'], ['deleted', 'before'], ['deleted', 'after']
+    ])('is never the reason given for another session that is %s, saved %s it', async (state, order) => {
+      const store = createStore();
+      const mine = async () => path.join(sessionsDirectory, (await store.saveNamed(session('mine', 'Croquet'))).fileName);
+      let file = order === 'before' ? await mine() : '';
+      await newer(store, value => { value.laterField = true; });
+      file ||= await mine();
+      if (state === 'damaged') { fileSystem.setJson(file, { schemaVersion: 2 }); } else { await fileSystem.delete(file); }
+      for (const reader of [store, createStore()]) {
+        const refused = await reader.readNamed('mine').catch((error: Error) => error) as Error;
+        expect(refused.name).toBe('WorkshopSessionFileReadError');
+        expect(refused.message).not.toMatch(/newer version|tea-party/);
+        await expect(reader.readNamed('from-later')).rejects.toMatchObject({ name: 'WorkshopSessionNewerVersionError' });
+      }
+    });
+
+    it('is counted when it is too large to try and has no index that fits', async () => {
+      await newer(createStore(), value => { value.laterField = 'x'.repeat(5 * 1024 * 1024); });
+      await expect(createStore().list()).resolves.toMatchObject({ sessions: [], unreadable: 1 });
+    });
+
+    it('keeps the ordinary refusal for a damaged file', async () => {
+      const store = createStore();
+      await newer(store, value => { delete value.conversations; });
+      await expect(store.readNamed('from-later')).rejects.toMatchObject({ name: 'WorkshopSessionFileReadError' });
+    });
+
+    it('is counted in the browser when its index no longer fits it, never left out without a word', async () => {
+      const store = createStore();
+      await store.saveNamed(session('healthy', 'Healthy'));
+      await newer(store, value => { value.laterField = true; });
+      await expect(store.list()).resolves.toMatchObject({ sessions: [{ sessionId: 'healthy' }], unreadable: 1 });
+      fileSystem.setJson(path.join(sessionsDirectory, 'broken.json'), { nope: true });
+      await expect(store.list()).resolves.toMatchObject({ unreadable: 2 });
+    });
+  });
+
   it('does not let unrelated malformed files hide a healthy exact named match', async () => {
     const store = createStore();
     await store.saveNamed(session('healthy', 'Healthy'));
@@ -989,7 +1064,7 @@ describe('WorkshopSessionStore', () => {
       ])
     });
     expect(logLines).toEqual(expect.arrayContaining([
-      expect.stringContaining(saved.fileName.replace(/\.json$/, '.summary.json'))
+      expect.stringContaining('Skipped a search index: ')
     ]));
   });
 

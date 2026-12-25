@@ -30,6 +30,7 @@ export interface WorkshopSessionsState {
   savedSessionSummaries: WorkshopSessionSummary[];
   sessionsTruncated: boolean;
   sessionsSearchTruncated: boolean;
+  sessionsUnreadable: number;
   sessionsPending: boolean;
   sessionsError?: string;
   sessionSearchQuery: string;
@@ -91,6 +92,7 @@ export function useWorkshopSessions(
     React.useState<WorkshopSessionSummary[]>([]);
   const [sessionsTruncated, setSessionsTruncated] = React.useState(false);
   const [sessionsSearchTruncated, setSessionsSearchTruncated] = React.useState(false);
+  const [sessionsUnreadable, setSessionsUnreadable] = React.useState(0);
   const [sessionsPending, setSessionsPending] = React.useState(false);
   const [sessionsError, setSessionsError] = React.useState<string>();
   const [sessionSearchQuery, setSessionSearchQuery] = React.useState('');
@@ -239,6 +241,7 @@ export function useWorkshopSessions(
     }
     setSessionsTruncated(!!message.payload.truncated);
     setSessionsSearchTruncated(!!message.payload.searchTruncated);
+    setSessionsUnreadable(message.payload.unreadable ?? 0);
   }, []);
 
   const handleSessionActionResult = React.useCallback(
@@ -322,6 +325,7 @@ export function useWorkshopSessions(
     savedSessionSummaries,
     sessionsTruncated,
     sessionsSearchTruncated,
+    sessionsUnreadable,
     sessionsPending,
     sessionsError,
     sessionSearchQuery,

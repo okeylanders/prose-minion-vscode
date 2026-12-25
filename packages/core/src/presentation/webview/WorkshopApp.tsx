@@ -2428,6 +2428,7 @@ export const WorkshopApp: React.FC = () => {
         sessions={workshopSessions.savedSessionSummaries}
         truncated={workshopSessions.sessionsTruncated}
         searchTruncated={workshopSessions.sessionsSearchTruncated}
+        unreadable={workshopSessions.sessionsUnreadable}
         pending={workshopSessions.sessionsPending}
         error={workshopSessions.sessionsError}
         query={workshopSessions.sessionSearchQuery}

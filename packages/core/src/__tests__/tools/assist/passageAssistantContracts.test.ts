@@ -56,7 +56,7 @@ describe('passage assistant contracts', () => {
       toolName: 'dialogue-microbeat-assistant',
       policy: AGENT_RUN_POLICIES.assistant,
       capability: guideCapability,
-      options: expect.objectContaining({ temperature: 0.7, maxTokens: 10000 })
+      options: expect.objectContaining({ temperature: 0.7, maxTokens: 10000, maxTokensIsSetting: true })
     }));
     expect(request.systemMessage).toBe([
       'You are a creative writing assistant specializing in dialogue analysis.',
@@ -82,7 +82,7 @@ describe('passage assistant contracts', () => {
       toolName: 'prose-assistant',
       policy: AGENT_RUN_POLICIES.assistant,
       capability: guideCapability,
-      options: expect.objectContaining({ temperature: 0.7, maxTokens: 10000 })
+      options: expect.objectContaining({ temperature: 0.7, maxTokens: 10000, maxTokensIsSetting: true })
     }));
     expect(request.systemMessage).toBe([
       'You are a creative writing assistant specializing in prose analysis and improvement.',
@@ -141,7 +141,7 @@ describe('passage assistant contracts', () => {
       toolName: `writing-tools-${focus}`,
       policy: AGENT_RUN_POLICIES.assistant,
       capability: guideCapability,
-      options: expect.objectContaining({ temperature: 0.7, maxTokens: 10000 })
+      options: expect.objectContaining({ temperature: 0.7, maxTokens: 10000, maxTokensIsSetting: true })
     }));
     expect(request.systemMessage).toContain(role);
     expect(request.systemMessage).toContain('PROMPTS: writing-tools-assistant/00-writing-tools-base.md | writing-tools-assistant/focus/' + focus + '.md');
@@ -171,7 +171,7 @@ describe('passage assistant contracts', () => {
     expect(request).toEqual(expect.objectContaining({
       policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
       capability: undefined,
-      options: { temperature: 0.25, maxTokens: 321, signal: controller.signal, onToken }
+      options: { temperature: 0.25, maxTokens: 321, maxTokensIsSetting: true, signal: controller.signal, onToken }
     }));
   });
 

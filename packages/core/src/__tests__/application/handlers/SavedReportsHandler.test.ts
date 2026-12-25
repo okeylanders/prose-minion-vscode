@@ -279,6 +279,26 @@ describe('Saved reports in the Assistant', () => {
     expect(lookup).toHaveBeenCalledTimes(2);
   });
 
+  it('says how a save during the lookup went, since no refresh is sent for it', async () => {
+    const { source, reports, store } = setup();
+    const during = (land: (uri: string) => Promise<unknown>) => {
+      const read = reports.browserSource.bind(reports);
+      jest.spyOn(reports, 'browserSource').mockImplementationOnce(async uri => {
+        const first = await read(uri);
+        await land(uri);
+        return first;
+      });
+    };
+    during(uri => saveAfterSnapshot(reports, uri, 1));
+    expect(await source(sourceUri)).toMatchObject({ kind: 'source', lastSave: 'saved' });
+    during(async uri => {
+      jest.spyOn(store, 'save').mockResolvedValueOnce({ kind: 'failed' });
+      await saveAfterSnapshot(reports, uri, 1).catch(() => undefined);
+    });
+    expect(await source(sourceUri)).toMatchObject({ kind: 'source', lastSave: 'save-failed' });
+    expect(await source(sourceUri)).not.toHaveProperty('lastSave');
+  });
+
   it('does not repeat a lookup for a concurrent save on another source', async () => {
     const { source, reports, post } = setup();
     const read = reports.browserSource.bind(reports);

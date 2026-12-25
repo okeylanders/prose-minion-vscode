@@ -42,6 +42,8 @@ interface WorkshopSessionBrowserModalProps {
   sessions: WorkshopSessionSummary[];
   truncated: boolean;
   searchTruncated: boolean;
+  /** Session files that wouldn't read, so no row shows them. */
+  unreadable?: number;
   pending: boolean;
   error?: string;
   query: string;
@@ -127,6 +129,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
   sessions,
   truncated,
   searchTruncated,
+  unreadable = 0,
   pending,
   error,
   query,
@@ -199,6 +202,14 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
             <div className="pm-ws-sessions-truncated" role="status">
               Content search is bounded for very large sessions. Metadata was searched
               completely, but a match deep in a long transcript may be omitted.
+            </div>
+          )}
+          {unreadable > 0 && (
+            <div className="pm-ws-sessions-truncated" role="status">
+              {unreadable === 1
+                ? '1 saved session couldn’t be listed and was left as it is. It may be damaged, too large, or from a newer version of Prose Minion.'
+                : `${unreadable.toLocaleString('en-US')} saved sessions couldn’t be listed and were left as they are. They may be damaged, too large, or from a newer version of Prose Minion.`}
+              {' If it’s a newer version, update to open '}{unreadable === 1 ? 'it.' : 'them.'}
             </div>
           )}
         </>

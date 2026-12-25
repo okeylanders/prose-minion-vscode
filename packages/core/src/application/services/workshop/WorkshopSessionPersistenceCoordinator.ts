@@ -217,6 +217,8 @@ export interface WorkshopSessionListData {
   sessions: WorkshopSessionSummary[];
   truncated: boolean;
   searchTruncated: boolean;
+  /** Session files no row stands for, because they wouldn't read. */
+  unreadable: number;
 }
 
 /**
@@ -1080,7 +1082,8 @@ export class WorkshopSessionPersistenceCoordinator {
         availability,
         sessions: [],
         truncated: false,
-        searchTruncated: false
+        searchTruncated: false,
+        unreadable: 0
       };
     }
     const listed = await this.store.list(query, signal, this.unwrittenBranch());
@@ -1091,7 +1094,8 @@ export class WorkshopSessionPersistenceCoordinator {
         : undefined,
       sessions: listed.sessions.map((summary) => this.toMessageSummary(summary, 'named')),
       truncated: listed.truncated,
-      searchTruncated: listed.searchTruncated
+      searchTruncated: listed.searchTruncated,
+      unreadable: listed.unreadable
     };
   }
 

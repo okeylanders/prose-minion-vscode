@@ -26,6 +26,7 @@
  *   here, says so (PR #167 N-02).
  */
 
+import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import { formatUsd } from '@shared/utils/inferenceCost';
 import type { LightboxBoardShelf, LightboxSavedBoardSource, LightboxSavedBoardSummary, LightboxSnapshotState } from '@messages';
 import { LIGHTBOX_LENSES } from '@shared/constants/lightbox';
@@ -143,9 +144,10 @@ export function buildLightboxBoardsBrowser(shelf: LightboxBoardShelf | null, opt
   if (shelf.unreadable > 0) {
     notes.push({
       tone: 'quiet',
-      text: shelf.unreadable === 1
-        ? '1 file in the boards folder could not be read as a board. It was left as it is.'
-        : `${shelf.unreadable} files in the boards folder could not be read as boards. They were left as they are.`
+      text: (shelf.unreadable === 1
+        ? '1 file in the boards folder could not be read as a board. It was left as it is. '
+        : `${shelf.unreadable} files in the boards folder could not be read as boards. They were left as they are. `)
+        + newerVersionHint(shelf.unreadable)
     });
   }
   if ((shelf.unreadableFolders ?? 0) > 0) {

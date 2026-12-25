@@ -18,7 +18,9 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [notice, setNotice] = React.useState('');
-  const [saveWarning, setSaveWarning] = React.useState(false);
+  // The file whose last save failed. Only a later save that lands clears it, or a move to another file: a delete or
+  // a rebind to the same file says nothing about that save.
+  const [failedSaveOn, setFailedSaveOn] = React.useState<string>();
   // Kept through a rebind, so the note beside the button does not flicker.
   const [savesAutomatically, setSavesAutomatically] = React.useState(true);
   const [status, setStatus] = React.useState<'loading' | 'unavailable' | 'failed' | 'ready'>('loading');
@@ -26,6 +28,7 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
   const pending = React.useRef<string>();
   // Transport replies may arrive together before React commits the updated source.
   const acceptedKey = React.useRef<string>();
+  const acceptedPath = React.useRef<string>();
   const refreshLater = React.useRef(false);
 
   const ask = React.useCallback((action: SavedReportsAction) => {
@@ -46,7 +49,6 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
     setSource(undefined);
     setStatus('loading');
     setNotice('');
-    setSaveWarning(false);
     refreshLater.current = false;
     ask({ action: 'source', ...(excerptRef !== undefined && { excerptRef, ...(excerptUri && { excerptUri }) }) });
   }, [ask, excerptRef, excerptUri]);
@@ -63,8 +65,8 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
     if (payload.kind === 'refresh') {
       if (payload.reason === 'source-changed') { bind(); return; }
       if (acceptedKey.current !== payload.sourceKey) { return; }
-      setSaveWarning(payload.reason === 'save-failed');
-      if (payload.reason === 'save-failed') { return; }
+      if (payload.reason === 'save-failed') { setFailedSaveOn(acceptedPath.current); return; }
+      if (payload.reason === 'saved') { setFailedSaveOn(undefined); }
       if (pending.current || detail) { refreshLater.current = true; }
       else if (open && source?.sourceKey === acceptedKey.current) { list(page?.all, page?.page); }
       else { bind(); }
@@ -82,6 +84,9 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
         break;
       case 'source':
         acceptedKey.current = payload.sourceKey;
+        acceptedPath.current = payload.displayPath;
+        setFailedSaveOn(on => payload.lastSave === 'save-failed' ? payload.displayPath
+          : payload.lastSave === 'saved' || on !== payload.displayPath ? undefined : on);
         setStatus('ready');
         setSource(payload);
         setSavesAutomatically(payload.savesAutomatically);
@@ -142,7 +147,7 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
   };
 
   return {
-    source, status, page, detail, open, busy, notice, saveWarning, savesAutomatically, handleReply, close, actOn, bind,
+    source, status, page, detail, open, busy, notice, saveWarning: failedSaveOn !== undefined, savesAutomatically, handleReply, close, actOn, bind,
     openSavingSetting() {
       // Not a lookup: it takes no reply and leaves the pending request alone.
       vscode.postMessage({

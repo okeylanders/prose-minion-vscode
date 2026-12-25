@@ -15,7 +15,8 @@ import {
   assertTimezone,
   exactKeys,
   isTimestamp,
-  normalizeTimestamp
+  normalizeTimestamp,
+  unsupportedFormatVersion
 } from '@/application/services/workshop/persistedValidation';
 
 export type WorkshopPersonaConversationKey =
@@ -97,7 +98,7 @@ export function parseWorkshopSessionTemporalStateV1(
   );
   const candidate = state as Partial<WorkshopSessionTemporalStateV1>;
   if (candidate.schemaVersion !== 1) {
-    throw new Error(`Unsupported Workshop temporal schema: ${String(candidate.schemaVersion)}`);
+    throw unsupportedFormatVersion('Workshop temporal', candidate.schemaVersion, 1);
   }
   if (!isTimestamp(candidate.startedAt)) {
     throw new Error('Workshop temporal state has an invalid startedAt timestamp.');

@@ -1545,7 +1545,7 @@ describe('AgentRunEngine', () => {
 
     const result = await engine.runInitial({
       toolName: 'host', systemMessage: 'System', userMessage: 'Hello',
-      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { maxTokensIsSetting: true }
     });
 
     expect(result.content).toContain('Partial analysis');

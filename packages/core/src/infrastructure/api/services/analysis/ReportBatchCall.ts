@@ -128,7 +128,7 @@ export async function prepareReportBatchCall(
         const response = await engine.runInitial({
           ...request, policy: AGENT_RUN_POLICIES.assistantWithoutResources,
           options: {
-            model, maxTokens: options.maxTokens, temperature: options.temperature, signal: abort,
+            model, maxTokens: options.maxTokens, maxTokensIsSetting: true, temperature: options.temperature, signal: abort,
             serviceTier: preferences.serviceTier, requestedServiceTier: preferences.requestedServiceTier, reasoning: preferences.reasoning, thinkingAllowance: preferences.thinkingAllowance,
             admitProviderRequest(actual) {
               if (sent || abort.aborted || !current() || actual !== preferences.serviceTier || !admit()) { return false; }

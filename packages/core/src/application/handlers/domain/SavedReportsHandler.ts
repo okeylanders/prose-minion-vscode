@@ -37,7 +37,7 @@ function sameSource(a: SavedReportAddress, b: SavedReportAddress): boolean {
 export class SavedReportsHandler {
   private binding?: Binding;
   private pending = 0;
-  private changesDuringLookup?: SavedReportAddress[];
+  private changesDuringLookup?: Array<{ address: SavedReportAddress; reason: 'saved' | 'save-failed' | 'deleted' }>;
   private tracksEditor = false;
   private editorUri?: string;
   private disposed = false;
@@ -52,7 +52,7 @@ export class SavedReportsHandler {
       else if (change.reason === 'deleted' && change.by === this) { /* Its own answer already says so. */ }
       // A save or another surface's delete during a lookup repeats it (PR #504 review).
       else if (this.changesDuringLookup) {
-        this.changesDuringLookup.push(change.address);
+        this.changesDuringLookup.push({ address: change.address, reason: change.reason });
       } else if (this.binding && sameSource(this.binding.address, change.address)) {
         this.send({ kind: 'refresh', reason: change.reason, sourceKey: this.binding.sourceKey });
       }
@@ -129,23 +129,27 @@ export class SavedReportsHandler {
     // A save, or a delete from another surface, can land after the count snapshot and before
     // the sidebar has a key to refresh. Coalesce matching notifications and repeat only that
     // lookup, keeping the original URI.
-    const saves: SavedReportAddress[] = [];
-    this.changesDuringLookup = saves;
+    const changes: NonNullable<typeof this.changesDuringLookup> = [];
+    this.changesDuringLookup = changes;
+    let lastSave: 'saved' | 'save-failed' | undefined;
     try {
       while (current()) {
-        saves.length = 0;
+        changes.length = 0;
         const source = await this.reports.browserSource(uri);
         if (!current()) { return; }
         if (!source || (this.tracksEditor && this.editorUri !== this.editor.currentFile?.()?.uriString)) {
           this.send({ kind: 'unavailable', requestId });
           return;
         }
-        if (saves.some(address => sameSource(address, source.address))) { continue; }
+        const ours = changes.filter(change => sameSource(change.address, source.address));
+        for (const { reason } of ours) { if (reason !== 'deleted') { lastSave = reason; } }
+        if (ours.length) { continue; }
         this.changesDuringLookup = undefined;
         const sourceKey = randomUUID();
         this.binding = { ...source, sourceKey, rows: new Map() };
         this.send({ kind: 'source', requestId, sourceKey, displayPath: source.displayPath,
           total: source.total, durability: source.address.kind, savesAutomatically: this.reports.savesAutomatically,
+          ...(lastSave && { lastSave }),
           ...(source.address.kind === 'session' && { sessionReason: source.address.reason }) });
         return;
       }

@@ -95,7 +95,7 @@ export async function openWorkshopSavedSessionElsewhere(
 /** A read's answer: open, or why no tab opens (the design's frame 7). */
 export function savedSessionOpenVerdict(
   read: WorkshopRecallSavedSession | WorkshopRecallUnavailable
-): 'open' | Extract<WorkshopSavedSessionOpenOutcome, 'this-room' | 'session-gone' | 'session-busy' | 'recovery-required' | 'ambiguous-session' | 'failed'> {
+): 'open' | Extract<WorkshopSavedSessionOpenOutcome, 'this-room' | 'session-gone' | 'session-busy' | 'recovery-required' | 'newer-version' | 'ambiguous-session' | 'failed'> {
   if ('available' in read) {
     return 'failed';
   }
@@ -112,6 +112,8 @@ export function savedSessionOpenVerdict(
       return 'session-busy';
     case 'recovery-required':
       return 'recovery-required';
+    case 'newer-version':
+      return 'newer-version';
     case 'unreadable':
       return 'failed';
     default:

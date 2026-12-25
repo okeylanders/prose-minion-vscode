@@ -361,7 +361,8 @@ export class WorkshopSessionMessageHandler {
           current: data.current,
           sessions: data.sessions,
           truncated: data.truncated,
-          searchTruncated: data.searchTruncated
+          searchTruncated: data.searchTruncated,
+          ...(data.unreadable > 0 && { unreadable: data.unreadable })
         },
         timestamp: Date.now()
       };

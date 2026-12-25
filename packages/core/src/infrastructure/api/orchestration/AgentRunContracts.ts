@@ -251,6 +251,12 @@ export interface AgentRunOptions {
   readonly temperature?: number;
   readonly maxTokens?: number;
   /**
+   * `maxTokens` came from the writer's own setting, so what the run says about
+   * its ceiling may name Max Tokens. Absent, the ceiling is the caller's own
+   * and changing the setting would not move it.
+   */
+  readonly maxTokensIsSetting?: true;
+  /**
    * Room for thinking on top of `maxTokens`, which stays the reply's own
    * ceiling (addendum 2026-12-22 T1). It belongs to the `reasoning` it came
    * with, so a caller that carries one carries both. Each call trims it to

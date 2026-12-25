@@ -215,7 +215,7 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     // A concurrent Sessions Open may have acquired ownership while the fresh room hydrated.
     const claimed = owner();
     if (claimed && this.revealRoom(claimed.roomId)) { return; }
-    return 'The saved session could not be opened. Refresh to try again.';
+    return target.openFailure ?? 'The saved session could not be opened. Refresh to try again.';
   }
 
   public async reopenClosedRoom(): Promise<void> {

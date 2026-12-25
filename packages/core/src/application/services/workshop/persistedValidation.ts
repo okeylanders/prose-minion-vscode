@@ -21,6 +21,20 @@ export const isNonNegativeInteger = (value: unknown): value is number =>
 
 export const normalizeTimestamp = (value: string): string => new Date(value).toISOString();
 
+/** A saved file holds a field or a format version this build doesn't know: a newer build may have written it. */
+export class PersistedFormatUnknownError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PersistedFormatUnknownError';
+  }
+}
+
+/** The refusal of a format version: a later one may be a newer build's; anything else is not a version we wrote. */
+export function unsupportedFormatVersion(label: string, found: unknown, current: number): Error {
+  const message = `Unsupported ${label} schema: ${String(found)}`;
+  return typeof found === 'number' && found > current ? new PersistedFormatUnknownError(message) : new Error(message);
+}
+
 export function exactKeys(
   value: Record<string, unknown>,
   label: string,
@@ -30,7 +44,7 @@ export function exactKeys(
   const allowed = new Set([...required, ...optional]);
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) {
-      throw new Error(`${label} contains unknown field ${key}.`);
+      throw new PersistedFormatUnknownError(`${label} contains unknown field ${key}.`);
     }
   }
   for (const key of required) {

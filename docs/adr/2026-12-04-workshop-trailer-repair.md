@@ -719,6 +719,9 @@ this is how it works.
      another window, left mid-save or claimed by two files answers
      `session-gone`, `session-busy`, `recovery-required` or
      `ambiguous-session`, and **no tab opens** (the design's frame 7).
+     *Added 2026-12-25:* `newer-version`, for a file holding a field or
+     format version this build doesn't know. Its words say to update, since
+     trying again can't help.
      Ownership is checked again after that read (another tab may have
      opened it meanwhile, which is then revealed), then the tab opens
      through a new `WorkshopUiActions` port,
@@ -746,7 +749,7 @@ this is how it works.
   (`useWorkshopSavedSessionOpen`) persists nothing.
 - **Logs:** ids and outcomes (`opened`, `revealed`, `this-room`,
   `turn-gone`, `session-gone`, `session-busy`, `recovery-required`,
-  `ambiguous-session`, `failed`); never a title.
+  `newer-version`, `ambiguous-session`, `failed`); never a title.
 - **The saved-item screens use the same open** (#74, ADR 2026-11-25 D6).
   The steps after the link is read live in `openWorkshopSavedSessionElsewhere`
   (`WorkshopSavedSessionDestination.ts`), which this handler and the

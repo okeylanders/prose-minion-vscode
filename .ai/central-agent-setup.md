@@ -1236,8 +1236,12 @@ reasoning, or a price shown before a run:
   - A persona's `analysis.run` or dictionary call is `failed`. The Dictionary
     records nothing, and a fast block's words never name Max Tokens.
 - **A `402` is never retried without the allowance** (T11): the retry can come
-  back all thinking and still be billed. The message names Reasoning and Max
-  Tokens (`AgentRunUnavailableError.reservedThinking`).
+  back all thinking and still be billed. The message names Reasoning
+  (`AgentRunUnavailableError.reservedThinking`).
+- **Max Tokens is named only where it can help.** A caller whose ceiling is the
+  writer's setting passes `maxTokensIsSetting`; the refusal, the empty reply's
+  line and the cut-off notice leave it out otherwise. Never pass it with a
+  fixed ceiling.
 - **Thinking room is trimmed to a speed's own limit only for Economy and Fast**
   (T12). `getModelRunTokenLimits` is the smallest endpoint's, so on Standard one
   tiny provider would leave no room. A limit under the reply itself is ignored.
@@ -3542,6 +3546,26 @@ native call may become:
 - **Logs** carry the closed operation, counts and fault kinds
   (`WorkshopNativeToolCallFault`), never an argument or the name a model
   wrote.
+
+### Files From a Newer Version
+
+A session file holding a field or a later format version this build doesn't
+know throws `PersistedFormatUnknownError` from the shared codec helpers
+(`persistedValidation`), and the store answers
+`WorkshopSessionNewerVersionError`.
+
+- **Its message is the writer's words** (`shared/constants/newerVersionWords`):
+  it may be from a newer version, so update. It names no file, title or field,
+  so whatever shows or logs it is safe. Keep "Try again" for what a retry can fix.
+- **Only the session's own file gives that reason.** The refusal carries the id
+  the file claims (`rawSessionId`); another file's never explains why this
+  session can't open. An index is passed over by reason alone, with no name.
+- **A new way to open a saved session** answers it apart from `failed`, as
+  `newer-version` does for a link.
+- **Files that can't be read are counted, never silent.** The session browser
+  counts files with no usable index that won't decode or are too large to try. Its
+  line names all three causes; the reports' and boards' counts add
+  `newerVersionHint`, a possibility only.
 
 ### Workshop To-do Status
 

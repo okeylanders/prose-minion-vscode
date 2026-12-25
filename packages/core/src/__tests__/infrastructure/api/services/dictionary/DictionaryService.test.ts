@@ -469,6 +469,19 @@ describe('DictionaryService', () => {
     expect(result.inferenceCalls).toContainEqual(expect.objectContaining({ billedCostUsd: 0.01 }));
   });
 
+  it('says why a refused block failed without naming Max Tokens, which can\'t move its ceiling, and resends it once', async () => {
+    const runInitial = jest.fn(async ({ toolName }: { toolName: string; options: Record<string, unknown> }) => {
+      if (toolName.startsWith('dictionary-fast-definition')) { throw new AgentRunUnavailableError('insufficient-credits', undefined, undefined, true); }
+      return { content: `# ${toolName}`, finishReason: 'stop', replySource: 'provider' };
+    });
+    const result = await fastService(runInitial).generateParallelDictionary('threshold');
+    expect(result.missingSections).toMatch(/Definition: .*lower the model's Reasoning/);
+    expect(result.missingSections).not.toContain('Max Tokens');
+    expect(runInitial).toHaveBeenCalledTimes(17);
+    // The engine names Max Tokens only for a ceiling a caller says is the setting's; a block's is fixed.
+    for (const [{ options }] of runInitial.mock.calls) { expect(options).not.toHaveProperty('maxTokensIsSetting'); }
+  });
+
   it('says why in the result itself when no section was written, so nothing is recorded', async () => {
     const result = await fastService(jest.fn(async () => allThinking)).generateParallelDictionary('threshold');
     expect(result.metadata.successCount).toBe(0);

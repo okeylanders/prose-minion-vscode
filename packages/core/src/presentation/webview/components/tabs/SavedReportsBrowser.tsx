@@ -3,6 +3,7 @@ import { SavedItemBrowserModal } from '@components/fulltab/SavedItemBrowserModal
 import type { SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
 import { Icon } from '@components/shared/Icon';
+import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import { SAVED_REPORT_PAGE_SIZE, type SavedReportRow } from '@messages';
 import type { SavedReportsController } from '@hooks/domain/useSavedReports';
@@ -163,7 +164,7 @@ export const SavedReportsBrowser: React.FC<Props> = ({ reports }) => {
           {session && <p className="report-warning">Session only. {sessionHint[source.sessionReason ?? 'folders']}</p>}
           {!reports.savesAutomatically && <p className="report-warning">Automatic saving is off. Only reports from a Workshop batch are saved here.</p>}
           {saveWarning && <p className="report-warning">Couldn’t save the latest report. The analysis is still available.</p>}
-          {!!page?.unreadable && <p className="report-warning">Unreadable reports left in place · {page.unreadable}</p>}
+          {!!page?.unreadable && <p className="report-warning">Unreadable reports left in place · {page.unreadable}. {newerVersionHint(page.unreadable)}</p>}
           {!!page?.recoveryNeeded && <p className="report-warning">Reports needing recovery · {page.recoveryNeeded}</p>}
           {notice && <p role="status">{notice}</p>}
           {page && total > 0 && <div className="report-flex" role="group" aria-label="Report versions">
