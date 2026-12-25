@@ -155,7 +155,7 @@ elsewhere.
 | Low | [Create files: a Branch copy can Remove the source room's file](2026-12-15-create-files-branch-copy-removes-source-file.md) (#498 release review) | Identified |
 | Low | [Saved reports: a search's bounds start only at its first readable report](2026-12-17-saved-report-search-bound-starts-late.md) (#508 release review P3-1) | Identified |
 | Low | [Saved reports: a row a search issued but never sent can later go out at a stale revision](2026-12-17-saved-report-search-row-stale-revision.md) (#508 release review P3-2) | Identified |
-| Low | [Saved reports: a delete made elsewhere clears the Assistant's save-failed warning](2026-12-17-saved-report-delete-clears-save-warning.md) (#508 release review P3-3) | Identified |
+| Low | [Saved reports: a delete made elsewhere clears the Assistant's save-failed warning](2026-12-17-saved-report-delete-clears-save-warning.md) (#508 release review P3-3) | In progress for [2.21.1](../releases/v2.21.1-review-queue.md) |
 | Low | [BYOK costs: "Last request in this window" never estimates a BYOK call](2026-12-17-byok-window-request-never-estimated.md) (#510 release review P3-1) | Identified |
 | Low | [BYOK costs: a cancelled Proofread or Craft Flags run on the writer's key reads badly](2026-12-17-byok-cancelled-draft-edit-cost-wording.md) (#510 release review P3-2) | Identified |
 | Low | [BYOK costs: estimates read "unavailable" until something loads the model catalog](2026-12-17-byok-estimates-wait-for-catalog.md) (#510 release review P3-3) | Identified |
@@ -168,12 +168,12 @@ elsewhere.
 | Medium | [The Dictionary saves an all-thinking result as a lookup](../archive/tech-debt/2026-12-22-dictionary-saves-all-thinking-result.md) (#517 release review P3-1) | Resolved in 2.21 by #518; archived |
 | Medium | [The Workshop keeps an all-thinking reply's host line, and pays to synthesize it](../archive/tech-debt/2026-12-22-workshop-keeps-host-line-and-synthesizes-it.md) (#517 release review P3-2) | Resolved in 2.21 by #518; archived |
 | Low–Medium | [A higher output ceiling can be refused on a low OpenRouter balance](../archive/tech-debt/2026-12-22-higher-ceiling-can-be-refused-on-low-balance.md) (#517 release review P3-3) | Resolved in 2.21 by #518; archived |
-| Low | [A refused request with a fixed ceiling still says to lower Max Tokens](2026-12-22-fixed-ceiling-402-names-max-tokens.md) (#518 release review P3) | Identified |
+| Low | [A refused request with a fixed ceiling still says to lower Max Tokens](2026-12-22-fixed-ceiling-402-names-max-tokens.md) (#518 release review P3) | In progress for [2.21.1](../releases/v2.21.1-review-queue.md) |
 | Low | [`parse5` 7.3.0 has a low-surrogate advisory (GHSA-wp8c-jm64-5g84)](2026-12-24-parse5-low-surrogate-advisory.md) (2.21.0 release prep, `npm audit`) | Open; contained by Find in chat's `try/catch`, left out of 2.21.0 |
 | Low | [After a reload, the Assistant says "File unavailable" for a restored excerpt whose file exists](../archive/tech-debt/2026-12-24-assistant-file-unavailable-after-reload.md) (2.21.0 installed smoke; the same in 2.20.0) | Resolved in 2.21.1 (#519) |
-| Low–Medium | [Opening a session from a newer version says "Try again"](2026-12-24-open-refused-session-says-try-again.md) (2.21.0 installed smoke) | Identified; proposed for 2.22 |
-| Low | [A reply's cost table breaks "OpenRouter" mid-word](2026-12-24-usage-table-breaks-openrouter-mid-word.md) (2.21.0 release artwork) | Identified; proposed for 2.22 |
-| Low–Medium | [The Reports tab cuts a row's last line, so its cost can be out of sight](2026-12-24-reports-tab-row-cuts-cost.md) (2.21.0 release artwork) | Identified; proposed for 2.22 |
+| Low–Medium | [Opening a session from a newer version says "Try again"](2026-12-24-open-refused-session-says-try-again.md) (2.21.0 installed smoke) | In progress for [2.21.1](../releases/v2.21.1-review-queue.md) |
+| Low | [A reply's cost table breaks "OpenRouter" mid-word](2026-12-24-usage-table-breaks-openrouter-mid-word.md) (2.21.0 release artwork) | In progress for [2.21.1](../releases/v2.21.1-review-queue.md) |
+| Low–Medium | [The Reports tab cuts a row's last line, so its cost can be out of sight](2026-12-24-reports-tab-row-cuts-cost.md) (2.21.0 release artwork) | In progress for [2.21.1](../releases/v2.21.1-review-queue.md) |
 | Low | [After a restart, a whole-file excerpt is labelled with line numbers](2026-12-25-whole-file-excerpt-view-lost-on-restart.md) (#519's live check) | Identified |
 | Medium | [Writing tools: one registry, and the Workshop's four wrong descriptions](../archive/tech-debt/2026-12-19-writing-tool-registry.md) (Okey's extensibility question, 2026-12-19) | Resolved in 2.21 by #514; archived |
 | Low | [The 2.20.0 lists of what needs 2.20.0 don't name a request cut off at the response limit](../archive/tech-debt/2026-12-17-cut-off-reason-missing-from-2-20-lists.md) (#512 release review P3-1) | Resolved in 2.20.0 release prep (`8fab3ac`); archived |
