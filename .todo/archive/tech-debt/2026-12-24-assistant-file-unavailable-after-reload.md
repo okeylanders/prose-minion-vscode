@@ -1,6 +1,6 @@
 # Assistant: "File unavailable" for a restored excerpt after a reload
 
-**Status:** open · **Priority:** Low · **Found:** 2026-12-24, 2.21.0 installed smoke. 2.20.0 does the same.
+**Status:** Resolved in 2.21.1 by [#519](https://github.com/okeylanders/prose-minion-vscode/pull/519) (merged 2026-12-25 as `c454688`). Archived. · **Priority:** Low · **Found:** 2026-12-24, 2.21.0 installed smoke. 2.20.0 does the same.
 
 ## Problem
 
