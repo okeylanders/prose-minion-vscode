@@ -1,7 +1,8 @@
 /**
  * The `session-draft` task (ADR 2026-11-05 amendment D7): exact fields, the
- * name's middle held to 1–10 words with no date, the topics to the summary's
- * own bound, every fault a drop by kind, and the prompt's worked example
+ * name's middle held to one line and its bound and never judged by what it
+ * says, a name that can't be used left out with the topics kept, the topics
+ * held to the summary's own bound, and the prompt's worked example
  * byte for byte the builder's request, its reply decoding through the
  * production codec. Alice fixtures.
  */
@@ -15,8 +16,7 @@ import { HELPER_TASK_POLICIES } from '@services/helper/HelperTaskPolicies';
 import {
   SESSION_DRAFT_POLICY,
   buildSessionDraftInput,
-  decodeSessionDraft,
-  sessionDraftHoldsDate
+  decodeSessionDraft
 } from '@services/helper/tasks/SessionDraftTask';
 
 const DRAFT = { nameSummary: 'The Rabbit’s watch runs backward', topics: 'Whether the White Rabbit’s watch runs backward, and how much Alice notices.' };
@@ -32,25 +32,29 @@ describe('session-draft codec', () => {
   it('reads exactly its two fields, trimmed', () => {
     expect(decodeSessionDraft({ nameSummary: ` ${DRAFT.nameSummary} `, topics: DRAFT.topics })).toEqual({ ok: true, value: DRAFT });
     expect(decodeSessionDraft({ nameSummary: DRAFT.nameSummary })).toEqual({ ok: false, fault: 'missing-field' });
+    expect(decodeSessionDraft({})).toEqual({ ok: false, fault: 'missing-field' });
     expect(decodeSessionDraft({ ...DRAFT, title: 'Alice' })).toEqual({ ok: false, fault: 'unknown-field' });
   });
 
-  it('holds the name to 1–10 words and its bound, one line, never clipping', () => {
-    expect(decodeSessionDraft({ ...DRAFT, nameSummary: 'one two three four five six seven eight nine ten' })).toMatchObject({ ok: true });
-    expect(decodeSessionDraft({ ...DRAFT, nameSummary: 'one two three four five six seven eight nine ten eleven' })).toEqual({ ok: false, fault: 'word-count' });
-    expect(decodeSessionDraft({ ...DRAFT, nameSummary: 'A'.repeat(BUDGET.nameSummaryCharacters + 1) })).toEqual({ ok: false, fault: 'over-bound' });
-    expect(decodeSessionDraft({ ...DRAFT, nameSummary: 'The watch\nruns backward' })).toEqual({ ok: false, fault: 'multi-line' });
-    expect(decodeSessionDraft({ ...DRAFT, nameSummary: '   ' })).toEqual({ ok: false, fault: 'empty-field' });
+  it.each([
+    'Tea party ending Nov 4',
+    'Croquet notes 2026',
+    'Chapter 5 may need a new door',
+    'Whether the watch runs backward before or after the fall',
+    'one two three four five six seven eight nine ten eleven'
+  ])('takes a name whatever it says, a date or more than ten words included: %s', (nameSummary) => {
+    expect(decodeSessionDraft({ ...DRAFT, nameSummary })).toEqual({ ok: true, value: { nameSummary, topics: DRAFT.topics } });
   });
 
-  it.each(['Tea party ending Nov 4', 'Croquet notes 2026', '4 November croquet notes', 'Sept. 30 rewrite'])('drops a name holding a date: %s', (nameSummary) => {
-    expect(decodeSessionDraft({ ...DRAFT, nameSummary })).toEqual({ ok: false, fault: 'holds-a-date' });
-  });
-
-  it('keeps names with numbers that are not dates', () => {
-    expect(sessionDraftHoldsDate('Chapter 6.7 cliché pass')).toBe(false);
-    expect(sessionDraftHoldsDate('May she leave the tea party')).toBe(false);
-    expect(sessionDraftHoldsDate('Three doors and a key')).toBe(false);
+  it.each<[string, unknown, string]>([
+    ['over its bound', 'A'.repeat(BUDGET.nameSummaryCharacters + 1), 'over-bound'],
+    ['on two lines', 'The watch\nruns backward', 'multi-line'],
+    ['empty', '   ', 'empty-field'],
+    ['not text', 7, 'wrong-type'],
+    ['missing', undefined, 'missing-field']
+  ])('leaves out a name %s and keeps the topics', (_label, nameSummary, nameFault) => {
+    const reply = { topics: DRAFT.topics, ...(nameSummary === undefined ? {} : { nameSummary }) };
+    expect(decodeSessionDraft(reply)).toEqual({ ok: true, value: { nameFault, topics: DRAFT.topics } });
   });
 
   it('holds the topics to the summary’s own 600, one line', () => {

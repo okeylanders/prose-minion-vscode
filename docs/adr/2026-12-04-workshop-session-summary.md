@@ -95,7 +95,7 @@ What exists on `release/v2.18.0`:
 - **`WORKSHOP_SESSION_DRAFT_RESULT`** names its request id and holds an outcome (`drafted`, `off`, `nothing-to-draft`, `named`, `failed`, `refused`) and, drafted, the host-built `name`, the `topics` and the turn count. The sheet takes only the answer it still waits for.
 - **`WORKSHOP_SESSION_DRAFT_CANCEL`** `{ requestId }` aborts the call in flight: the sheet's Close and Save, and a newer request.
 - **The setting gates only `trigger: 'open'`** (design Q6). A press is its own consent.
-- **One draft serves the room as it stands.** The host keeps the last drafted result for the open room by room revision and ledger length; a request for the same state (Export after Save) answers from it, with no call.
+- **One draft serves the room as it stands.** The host keeps the last drafted result for the open room by room revision and ledger length; a request for the same state (Export after Save) answers from it, with no call. *Amended 2026-12-25:* a draft whose name could not be used is not kept, so the next opening asks again.
 - **A named room drafts nothing on opening** (`named`), and nor does a room without an exchange (`nothing-to-draft`).
 
 #### D7 amendment, 2026-12-15 · Rooms that start in Tools

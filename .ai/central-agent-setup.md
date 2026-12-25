@@ -1929,6 +1929,10 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
   `sessionId`); the host samples the ledger through the transcript
   projection (`sessionDraft/WorkshopSessionDraftInput`), calls the
   `session-draft` task, and builds the name with `workshopSessionName`.
+  - **What a drafted name says is never judged.** Its word count and any
+    date are the prompt's asks, not gates. A name that can't be used
+    (missing, empty, over its bound, more than one line) is left out alone:
+    the topics still land and the default name stays.
   - `workshopSessionDraftStatus` checks for a public writer message or
     direct Tools run and a public persona reply, synthesis or tool report.
     The live description carries this result from the full ledger. A refusal
@@ -1939,7 +1943,8 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
     exchange drafts, and only while `proseMinion.workshop.helperDrafts` is
     on; a press (Draft again, Suggest a draft, Try again) is its own
     consent. One draft serves the room as it stands (revision and ledger
-    length), so Export after Save makes no second call.
+    length), so Export after Save makes no second call. A draft with no
+    name is not reused, so the next opening asks again.
   - **The open room keeps the topics** through the coordinator's
     `acceptMachineTopics` (the machine rule); a saved row's draft is only
     offered (`offerSavedTopics`), so a save of exactly that text keeps the

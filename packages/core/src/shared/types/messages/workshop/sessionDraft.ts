@@ -27,7 +27,7 @@ export interface WorkshopSessionDraftRequestMessage extends MessageEnvelope<Work
 }
 
 /**
- * - `drafted`: the name and topics below.
+ * - `drafted`: the topics below, and the name when the draft's could be used.
  * - `off`: an opening while helper drafts are off; nothing was read or sent.
  * - `named`: an opening on a named room, which drafts nothing (N4).
  * - `nothing-to-draft`: no public exchange yet (a message or Tools run and a reply).
@@ -41,7 +41,7 @@ export interface WorkshopSessionDraftResultPayload {
   outcome: WorkshopSessionDraftOutcome;
   /** Why there is nothing to draft. Absent from older answers. */
   reason?: WorkshopSessionDraftReason;
-  /** The full name, built by the host from the excerpt's file name, the draft's middle and the room's start date. */
+  /** The full name, built by the host from the excerpt's file name, the draft's middle and the room's start date. Absent when the draft's middle could not be used: the default name stays. */
   name?: string;
   /** The topics as the helper drafted them, with their provenance. */
   topics?: WorkshopSessionTopics;
