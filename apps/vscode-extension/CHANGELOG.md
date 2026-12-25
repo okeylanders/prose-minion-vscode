@@ -6,7 +6,7 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ### Updating from 2.20.0
 
-- **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.1, 2.20.0 can't open it. That is true for everyone, whichever OpenRouter key you use. In a project with pinned context, a session 2.21.1 saves can be refused even before its first reply. 2.20.0 won't tell you that updating is the fix: a session may simply not open, and reports and boards go missing from its lists with a count of files it couldn't read. Nothing is damaged. They open once that computer is updated.
+- **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.1, 2.20.0 can't open it. That is true for everyone, whichever OpenRouter key you use. In a project with pinned context, a session 2.21.1 saves can be refused even before its first reply. 2.20.0 won't tell you that updating is the fix: it says it could not read the session and names an "unknown field", and reports and boards go missing from its lists with a count of files it couldn't read. Nothing is damaged. They open once that computer is updated.
 - **Before updating, close VS Code and copy the entire `prose-minion/sessions/` folder**, including any `assets/` folder. To go back to 2.20.0, keep newer work separately and restore that copy with VS Code closed.
 - **2.21.0 was not published on its own.** It ships inside 2.21.1, so read the 2.21.0 notes below too: every saved report in one place, two new writing tools, reports that no longer come back empty, costs that say who billed you, and nine more models.
 - The Workshop startup tour opens again after this update, with the new pages first.
