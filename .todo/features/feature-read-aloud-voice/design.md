@@ -11,7 +11,7 @@
 | Was | Now | Why |
 |---|---|---|
 | The voice is a native select | **A button that opens a voice list:** search, favourites, recent, a sample of each voice | 14 of the 41 models offered have more than 30 voices, and two have about 500 |
-| The rhythm checkbox is in the panel and on the card | **Proposed: left out of the first release.** Its drawing stays, as [state 4](#4-later-if-it-proves-itself-the-rhythm-checkbox) | Few models take instructions, and none promises to follow a stress. **Okey decides** ([plan](plan.md), question 2) |
+| The rhythm checkbox is in the panel and on the card | **Proposed: left out of the first release.** Its drawing stays, as [state 4](#4-later-if-it-proves-itself-the-rhythm-checkbox) | Few models take instructions. Test calls show they change the pauses; whether for the better is **for Okey to hear** ([plan](plan.md), question 2) |
 | "No voice model is available with your OpenRouter key" | "The list of voice models couldn't be loaded from OpenRouter" | The list is public, so the only thing that can go wrong is reading it |
 | One price line | One for each kind of price ([state 14](#14-the-price-line-for-each-kind-of-price)) | Some models charge by the character, some by the length of the audio |
 | No real cost shown | The player says what it cost | #88, and OpenRouter can be asked afterwards |
@@ -84,7 +84,7 @@ checked this table again on `main` on 2026-12-28.
 | Model picker label | Voice model (Read aloud) |
 | Voice label | Voice |
 | Price line | ≈ $0.01 · 1 call |
-| What is sent | Reads the passage as measured: 7 sentences, 58 words, about 25 seconds of audio. |
+| What is sent | Reads the passage as measured: 7 sentences, 58 words, about 18 seconds of audio. |
 | Source | Measured source: **alice-ch3.md · lines 12–18** |
 | Button | **Generate audio** |
 | Its accessible name | Generate audio. About 1 cent, one call to Eleven v4 Turbo. |
@@ -98,7 +98,7 @@ checked this table again on `main` on 2026-12-28.
   it as text.
 - **The price follows every choice.** Changing the model or the voice
   shows "Pricing…" and then the new line.
-- **"About 25 seconds"** is an estimate at 150 words a minute, said as
+- **"About 18 seconds"** is an estimate at 190 words a minute, said as
   "about".
 - **A model with no listed price** reads "No price is listed for this
   model.", as Listen's does.
@@ -121,7 +121,8 @@ Each image holds four frames: 300px and 440px wide, dark and light.
 | Hint under the source buttons | Wait for the audio, or Stop. |
 | Buttons | **Generate audio** (`aria-disabled`, described by the progress line) and **Stop** |
 | After Stop is pressed | Stopping… |
-| Stopped | Stopped. No audio was kept. The call may still be charged. |
+| Stopped | Stopped. No audio was kept. The call may still be charged in full. |
+| Once OpenRouter reports it | Stopped. No audio was kept. It cost $0.0980. |
 
 The model and voice are locked while it runs.
 
@@ -133,8 +134,8 @@ The model and voice are locked while it runs.
 |---|---|
 | Group name | Read-aloud audio |
 | Button | **Play** / **Pause** (its name changes with its state) |
-| Slider | "Position", with a value text of "7 seconds of 25" |
-| Time | 0:07 / 0:25 |
+| Slider | "Position", with a value text of "7 seconds of 18" |
+| Time | 0:07 / 0:18 |
 | Facts, line one | **alice-ch3.md · lines 12–18** |
 | Facts, line two | George · Eleven v4 Turbo · cost $0.0129 |
 | While the cost is awaited | George · Eleven v4 Turbo |
@@ -239,7 +240,7 @@ press.
 | Kind | First line | Then |
 |---|---|---|
 | By the character | ≈ $0.33 · 1 call | By the character: 8,204 characters on Eleven v4 Turbo. |
-| By the length of the audio | ≈ $0.14 · 1 call | By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more. |
+| By the length of the audio | ≈ $0.11 · 1 call | By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more. |
 | Free | Free · 1 call | Listed at no charge: HeyGen Voice 1 Turbo. |
 | Can't be worked out | No price is listed for this model. | Qwen-Audio-3.1-TTS Flash. What it cost shows with the audio. |
 
@@ -298,7 +299,7 @@ ADR, D3).
 
 ![Audio that ends early](assets/19-ended-early.png)
 
-> **This may stop before the end.** The passage should take about 10 minutes,
+> **This may stop before the end.** The passage should take about 8 minutes,
 > and this audio is about 4. The voice model may have stopped early.
 
 It shows when the audio is under 60% of the expected length. The audio plays
@@ -320,7 +321,7 @@ results. Each image holds a 380px and a 620px thread, dark and light.
 | The passage | Its first sentences and its last, with an ellipsis between |
 | Where | Where: alice-ch3.md, lines 12–18 · 58 words |
 | Voice | The same button and voice list as the sidebar's |
-| Price | 1 call · ≈ $0.01 on Eleven v4 Turbo · about 25 seconds of audio |
+| Price | 1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio |
 | Under it | The price covers the audio. Jill doesn't hear it, and nothing is sent until you press Generate. |
 | Under that | The audio is kept on this computer, outside your project and this session's file. |
 | Buttons | **Generate** and **Cancel** |
@@ -415,7 +416,7 @@ sidebar or Settings is where to change it.
 ## Accessibility
 
 - **Announcements, each once,** through the tool's existing live region:
-  "Generating audio.", "Stopping.", "Audio ready. 25 seconds.", the stopped
+  "Generating audio.", "Stopping.", "Audio ready. 18 seconds.", the stopped
   line. Failures and refusals are visible alerts and aren't repeated by the
   live region. The card uses its own status line the same way.
 - **Playback announces nothing.** The time is not a live region. The
@@ -441,7 +442,7 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
 | Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Keep "Read aloud" for audio, and rename Listen before 2.18 ships if you can:** "Rhythm reading" would free the listening word for the thing you hear. If Listen stays, each panel's first line carries the difference, as drawn. |
 | Q2 (V2) | Where does the audio live? | **The extension's workspace storage,** as the note leans. Each surface says "kept on this computer, outside your project". |
 | Q3 | How long is audio kept? | **Until the writer deletes it, with a cap:** keep the newest 20 files per workspace and remove the oldest past that. The "no longer available" state already covers a removed file. |
-| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** remembered per window. *Proposed on 2026-12-28: leave it out until it's shown to work.* |
+| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** remembered per window. *2026-12-28: test calls show it changes a reading. Built only if Okey likes how it sounds.* |
 | Q5 (V3) | How long can a reading be? | **About 1,500 words (roughly ten minutes), or the model's own limit when lower.** A whole chapter is 25 minutes or more of audio and a real charge for a first build. This differs from the note's lean. |
 | Q6 (V5) | Does a persona's request need the writer's press? | **Yes, always.** |
 | Q7 | Does the audio play as soon as it arrives? | **No.** Focus goes to Play. Sound that starts by itself talks over a screen reader and surprises anyone in a quiet room. |

@@ -175,7 +175,7 @@ Several of these notes still carry their build-time status line (for example
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
-| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **The plan is with Okey** (2026-12-28; [plan](feature-read-aloud-voice/plan.md), five slices, four questions). Designed and approved on 2026-12-03 ([design](feature-read-aloud-voice/design.md)): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1 answered: OpenRouter has the voice models. Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
+| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **The plan is with Okey** (2026-12-28; [plan](feature-read-aloud-voice/plan.md), five slices, and a sixth if the rhythm version sounds better). Okey approved the 11 test readings ($0.40) and has the recordings; the starting voice, the rhythm option, the rename and the marked models are open. Designed and approved on 2026-12-03 ([design](feature-read-aloud-voice/design.md)): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1 answered: OpenRouter has the voice models. Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
 
 ### Proposed bundles, waiting on Okey's go-ahead
 
