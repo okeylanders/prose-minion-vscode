@@ -151,7 +151,7 @@ import {
 import { workshopReaction, type WorkshopReactionId } from '@shared/constants/workshopReactions';
 import { sanitizeWorkshopWidgetRecommendationForRetention } from '@/utils/workshopWidgetRecommendationProtocol';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { AGENT_RUN_TRUNCATED_SUFFIX } from '@shared/constants/agentRunTruncation';
+import { agentRunTruncationSuffixOf } from '@shared/constants/agentRunTruncation';
 
 export const WORKSHOP_MEMORY_PROPOSAL_REDACTION = '[project memory proposal removed]';
 
@@ -398,7 +398,7 @@ export function extractWorkshopReplyControls(
 ): WorkshopReplyControls {
   // The engine's notice is host text, never a frame's: set aside before the frames are found, for every reader,
   // so an unclosed frame never swallows it and a closed one before it stays at the tail (amendment 2026-12-17b).
-  const truncationNotice = whole.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? AGENT_RUN_TRUNCATED_SUFFIX : undefined;
+  const truncationNotice = agentRunTruncationSuffixOf(whole);
   const untrimmed = truncationNotice ? whole.slice(0, whole.length - truncationNotice.length) : whole;
   const notice = truncationNotice ? { truncationNotice } : {};
   // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
@@ -547,7 +547,7 @@ function holdsTrailerTag(reply: string, tag: string): boolean {
   if (lower.includes(tag)) {
     return true;
   }
-  const body = reply.endsWith(AGENT_RUN_TRUNCATED_SUFFIX) ? lower.slice(0, lower.length - AGENT_RUN_TRUNCATED_SUFFIX.length) : lower;
+  const body = lower.slice(0, lower.length - (agentRunTruncationSuffixOf(reply)?.length ?? 0));
   const fragment = /<([a-z][a-z0-9_-]*)$/.exec(body);
   return fragment !== null && tag.startsWith(fragment[1]);
 }

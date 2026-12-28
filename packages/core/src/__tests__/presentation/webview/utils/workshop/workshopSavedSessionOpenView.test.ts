@@ -28,6 +28,7 @@ const LINES: Readonly<Record<WorkshopSavedSessionOpenOutcome, { text: string; wa
   'session-gone': { text: 'This saved session no longer exists.', warn: true },
   'session-busy': { text: `“${TITLE}” is being saved in another window. Try again in a moment.`, warn: true },
   'recovery-required': { text: `“${TITLE}” was left mid-save and needs recovery before it can open. Recover it from Browse all sessions.`, warn: true },
+  'newer-version': { text: `“${TITLE}” may have been saved by a newer version of Prose Minion. Update Prose Minion to open it.`, warn: true },
   'ambiguous-session': {
     text: 'Another saved session file uses this session’s id, so it can’t be opened from here. Keep one of the files in prose-minion/sessions.',
     warn: true

@@ -1819,7 +1819,11 @@
 [data-pm-surface="workshop"] .pm-ws-usage-tip th:first-child {
   min-width: 9ch;
 }
-[data-pm-surface="workshop"] .pm-ws-usage-tip .pm-ws-usage-cost small {
+/* Words stay whole. The second lines wrap at their spaces, so the table still fits the popover. */
+[data-pm-surface="workshop"] .pm-ws-usage-tip table {
+  overflow-wrap: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip td small {
   white-space: normal;
 }
 [data-pm-surface="workshop"] .pm-ws-usage-tip th,

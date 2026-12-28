@@ -9,6 +9,7 @@ import {
   Platform,
   SURFACE_WORKSHOP,
   type WorkshopPersistedSessionV2,
+  WorkshopSessionNewerVersionError,
   isWorkshopBranchTitle,
   WorkshopExcerptSource,
   WorkshopLexicalGravityBuildSeed,
@@ -43,6 +44,8 @@ export class WorkshopPanelTab {
   title: string;
   private excerptTitle?: string;
   readonly ready: Promise<void>;
+  /** Why the room couldn't open, in the writer's words, when trying again won't help. */
+  openFailure?: string;
   private closed = false;
   private readonly tileReceipts = new Map<string, () => void>();
   private messageHandler?: MessageHandler;
@@ -131,7 +134,8 @@ export class WorkshopPanelTab {
         this.outputChannel.appendLine('[Workshop] Branch destination could not open.');
       } else {
         this.outputChannel.appendLine(`[Workshop] Room could not open: ${String(error)}`);
-        void vscode.window.showErrorMessage('This Workshop room could not open. Its checkpoint remains available to reopen.');
+        if (error instanceof WorkshopSessionNewerVersionError) { this.openFailure = error.message; }
+        void vscode.window.showErrorMessage(this.openFailure ?? 'This Workshop room could not open. Its checkpoint remains available to reopen.');
       }
       onClose();
       panel.dispose();

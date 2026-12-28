@@ -1,6 +1,6 @@
 /** VS Code can show a restored tab in tabGroups before supplying its WebviewPanel to the serializer. */
 import * as vscode from 'vscode';
-import { MessageHandler, MessageType, type Platform, type UnsavedWorkshopSessionsRequest } from '@prose-minion/core';
+import { MessageHandler, MessageType, WorkshopSessionNewerVersionError, type Platform, type UnsavedWorkshopSessionsRequest } from '@prose-minion/core';
 import { WorkshopPanelProvider } from '@app/application/providers/WorkshopPanelProvider';
 import { WorkshopPanelTab } from '@app/application/providers/WorkshopPanelTab';
 import { workshopPanelRooms } from './workshopPanelRooms';
@@ -20,6 +20,7 @@ jest.mock('@prose-minion/core', () => ({
   workshopExcerptTitle: jest.requireActual('@messages').workshopExcerptTitle,
   MessageHandler: jest.fn(() => ({ dispose: jest.fn(), handleMessage: jest.fn(), flushCachedResults: jest.fn() })),
   MessageType: jest.requireActual('@messages').MessageType,
+  WorkshopSessionNewerVersionError: jest.requireActual('@/infrastructure/storage/WorkshopSessionStore').WorkshopSessionNewerVersionError,
   SURFACE_WORKSHOP: 'workshop'
 }));
 /* eslint-enable @typescript-eslint/naming-convention */
@@ -162,6 +163,16 @@ describe('Workshop launchers with lazy native editors', () => {
     expect(host.openNamed).not.toHaveBeenCalled();
     await host.provider.openRecentSession('saved-fox', () => true);
     expect(host.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [new WorkshopSessionNewerVersionError('20261225-tea-party.json'), /^This session may have been saved by a newer version .* Update Prose Minion to open it\.$/],
+    [new Error('disk'), /Refresh to try again/]
+  ])('says what would help when a saved session can\'t open: %s', async (refusal, words) => {
+    const host = hostWithSavedOwner();
+    Object.assign(vscode.window, { showErrorMessage: jest.fn() });
+    host.openNamed.mockRejectedValueOnce(refusal);
+    await expect(host.provider.openRecentSession('from-later', () => true)).resolves.toMatch(words);
   });
 
   it.each(['attached', 'dormant'] as const)(

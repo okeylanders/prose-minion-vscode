@@ -42,6 +42,18 @@ export function savedReportCostWords(row: { readonly costUsd?: number; readonly 
   return row.costUsd === undefined ? INFERENCE_COST_WORDS.costUnavailable : formatUsd(row.costUsd);
 }
 
+const readAt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The Excerpt and Context a saved copy opens with: a saved report keeps neither, so they say what it read and when. */
+export function savedReportExportHeader(
+  row: { readonly createdAt: string; readonly selection?: { startLine: number; endLine: number } }
+): { excerpt: string; context: string } {
+  return {
+    excerpt: `${savedReportSpanWords(row.selection)}, as read on ${readAt.format(new Date(row.createdAt))}. The saved report doesn’t keep the text itself.`,
+    context: '(The saved report doesn’t keep the context it was given.)'
+  };
+}
+
 /** Whole file, or the lines the report read. */
 export function savedReportSpanWords(selection: { startLine: number; endLine: number } | undefined): string {
   if (!selection) {

@@ -1,0 +1,578 @@
+{
+ "popover-hard-dark-1240": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-dark-500": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-dark-900": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-hc-1240": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-hc-500": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-hc-900": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-light-1240": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-light-500": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-hard-light-900": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $1.8426your keys + OpenRouter"
+ },
+ "popover-plate-dark-1240": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-dark-500": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-dark-900": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-hc-1240": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-hc-500": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-hc-900": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-light-1240": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-light-500": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "popover-plate-light-900": {
+  "broken": [],
+  "popoverWidth": 450,
+  "sideways": 0,
+  "inside": true,
+  "total": "≈ $0.0426your keys + OpenRouter"
+ },
+ "reports-by-date-dark-1240": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-dark-480": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-dark-760": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-hc-1240": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-hc-480": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-hc-760": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-light-1240": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-light-480": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-date-light-760": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-dark-1240": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-dark-480": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-dark-760": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-hc-1240": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-hc-480": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-hc-760": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-light-1240": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-light-480": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ },
+ "reports-by-file-light-760": {
+  "rows": [
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "$0.06, billed to your Anthropic key",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "≈ $0.0426: ≈ $0.0264 estimated, billed to your Anthropic key; $0.006 billed to your OpenAI key; $0.0102 billed by OpenRouter",
+    "whole": true,
+    "broken": []
+   },
+   {
+    "cost": "Cost unavailable",
+    "whole": true,
+    "broken": []
+   }
+  ],
+  "sideways": false
+ }
+}

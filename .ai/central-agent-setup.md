@@ -920,10 +920,10 @@ The `resources/` directory contains:
 
 **Release branches** (Okey, 2026-12-01): a release starts as a branch, never ends as one.
 
-- **The next release's branch** (`release/vX.Y.0`, today `release/v2.21.0`) is cut from `main` when the previous release ships.
+- **The next release's branch** (`release/vX.Y.0`) is cut from `main` when the previous release ships. Today the open branch is the patch `release/v2.21.1`; `release/v2.22.0` isn't cut yet.
 - **Epics and features merge into it, not into `main`.**
   - New epic branches are cut from it, and their PRs target it.
-  - Merging into it is Okey's decision. He can delegate it. For a PR whose head branch is listed in the release's review queue (`.todo/releases/v2.21.0-review-queue.md`), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
+  - Merging into it is Okey's decision. He can delegate it. For a PR whose head branch is listed in the release's review queue (`.todo/releases/v2.21.1-review-queue.md`), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
 - **`main` is what has shipped.**
   - The release branch merges into `main` when the version is published.
   - Then the next release's branch is cut.
@@ -1236,8 +1236,12 @@ reasoning, or a price shown before a run:
   - A persona's `analysis.run` or dictionary call is `failed`. The Dictionary
     records nothing, and a fast block's words never name Max Tokens.
 - **A `402` is never retried without the allowance** (T11): the retry can come
-  back all thinking and still be billed. The message names Reasoning and Max
-  Tokens (`AgentRunUnavailableError.reservedThinking`).
+  back all thinking and still be billed. The message names Reasoning
+  (`AgentRunUnavailableError.reservedThinking`).
+- **Max Tokens is named only where it can help.** A caller whose ceiling is the
+  writer's setting passes `maxTokensIsSetting`; the refusal, the empty reply's
+  line and the cut-off notice leave it out otherwise. Never pass it with a
+  fixed ceiling.
 - **Thinking room is trimmed to a speed's own limit only for Economy and Fast**
   (T12). `getModelRunTokenLimits` is the smallest endpoint's, so on Standard one
   tiny provider would leave no room. A limit under the reply itself is ignored.
@@ -1929,6 +1933,10 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
   `sessionId`); the host samples the ledger through the transcript
   projection (`sessionDraft/WorkshopSessionDraftInput`), calls the
   `session-draft` task, and builds the name with `workshopSessionName`.
+  - **What a drafted name says is never judged.** Its word count and any
+    date are the prompt's asks, not gates. A name that can't be used
+    (missing, empty, over its bound, more than one line) is left out alone:
+    the topics still land and the default name stays.
   - `workshopSessionDraftStatus` checks for a public writer message or
     direct Tools run and a public persona reply, synthesis or tool report.
     The live description carries this result from the full ledger. A refusal
@@ -1939,7 +1947,8 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
     exchange drafts, and only while `proseMinion.workshop.helperDrafts` is
     on; a press (Draft again, Suggest a draft, Try again) is its own
     consent. One draft serves the room as it stands (revision and ledger
-    length), so Export after Save makes no second call.
+    length), so Export after Save makes no second call. A draft with no
+    name is not reused, so the next opening asks again.
   - **The open room keeps the topics** through the coordinator's
     `acceptMachineTopics` (the machine rule); a saved row's draft is only
     offered (`offerSavedTopics`), so a save of exactly that text keeps the
@@ -2830,6 +2839,13 @@ queued work even when the Workshop checkpoint fails.
   revision before opening or deleting. Invalidate stale actions on source
   or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
   Only an explicit Open brings one report’s inert Markdown into the view.
+  - References live in memory, so the sidebar's `source` request also
+    carries its remembered `excerptUri`. It is a claim, read only when the
+    reference is unknown, and passes `browserSource`'s checks (D5a). No
+    other request, and no answer, carries a URI.
+  - While automatic saving is off the sidebar says so, with **Open
+    setting** (`savesAutomatically`, the `saving` push; D4a). A finished
+    analysis that is not saved logs one closed reason (`NotSaved`).
 
 ### Private saved records in Workshop
 
@@ -2852,6 +2868,12 @@ Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
 - Bound the entire evidence frame with `PROMPT_BUDGETS.workshopSaved`.
   Keep items whole and measure the next call and notices. Preserve filters
   on paging. Charge unknown-window allowance only after settlement.
+- A rejected request names its field to the persona and on the card only when
+  the operation's grammar has it (`isWorkshopSavedField`); any other name is
+  the caller's text. The repair helper is asked as for other families, and
+  never adds a value the persona left out, so a `reports.catalog` request
+  with no group is told where the group goes
+  (`WORKSHOP_REPORTS_GROUP_REQUIRED`).
 
 ### Workshop report batches
 
@@ -3502,6 +3524,15 @@ native call may become:
   `string | Promise<string>`; the engine asks only after counting the
   correction, checks the signal after the wait, and names no feature
   (`boundaries.test.ts`).
+  - **The budget starts again** ([ADR 2026-07-10](docs/adr/2026-07-10-agent-run-engine-and-resource-catalogs.md),
+    addendum 2026-12-24). `maxCorrectionTurns` counts corrections in a row
+    and restarts once a request is read and answered;
+    `maxCorrectionTurnsPerRun` bounds the run. A persona has 1 in a row and
+    3 a run. A policy that names no run total never restarts. A rejected
+    final reply spends the same counts.
+  - **One empty `</>` directly after a call is ignored**
+    (`WorkshopCapabilityXmlDocument`); any other trailing text is
+    `mixed-content`.
   - The Workshop's words live in `WorkshopCapabilityCorrection`: today's
     words; a trailer written as a call gets its form from
     `WORKSHOP_TRAILER_FORMS`, with no model and never the name as written;
@@ -3515,6 +3546,26 @@ native call may become:
 - **Logs** carry the closed operation, counts and fault kinds
   (`WorkshopNativeToolCallFault`), never an argument or the name a model
   wrote.
+
+### Files From a Newer Version
+
+A session file holding a field or a later format version this build doesn't
+know throws `PersistedFormatUnknownError` from the shared codec helpers
+(`persistedValidation`), and the store answers
+`WorkshopSessionNewerVersionError`.
+
+- **Its message is the writer's words** (`shared/constants/newerVersionWords`):
+  it may be from a newer version, so update. It names no file, title or field,
+  so whatever shows or logs it is safe. Keep "Try again" for what a retry can fix.
+- **Only the session's own file gives that reason.** The refusal carries the id
+  the file claims (`rawSessionId`); another file's never explains why this
+  session can't open. An index is passed over by reason alone, with no name.
+- **A new way to open a saved session** answers it apart from `failed`, as
+  `newer-version` does for a link.
+- **Files that can't be read are counted, never silent.** The session browser
+  counts files with no usable index that won't decode or are too large to try. Its
+  line names all three causes; the reports' and boards' counts add
+  `newerVersionHint`, a possibility only.
 
 ### Workshop To-do Status
 
@@ -3778,6 +3829,8 @@ reports…**, the saved-items screen's fourth tab:
 - **Shared parts, opt-in.** `SavedItemRow`'s `noRename` and
   `SavedItemBrowserModal`'s `renderGroupLabel`; without them the other tabs'
   markup is unchanged. The tab's rules live in `savedScreens.css`.
+  Its rows' last line wraps, so the cost is never cut; the shared row still
+  cuts with an ellipsis everywhere else (`costLinesLayout.test.ts`).
 - **The cost line is `savedReportCostWords`** (`utils/savedReportWords.ts`),
   shared with the Assistant's browser: one call site for cost words.
 - **Logs** carry the action, counts and closed outcomes; never a query, a

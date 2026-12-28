@@ -177,7 +177,8 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
         current: current ? summary(current, 'current.json') : undefined,
         sessions: named.map((entry, index) => summary(entry, `saved-${index}.json`)),
         truncated: false,
-        searchTruncated: false
+        searchTruncated: false,
+        unreadable: 0
       })),
       readNamed: jest.fn(async (id: string) =>
         named.find((entry) => entry.sessionId === id)
@@ -989,7 +990,8 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
       current: summary(filtered, 'current.json'),
       sessions: [],
       truncated: false,
-      searchTruncated: false
+      searchTruncated: false,
+      unreadable: 0
     });
 
     const result = await coordinator.list('matched');

@@ -177,7 +177,9 @@ describe('AssistantToolService — manager-owned generation binding', () => {
     expect(generation1.continueConversation).toHaveBeenCalledWith(expect.objectContaining({
       conversationId: 'conv-1',
       userMessage: 'tighten it',
-      policy: expect.objectContaining({ capabilityCatalog: 'none' })
+      policy: expect.objectContaining({ capabilityCatalog: 'none' }),
+      // The ceiling is the writer's Max Tokens, so the engine may name it.
+      options: expect.objectContaining({ maxTokens: 1000, maxTokensIsSetting: true })
     }));
     expect(generation2.continueConversation).not.toHaveBeenCalled();
     expect(manager.ensureInitialized).toHaveBeenCalled();
@@ -287,6 +289,7 @@ describe('AssistantToolService — manager-owned generation binding', () => {
       capability: workshopCapability,
       userMessage: expect.stringContaining('<pinned-excerpt>'),
       options: expect.objectContaining({
+        maxTokensIsSetting: true,
         retainedAssistantContentSanitizer: expect.any(Function)
       })
     }));
@@ -422,7 +425,8 @@ describe('AssistantToolService — manager-owned generation binding', () => {
     expect(engine.runInitial).toHaveBeenCalledWith(expect.objectContaining({
       toolName: 'workshop_guest_margot',
       policy: expect.objectContaining({ id: 'workshop-host' }),
-      capability
+      capability,
+      options: expect.objectContaining({ maxTokensIsSetting: true })
     }));
   });
 

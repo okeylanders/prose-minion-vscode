@@ -505,7 +505,8 @@ where they differ, this addendum holds.
   as they were. A held commit never writes over a history that has moved.
 - **D5: the correction budget is shared.** A run that spent its one
   correction turn on a rejected capability request has none for its final
-  reply.
+  reply. *Amended 2026-12-24:* unless a request was answered in between; see
+  [the engine ADR's addendum](2026-07-10-agent-run-engine-and-resource-catalogs.md#addendum-2026-12-24-a-correction-budget-that-starts-again).
 - **D1: `<prose-minion-no-file-edit>` is a trailer tag** like the others, so
   it is stripped from any reply.
 - **U3, U4: host lines use no pronoun.** "Asked Jill to suggest the fixes

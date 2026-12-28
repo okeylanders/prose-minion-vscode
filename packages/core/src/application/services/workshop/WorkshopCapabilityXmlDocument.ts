@@ -6,7 +6,9 @@
  *
  * An ordinary answer may name the opening marker literally or quote it in a
  * blockquote, and narration or a Markdown fence may precede one valid tail
- * call. Anything else that mixes a call with other markup is refused.
+ * call. A lone empty closing tag (`</>`) after the call is ignored: some
+ * models close a request twice, and it holds nothing. Anything else that
+ * mixes a call with other markup is refused.
  */
 
 import { SaxesParser, SaxesTagPlain } from 'saxes';
@@ -17,6 +19,8 @@ import type {
 } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 
 const ROOT = 'prose-minion-tool-call';
+/** One empty closing tag directly after the call's own, and nothing after it. */
+const STRAY_EMPTY_CLOSE = /(<\/prose-minion-tool-call>)\s*<\/>$/i;
 
 type Rejection = Extract<WorkshopCapabilityInspection, { kind: 'invalid' }>;
 
@@ -93,7 +97,7 @@ export function parseWorkshopCapabilityXmlDocument(
       return { kind: 'invalid', reason: 'mixed-content' };
     }
   }
-  const segment = source.slice(markerIndex).replace(/\s*```\s*$/, '').trim();
+  const segment = source.slice(markerIndex).replace(/\s*```\s*$/, '').trim().replace(STRAY_EMPTY_CLOSE, '$1');
   const openingCalls = segment.match(/<\s*prose-minion-tool-call\b/gi) ?? [];
   if (openingCalls.length !== 1) {
     return {

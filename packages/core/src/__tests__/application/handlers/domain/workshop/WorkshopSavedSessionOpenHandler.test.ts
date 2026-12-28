@@ -113,6 +113,7 @@ describe('WorkshopSavedSessionOpenHandler', () => {
     ['busy', 'session-busy'],
     ['recovery-required', 'recovery-required'],
     ['ambiguous-session', 'ambiguous-session'],
+    ['newer-version', 'newer-version'],
     ['unreadable', 'failed']
   ] as const)('answers a read of %s as %s and opens no tab', async (kind, outcome) => {
     const { press, answer, openTab } = setup({ read: async () => ({ kind }) });

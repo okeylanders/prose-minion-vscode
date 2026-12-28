@@ -15,6 +15,7 @@
  *   (PR #420 P3-1).
  */
 
+import { NEWER_VERSION_CAUSE } from '@shared/constants/newerVersionWords';
 import type { WorkshopOpenSavedSessionResultPayload } from '@messages';
 
 /** What the chip shows: ready, opening (dashed, a dot), opened (a check), or gone (focusable, does nothing). */
@@ -115,6 +116,8 @@ function noteFor(
       return { text: `${named} is being saved in another window. Try again in a moment.`, warn: true };
     case 'recovery-required':
       return { text: `${named} was left mid-save and needs recovery before it can open. Recover it from Browse all sessions.`, warn: true };
+    case 'newer-version':
+      return { text: `${named} ${NEWER_VERSION_CAUSE}`, warn: true };
     case 'ambiguous-session':
       // The Bookmarks screen's own line for a shared session id.
       return {

@@ -167,6 +167,15 @@ describe('WorkshopSaveSessionModal', () => {
       expect(nameField().value).toBe(DRAFT_NAME);
     });
 
+    it('lands the topics and keeps the default name when the draft came without one', () => {
+      const { view, props } = opening();
+      view.rerender(<WorkshopSaveSessionModal {...props} askDraftOnOpen draftAnswer={drafted('draft-1', { name: undefined })} />);
+      expect(topicsBox().value).toBe(TOPICS.text);
+      expect(nameField().value).toBe('alice-ch3.md - Jill - Nov 4, 2026');
+      expect(screen.queryByText('Suggesting a name…')).toBeNull();
+      expect(screen.queryByText('Couldn’t draft the topics.')).toBeNull();
+    });
+
     it('offers the name beside a field the writer touched, and lands the untouched topics', () => {
       const { view, props } = opening();
       fireEvent.change(nameField(), { target: { value: 'Rabbit watch' } });

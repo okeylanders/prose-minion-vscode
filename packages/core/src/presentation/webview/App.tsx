@@ -74,7 +74,7 @@ export const App: React.FC = () => {
     }
   }, [focusUnsavedSessions, settings.showSettings]);
   const selection = useSelection();
-  const savedReports = useSavedReports(selection.excerptSource ? selection.reportSourceRef ?? null : undefined);
+  const savedReports = useSavedReports(selection.excerptSource ? selection.reportSourceRef ?? null : undefined, selection.excerptSource?.uri);
   const publishingSettings = usePublishingSettings();
   const wordSearchSettings = useWordSearchSettings();
   const wordFrequencySettings = useWordFrequencySettings();

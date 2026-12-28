@@ -7,7 +7,7 @@
 import { extractWorkshopReplyControls, hasWorkshopEditOfferText, hasWorkshopFileEditText, hasWorkshopMemoryProposalText } from '@/utils/workshopReplyControls';
 import { findWorkshopReplyTrailerFrames, markWorkshopReplyCutOffFrame } from '@/utils/workshopReplyTrailerFrames';
 import { workshopReplyCutOff } from '@/application/services/workshop/WorkshopReplyCutOff';
-import { AGENT_RUN_TRUNCATED_SUFFIX } from '@orchestration/AgentRunContracts';
+import { AGENT_RUN_TRUNCATED_FIXED_SUFFIX, AGENT_RUN_TRUNCATED_SUFFIX } from '@shared/constants/agentRunTruncation';
 
 const TAG = 'prose-minion-file-edit';
 const OPEN = { memoryOpen: false, fileEditsOpen: true } as const;
@@ -31,6 +31,15 @@ describe('the frame a cut-off reply ends inside (amendment 2026-12-17b)', () => 
     expect(controls.truncationNotice).toBe(AGENT_RUN_TRUNCATED_SUFFIX);
     // The kept frame for Try again is the persona's text only.
     expect(controls.trailerFrames?.[0].frame.inner).not.toContain('Response truncated');
+  });
+
+  it.each([AGENT_RUN_TRUNCATED_SUFFIX, AGENT_RUN_TRUNCATED_FIXED_SUFFIX])('sets aside whichever notice the engine wrote, and puts that one back', (suffix) => {
+    const controls = extractWorkshopReplyControls(`Here.\n\n${closed}\n<${TAG}${suffix}`, CUT);
+    expect(controls.fileEdits?.proposals).toHaveLength(1);
+    expect(controls.fileEdits?.rejections).toEqual(['cut-off']);
+    expect(controls.truncationNotice).toBe(suffix);
+    expect(controls.redacted.endsWith(suffix)).toBe(true);
+    expect(controls.rest).toBe('Here.');
   });
 
   it('without the run\'s word, the unclosed frame is malformed, and the notice is still set aside', () => {

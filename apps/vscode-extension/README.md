@@ -24,11 +24,15 @@
 
 ---
 
-## What's new in v2.21.0 — Every report in one place, two new writing tools, and reports that finish
+## What's new in v2.21.1 — Every report in one place, two new writing tools, and reports that finish
 
-> **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.0, 2.20.0 can't open it, whichever OpenRouter key you use. In a project with pinned context, that can be true even before the first reply. 2.21.0 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
+> **Update every computer that shares a project before opening its sessions.** Once a session has a reply made in 2.21.1, 2.20.0 can't open it, whichever OpenRouter key you use. In a project with pinned context, that can be true even before the first reply. 2.21.1 still opens your older sessions, and a session 2.20.0 refuses isn't damaged: it opens once that computer is updated.
+>
+> 2.20.0 won't tell you that updating is the fix: it says it could not read the session and names an "unknown field", and reports and boards go missing from its lists. Update that computer and they're back.
 >
 > **Back up first.** Close VS Code and copy each project's entire `prose-minion/sessions/` folder, including any `assets/` folder, to a safe location.
+
+**2.21.0 wasn't published on its own.** Everything in it is here, with a round of fixes.
 
 ### Every saved report in one place
 
@@ -63,12 +67,14 @@ On the default settings, a model could spend its whole limit thinking and return
 If you use your own OpenAI or Anthropic key through OpenRouter, requests on that key used to read "$0.00". Now each cost names who billed it, such as **$0.04, billed to your OpenAI key**. When the provider's charge isn't reported, you see an estimate marked "≈". A reply that mixes your key and OpenRouter's own capacity shows each part. The same words appear on Workshop replies, saved reports, batches, Proofread and Craft Flags, and Lightbox boards.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/06e15802488461e6fddaef38e43ab6abf968a813/screenshots/readme/costs-own-key.png" alt="Two of Jill’s replies in the Workshop. The first has the usage line $0.04 · your Anthropic key. The second reads ≈ $0.0426 · your keys + OpenRouter · 3 calls. Beside them, the second reply’s usage table: one call estimated and billed to your Anthropic key, one billed to your OpenAI key, one billed by OpenRouter, a total, and a sentence listing each part. Below, a saved Restraint & Resonance report’s row in the Reports tab, ending $0.06, billed to your Anthropic key. The conversation, token counts, prices, and model name are demo content." width="100%"/>
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/0d6f852978f66a3a587458053364e4b086bd375e/screenshots/readme/costs-own-key.png" alt="Two of Jill’s replies in the Workshop. The first has the usage line $0.04 · your Anthropic key. The second reads ≈ $0.0426 · your keys + OpenRouter · 3 calls. Beside them, the second reply’s usage table: one call estimated and billed to your Anthropic key, one billed to your OpenAI key, one billed by OpenRouter, a total, and a sentence listing each part. Below, a saved Restraint & Resonance report’s row in the Reports tab, ending $0.06, billed to your Anthropic key. The conversation, token counts, prices, and model name are demo content." width="100%"/>
 </p>
 
 **Untouched tabs leave nothing behind.** Closing a Workshop tab you never used no longer adds an entry to **Unsaved Sessions**, and opening a saved session from one uses that tab.
 
 **Smaller touches.** Decision Points leaves plain *said*, *told* and *asked* alone. Six tools have corrected descriptions in the Workshop's **Tools** picker. Files Workshop creates, and saved reports, get your system's normal permissions.
+
+**Fixes along the way.** A saved report opened in the Assistant is formatted, with **Copy** and **Save** in its corner. Lists show their bullets and numbers, and links look like links, wherever a result or reply is shown. After a restart, a whole file chosen as the excerpt keeps its name over the text, and the Assistant finds a restored file's saved reports again. With automatic saving off, it says so. **Save session** keeps the helper's topics when its suggested name can't be used. A persona gets more chances to correct a request that was turned down. And opening a session that a newer version may have saved now tells you to update.
 
 **New models.** Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Hy4.1 Flash, INTELLECT-4, Mistral 5 Flash, Mistral 5 Nano, Muse Glimmer 1.5 and SubQ Savant 1.5 join the pickers as opt-in choices.
 

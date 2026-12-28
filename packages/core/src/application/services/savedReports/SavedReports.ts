@@ -20,7 +20,10 @@ import { reportStanding, verifyReportText, type ReportProvenance } from './Saved
 // The reader owns a fresh cache per operation, shared only across versions of each file.
 export type ReportStandings = Map<string, ReturnType<typeof reportStanding>>;
 
-type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell'>;
+type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell' | 'log'>;
+/** Why a finished analysis has no saved report. Closed, for the log: never a path, a tool's text or an error. */
+type NotSaved = 'saving-off' | 'no-source' | 'source-unavailable' | 'text-mismatch' | 'result-incomplete';
+export const SAVED_REPORTS_SETTING = { section: 'proseMinion', key: 'reports.saveAutomatically' } as const;
 type Origin = SavedReportDraft['origin'];
 export interface ReportCapture {
   readonly address: SavedReportAddress;
@@ -85,9 +88,28 @@ export class SavedReports {
 
   private enabled(): boolean {
     const { settings } = this.ports;
-    const key = 'reports.saveAutomatically';
-    const user = settings.getUserValue?.<boolean>('proseMinion', key);
-    return (user === undefined || user === true) && settings.get<boolean>('proseMinion', key, true) === true;
+    const { section, key } = SAVED_REPORTS_SETTING;
+    const user = settings.getUserValue?.<boolean>(section, key);
+    return (user === undefined || user === true) && settings.get<boolean>(section, key, true) === true;
+  }
+
+  /** What the sidebar tells the writer. A batch's Run saves either way. */
+  get savesAutomatically(): boolean { return this.enabled(); }
+
+  async openSavingSetting(): Promise<void> {
+    const { section, key } = SAVED_REPORTS_SETTING;
+    const { shell } = this.ports;
+    try { await shell.openSetting(section + '.' + key); }
+    catch {
+      void shell.showWarningMessage('Couldn’t open Settings. Search Settings for “' + section + '.' + key + '”.')
+        .catch(() => undefined);
+    }
+  }
+
+  private notSaved(origin: Origin, reason: NotSaved): undefined {
+    try { this.ports.log.appendLine(`[SavedReports] origin=${origin} outcome=not-saved reason=${reason}`); }
+    catch { /* The output closed during a drain. */ }
+    return undefined;
   }
 
   private async inspect(file: string) {
@@ -203,20 +225,21 @@ export class SavedReports {
     toolId: WorkshopToolId, origin: Origin, source: Source, text: string, mode: 'auto' | 'file' | 'selection',
     savedFile = false
   ): Promise<ReportCapture | undefined> {
+    const unavailable = () => this.notSaved(origin, 'source-unavailable');
     try {
-      if (!this.enabled()) { return undefined; }
+      if (!this.enabled()) { return this.notSaved(origin, 'saving-off'); }
       const absolute = this.sourcePath(source.uri);
-      if (!absolute) { return undefined; }
+      if (!absolute) { return unavailable(); }
       const address = this.store.address(absolute);
-      if (!address) { return undefined; }
+      if (!address) { return unavailable(); }
       const disk = await this.savedText(absolute);
-      if (disk === undefined || !this.store.current(address)) { return undefined; }
+      if (disk === undefined || !this.store.current(address)) { return unavailable(); }
       const live = savedFile ? undefined : this.peekBounded(source.uri, PROMPT_BUDGETS.fileExcerpt.bytes);
-      if (live === 'too-large') { return undefined; }
+      if (live === 'too-large') { return unavailable(); }
       const provenance = verifyReportText(live?.text ?? disk, text, source, mode);
       if (provenance && live && reportStanding(disk)(provenance) !== 'current') { provenance.unsaved = true; }
-      return provenance && { address, toolId, origin, provenance };
-    } catch { return undefined; }
+      return provenance ? { address, toolId, origin, provenance } : this.notSaved(origin, 'text-mismatch');
+    } catch { return unavailable(); }
   }
 
   async assistant(
@@ -226,7 +249,7 @@ export class SavedReports {
     if (measured) {
       return this.capture(toolId, 'assistant', measured, text, measured.choice === 'selection' ? 'selection' : 'file');
     }
-    if (!source?.uri || source.lineLayoutVerified === false) { return undefined; }
+    if (!source?.uri || source.lineLayoutVerified === false) { return this.notSaved('assistant', 'no-source'); }
     const { uri, startLine, endLine, wholeFile } = source;
     // An editor selection can cover the complete buffer. Later appends still fall outside that span.
     const mode = wholeFile ? 'file' : startLine !== undefined && endLine !== undefined ? 'selection' : 'auto';
@@ -234,15 +257,19 @@ export class SavedReports {
   }
 
   async workshop(toolId: WorkshopToolId, text: string, mode: WorkshopAnalysisInputMode, excerpt?: WorkshopExcerpt, configured?: { absolutePath?: string }) {
-    if (mode !== 'inherit') { return undefined; }
+    if (mode !== 'inherit') { return this.notSaved('workshop', 'no-source'); }
     if (configured) {
-      if (!this.enabled() || !configured.absolutePath) { return undefined; }
+      if (!this.enabled()) { return this.notSaved('workshop', 'saving-off'); }
+      if (!configured.absolutePath) { return this.notSaved('workshop', 'source-unavailable'); }
       // ProjectScopeFiles already verified and read the configured file. Keep that exact input.
       const address = this.store.address(configured.absolutePath);
       const provenance = verifyReportText(text, text, {});
-      return address && provenance ? { address, toolId, origin: 'workshop' as const, provenance } : undefined;
+      return address && provenance ? { address, toolId, origin: 'workshop' as const, provenance }
+        : this.notSaved('workshop', 'source-unavailable');
     }
-    if (!excerpt || excerpt.truncation || excerpt.text !== text || excerpt.source.kind === 'manual') { return undefined; }
+    if (!excerpt || excerpt.truncation || excerpt.text !== text || excerpt.source.kind === 'manual') {
+      return this.notSaved('workshop', 'no-source');
+    }
     const { source } = excerpt;
     const selection = source.kind === 'editor-selection';
     return this.capture(toolId, 'workshop', {
@@ -252,8 +279,11 @@ export class SavedReports {
 
   /** Only an adopted result calls this. Queue synchronously so shutdown can drain the accepted write. */
   async completed(capture: ReportCapture | undefined, result: AnalysisResult): Promise<ReportSave | undefined> {
-    if (!capture || !result.model || result.replySource !== 'provider' || result.hostRefusal
-      || (result.finishReason !== undefined && result.finishReason !== 'stop') || !result.content.trim()) { return undefined; }
+    if (!capture) { return undefined; }
+    if (!result.model || result.replySource !== 'provider' || result.hostRefusal
+      || (result.finishReason !== undefined && result.finishReason !== 'stop') || !result.content.trim()) {
+      return this.notSaved(capture.origin, 'result-incomplete');
+    }
     const { origin, toolId, address, provenance } = capture;
     const usage = result.usage?.isEstimate ? undefined : result.usage;
     const counts = usage && {
@@ -278,7 +308,10 @@ export class SavedReports {
         ...savedReportCharges(result.inferenceCalls, usage?.requestCount)
       }, () => origin === 'batch' || this.enabled());
     } catch { outcome = { kind: 'failed' }; }
-    if (outcome.kind !== 'withdrawn') {
+    if (outcome.kind === 'withdrawn') {
+      // Turned off during the run, or the workspace or its storage changed under it.
+      this.notSaved(origin, origin === 'batch' || this.enabled() ? 'source-unavailable' : 'saving-off');
+    } else {
       this.notify({ reason: outcome.kind === 'failed' ? 'save-failed' : 'saved', address });
     }
     if (origin !== 'batch') {

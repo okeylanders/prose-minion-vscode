@@ -28,8 +28,10 @@ function setup(roots = ['/novel']) {
   const focus = (name?: string) => { active = name; change(); };
   const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
   const settings = createFakeSettings();
+  const shell = createFakeShellService();
   const reports = new SavedReports(store, {
-    workspace, fileSystem, editor, settings, shell: createFakeShellService()
+    workspace, fileSystem, editor, settings, shell,
+    log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
   }, () => undefined);
   for (const name of [chapter, other]) { fileSystem.files.set(name, Buffer.from(text)); }
   const post = jest.fn().mockResolvedValue(undefined);
@@ -67,7 +69,7 @@ function setup(roots = ['/novel']) {
     if (result.kind !== 'list') { throw new Error('Expected a page'); }
     return result;
   };
-  return { handler, fileSystem, store, reports, settings, focus, source, list, ask, seed, post, dispose, sent, issued };
+  return { handler, shell, fileSystem, store, reports, settings, focus, source, list, ask, seed, post, dispose, sent, issued };
 }
 
 describe('Saved reports in the Assistant', () => {
@@ -277,6 +279,26 @@ describe('Saved reports in the Assistant', () => {
     expect(lookup).toHaveBeenCalledTimes(2);
   });
 
+  it('says how a save during the lookup went, since no refresh is sent for it', async () => {
+    const { source, reports, store } = setup();
+    const during = (land: (uri: string) => Promise<unknown>) => {
+      const read = reports.browserSource.bind(reports);
+      jest.spyOn(reports, 'browserSource').mockImplementationOnce(async uri => {
+        const first = await read(uri);
+        await land(uri);
+        return first;
+      });
+    };
+    during(uri => saveAfterSnapshot(reports, uri, 1));
+    expect(await source(sourceUri)).toMatchObject({ kind: 'source', lastSave: 'saved' });
+    during(async uri => {
+      jest.spyOn(store, 'save').mockResolvedValueOnce({ kind: 'failed' });
+      await saveAfterSnapshot(reports, uri, 1).catch(() => undefined);
+    });
+    expect(await source(sourceUri)).toMatchObject({ kind: 'source', lastSave: 'save-failed' });
+    expect(await source(sourceUri)).not.toHaveProperty('lastSave');
+  });
+
   it('does not repeat a lookup for a concurrent save on another source', async () => {
     const { source, reports, post } = setup();
     const read = reports.browserSource.bind(reports);
@@ -329,6 +351,59 @@ describe('Saved reports in the Assistant', () => {
       expect(await ask({ action: 'source', excerptRef: reference })).toMatchObject({ kind: 'unavailable' });
     }
     expect(await ask({ action: 'source', sourceUri } as SavedReportsAction)).toMatchObject({ kind: 'unavailable' });
+  });
+
+  it('finds the remembered file again after a restart forgets every reference', async () => {
+    const before = setup();
+    const forgotten = before.issued(sourceUri);
+    const { seed, ask, list, fileSystem, post } = setup();
+    await seed(1);
+    expect(await ask({ action: 'source', excerptRef: forgotten })).toMatchObject({ kind: 'unavailable' });
+    // An excerpt kept from a version without references has none at all.
+    for (const excerptRef of [forgotten, null]) {
+      const found = await ask({ action: 'source', excerptRef, excerptUri: sourceUri });
+      expect(found).toMatchObject({ kind: 'source', displayPath: 'tea.md', total: 1 });
+      if (found.kind === 'source') { expect((await list(found.sourceKey)).entries).toHaveLength(1); }
+    }
+    expect(JSON.stringify(post.mock.calls)).not.toMatch(/\/novel|file:/);
+    fileSystem.files.delete(chapter);
+    expect(await ask({ action: 'source', excerptRef: forgotten, excerptUri: sourceUri })).toMatchObject({ kind: 'unavailable' });
+  });
+
+  it('takes a remembered file only as a claim: a live reference wins, and nothing outside the open folder answers', async () => {
+    const { ask, issued, fileSystem } = setup();
+    fileSystem.dirs.add('/holiday');
+    fileSystem.files.set('/holiday/tea.md', Buffer.from(text));
+    expect(await ask({ action: 'source', excerptRef: issued(sourceUri), excerptUri: pathToFileURL(other).href }))
+      .toMatchObject({ kind: 'source', displayPath: 'tea.md' });
+    for (const excerptUri of ['file:///holiday/tea.md', 'file:///novel/../holiday/tea.md', 'file:///novel/%2e%2e/holiday/tea.md',
+      'file:///novel', '/novel/tea.md', 'tea.md', 'https://novel/tea.md', '', 7 as unknown as string]) {
+      expect(await ask({ action: 'source', excerptRef: null, excerptUri })).toMatchObject({ kind: 'unavailable' });
+    }
+    // With no excerpt the active editor is the source, whatever else the request names.
+    expect(await ask({ action: 'source', excerptUri: sourceUri })).toMatchObject({ kind: 'source', displayPath: 'pepper.md' });
+  });
+
+  it('takes a remembered file without a workspace only while it is the active editor', async () => {
+    const { ask, focus } = setup([]);
+    const remembered: SavedReportsAction = { action: 'source', excerptRef: null, excerptUri: sourceUri };
+    expect(await ask(remembered)).toMatchObject({ kind: 'unavailable' });
+    focus(chapter);
+    expect(await ask(remembered)).toMatchObject({ kind: 'source', displayPath: 'tea.md' });
+  });
+
+  it('says whether analyses are saved, and a change or a press on the setting leaves the binding alone', async () => {
+    const { handler, settings, shell, source, list, ask, post } = setup();
+    const { sourceKey, savesAutomatically } = await source(sourceUri);
+    expect(savesAutomatically).toBe(true);
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+    handler.savingChanged();
+    expect(post.mock.calls.at(-1)![0].payload).toEqual({ kind: 'saving', savesAutomatically: false });
+    const open = jest.spyOn(shell, 'openSetting');
+    expect(await ask({ action: 'open-setting' })).toBeUndefined();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect((await list(sourceKey)).savesAutomatically).toBe(false);
+    expect((await source(sourceUri)).savesAutomatically).toBe(false);
   });
 
   it('keeps namesake rootless selections separate with no URI or storage key in either direction', async () => {

@@ -191,14 +191,14 @@ describe('the browser', () => {
     expect(view.notes).toEqual([
       { tone: 'warn', text: 'The last save could not be written (the output log says why). Until one is, this board is kept for this session only.' },
       { tone: 'alert', text: 'That saved board is no longer in the boards folder.' },
-      { tone: 'quiet', text: '2 files in the boards folder could not be read as boards. They were left as they are.' },
+      { tone: 'quiet', text: '2 files in the boards folder could not be read as boards. They were left as they are. They may have been saved by a newer version of Prose Minion. If so, update to open them.' },
       { tone: 'warn', text: '1 chapter\'s folder could not be read, so its boards are not listed. The output log says why.' }
     ]);
     expect(view.saving).toBe(true);
     expect(view.empty).toBe('No saved boards yet. A board saves itself when it is first measured, and again after each reading, in a file of its own.');
     expect(view.caption).toBe('Saved in prose-minion/boards, one file per board. "Read the current text" starts a new one. Nothing is deleted unless you delete it.');
     expect(buildLightboxBoardsBrowser(shelf({ unreadable: 1, unreadableFolders: 3 }), UTC).notes.map((note) => note.text)).toEqual([
-      '1 file in the boards folder could not be read as a board. It was left as it is.',
+      '1 file in the boards folder could not be read as a board. It was left as it is. It may have been saved by a newer version of Prose Minion. If so, update to open it.',
       '3 chapters\' folders could not be read, so their boards are not listed. The output log says why.'
     ]);
   });

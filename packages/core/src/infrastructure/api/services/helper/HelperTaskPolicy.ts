@@ -36,11 +36,7 @@ export type HelperReplyFault =
   /** A field was longer than its bound. */
   | 'over-bound'
   /** A field held a value outside its closed vocabulary. */
-  | 'outside-vocabulary'
-  /** A field held more or fewer words than the task allows. */
-  | 'word-count'
-  /** A field the task says holds no date held one (the session name's middle; code adds the date). */
-  | 'holds-a-date';
+  | 'outside-vocabulary';
 
 export type HelperDecoded<Output> =
   | { readonly ok: true; readonly value: Output }

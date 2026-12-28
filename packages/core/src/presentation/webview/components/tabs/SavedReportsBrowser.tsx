@@ -3,9 +3,11 @@ import { SavedItemBrowserModal } from '@components/fulltab/SavedItemBrowserModal
 import type { SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
 import { Icon } from '@components/shared/Icon';
+import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import { SAVED_REPORT_PAGE_SIZE, type SavedReportRow } from '@messages';
 import type { SavedReportsController } from '@hooks/domain/useSavedReports';
+import { SavedReportReader } from './SavedReportReader';
 import {
   SAVED_REPORT_ORIGIN_WORDS, SAVED_REPORT_SESSION_HINT, SAVED_REPORT_STANDING_WORDS, savedReportCostWords, savedReportSpanWords
 } from '@utils/savedReportWords';
@@ -36,14 +38,21 @@ export const SavedReportsButton: React.FC<Props> = ({ reports }) => {
     return <span className="report-note">File unavailable. Use Choose file to see saved reports.</span>;
   }
   return (
-    <button className="report-trigger" type="button" aria-haspopup="dialog"
-      disabled={status === 'loading'} onClick={status === 'failed' ? bind : show}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-        strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
-      </svg>
-      {status === 'failed' ? 'Retry saved reports' : source ? 'Saved reports (' + source.total + ')' : 'Saved reports'}
-    </button>
+    <>
+      <button className="report-trigger" type="button" aria-haspopup="dialog"
+        disabled={status === 'loading'} onClick={status === 'failed' ? bind : show}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+        </svg>
+        {status === 'failed' ? 'Retry saved reports' : source ? 'Saved reports (' + source.total + ')' : 'Saved reports'}
+      </button>
+      {!reports.savesAutomatically && <span className="report-saving-off">
+        Automatic saving is off.{' '}
+        <button type="button" onClick={reports.openSavingSetting}
+          title="Opens Settings at Reports: Save Automatically">Open setting</button>
+      </span>}
+    </>
   );
 };
 
@@ -94,7 +103,7 @@ function reportRow(reports: SavedReportsController, row: SavedReportRow, control
 function trapReportTab(event: React.KeyboardEvent<HTMLDivElement>) {
   if (event.key !== 'Tab') { return; }
   const scope = event.currentTarget.querySelector('.report-confirm') ?? event.currentTarget;
-  const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not([aria-disabled="true"]), pre[tabindex]'));
+  const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not(:disabled):not([aria-disabled="true"]), [tabindex="0"], a[href]'));
   const current = controls.findIndex(element => element === document.activeElement);
   event.preventDefault();
   const next = event.shiftKey ? (current <= 0 ? controls.length - 1 : current - 1) : (current + 1) % controls.length;
@@ -135,7 +144,9 @@ export const SavedReportsBrowser: React.FC<Props> = ({ reports }) => {
         <p>{source.displayPath}</p>
         <p>{caption(detail.entry)}</p>
         <p className={'report-state ' + detail.entry.standing}>{standing[detail.entry.standing]}</p>
-        <pre tabIndex={0} aria-label="Saved report Markdown">{detail.markdown}</pre>
+        <SavedReportReader tool={workshopToolLabel(detail.entry.toolId)} markdown={detail.markdown} note={reports.exportNote}
+          onCopy={() => reports.exportReport('copy')} onSave={() => reports.exportReport('save')}
+          onRenderError={reports.reportRenderError} />
         <button type="button" onClick={close}>Back to list</button>
       </WorkshopModalShell>
     </div>;
@@ -154,8 +165,9 @@ export const SavedReportsBrowser: React.FC<Props> = ({ reports }) => {
         section={{ id: 'assistant-reports-list', title: 'Reports', note: count }}
         status={<>
           {session && <p className="report-warning">Session only. {sessionHint[source.sessionReason ?? 'folders']}</p>}
+          {!reports.savesAutomatically && <p className="report-warning">Automatic saving is off. Only reports from a Workshop batch are saved here.</p>}
           {saveWarning && <p className="report-warning">Couldn’t save the latest report. The analysis is still available.</p>}
-          {!!page?.unreadable && <p className="report-warning">Unreadable reports left in place · {page.unreadable}</p>}
+          {!!page?.unreadable && <p className="report-warning">Unreadable reports left in place · {page.unreadable}. {newerVersionHint(page.unreadable)}</p>}
           {!!page?.recoveryNeeded && <p className="report-warning">Reports needing recovery · {page.recoveryNeeded}</p>}
           {notice && <p role="status">{notice}</p>}
           {page && total > 0 && <div className="report-flex" role="group" aria-label="Report versions">
