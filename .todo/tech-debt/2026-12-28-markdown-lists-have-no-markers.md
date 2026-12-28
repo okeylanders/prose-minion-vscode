@@ -1,7 +1,7 @@
 # Lists in rendered Markdown have no bullets or numbers
 
 **Date:** 2026-12-28
-**Status:** Identified. Not caused by [#523](https://github.com/okeylanders/prose-minion-vscode/pull/523), whose viewer matches the Assistant's own result.
+**Status:** In progress in [#524](https://github.com/okeylanders/prose-minion-vscode/pull/524), for 2.21.1. Not caused by [#523](https://github.com/okeylanders/prose-minion-vscode/pull/523), whose viewer matches the Assistant's own result.
 **Priority:** Low–Medium. Cosmetic for bullets, but a numbered list loses its numbers, so "see step 3" points at nothing.
 **Found in:** #523's evidence, comparing an opened saved report with the Assistant's result
 
