@@ -69,3 +69,4 @@ Tool re-runs during a quest are allowed. A sidecar replaced during the quest is 
 ## Follow-ups
 
 - **End and keep as branch.** Save the quest as its own named session before rewinding. This is available only in named rooms, matching Branch's saved-source rule.
+- **A second tab as the side quest.** Okey does it this way today (2026-12-29). [#90](../feature-workshop-persona-sees-open-tabs/README.md) lets the persona in one tab read another open tab's latest turns.
