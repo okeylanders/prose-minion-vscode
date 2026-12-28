@@ -257,6 +257,11 @@ ADR, D3).
   under "All".
 - **"Zero retention"** and **"may keep the text"** come from OpenRouter's own
   list.
+- **"May keep the text" uses `--pm-warning`:** `#7f5c00` on a light theme
+  (5.7:1 as drawn) and `#d7a84a` on a dark one (6.5:1). The full tabs already
+  have both shades. The sidebar has no such token and falls back to coral, so
+  slice 3 adds it there and to `followModeContrast.test.ts`. The favourite
+  star uses the same token.
 
 ### 16. Choosing a voice, and hearing one
 

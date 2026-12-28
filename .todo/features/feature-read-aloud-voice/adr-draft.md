@@ -35,7 +35,7 @@ All are built once in `extension.ts` and passed in through `CoreServices`. No ha
 ### D2. The client
 
 - `POST /api/v1/audio/speech` with `model`, `input`, `voice`, `response_format` and `provider`. The plain form only. Never `output_delivery: "url"` and never a job: both store the audio at OpenRouter.
-- **Format:** `mp3` where listed, else `wav`. The host checks the first bytes are what it asked for.
+- **Format:** `mp3` where listed, else `wav`. Never `opus`: desktop VS Code can't play it. The host checks the first bytes are what it asked for.
 - **Route:** `provider.only` names the routes at the price shown, so a fallback can't cost more. Where OpenRouter lists a zero-retention route, `provider.zdr` is true.
 - It reads the key per call, from the secret store, as the account client does. A stop aborts it. It gives up after 120 seconds with nothing arriving, or past 64 MB.
 - It never retries. A second try could be a second charge.
@@ -71,7 +71,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 
 ### D6. Where the audio lives
 
-- `storageUri/read-aloud/`, or `globalStorageUri/read-aloud/` in a window with no folder. Never the project (V2, Q2).
+- `storageUri/read-aloud/`, or `globalStorageUri/read-aloud/` in a window with no folder. Never the project (V2, Q2). Desktop's `globalStorageUri` has the scheme `vscode-userdata:`, so the store must not insist on `file:`.
 - A file is `<random id>.mp3` or `.wav`, beside a small `<id>.json`: the text's SHA-256, model, voice, words, length, cost, time. **Never the text.**
 - A write goes to a temporary name, then renames. No link is followed. A read checks the id's form, the type and the size.
 - The newest 20 files stay (Q3), and at most 300 MB. WAV runs about 3 MB a minute, so a count alone isn't a bound. Voice samples count apart: the newest 40.
@@ -82,7 +82,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 
 - An `<audio>` element fed by `asWebviewUri`, with our own Play, slider and time (Q8).
 - `webviewHtml.ts` gains `media-src ${webview.cspSource}`, and nothing else: no `blob:`, no `data:`. The sidebar's and Workshop's `localResourceRoots` gain that one folder. The Lightbox's don't.
-- It never starts by itself. A refused `play()` leaves Play showing.
+- It never starts by itself. Desktop VS Code refuses `play()` without a press, even seconds after one. A refused `play()` leaves Play showing.
 - Only one player sounds in a window. The host passes "pause" between the sidebar and tabs.
 - Leaving the Cadence tool pauses it. Hiding the sidebar doesn't, so a writer can follow along in the editor.
 
@@ -118,7 +118,7 @@ No sound, no path, no passage text. An older build will refuse a session that ho
 ### D12. Privacy and logs
 
 - Only the passage goes out, to one named model, on a press.
-- The model browser says "zero retention", or "may keep the text" where OpenRouter lists no such route.
+- The model browser says "zero retention", or "may keep the text" where OpenRouter lists no such route. That warning is text and holds 4.5:1 in every theme: it reads `--pm-warning`, which the sidebar must now define (today only the full tabs do, and the sidebar falls back to coral).
 - Logs carry the model, counts, bytes, times and closed outcomes. Never text, a quote, a path, a file id or an amount.
 
 ### D13. When it goes wrong
