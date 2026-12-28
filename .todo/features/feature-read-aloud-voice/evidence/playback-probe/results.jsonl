@@ -1,0 +1,77 @@
+{"w": "host", "storage": true, "remote": "127.0.0.1:8123", "ver": "1.117.0", "ui": 2}
+{"w": "panel-today", "vis": false, "col": 1}
+{"w": "panel-new", "vis": false, "col": 1}
+{"w": "panel-noroot", "vis": true, "col": 1}
+{"w": "panel-noroot", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "probably", "audio/flac": "probably", "audio/aac": "probably", "audio/mp4; codecs=\"mp4a.40.2\"": "probably"}}
+{"w": "panel-noroot", "k": "ua", "x": "Chrome/159.0.0.0"}
+{"w": "panel-noroot", "k": "auto", "x": {"born": 1798497293557, "state": null}}
+{"w": "panel-noroot", "t": "ready"}
+{"w": "panel-noroot", "k": "uri ten.mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Format error"}}
+{"w": "panel-noroot", "k": "uri ten.wav", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Format error"}}
+{"w": "panel-noroot", "k": "uri ten.ogg", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Format error"}}
+{"w": "panel-noroot", "k": "uri ten.flac", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Format error"}}
+{"w": "panel-noroot", "t": "want"}
+{"w": "panel-noroot", "vis": false, "col": 1}
+{"w": "panel-today", "vis": true, "col": 1}
+{"w": "panel-today", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "probably", "audio/flac": "probably", "audio/aac": "probably", "audio/mp4; codecs=\"mp4a.40.2\"": "probably"}}
+{"w": "panel-today", "k": "ua", "x": "Chrome/159.0.0.0"}
+{"w": "panel-today", "k": "auto", "x": {"born": 1798497294518, "state": null}}
+{"w": "panel-today", "t": "ready"}
+{"w": "panel-noroot", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "1091ms"]}
+{"w": "panel-today", "k": "csp-https://vscode-remot", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-https://vscode-remot", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.wav", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-https://vscode-remot", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.ogg", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-https://vscode-remot", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.flac", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "t": "want"}
+{"w": "panel-noroot", "k": "blob mp3", "x": {"meta": 19, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.618167, "paused": false}}
+{"w": "panel-today", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "985ms"]}
+{"w": "panel-today", "k": "csp-blob", "x": "media-src"}
+{"w": "panel-today", "k": "blob mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-data", "x": "media-src"}
+{"w": "panel-today", "k": "data mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "done", "x": true}
+{"w": "panel-noroot", "k": "data mp3", "x": {"meta": 94, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.628175, "paused": false}}
+{"w": "panel-noroot", "k": "done", "x": true}
+{"w": "panel-today", "vis": false, "col": 1}
+{"w": "panel-new", "vis": true, "col": 1}
+{"w": "panel-new", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "probably", "audio/flac": "probably", "audio/aac": "probably", "audio/mp4; codecs=\"mp4a.40.2\"": "probably"}}
+{"w": "panel-new", "k": "ua", "x": "Chrome/159.0.0.0"}
+{"w": "panel-new", "k": "auto", "x": {"born": 1798497307599, "state": null}}
+{"w": "panel-new", "t": "ready"}
+{"w": "panel-new", "k": "uri ten.mp3", "x": {"meta": 505, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.653685, "paused": false}}
+{"w": "panel-new", "k": "uri ten.wav", "x": {"meta": 560, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.626453, "paused": false}}
+{"w": "panel-new", "k": "uri ten.ogg", "x": {"meta": 212, "dur": 600.0065, "seekable": [0, 600.0065], "seekedTo": 300, "playedTo": 300.641439, "paused": false}}
+{"w": "panel-new", "k": "uri ten.flac", "x": {"meta": 219, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.624801, "paused": false}}
+{"w": "panel-new", "t": "want"}
+{"w": "panel-new", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "1124ms"]}
+{"w": "panel-new", "k": "blob mp3", "x": {"meta": 46, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.626474, "paused": false}}
+{"w": "panel-new", "k": "data mp3", "x": {"meta": 98, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.61381, "paused": false}}
+{"w": "panel-new", "k": "done", "x": true}
+{"w": "panel-new", "vis": false, "col": 1}
+{"w": "panel-noroot", "vis": true, "col": 1}
+{"w": "panel-noroot", "vis": false, "col": 1}
+{"w": "panel-new", "vis": true, "col": 1}
+{"w": "panel-new", "vis": true, "col": 2}
+{"w": "panel-noroot", "vis": true, "col": 1}
+{"w": "panel-new", "vis": true, "col": 3}
+{"w": "panel-new", "vis": true, "col": 2}
+{"w": "view", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "probably", "audio/flac": "probably", "audio/aac": "probably", "audio/mp4; codecs=\"mp4a.40.2\"": "probably"}}
+{"w": "view", "k": "ua", "x": "Chrome/159.0.0.0"}
+{"w": "view", "k": "auto", "x": {"born": 1798497339200, "state": null}}
+{"w": "view", "t": "ready"}
+{"w": "view", "k": "uri ten.mp3", "x": {"meta": 528, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.613337, "paused": false}}
+{"w": "view", "k": "uri ten.wav", "x": {"meta": 674, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.624535, "paused": false}}
+{"w": "view", "k": "uri ten.ogg", "x": {"meta": 262, "dur": 600.0065, "seekable": [0, 600.0065], "seekedTo": 300, "playedTo": 300.635168, "paused": false}}
+{"w": "view", "k": "uri ten.flac", "x": {"meta": 238, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.62722, "paused": false}}
+{"w": "view", "t": "want"}
+{"w": "view", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "1060ms"]}
+{"w": "view", "k": "blob mp3", "x": {"meta": 28, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.61739, "paused": false}}
+{"w": "view", "k": "data mp3", "x": {"meta": 112, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "playedTo": 300.619661, "paused": false}}
+{"w": "view", "k": "done", "x": true}
+{"w": "view", "vis": false}
+{"w": "host", "storage": true, "remote": "127.0.0.1:8123", "ver": "1.117.0", "ui": 2}
+{"w": "host", "storage": false, "remote": "127.0.0.1:8123", "ver": "1.117.0", "ui": 2}

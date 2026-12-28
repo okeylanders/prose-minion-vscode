@@ -1,0 +1,2 @@
+{"name":"audio-probe","publisher":"probe","version":"0.0.1","engines":{"vscode":"^1.82.0"},"main":"./x.js","activationEvents":["*"],"contributes":{"commands":[{"command":"probe.open","title":"Probe: Open"}],
+"viewsContainers":{"activitybar":[{"id":"probe","title":"Probe","icon":"i.svg"}]},"views":{"probe":[{"type":"webview","id":"probe.view","name":"Probe"}]}}}
