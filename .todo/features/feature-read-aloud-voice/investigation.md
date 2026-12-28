@@ -13,7 +13,7 @@ How sure each fact is:
 ## In short
 
 1. **OpenRouter can do this.** 56 speech models, one endpoint, audio bytes back. 41 of them suit a passage of prose ([the table](evidence/catalog-2026-12-28.md)).
-2. **VS Code can play it.** MP3, WAV, Ogg and FLAC all played and jumped to minute five of a ten-minute file. Today's security policy blocks all sound, so one rule and one folder permission must be added.
+2. **VS Code can play it.** MP3, WAV and FLAC loaded and jumped to minute five of a ten-minute file in desktop VS Code. Ogg/Opus doesn't play there. Today's security policy blocks all sound, so one rule and one folder permission must be added.
 3. **The price can be worked out before the call for 40 of the 41,** but the catalog never names its unit. The unit has to be inferred, and the inference needs a guard.
 4. **What a call really cost needs a second request.** The reply is sound, with no cost in it.
 5. **Rhythm guidance isn't ready to promise.** No provider says a model will follow a measured stress or breath.
@@ -77,25 +77,29 @@ Four traps:
 
 ## 3. Playback in VS Code
 
-**Ran.** I built a small test extension ([code and results](evidence/playback-probe/)) and ran it in VS Code 1.117 as code-server, in Chromium 159, with a ten-minute file in each format.
+**Ran.** I built a small test extension ([code and results](evidence/playback-probe/)) with a ten-minute file in each format, and ran it twice: in **desktop VS Code 1.151.1** (Linux, Chromium 150), and in VS Code 1.117 in a browser (code-server, Chromium 159). Where they differ, desktop is what counts.
 
-| Question | Result |
-|---|---|
-| Does sound play under today's policy? | **No.** A file, a `blob:` and a `data:` address were each blocked: `webviewHtml.ts:118` has no `media-src` |
-| With `media-src` set to the webview's own source? | MP3, WAV, Ogg/Opus and FLAC all played |
-| Is the folder needed in `localResourceRoots`? | Yes. Without it the file didn't load |
-| Seeking | All four jumped to 5:00 and played on. The slider doesn't have to wait for the whole file |
-| Hiding the sidebar, or another tab in front | **The sound keeps playing.** Both keep their page when hidden (`extension.ts:1031`, `WorkshopPanelProvider.ts:350`) |
-| Moving a tab to another group | Kept playing |
-| Reloading the window | The page is rebuilt. Sound stops, so the player must be found again from its record |
-| A window with no folder | `storageUri` is missing; `globalStorageUri` is there |
-| A remote window | This one was: VS Code reported a remote, and files played through it |
+| Question | Desktop | Browser |
+|---|---|---|
+| Does sound play under today's policy? | **No.** A file, a `blob:` and a `data:` address were each blocked: `webviewHtml.ts:118` has no `media-src` | The same |
+| MP3, WAV and FLAC, with `media-src` set to the webview's own source | Loaded, and jumped to 5:00 | The same |
+| Ogg/Opus | **Doesn't play:** "no supported streams" | Played |
+| `play()` with no press | **Refused** (`NotAllowedError`) | Allowed |
+| `play()` on a real click | Played | Not tried |
+| `play()` on a new player 8 seconds after a click | **Refused** | Not tried |
+| Hiding the sidebar, or showing another view in it | **The sound keeps playing** | The same |
+| Moving a tab to another group | Kept playing | The same |
+| Reloading the window | The page is rebuilt and the sound is gone, so the player must be found again from its record | The same |
+| Files in the project's own storage (`storageUri`) | Loaded | Not tried |
 
+- **The folder is needed in `localResourceRoots`.** Without it the file didn't load (browser run).
+- **Seeking doesn't wait for the whole file.** A ten-minute MP3 was ready in about 20 milliseconds on desktop.
+- **MP3 or WAV, never Opus.** Two Inworld models offer Opus, and it would be silence for a writer on desktop.
+- **"It never starts by itself" (Q7) is now a rule VS Code enforces.** Audio takes longer to make than a click lasts.
+- **A window with no folder** has no `storageUri`, only `globalStorageUri` (browser run). On desktop `globalStorageUri` isn't a plain `file:` address but `vscode-userdata:`. It still played. Code that insists on `file:` would refuse it.
+- **A remote window:** the browser run was one, by VS Code's own account, and files played through it. In Remote and WSL the extension and its storage are on the other machine, so "Kept on this computer" would be wrong there.
 - **PCM** has no header, so nothing plays it as it comes. It needs a 44-byte WAV header with the right sample rate, and the catalog doesn't give the rate.
-- **Desktop VS Code wasn't run:** its download host is blocked here. Its docs list Wav, Mp3, Ogg and Flac for webviews, and its own bundled audio preview plays `.mp3`, `.wav` and `.ogg` the same way (**read**). A one-minute check by hand settles it.
-- **Old VS Code:** we support back to 1.82. Its source already handles seeking (**read**).
-- **Playing without a press may be refused** on desktop. The design never does that.
-- **In Remote and WSL the extension runs on the other machine,** and so does its storage. "Kept on this computer" would be wrong there.
+- **Not covered:** macOS and Windows, sound through real speakers (this machine has none; the player's clock advanced), and VS Code 1.82, the oldest we support. Its source already handles seeking (**read**).
 
 ## 4. Long passages
 

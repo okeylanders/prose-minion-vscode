@@ -1,0 +1,106 @@
+{"run": "load, hide, move, reload"}
+{"w": "host", "storage": true, "remote": null, "ver": "1.151.1", "ui": 1}
+{"w": "step", "m": "sidebar"}
+{"w": "view", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "", "audio/flac": "probably", "audio/aac": "", "audio/mp4; codecs=\"mp4a.40.2\"": ""}}
+{"w": "view", "k": "ua", "x": "Chrome/150.0.7871.250"}
+{"w": "view", "k": "auto", "x": {"born": 1798497877905, "state": null}}
+{"w": "view", "t": "ready"}
+{"w": "view", "k": "uri ten.mp3", "x": {"meta": 19, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri ten.wav", "x": {"meta": 41, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri ten.ogg", "x": {"err": "4 PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS: FFmpegDemuxer: no supported streams"}}
+{"w": "view", "k": "uri ten.flac", "x": {"meta": 22, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "t": "want"}
+{"w": "view", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "272ms"]}
+{"w": "view", "k": "blob mp3", "x": {"meta": 23, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "data mp3", "x": {"meta": 111, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "done", "x": true}
+{"w": "step", "m": "start in sidebar [\"playing\"]"}
+{"w": "step", "m": "at [[61.4,false]]"}
+{"w": "view", "vis": false}
+{"w": "step", "m": "sidebar hidden 5s [[69.3,false]]"}
+{"w": "view", "vis": true}
+{"w": "step", "m": "sidebar back [[73.1,false]]"}
+{"w": "view", "vis": false}
+{"w": "step", "m": "other view [[78.8,false]]"}
+{"w": "view", "vis": true}
+{"w": "step", "m": "panels"}
+{"w": "panel-today", "vis": true, "col": 1}
+{"w": "panel-today", "vis": false, "col": 1}
+{"w": "panel-new", "vis": true, "col": 1}
+{"w": "panel-new", "vis": false, "col": 1}
+{"w": "panel-noroot", "vis": true, "col": 1}
+{"w": "panel-today", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "", "audio/flac": "probably", "audio/aac": "", "audio/mp4; codecs=\"mp4a.40.2\"": ""}}
+{"w": "panel-today", "k": "ua", "x": "Chrome/150.0.7871.250"}
+{"w": "panel-today", "k": "auto", "x": {"born": 1798497901868, "state": null}}
+{"w": "panel-today", "t": "ready"}
+{"w": "panel-new", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "", "audio/flac": "probably", "audio/aac": "", "audio/mp4; codecs=\"mp4a.40.2\"": ""}}
+{"w": "panel-new", "k": "ua", "x": "Chrome/150.0.7871.250"}
+{"w": "panel-new", "k": "auto", "x": {"born": 1798497901881, "state": null}}
+{"w": "panel-new", "t": "ready"}
+{"w": "panel-today", "k": "csp-https://vscode-userd", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-https://vscode-userd", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.wav", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-https://vscode-userd", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.ogg", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-https://vscode-userd", "x": "media-src"}
+{"w": "panel-today", "k": "uri ten.flac", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "t": "want"}
+{"w": "panel-new", "k": "uri ten.mp3", "x": {"meta": 17, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "panel-new", "k": "uri ten.wav", "x": {"meta": 33, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "panel-new", "k": "uri ten.ogg", "x": {"err": "4 PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS: FFmpegDemuxer: no supported streams"}}
+{"w": "panel-today", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "320ms"]}
+{"w": "panel-today", "k": "csp-blob", "x": "media-src"}
+{"w": "panel-today", "k": "blob mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "csp-data", "x": "media-src"}
+{"w": "panel-today", "k": "data mp3", "x": {"err": "4 MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check"}}
+{"w": "panel-today", "k": "done", "x": true}
+{"w": "panel-new", "k": "uri ten.flac", "x": {"meta": 30, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "panel-new", "t": "want"}
+{"w": "panel-new", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "217ms"]}
+{"w": "panel-new", "k": "blob mp3", "x": {"meta": 13, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "panel-new", "k": "data mp3", "x": {"meta": 97, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "panel-new", "k": "done", "x": true}
+{"w": "panel-noroot", "vis": false, "col": 1}
+{"w": "panel-new", "vis": true, "col": 1}
+{"w": "step", "m": "move"}
+{"w": "panel-new", "vis": true, "col": 2}
+{"w": "panel-noroot", "vis": true, "col": 1}
+{"w": "step", "m": "moved: players [[90.7,false]]"}
+{"w": "step", "m": "reload window"}
+{"w": "host", "storage": true, "remote": null, "ver": "1.151.1", "ui": 1}
+{"w": "view", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "", "audio/flac": "probably", "audio/aac": "", "audio/mp4; codecs=\"mp4a.40.2\"": ""}}
+{"w": "view", "k": "ua", "x": "Chrome/150.0.7871.250"}
+{"w": "view", "k": "auto", "x": {"born": 1798497913917, "state": {"seen": 1798497877905}}}
+{"w": "view", "t": "ready"}
+{"w": "view", "k": "uri ten.mp3", "x": {"meta": 89, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri ten.wav", "x": {"meta": 68, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri ten.ogg", "x": {"err": "4 PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS: FFmpegDemuxer: no supported streams"}}
+{"w": "view", "k": "uri ten.flac", "x": {"meta": 22, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "t": "want"}
+{"w": "view", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "249ms"]}
+{"w": "view", "k": "blob mp3", "x": {"meta": 16, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "data mp3", "x": {"meta": 111, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "done", "x": true}
+{"w": "step", "m": "after reload, players []"}
+{"w": "host", "storage": true, "remote": null, "ver": "1.151.1", "ui": 1}
+{"run": "a real click, and project storage"}
+{"w": "host", "storage": true, "storageScheme": "file", "globalScheme": "vscode-userdata", "remote": null, "ver": "1.151.1", "ui": 1}
+{"w": "step", "m": "real click"}
+{"w": "view", "k": "caps", "x": {"audio/mpeg": "probably", "audio/wav": "maybe", "audio/ogg; codecs=opus": "", "audio/flac": "probably", "audio/aac": "", "audio/mp4; codecs=\"mp4a.40.2\"": ""}}
+{"w": "view", "k": "ua", "x": "Chrome/150.0.7871.250"}
+{"w": "view", "k": "auto", "x": {"born": 1798498011875, "state": null}}
+{"w": "view", "t": "ready"}
+{"w": "view", "k": "uri ten.mp3", "x": {"meta": 23, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri ten.wav", "x": {"meta": 32, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri ten.ogg", "x": {"err": "4 PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS: FFmpegDemuxer: no supported streams"}}
+{"w": "view", "k": "uri ten.flac", "x": {"meta": 21, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "uri project storage mp3", "x": {"meta": 19, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "t": "want"}
+{"w": "view", "k": "bytes type mp3", "x": ["[object Uint8Array]", 9600984, "289ms"]}
+{"w": "view", "k": "blob mp3", "x": {"meta": 18, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "data mp3", "x": {"meta": 108, "dur": 600, "seekable": [0, 600], "seekedTo": 300, "play": "NotAllowedError: play() can only be initiated by a user gesture."}}
+{"w": "view", "k": "done", "x": true}
+{"w": "view", "k": "click trusted", "x": true}
+{"w": "view", "k": "on click", "x": "played"}
+{"w": "view", "k": "a new player, 8 s after the click", "x": "NotAllowedError"}
