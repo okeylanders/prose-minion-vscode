@@ -171,11 +171,11 @@ Several of these notes still carry their build-time status line (for example
 
 ### In 2.22 (Okey, 2026-12-28; more may be added)
 
-`release/v2.22.0` was cut from `main` on 2026-12-29 (Okey), with 2.21.1 merged. Its [review queue](../releases/v2.22.0-review-queue.md) holds the list. What 2.22 holds is settled from #61's plan.
+`release/v2.22.0` was cut from `main` on 2026-12-28 (Okey), with 2.21.1 merged. Its [review queue](../releases/v2.22.0-review-queue.md) holds the list. What 2.22 holds is settled from #61's plan.
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
-| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **Planned for the next release, being planned** (Okey, 2026-12-28; [kickoff](feature-read-aloud-voice/plan-kickoff.md)). Designed and approved on 2026-12-03 ([design](feature-read-aloud-voice/design.md)): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1 answered: OpenRouter has the voice models. Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
+| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **The plan is with Okey** (2026-12-28; [plan](feature-read-aloud-voice/plan.md), five slices, four questions). Designed and approved on 2026-12-03 ([design](feature-read-aloud-voice/design.md)): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1 answered: OpenRouter has the voice models. Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
 
 ### Proposed bundles, waiting on Okey's go-ahead
 
@@ -197,7 +197,7 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
-| 90 | A persona knows which Workshop tabs are open, by name, and can read the last few turns of one, saved or unsaved ("take a look at the last few turns in the chapter 5.7 tab") | Medium | Idea (Okey, 2026-12-29), for side quests in a second tab. Small to medium. Today a persona reads saved sessions only, and a branch's tab opens unsaved. O1–O8 leans: it asks for the list only when the writer names another tab; read only. | [persona sees open tabs](feature-workshop-persona-sees-open-tabs/README.md) |
+| 90 | A persona knows which Workshop tabs are open, by name, and can read the last few turns of one, saved or unsaved ("take a look at the last few turns in the chapter 5.7 tab") | Medium | Idea (Okey, 2026-12-28), for side quests in a second tab. Small to medium. Today a persona reads saved sessions only, and a branch's tab opens unsaved. O1–O8 leans: it asks for the list only when the writer names another tab; read only. | [persona sees open tabs](feature-workshop-persona-sees-open-tabs/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |

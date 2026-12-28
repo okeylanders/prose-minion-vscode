@@ -8,16 +8,18 @@
   Design mockup for feature #61: Read aloud in the Cadence tool, and a
   persona's read-aloud card in the Workshop.
 
-  It links the webview's real stylesheets. Cadence's own sheet is not on
-  main yet, so cadence-as-built.css beside this file is a copy of it from
-  release/v2.18.0. Only the rules under "PROPOSED" are new. Everything
-  under "MOCKUP ONLY" is the page around the frames.
+  It links the webview's real stylesheets. cadence-as-built.css beside this
+  file is a copy of styles/cadence.css from main on 2026-12-28. Only the
+  rules under "PROPOSED" are new. Everything under "MOCKUP ONLY" is the page
+  around the frames.
 
-  The sidebar follows the VS Code theme ([data-pm-theme="follow"]); the two
-  wrappers below stand in for VS Code's Dark Modern and Light Modern
-  variables. The Workshop is warm-dark only.
+  The sidebar and the Workshop both follow the VS Code theme
+  ([data-pm-theme="follow"], the default since #80); the wrappers below stand
+  in for VS Code's Dark Modern and Light Modern variables.
 
-  The passage is made up, with Alice-style names.
+  The passage is made up, with Alice-style names. The models, voices and
+  rates are OpenRouter's catalog of 2026-12-28; the passage prices are worked
+  out from them. The cost shown on the player is an example, not a real bill.
 
   Render: node .todo/features/feature-read-aloud-voice/assets/render.js
 -->
@@ -37,15 +39,34 @@
    the Chromium 114 floor.
    ============================================================ */
 
-/* The voice: a native select under the model picker. */
+/* The voice: a button that opens the voice list. A select can't hold 500. */
 .pm-voice-field { display: grid; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--pm-text-2); }
-.pm-voice-field select {
-  min-width: 0; width: 100%; min-height: 30px; padding: 4px 8px;
+.pm-voice-pick {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; width: 100%; min-height: 32px; padding: 4px 10px;
   border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input);
-  background: var(--pm-inset); color: var(--pm-text); font: inherit;
+  background: var(--pm-inset); color: var(--pm-text); font: inherit; text-align: left; cursor: pointer;
 }
+.pm-voice-pick small { color: var(--pm-muted); font-size: 11.5px; }
 .pm-voice-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
-.pm-voice-inline select { width: auto; }
+.pm-voice-inline .pm-voice-pick { width: auto; }
+
+/* The voice list: one row a voice, in the model browser's own frame. */
+.pm-voice-list { display: grid; gap: 6px; }
+.pm-voice-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 8px; border: 1px solid var(--pm-border); border-radius: 8px; background: var(--pm-surface-2); }
+.pm-voice-row.selected { border-color: var(--pm-accent); background: var(--pm-inset); }
+.pm-voice-star { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--pm-muted); font-size: 15px; cursor: pointer; }
+.pm-voice-star[aria-pressed="true"] { color: var(--pm-amber, var(--pm-accent-hi)); }
+.pm-voice-name { min-width: 0; padding: 0; border: 0; background: none; color: var(--pm-text); font: 600 13px var(--pm-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pm-voice-name small { display: block; color: var(--pm-muted); font: 11px var(--pm-mono); }
+.pm-voice-hear { min-height: 26px; padding: 3px 9px; border: 1px solid var(--pm-border-2); border-radius: 999px; background: var(--pm-surface); color: var(--pm-text); font: 11.5px var(--pm-sans); white-space: nowrap; cursor: pointer; }
+.pm-voice-more { justify-self: start; margin-top: 4px; }
+
+/* Four source buttons sit two by two at every width. */
+.pm-cad-source-actions.has-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pm-cad-source-actions.has-four > .btn { width: auto; }
+
+/* A line under a price or a player that the writer should read. */
+.pm-audio-note { margin: 7px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
 
 /* "Read with the measured rhythm": a checkbox, a bold label and its caveat. */
 .pm-voice-rhythm { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
@@ -110,6 +131,20 @@ body { padding: 24px; font-family: -apple-system, "Segoe UI", system-ui, sans-se
 .frame .model-selector-label { display: block; margin-bottom: 6px; font-size: 12px; }
 .frame .model-selector-trigger { display: flex; justify-content: space-between; width: 100%; }
 .frame .pm-ps-bar.is-indeterminate .pm-ps-bar-fill { animation: none; width: 38%; margin-left: 22%; }
+/* The model browser is a dialog over the sidebar; here it fills its frame. */
+.frame .tm-backdrop { position: static; padding: 14px 8px; }
+.frame .tm.mb { max-height: none; margin: 0; max-width: none; width: auto; }
+.frame .mb-list { max-height: none; overflow: visible; }
+.frame.w300 .mb-card-head { grid-template-columns: 1fr; }
+.frame.w300 .mb-price { justify-self: start; }
+.frame.w300 .pm-voice-row.has-id .pm-voice-hear { grid-column: 2; justify-self: start; } /* the product: a container query's work */
+/* tokens.css scopes a light theme's shades to body.vscode-light. One page
+   can't be both, so its light block is repeated for the light frames. */
+.vsc-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-accent-hi: #a8441f; --pm-accent-lo: #9a3d1b; --pm-amber: #7f5c00; --pm-green: #2a7140; --pm-red: #ab3e28; --pm-blue: #1f64b0; --pm-pink: #a8306f; --pm-err: #b3261e; --pm-warning: #7f5c00;
+  --pm-accent-hi-rgb: 168, 68, 31; --pm-amber-rgb: 127, 92, 0; --pm-green-rgb: 42, 113, 64; --pm-red-rgb: 171, 62, 40; --pm-blue-rgb: 31, 100, 176; --pm-pink-rgb: 168, 48, 111;
+  --pm-text-rgb: 42, 32, 24; --pm-text-2-rgb: 74, 60, 47; --pm-hi-rgb: 0, 0, 0;
+}
 .focus-demo { outline: 2px solid var(--vscode-focusBorder, #ee7d49) !important; outline-offset: 2px; }
 /* The Workshop stub: a reply's bubble, its text, then its card. */
 .ws-frame { border-radius: 6px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.35); background: var(--pm-bg); padding: 14px; color: var(--pm-text-2); font: 13px/1.5 var(--pm-sans); }
@@ -136,8 +171,8 @@ const picker = (model, helper) => `<div class="model-selector"><label class="mod
   <button type="button" class="model-selector-trigger"><span class="model-selector-current">${model}</span><span>⌄</span></button>
   ${helper ? `<p class="model-selector-helper" style="margin:6px 0 0;font-size:11.5px;color:var(--pm-muted)">${helper}</p>` : ''}</div>`;
 
-const voice = (name, inline) => `<label class="pm-voice-field ${inline ? 'pm-voice-inline' : ''}"><span>Voice</span>
-  <select aria-label="Voice">${['Sage', 'Alder', 'Marlow', 'Wren'].map((v) => `<option ${v === name ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+const voice = (name, inline, about = 'as listed') => `<div class="pm-voice-field ${inline ? 'pm-voice-inline' : ''}"><span>Voice</span>
+  <button type="button" class="pm-voice-pick" aria-haspopup="dialog"><span>${name} <small>${about}</small></span><span aria-hidden="true">⌄</span></button></div>`;
 
 const rhythm = (state) => state === 'off'
   ? `<div class="pm-voice-rhythm" aria-disabled="true"><input type="checkbox" aria-disabled="true" aria-labelledby="rl" aria-describedby="rn" class="focus-demo"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Not available: this voice model doesn’t take reading instructions. Choose another voice model to try it.</small></span></div>`
@@ -153,8 +188,8 @@ const player = ({ at = '0:07', of = '0:25', share = 28, playing = false, facts, 
     <p class="pm-audio-facts">${facts}</p>
   </div>`;
 
-const estimate = (extra = '') => `<div class="pm-ps-estimate"><p class="pm-ps-estimate-line">≈ $0.04 · 1 call</p>
-  <p class="pm-ps-meta"><span>Reads the passage as measured: 7 sentences, 58 words, about 25 seconds of audio.</span><br>Measured source: <strong>${MEASURED}</strong></p>${extra}</div>`;
+const price = (line, meta) => `<div class="pm-ps-estimate"><p class="pm-ps-estimate-line">${line}</p><p class="pm-ps-meta">${meta}</p></div>`;
+const estimate = (line = '≈ $0.01 · 1 call') => price(line, `<span>Reads the passage as measured: 7 sentences, 58 words, about 25 seconds of audio.</span><br>Measured source: <strong>${MEASURED}</strong>`);
 
 const HINT = '<p class="pm-cad-hint">A voice model reads the measured passage aloud. The audio is kept on this computer, outside your project.</p>';
 
@@ -165,7 +200,7 @@ const cadence = (panel, { open = true, hint = '' } = {}) => `
       <span class="field-label">Read:</span>
       <div class="pm-seg" role="tablist" aria-label="What Cadence reads"><button class="pm-seg-btn active" role="tab" aria-selected="true">Selection</button><button class="pm-seg-btn" role="tab">Active File</button></div>
       <p class="pm-cad-source-line">${SOURCE}</p>
-      <div class="pm-ps-actions pm-cad-source-actions">
+      <div class="pm-ps-actions pm-cad-source-actions has-four">
         <button type="button" class="btn btn-primary">Measure again</button>
         <button type="button" class="btn btn-secondary" aria-expanded="false">Listen</button>
         <button type="button" class="btn btn-secondary">Scansion Report</button>
@@ -180,15 +215,61 @@ const cadence = (panel, { open = true, hint = '' } = {}) => `
 const actions = (...buttons) => `<div class="pm-ps-actions pm-cad-confirm-actions">${buttons.join('')}</div>`;
 const btn = (label, { primary, off, focus } = {}) => `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} ${focus ? 'focus-demo' : ''}" ${off ? 'aria-disabled="true"' : ''}>${label}</button>`;
 
+const MODEL = 'Eleven v4 Turbo';
+const form = (extra = '') => `${HINT}${picker(MODEL)}${voice('George', false, '21 voices')}${extra}`;
+const GENERATE = actions(btn('Generate audio', { primary: true }));
+const FACTS = `<b>${MEASURED}</b><br>George · Eleven v4 Turbo · cost $0.0129`;
+
+/* The voice-model browser: the shared model browser, fed by the speech catalog. */
+const card = (name, cost, unit, badges, about, selected) => `<button type="button" class="tm-card mb-card ${selected ? 'selected' : ''}" style="min-height:0">
+  <span class="mb-card-head"><span class="tm-n">${name}</span><span class="mb-price" style="display:block;text-align:right">${cost}<em style="display:block">${unit}</em></span></span>
+  <span class="mb-badges">${badges.map((b) => `<span class="mb-badge ${b.startsWith('!') ? 'warn' : ''}">${b.replace('!', '')}</span>`).join('')}</span>
+  <span class="tm-d mb-desc">${about}</span></button>`;
+const dialog = (eyebrow, title, sub, search, chips, list, foot) => `<div class="tm-backdrop mb-backdrop"><div class="tm mb" role="dialog" aria-label="${title}">
+  <div class="tm-head mb-head"><div><div class="pm-eyebrow">${eyebrow}</div><div class="tm-title">${title}</div><div class="tm-subtitle">${sub}</div></div><button type="button" class="btn ghost tm-close" aria-label="Close">✕</button></div>
+  <label class="mb-search"><span aria-hidden="true">⌕</span><input placeholder="${search}"></label>
+  <div class="mb-chips" style="flex-wrap:wrap">${chips.map(([n, c], i) => `<button type="button" class="mb-chip ${i === 0 ? 'active' : ''}">${n}<span>${c}</span></button>`).join('')}</div>
+  <div class="mb-list" style="padding-top:12px">${list}</div><div class="mb-foot"><span>${foot}</span></div></div></div>`;
+const MODELS = dialog('Voice model (Read aloud)', 'Choose a voice model', 'Prices are for this passage: 1,480 words, 8,204 characters.', 'Search 41 voice models',
+  [['Reads this passage', 32], ['All', 41], ['Zero retention', 30]],
+  `<div class="mb-grid">
+   ${card('ElevenLabs: Eleven v4 Turbo', '≈ $0.33', 'this passage', ['21 voices', 'up to 100,000 characters', 'zero retention'], '$40 per million characters.', true)}
+   ${card('Google: Gemini 3.8 Flash TTS', '≈ $0.14', 'this passage', ['30 voices', 'no limit listed', 'zero retention*'], '$9 per million audio tokens. A slower reading costs more.')}
+   ${card('Mistral: Voxtral Mini TTS 3.1', '≈ $0.11', 'this passage', ['66 voices', 'no limit listed', 'zero retention'], '$13 per million characters.')}
+   ${card('xAI: Grok Voice TTS 1.0', '≈ $0.12', 'this passage', ['5 voices', 'up to 60,000 characters', '!may keep the text'], '$15 per million characters.')}
+   ${card('Qwen: Qwen-Audio-3.1-TTS Flash', 'No price', 'for a passage', ['153 voices', 'no limit listed', '!may keep the text'], 'No price is listed for this model.')}</div>`,
+  '* Google may keep text its safety checks flag');
+const row = (star, name, id, hear, selected) => `<div class="pm-voice-row ${id === name.toLowerCase() ? '' : 'has-id'} ${selected ? 'selected' : ''}"><button type="button" class="pm-voice-star" aria-pressed="${star}" aria-label="Favourite ${name}">${star ? '★' : '☆'}</button><button type="button" class="pm-voice-name">${name}${id === name.toLowerCase() ? '' : `<small>${id}</small>`}</button><button type="button" class="pm-voice-hear">${hear}</button></div>`;
+const VOICES = dialog('Eleven v4 Turbo', 'Choose a voice', 'A sample reads your passage’s first sentence. Each new sample is one call: < $0.01.', 'Search 21 voices',
+  [['All', 21], ['Favourites', 2], ['Recent', 3]],
+  `<div class="pm-voice-list">${row(true, 'George', 'george', '▶ Play sample', true)}${row(true, 'Alice', 'alice', '▶ Play sample')}${row(false, 'Adam', 'adam', 'Sample · < $0.01')}${row(false, 'Bella', 'bella', 'Sample · < $0.01')}${row(false, 'Daniel', 'daniel', 'Sample · < $0.01')}${row(false, 'Sarah', 'sarah', 'Sample · < $0.01')}</div>`,
+  'Free examples of this model on openrouter.ai ↗');
+const MANY = dialog('Deepgram Flux', 'Choose a voice', 'A sample reads your passage’s first sentence. Each new sample is one call: < $0.01.', 'Search 239 voices',
+  [['All', 239], ['Favourites', 0], ['Recent', 1], ['English', 126], ['Spanish', 19], ['7 more languages', 94]],
+  `<div class="pm-voice-list">${row(false, 'Aisha', 'flux-aisha-en', 'Sample · < $0.01', true)}${row(false, 'Alexis', 'flux-alexis-en', 'Sample · < $0.01')}${row(false, 'Alicia', 'flux-alicia-en', 'Sample · < $0.01')}${row(false, 'Alma', 'flux-alma-en', 'Sample · < $0.01')}<button type="button" class="btn btn-secondary pm-voice-more">Show 50 more</button></div>`,
+  'Free examples of this model on openrouter.ai ↗');
+const LONG = 'Reads 96 sentences, 1,480 words, about 10 minutes of audio.';
+
 const SIDEBAR = [
-  ['s1', '1 · Read aloud, priced before anything is sent', cadence(`${HINT}${picker('GPT Audio Mini')}${voice('Sage')}${rhythm('clear')}${estimate()}${actions(btn('Generate audio', { primary: true }))}`)],
-  ['s2', '2 · Generating', cadence(`${HINT}${picker('GPT Audio Mini')}${voice('Sage')}${rhythm('on')}<div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>${actions(btn('Generate audio', { primary: true, off: true }), btn('Stop'))}`, { hint: '<p class="pm-cad-hint">Wait for the audio, or Stop.</p>' })],
-  ['s3', '3 · The player', cadence(`${player({ focus: true, facts: `<b>${MEASURED}</b><br>Sage · GPT Audio Mini · with the measured rhythm` })}${actions(btn('Generate again…'), btn('Delete audio'))}`)],
-  ['s4', '4 · The rhythm checkbox, unavailable for this model', cadence(`${HINT}${picker('Lyra Speech 2')}${voice('Alder')}${rhythm('off')}${estimate()}${actions(btn('Generate audio', { primary: true }))}`)],
-  ['s5', '5 · Over the limit', cadence(`${HINT}${picker('GPT Audio Mini')}<p class="pm-ps-refusal" role="alert">Read aloud reads a passage of up to about 1,500 words. This one is about 4,812. Measured covers the whole passage. Select a shorter passage to hear it.</p>${actions(btn('Generate audio', { primary: true, off: true, focus: true }))}`)],
-  ['s6', '6 · No voice model available', cadence(`${HINT}<p class="pm-ps-refusal" role="alert">No voice model is available with your OpenRouter key, so there is nothing to read with. Measure, Listen and Scansion Report work as they did.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Check again'))}`)],
-  ['s7', '7 · The audio file is no longer available', cadence(`<div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed. Generate it again to listen.</div>${estimate()}${actions(btn('Generate audio', { primary: true }))}`)],
-  ['s8', '8 · Failed', cadence(`${HINT}${picker('GPT Audio Mini')}${voice('Sage')}${rhythm('clear')}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${actions(btn('Generate audio', { primary: true }))}`)]
+  ['s1', '1 · Read aloud, priced before anything is sent', cadence(`${form()}${estimate()}${GENERATE}`)],
+  ['s2', '2 · Generating', cadence(`${form()}<div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>${actions(btn('Generate audio', { primary: true, off: true }), btn('Stop'))}`, { hint: '<p class="pm-cad-hint">Wait for the audio, or Stop.</p>' })],
+  ['s3', '3 · The player', cadence(`${player({ focus: true, facts: FACTS })}${actions(btn('Generate again…'), btn('Delete audio'))}`)],
+  ['s4', '4 · Later, if it proves itself: the rhythm checkbox, for a model that takes instructions and one that doesn’t', cadence(`${HINT}${picker('Gemini 3.8 Flash TTS')}${voice('Kore', false, '30 voices')}${rhythm('on')}<hr style="width:100%;border:0;border-top:1px solid var(--pm-border-2);margin:16px 0">${picker(MODEL)}${voice('George', false, '21 voices')}${rhythm('off')}`)],
+  ['s5', '5 · Over the limit', cadence(`${form()}<p class="pm-ps-refusal" role="alert">Read aloud reads a passage of up to about 1,500 words. This one is about 4,812. Measured covers the whole passage. Select a shorter passage to hear it.</p>${actions(btn('Generate audio', { primary: true, off: true, focus: true }))}`)],
+  ['s6', '6 · The list of voice models can’t be loaded', cadence(`${HINT}<p class="pm-ps-refusal" role="alert">The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Listen and Scansion Report work as they did.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Check again'))}`)],
+  ['s7', '7 · The audio file is no longer available', cadence(`<div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed. Generate it again to listen.</div>${estimate()}${GENERATE}`)],
+  ['s8', '8 · Failed', cadence(`${form()}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${GENERATE}`)],
+  ['s14', '14 · The price line, for each kind of price', `<div class="pm-cad-panel"><div class="input-container pm-cad-source"><section>
+    ${price('≈ $0.33 · 1 call', `By the character: 8,204 characters on Eleven v4 Turbo.<br>${LONG}`)}
+    ${price('≈ $0.14 · 1 call', `By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.<br>${LONG}`)}
+    ${price('Free · 1 call', `Listed at no charge: HeyGen Voice 1 Turbo.<br>${LONG}`)}
+    ${price('No price is listed for this model.', `Qwen-Audio-3.1-TTS Flash. What it cost shows with the audio.<br>${LONG}`)}
+  </section></div></div>`],
+  ['s15', '15 · Choosing a voice model', MODELS],
+  ['s16', '16 · Choosing a voice, and hearing one', VOICES],
+  ['s17', '17 · A model with hundreds of voices', MANY],
+  ['s18', '18 · The model’s own limit is the lower one', cadence(`${HINT}${picker('Aura-2')}${voice('Thalia', false, '90 voices')}<p class="pm-ps-refusal" role="alert">This voice model reads up to 2,000 characters at a time. This passage is 8,204. Choose another voice model, or select a shorter passage.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Choose another model'))}`)],
+  ['s19', '19 · The audio is shorter than the passage should take', cadence(`${player({ at: '0:00', of: '4:12', share: 0, facts: '<b>alice-ch3.md · lines 12–140</b><br>Kore · Gemini 3.8 Flash TTS · cost $0.0577' })}<p class="pm-audio-note" role="status"><b>This may stop before the end.</b> The passage should take about 10 minutes, and this audio is about 4. The voice model may have stopped early.</p>${actions(btn('Generate again…'), btn('Delete audio'))}`)]
 ];
 
 /* The Workshop card, under a persona's reply. */
@@ -205,32 +286,32 @@ const sb = (label, { off, focus } = {}) => `<button type="button" class="setting
 
 const CARDS = [
   ['c1', '9 · A persona’s request: what, the voice, the price, Generate', cardShell(`
-    <div class="pm-cps-applied">${voice('Sage', true)}${rhythm('clear')}</div>
-    <div class="pm-cps-applied"><div>1 call · ≈ $0.04 on GPT Audio Mini · about 25 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div></div>
+    <div class="pm-cps-applied">${voice('George', true, '21 voices')}</div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 25 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div></div>
     <div class="pm-cps-actions">${sb('Generate')}${sb('Cancel')}</div>`)],
   ['c2', '10 · Generating', cardShell(`
     <div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>
     <div class="pm-cps-actions">${sb('Stop')}</div>`)],
   ['c3', '11 · The player on the card', cardShell(`
-    ${player({ playing: true, at: '0:12', share: 48, facts: 'Sage · GPT Audio Mini · kept on this computer' })}
+    ${player({ playing: true, at: '0:12', share: 48, facts: 'George · Eleven v4 Turbo · cost $0.0129 · kept on this computer' })}
     <div class="pm-cps-actions">${sb('Generate again…')}${sb('Delete audio')}</div>`)],
   ['c4', '12 · The audio is no longer available', cardShell(`
     <div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed, or this session was opened on another one.</div>
-    <div class="pm-cps-applied"><div>1 call · ≈ $0.04 on GPT Audio Mini · about 25 seconds of audio</div></div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 25 seconds of audio</div></div>
     <div class="pm-cps-actions">${sb('Generate again')}</div>`)],
   ['c5', '13 · A request that can’t be read', cardShell(`
-    <div class="pm-cps-applied">No voice model is available with your OpenRouter key, so this can’t be read aloud.</div>
+    <div class="pm-cps-applied">The list of voice models couldn’t be loaded from OpenRouter, so this can’t be read aloud yet.</div>
     <div class="pm-cps-actions">${sb('Check again')}${sb('Cancel')}</div>`)]
 ];
 
 const sidebarFrame = (html, theme, w) => `<div class="frame-wrap"><div class="frame-cap">${w}px · ${theme}</div>
-  <div class="frame vsc-${theme}" style="width:${w}px"><div class="app-container" data-pm-theme="follow"><main class="app-main">${html}</main></div></div></div>`;
-const wsFrame = (html, w) => `<div class="frame-wrap"><div class="frame-cap">Workshop thread · ${w}px · dark</div>
-  <div class="ws-frame" data-pm-frame="fulltab" data-pm-surface="workshop" style="width:${w}px">${html}</div></div>`;
+  <div class="frame vsc-${theme} w${w}" style="width:${w}px"><div class="app-container" data-pm-theme="follow"><main class="app-main">${html}</main></div></div></div>`;
+const wsFrame = (html, theme, w) => `<div class="frame-wrap"><div class="frame-cap">Workshop thread · ${w}px · ${theme}</div>
+  <div class="vsc-${theme}"><div class="ws-frame" data-pm-frame="fulltab" data-pm-surface="workshop" data-pm-theme="follow" style="width:${w}px">${html}</div></div></div>`;
 
 document.getElementById('root').innerHTML =
   SIDEBAR.map(([id, title, html]) => `<span class="state-title">${title}</span><div class="state" id="${id}">${[['dark', 300], ['light', 300], ['dark', 440], ['light', 440]].map(([t, w]) => sidebarFrame(html, t, w)).join('')}</div><br>`).join('') +
-  CARDS.map(([id, title, html]) => `<span class="state-title">${title}</span><div class="state" id="${id}">${wsFrame(html, 380)}${wsFrame(html, 680)}</div><br>`).join('');
+  CARDS.map(([id, title, html]) => `<span class="state-title">${title}</span><div class="state" id="${id}">${[['dark', 380], ['light', 380], ['dark', 620], ['light', 620]].map(([th, w]) => wsFrame(html, th, w)).join('')}</div><br>`).join('');
 </script>
 </body>
 </html>
