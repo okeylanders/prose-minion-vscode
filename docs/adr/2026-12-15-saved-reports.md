@@ -307,6 +307,10 @@ called unavailable.
   same URI already goes with every Assistant analysis, and it gives no
   reach past the open workspace. Every later request still names only the
   host's source key, row id and revision, and no answer carries a URI.
+- A whole file comes back with its name over the dimmed text, as it was
+  chosen (2026-12-28). The view is read from the persisted source: its
+  `wholeFile` mark, while its lines are still verified. An edit unverifies
+  them, so an edited excerpt comes back as plain text.
 
 #### D5b. The save-failed warning waits for a save (2026-12-25)
 

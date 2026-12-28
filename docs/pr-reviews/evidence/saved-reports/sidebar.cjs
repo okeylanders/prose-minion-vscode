@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const bundle = path.resolve(process.env.WEBVIEW_BUNDLE || 'apps/vscode-extension/dist/webview.js');
 const out = path.resolve(process.argv[2] || __dirname);
 
-function installFixture(light) {
+function installFixture({ light, saved }) {
   const palette = {
     'editor-background': light ? '#fafafa' : '#1f1f1f', foreground: light ? '#343434' : '#e2e2e2',
     'font-family': '"Liberation Sans",sans-serif', 'editor-font-family': 'monospace', 'font-size': '13px',
@@ -21,7 +21,7 @@ function installFixture(light) {
   const excerpt = 'Alice counted the spoons. Three guests, four spoons. Before she could ask about the fourth, the Hatter folded his napkin into a watch.';
   const displayPath = 'chapters/tea.md';
   const source = { reportSourceRef: 'issued', uri: 'file:///novel/' + displayPath, displayPath };
-  let state = {
+  let state = saved || {
     selectedText: excerpt, sourceFound: true,
     excerptSource: { ...source, startLine: 41, endLine: 42, lineLayoutVerified: true }
   };
@@ -96,10 +96,10 @@ function installFixture(light) {
       reply({ kind: 'deleted', sourceKey });
     }
   }
-  window.acquireVsCodeApi = () => ({ getState: () => state, setState: value => { state = value; }, postMessage });
+  window.acquireVsCodeApi = () => ({ getState: () => state, setState: value => { state = value; window.viewState = value; }, postMessage });
 }
 
-async function capture(browser, width, mode) {
+async function openSidebar(browser, width, mode, saved) {
   const page = await browser.newPage({
     viewport: { width, height: 890 }, deviceScaleFactor: 1, timezoneId: 'America/Chicago', locale: 'en-US'
   });
@@ -107,11 +107,16 @@ async function capture(browser, width, mode) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setContent('<!DOCTYPE html><body class="vscode-' + mode + '"><div id="root"></div></body>');
-  await page.evaluate(installFixture, mode === 'light');
+  await page.evaluate(installFixture, { light: mode === 'light', saved });
   const script = 'https://assistant.invalid/webview.js';
   await page.route('**/*', route => route.request().url() === script
     ? route.fulfill({ path: bundle, contentType: 'application/javascript' }) : route.abort());
   await page.addScriptTag({ url: script });
+  return { page, errors };
+}
+
+async function capture(browser, width, mode) {
+  const { page, errors } = await openSidebar(browser, width, mode);
   const button = name => page.getByRole('button', { name });
   const key = value => page.keyboard.press(value);
   async function focus(name) {
@@ -142,6 +147,13 @@ async function capture(browser, width, mode) {
   await page.locator('.assistant-excerpt-file-overlay').waitFor();
   await opener.waitFor();
   await shot('whole');
+  // A restart draws the same whole file from what the sidebar persisted (D5a).
+  const restarted = await openSidebar(browser, width, mode, await page.evaluate(() => window.viewState));
+  await restarted.page.locator('.assistant-excerpt-file-overlay').waitFor();
+  await restarted.page.getByRole('button', { name: 'Saved reports (3)' }).waitFor();
+  await restarted.page.screenshot({ path: path.join(out, ['whole-restarted', mode, width].join('-') + '.png'), animations: 'disabled' });
+  assert.deepEqual(restarted.errors, []);
+  await restarted.page.close();
   await opener.click();
   await page.getByText('Showing 2 of 3').waitFor();
   await focus('Close saved reports');

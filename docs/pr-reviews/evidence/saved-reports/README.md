@@ -7,6 +7,7 @@ Select **Saved reports (3)** beside the excerpt source. With no excerpt source, 
 | Selected lines | [View](entry-dark-300.png) | [View](entry-light-300.png) | [View](entry-dark-440.png) | [View](entry-light-440.png) |
 | Active file after Clear | [View](active-dark-300.png) | [View](active-light-300.png) | [View](active-dark-440.png) | [View](active-light-440.png) |
 | Whole file | [View](whole-dark-300.png) | [View](whole-light-300.png) | [View](whole-dark-440.png) | [View](whole-light-440.png) |
+| Whole file, after a restart | [View](whole-restarted-dark-300.png) | [View](whole-restarted-light-300.png) | [View](whole-restarted-dark-440.png) | [View](whole-restarted-light-440.png) |
 | Newest per tool | [View](latest-dark-300.png) | [View](latest-light-300.png) | [View](latest-dark-440.png) | [View](latest-light-440.png) |
 | All versions | [View](all-dark-300.png) | [View](all-light-300.png) | [View](all-dark-440.png) | [View](all-light-440.png) |
 | Open | [View](open-dark-300.png) | [View](open-light-300.png) | [View](open-dark-440.png) | [View](open-light-440.png) |
