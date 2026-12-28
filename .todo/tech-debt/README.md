@@ -174,7 +174,7 @@ elsewhere.
 | Low–Medium | [Opening a session from a newer version says "Try again"](../archive/tech-debt/2026-12-24-open-refused-session-says-try-again.md) (2.21.0 installed smoke) | Resolved in 2.21.1 (#522) |
 | Low | [A reply's cost table breaks "OpenRouter" mid-word](../archive/tech-debt/2026-12-24-usage-table-breaks-openrouter-mid-word.md) (2.21.0 release artwork) | Resolved in 2.21.1 (#521) |
 | Low–Medium | [The Reports tab cuts a row's last line, so its cost can be out of sight](../archive/tech-debt/2026-12-24-reports-tab-row-cuts-cost.md) (2.21.0 release artwork) | Resolved in 2.21.1 (#521) |
-| Low | [After a restart, a whole-file excerpt is labelled with line numbers](2026-12-25-whole-file-excerpt-view-lost-on-restart.md) (#519's live check) | In progress for 2.21.1 (#525) |
+| Low | [After a restart, a whole-file excerpt is labelled with line numbers](../archive/tech-debt/2026-12-25-whole-file-excerpt-view-lost-on-restart.md) (#519's live check) | Resolved in 2.21.1 (#525) |
 | Low | [In a narrow tab, a saved item's buttons sit in a wide empty box](2026-12-25-narrow-saved-rows-stretch-button-box.md) (#521's evidence) | Identified |
 | Low–Medium | [Lists in rendered Markdown have no bullets or numbers](../archive/tech-debt/2026-12-28-markdown-lists-have-no-markers.md) (#523's evidence) | Resolved in 2.21.1 (#524) |
 | Low | [Checklists in rendered Markdown lose their checkboxes](2026-12-28-markdown-checklists-lose-their-boxes.md) (#524's release review) | Identified |
