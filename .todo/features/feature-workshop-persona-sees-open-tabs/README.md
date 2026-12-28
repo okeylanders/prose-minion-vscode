@@ -1,9 +1,9 @@
 # Feature #90: A Persona Knows Which Workshop Tabs Are Open
 
-**Date Identified:** 2026-12-29
+**Date Identified:** 2026-12-28
 **Status:** Idea. O1–O8 open, each with a lean.
 **Priority:** Medium
-**Origin:** Okey, 2026-12-29:
+**Origin:** Okey, 2026-12-28:
 
 > It'd be nice for the persona to know the names/ids of the open workshop tabs. It'd make it easier for me to tell the persona of a new tab to "take a look at the last few turns in the chapter 5.7 tab I have open". I use this for sidequests.
 

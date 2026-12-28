@@ -1,17 +1,34 @@
 # A Voice Model Reads the Passage Aloud: On-screen Design
 
 **Date:** 2026-12-03
-**Status:** Design approved by Okey on 2026-12-03, with every recommendation in its questions table. No product code.
-**Feature:** [README](README.md) (#61). V1–V5 are open; this design recommends on V2–V5 and leaves V1's provider check to the note.
+**Updated:** 2026-12-28, for OpenRouter's voice models and today's product ([what changed](#what-changed-on-2026-12-28))
+**Status:** Approved by Okey on 2026-12-03, with every recommendation in its questions table. The 2026-12-28 changes are proposed and wait for Okey. No product code.
+**Feature:** [README](README.md) (#61). [Investigation](investigation.md), [draft ADR](adr-draft.md), [plan](plan.md).
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets.
+
+## What changed on 2026-12-28
+
+| Was | Now | Why |
+|---|---|---|
+| The voice is a native select | **A button that opens a voice list:** search, favourites, recent, a sample of each voice | 14 of the 41 models offered have more than 30 voices, and two have about 500 |
+| The rhythm checkbox is in the panel and on the card | **Proposed: left out of the first release.** Its drawing stays, as [state 4](#4-later-if-it-proves-itself-the-rhythm-checkbox) | Few models take instructions, and none promises to follow a stress. **Okey decides** ([plan](plan.md), question 2) |
+| "No voice model is available with your OpenRouter key" | "The list of voice models couldn't be loaded from OpenRouter" | The list is public, so the only thing that can go wrong is reading it |
+| One price line | One for each kind of price ([state 14](#14-the-price-line-for-each-kind-of-price)) | Some models charge by the character, some by the length of the audio |
+| No real cost shown | The player says what it cost | #88, and OpenRouter can be asked afterwards |
+| The model's limit named in words | The limit in characters, and **Choose another model** ([state 18](#18-the-models-own-limit)) | That is the unit OpenRouter lists |
+| (Not drawn) | Audio that ends early ([state 19](#19-audio-that-ends-early)) | Some models stop at a length without an error |
+| Audio stops when the tool is left | The same, and it **keeps playing when the sidebar is hidden** | A writer can follow along in the editor. VS Code already behaves this way |
+| "Kept on this computer" | "Kept on the remote machine" in a Remote or WSL window | That is where the extension's storage is |
+| The Workshop card, dark only | Dark and light | The Workshop follows VS Code's theme since #80 |
+
+Q1 to Q3 and Q5 to Q14 stand.
 
 ## Summary
 
 - **A fourth button in the Cadence tool, "Read aloud",** beside Measure,
   Listen and Scansion Report. It opens a panel, as Listen does.
 - **The panel shows the price before anything is sent:** the voice model,
-  the voice, the "Read with the measured rhythm" checkbox, "≈ $0.04 · 1
-  call", then **Generate audio**.
+  the voice, "≈ $0.01 · 1 call", then **Generate audio**.
 - **Then a player:** Play or Pause, a seek slider and the time. It is one
   component, used in the sidebar and on the Workshop card.
 - **A persona asks with a card** shaped like the paid-search card: what will
@@ -27,19 +44,18 @@
 
 ## What the code does today
 
-I read the Cadence tool and the paid-search card on `release/v2.18.0`.
-Cadence isn't on `main` yet, so the mockup carries a copy of its stylesheet
-(`assets/cadence-as-built.css`).
+I first read the Cadence tool and the paid-search card on `release/v2.18.0`, and
+checked this table again on `main` on 2026-12-28.
 
 | # | The note says | The code says |
 |---|---|---|
-| 1 | "A Read aloud button beside Measure and Listen." | There are three buttons in a two-column grid: **Measure**, **Listen** and **Scansion Report** (which shows only after a measure). A fourth completes the second row. |
-| 2 | (Not mentioned.) | **"Listen" doesn't play sound.** It is a paid model's written analysis of the rhythm. Its action button is **Start reading**, the source box is labelled **Read:**, and its result is a "reading". "Read aloud" lands in the middle of those words (Q1). |
+| 1 | "A Read aloud button beside Measure and Listen." | There are three buttons: **Measure**, **Listen** and **Scansion Report** (which shows only after a measure). They sit two and one at 300px, and in one row when wide. Four sit two by two at every width, which is one new rule. |
+| 2 | (Not mentioned.) | **"Listen" doesn't play sound.** It is a paid model's written analysis of the rhythm. Its action button is **Start reading**, the source box is labelled **Read:**, and its result is a "reading". "Read aloud" lands in the middle of those words (Q1). It shipped as Listen. |
 | 3 | The price comes first. | Listen already does this in a panel under the source: a model picker, an estimate line ("≈ $0.03 · 1 call"), what is sent, and the measured source. Read aloud uses the same panel and the same classes. |
 | 4 | "One chapter at most (64 KiB)." | Listen's own bound is far lower, about `PROMPT_BUDGETS.cadence.listen.passageWords` words, and it says so in words when a passage is over. Measure covers the chapter; the paid step doesn't (Q5). |
 | 5 | The persona's card resembles the paid-search card. | That card is `pm-cps-sheet`: a bold first line, "Where:", the price lines, then buttons. Its pending verbs are **Run** and **Cancel**, running is a bar with **Stop**, and a status line beside it is announced once. |
-| 6 | (Not mentioned.) | **The card's buttons have no fill in the Workshop.** They use `.settings-button`, whose colors (`--pm-primary`) are defined only on the sidebar's root. In a full tab they fall back to plain text, as the card mockups show. I read this from the stylesheets and did not run the product. It applies to the paid-search card today. |
-| 7 | (Not mentioned.) | The sidebar follows VS Code's theme, dark and light. The Workshop is warm-dark only. |
+| 6 | (Not mentioned.) | The card's buttons had no fill in the Workshop when this was drawn. **Fixed since** (Q14 is done). |
+| 7 | (Not mentioned.) | The sidebar and the Workshop both follow VS Code's theme, dark and light (#80). |
 
 ## In the Cadence tool
 
@@ -67,23 +83,22 @@ Cadence isn't on `main` yet, so the mockup carries a copy of its stylesheet
 | Hint | A voice model reads the measured passage aloud. The audio is kept on this computer, outside your project. |
 | Model picker label | Voice model (Read aloud) |
 | Voice label | Voice |
-| Checkbox label | **Read with the measured rhythm** |
-| Checkbox note | Tells the voice model where the breaths fall and which words carry the stress. It may not follow them. |
-| Price line | ≈ $0.04 · 1 call |
+| Price line | ≈ $0.01 · 1 call |
 | What is sent | Reads the passage as measured: 7 sentences, 58 words, about 25 seconds of audio. |
 | Source | Measured source: **alice-ch3.md · lines 12–18** |
 | Button | **Generate audio** |
-| Its accessible name | Generate audio. About 4 cents, one call to GPT Audio Mini. |
+| Its accessible name | Generate audio. About 1 cent, one call to Eleven v4 Turbo. |
 
-- **The model picker** is the shared `ModelSelector`, for a new `voice`
-  scope. It lists only models that return audio.
-- **The voice** is a native select. Its options are the chosen model's own
-  voices, and it is remembered per window. A model with one voice shows it
-  as text, with no select.
-- **The checkbox is off by default** (V4) and remembered per window.
-- **The price follows every choice.** Changing the model, the voice or the
-  checkbox shows "Pricing…" and then the new line.
-- **"About 25 seconds"** is an estimate from the word count, said as
+- **The model picker** opens the shared model browser with voice models in it
+  ([state 15](#15-choosing-a-voice-model)). The choice is a setting,
+  `proseMinion.readAloud.model`.
+- **The voice** is a button with the voice's name and how many there are. It
+  opens the voice list ([state 16](#16-choosing-a-voice-and-hearing-one)). The
+  last voice used with each model is remembered. A model with one voice shows
+  it as text.
+- **The price follows every choice.** Changing the model or the voice
+  shows "Pricing…" and then the new line.
+- **"About 25 seconds"** is an estimate at 150 words a minute, said as
   "about".
 - **A model with no listed price** reads "No price is listed for this
   model.", as Listen's does.
@@ -108,7 +123,7 @@ Each image holds four frames: 300px and 440px wide, dark and light.
 | After Stop is pressed | Stopping… |
 | Stopped | Stopped. No audio was kept. The call may still be charged. |
 
-The model, voice and checkbox are locked while it runs.
+The model and voice are locked while it runs.
 
 ### 3. The player
 
@@ -121,7 +136,10 @@ The model, voice and checkbox are locked while it runs.
 | Slider | "Position", with a value text of "7 seconds of 25" |
 | Time | 0:07 / 0:25 |
 | Facts, line one | **alice-ch3.md · lines 12–18** |
-| Facts, line two | Sage · GPT Audio Mini · with the measured rhythm |
+| Facts, line two | George · Eleven v4 Turbo · cost $0.0129 |
+| While the cost is awaited | George · Eleven v4 Turbo |
+| If OpenRouter doesn't report it | … · cost not reported |
+| On the writer's own provider key | … · then #88's words for who billed it |
 | Buttons | **Generate again…** and **Delete audio** |
 
 - **When the audio arrives** the panel swaps the form for the player, and
@@ -135,12 +153,16 @@ The model, voice and checkbox are locked while it runs.
   of this text", in the words Listen uses for an earlier reading.
 - **Keys:** Space or Enter on the button plays and pauses. On the slider,
   Left and Right move 5 seconds, Home and End go to the ends.
-- **The audio stops** when the Cadence tool is left for another tool or
-  tab, and when the editor is closed.
+- **The audio pauses** when the Cadence tool is left for another tool or
+  tab. It keeps playing when the whole sidebar is hidden. Closing or reloading
+  the window ends it.
 
-### 4. The rhythm checkbox, unavailable
+### 4. Later, if it proves itself: the rhythm checkbox
 
-![The rhythm checkbox, unavailable](assets/04-rhythm-unavailable.png)
+![The rhythm checkbox, for later](assets/04-rhythm-later.png)
+
+Not in the first release, if Okey agrees. The upper half is a model that takes
+instructions. The lower half is one that doesn't.
 
 | Part | Words |
 |---|---|
@@ -165,18 +187,19 @@ The model, voice and checkbox are locked while it runs.
 The line is an alert. **Generate audio** stays focusable, `aria-disabled`,
 described by the line. No price is shown, since nothing can be sent.
 
-When the model's own limit is the lower one, the line names it: "This voice
-model reads up to about 600 words at a time."
+When the model's own limit is the lower one, see
+[state 18](#18-the-models-own-limit).
 
-### 6. No voice model available
+### 6. The list of voice models can't be loaded
 
-![No voice model](assets/06-no-voice-model.png)
+![The list can't be loaded](assets/06-no-model-list.png)
 
-> No voice model is available with your OpenRouter key, so there is nothing
-> to read with. Measure, Listen and Scansion Report work as they did.
+> The list of voice models couldn't be loaded from OpenRouter, so there is
+> nothing to read with yet. Measure, Listen and Scansion Report work as they
+> did.
 
-- **Check again** reads the model catalog once more.
-- No picker, voice or checkbox is drawn: there is nothing to pick.
+- **Check again** reads the list once more.
+- No picker or voice is drawn: there is nothing to pick.
 - **No key at all** reads "Add an OpenRouter key in Settings to use Read
   aloud.", as Listen's line does.
 
@@ -187,8 +210,8 @@ model reads up to about 600 words at a time."
 > **This audio is no longer available.** It was kept on this computer and
 > has been removed. Generate it again to listen.
 
-The price and **Generate audio** follow directly, with the voice and
-checkbox the audio was made with. The line is a status, announced once when
+The price and **Generate audio** follow directly, with the voice
+the audio was made with. The line is a status, announced once when
 the panel finds the file missing: on opening, or on a press of Play.
 
 ### 8. Failed
@@ -199,6 +222,8 @@ the panel finds the file missing: on opening, or on a press of Play.
 |---|---|
 | Provider error | The audio didn't come back: the provider returned an error. Nothing was kept, and the call may still be charged. |
 | The reply held no audio | The reply held no audio Cadence could play. Nothing was kept. The provider may charge for this call. |
+| Out of credit | Your OpenRouter account is out of credit, so nothing was sent. |
+| Rate limited | The voice model is busy. Try again in a moment. |
 | The key changed | The API key changed while the audio was being generated. Nothing was kept. |
 | The price changed between the estimate and the press | The price changed. Check it, then generate the audio. |
 | The measurement is gone | This measurement is unavailable. Measure again. |
@@ -207,10 +232,77 @@ the panel finds the file missing: on opening, or on a press of Play.
 Each is an alert above the price, and the form stays ready for another
 press.
 
+### 14. The price line, for each kind of price
+
+![The price lines](assets/14-price-lines.png)
+
+| Kind | First line | Then |
+|---|---|---|
+| By the character | ≈ $0.33 · 1 call | By the character: 8,204 characters on Eleven v4 Turbo. |
+| By the length of the audio | ≈ $0.14 · 1 call | By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more. |
+| Free | Free · 1 call | Listed at no charge: HeyGen Voice 1 Turbo. |
+| Can't be worked out | No price is listed for this model. | Qwen-Audio-3.1-TTS Flash. What it cost shows with the audio. |
+
+A free model shows only if one joins the list: none passes today's rule (draft
+ADR, D3).
+
+### 15. Choosing a voice model
+
+![Choosing a voice model](assets/15-choose-model.png)
+
+- The shared model browser, with voice models in it and nothing else.
+- **Each price is for this passage,** so models compare directly. The rate is
+  the small line under it. Before a measure, only the rate shows.
+- **It opens on "Reads this passage".** Models whose limit is too low are
+  under "All".
+- **"Zero retention"** and **"may keep the text"** come from OpenRouter's own
+  list.
+
+### 16. Choosing a voice, and hearing one
+
+![Choosing a voice](assets/16-choose-voice.png)
+
+- **A sample reads the passage's first sentence,** cut at about 200
+  characters. That is the honest test: this voice, these words.
+- **The button carries its price,** since pressing it spends money. Once made,
+  a sample plays again for free: **Play sample**.
+- **OpenRouter's page for the model** has free recordings of other text. The
+  link says so.
+- The star keeps a favourite. **Recent** holds the last five.
+
+### 17. A model with hundreds of voices
+
+![A model with hundreds of voices](assets/17-many-voices.png)
+
+- **OpenRouter lists ids and nothing else:** no description, accent or age.
+  Where an id plainly holds a name and a language, both show, with the id
+  under them. Otherwise the id is the name. Nothing is guessed.
+- Languages appear as filters only when the ids carry them.
+- Fifty rows at a time. The search covers all of them.
+
+### 18. The model's own limit
+
+![The model's own limit](assets/18-model-limit.png)
+
+> This voice model reads up to 2,000 characters at a time. This passage is
+> 8,204. Choose another voice model, or select a shorter passage.
+
+**Choose another model** opens the browser on "Reads this passage".
+
+### 19. Audio that ends early
+
+![Audio that ends early](assets/19-ended-early.png)
+
+> **This may stop before the end.** The passage should take about 10 minutes,
+> and this audio is about 4. The voice model may have stopped early.
+
+It shows when the audio is under 60% of the expected length. The audio plays
+as usual: it may simply be a fast reader.
+
 ## A persona's card in the Workshop
 
 The card is the paid-search card's shape with a player in place of the
-results. Each image holds a 380px and a 680px thread, dark.
+results. Each image holds a 380px and a 620px thread, dark and light.
 
 ### 9. The request
 
@@ -222,18 +314,17 @@ results. Each image holds a 380px and a 680px thread, dark.
 | First line | **Read aloud: the excerpt, 7 sentences** |
 | The passage | Its first sentences and its last, with an ellipsis between |
 | Where | Where: alice-ch3.md, lines 12–18 · 58 words |
-| Voice | A select, as in the sidebar |
-| Checkbox | Read with the measured rhythm, with its note |
-| Price | 1 call · ≈ $0.04 on GPT Audio Mini · about 25 seconds of audio |
+| Voice | The same button and voice list as the sidebar's |
+| Price | 1 call · ≈ $0.01 on Eleven v4 Turbo · about 25 seconds of audio |
 | Under it | The price covers the audio. Jill doesn't hear it, and nothing is sent until you press Generate. |
 | Under that | The audio is kept on this computer, outside your project and this session's file. |
 | Buttons | **Generate** and **Cancel** |
 
 - **The persona says what to read, never how.** The trailer names the
   excerpt (whole, or a passage quoted from it) or a configured file's lines.
-  It can't name a voice, a model or the rhythm option (Q9).
-- **The voice and the checkbox start from the window's own choices,** the
-  ones the sidebar remembers.
+  It can't name a voice or a model (Q9).
+- **The voice starts from the writer's own choice,** the one the sidebar
+  remembers.
 - **While the price is worked out** the price lines read "Working out the
   price…", as the search card's do.
 - **Cancel** leaves "Cancelled.", as the search card does.
@@ -252,8 +343,8 @@ again.
 
 ![The player](assets/11-card-player.png)
 
-The same player, with one line of facts: "Sage · GPT Audio Mini · kept on
-this computer". **Generate again…** returns to state 9 with the audio kept
+The same player, with one line of facts: "George · Eleven v4 Turbo · cost
+$0.0129 · kept on this computer". **Generate again…** returns to state 9 with the audio kept
 until replaced. **Delete audio** returns to state 9.
 
 Only one player sounds at a time in a window: pressing Play on one pauses
@@ -276,7 +367,7 @@ shows this state rather than an error.
 
 | Cause | Words | Buttons |
 |---|---|---|
-| No voice model | No voice model is available with your OpenRouter key, so this can't be read aloud. | Check again, Cancel |
+| No list | The list of voice models couldn't be loaded from OpenRouter, so this can't be read aloud yet. | Check again, Cancel |
 | Over the limit | This passage is about 4,812 words. Read aloud reads up to about 1,500. | Cancel |
 | The file changed or is gone | The file this would read has changed since {persona} asked. Ask again to hear it as it stands. | Cancel |
 | {persona} has left the room | The card stays and can still be generated: the audio is the writer's, not the persona's. | Generate, Cancel |
@@ -288,9 +379,8 @@ is a second read-aloud in one reply is dropped and counted, never shown.
 
 | What | Where | Kept |
 |---|---|---|
-| The voice model | The panel's picker, and a row in the Settings overlay's models (`proseMinion.voiceModel`) | A setting |
-| The voice | The select in the panel and on a pending card | Per window, with the panel's other preferences |
-| The measured rhythm | The checkbox in the panel and on a pending card | Per window, off by default |
+| The voice model | The panel's picker, and a row in the Settings overlay's models (`proseMinion.readAloud.model`) | A setting |
+| The voice | The voice list, from the panel or a pending card | Per model, across windows, with favourites and recent |
 
 A card never changes the model. Its price line names the model, and the
 sidebar or Settings is where to change it.
@@ -300,9 +390,11 @@ sidebar or Settings is where to change it.
 - **Sidebar, 300px:** the four source buttons make two rows of two, and
   "Scansion Report" wraps to two lines as it does today. The estimate's text
   wraps. The player keeps one row: button, slider, time.
+- **The voice list, 300px:** where a voice shows its id, the sample button
+  drops under it.
 - **Sidebar, 440px:** one line each for the source and the estimate's first
   sentence.
-- **Workshop, 380px thread:** the card's lines wrap, the voice select keeps
+- **Workshop, 380px thread:** the card's lines wrap, the voice button keeps
   its own row and the buttons wrap as the search card's do.
 
 ## Dark and light
@@ -311,7 +403,9 @@ sidebar or Settings is where to change it.
   Modern and Light Modern stand-ins, as Cadence's design was. The player
   uses the sidebar's own tokens (`--pm-primary`, `--pm-inset`,
   `--pm-border-2`) and adds no color of its own.
-- **The Workshop is warm-dark only.** I drew no light card.
+- **The Workshop follows it too,** since #80. The cards are drawn in the same
+  two stand-ins. The writer's other choice, warm-dark, uses the same tokens and
+  isn't drawn.
 
 ## Accessibility
 
@@ -322,10 +416,12 @@ sidebar or Settings is where to change it.
 - **Playback announces nothing.** The time is not a live region. The
   slider's value text gives the position when asked.
 - **Disabled controls stay focusable,** each with its reason as its
-  description: Generate audio (over the limit, no model, pricing), the
-  rhythm checkbox, and Read aloud while generating.
-- **Not color alone:** Play and Pause differ by icon and name; the
-  unavailable checkbox has a dashed border and words; failure has its words.
+  description: Generate audio (over the limit, no list, pricing), and
+  Read aloud while generating.
+- **Not color alone:** Play and Pause differ by icon and name; a favourite is
+  a filled star with a pressed state; failure has its words.
+- **The voice list** is a dialog that takes and returns focus. A sample button
+  is named in full: "Hear Adam. Less than one cent."
 - **Focus:** to Play when audio arrives; to Generate audio after Delete
   audio; kept on Stop's place when a run settles (to Generate audio).
 - **Reduced motion:** the progress bar doesn't travel.
@@ -333,14 +429,14 @@ sidebar or Settings is where to change it.
 
 ## Questions, decided
 
-Okey, 2026-12-03: "You answered your questions (or at least gave leans on them); those sounded right." Each recommendation below is the decision. V1 (which model, through which provider) is an engineering check and stays open with the note; everything below assumes it finds one.
+Okey, 2026-12-03: "You answered your questions (or at least gave leans on them); those sounded right." Each recommendation below is the decision. V1 was answered on 2026-12-28: OpenRouter.
 
 | # | Question | Decision |
 |---|---|---|
 | Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Keep "Read aloud" for audio, and rename Listen before 2.18 ships if you can:** "Rhythm reading" would free the listening word for the thing you hear. If Listen stays, each panel's first line carries the difference, as drawn. |
 | Q2 (V2) | Where does the audio live? | **The extension's workspace storage,** as the note leans. Each surface says "kept on this computer, outside your project". |
 | Q3 | How long is audio kept? | **Until the writer deletes it, with a cap:** keep the newest 20 files per workspace and remove the oldest past that. The "no longer available" state already covers a removed file. |
-| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** remembered per window. |
+| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** remembered per window. *Proposed on 2026-12-28: leave it out until it's shown to work.* |
 | Q5 (V3) | How long can a reading be? | **About 1,500 words (roughly ten minutes), or the model's own limit when lower.** A whole chapter is 25 minutes or more of audio and a real charge for a first build. This differs from the note's lean. |
 | Q6 (V5) | Does a persona's request need the writer's press? | **Yes, always.** |
 | Q7 | Does the audio play as soon as it arrives? | **No.** Focus goes to Play. Sound that starts by itself talks over a screen reader and surprises anyone in a quiet room. |
@@ -349,19 +445,22 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
 | Q10 | Can a persona ask for a file other than the excerpt? | **Yes: the excerpt, a passage quoted from it, or a configured file's lines,** resolved as `resource.read` resolves a pair. Never a free path. |
 | Q11 | Is there a browser-voice fallback (the note's V1)? | **Not in this build.** A second, free voice with different quality would need its own label and its own R6 check. |
 | Q12 | Do playback speed and a download belong here? | **Not yet.** Speed is a small later addition. Saving the file into the project is a deliberate act that deserves its own decision, since the note keeps audio out of the repository. |
-| Q13 | Does the player follow the sentences as it plays? | **Later.** It needs timestamps the model may not return. It is the natural step before a persona listens back. |
+| Q13 | Does the player follow the sentences as it plays? | **Later.** 17 of the 41 models now return them; the [plan](plan.md#what-waits-and-why) puts it first after 2.22. It is the natural step before a persona listens back. |
 | Q14 | Should the Workshop card's buttons get a fill? | **Yes, for every card that uses `.settings-button` in a full tab,** as a small fix of its own. See finding 6. |
 
 ## What the mockups are
 
 - `assets/read-aloud.html` links the product's stylesheets and
-  `assets/cadence-as-built.css`, a copy of Cadence's sheet from
-  `release/v2.18.0`. Only the rules under "PROPOSED" are new: the voice
-  select, the rhythm row, the player and the "no longer available" box.
-- `assets/render.js` renders one PNG per state at 2x. `--sheet` adds a
+  `assets/cadence-as-built.css`, a copy of Cadence's sheet from `main` on
+  2026-12-28. Only the rules under "PROPOSED" are new: the voice button and
+  list, the four-button grid, the player, its note and the "no longer
+  available" box. The rhythm row is there for state 4.
+- `assets/render.js` renders one PNG per state at 2x, or only the
+  states named after it. `--sheet` adds a
   full-page sheet, which git ignores.
 - The sidebar frames show the Cadence tool's source box and result tabs,
   not the Metrics header or the measured sentences, which don't change.
 - The Workshop frames are a stub of a reply bubble with the real card
   classes under it.
-- The model and voice names are made up. The passage is *Alice*-style.
+- The models, voices, limits and rates are OpenRouter's of 2026-12-28. The
+  passage is *Alice*-style. The costs on the player are examples, not bills.
