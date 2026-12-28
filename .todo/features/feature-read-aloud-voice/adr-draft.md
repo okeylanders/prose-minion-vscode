@@ -57,7 +57,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 - `speechPriceUnit(prompt, completion)` is pure: character, token, free or unknown, by investigation §2's rule. Any other shape is **unknown**.
 - Characters are counted on the text sent. **Fish models are counted in UTF-8 bytes,** if they are offered.
 - A token price needs a known rate. A small table holds Google's 25 a second and nothing else. A model outside it reads "No price is listed for this model."
-- Audio length is reckoned at 150 words a minute and always said as "about".
+- Audio length is reckoned at 190 words a minute (the test calls ran 180 to 220) and always said as "about". The real length is read from the file by the host: an MP3 may not state it.
 - The plan key covers the model, voice, text, routes and prices. A press with an old key answers "the price changed" and sends nothing.
 
 ### D5. Plan and run
@@ -110,7 +110,8 @@ No sound, no path, no passage text. An older build will refuse a session that ho
 
 ### D11. What it cost
 
-- After the audio is saved, the host asks `GET /api/v1/generation?id=…`, up to four times over about 30 seconds. The player never waits for it.
+- After the audio is saved, the host asks `GET /api/v1/generation?id=…`, up to four times over about 40 seconds. It took 7 to 13 in the test calls. The player never waits for it.
+- **A stopped call is asked about too:** Mistral charged one in full.
 - The answer becomes one call record: OpenRouter's charge, whether it ran on the writer's own key, the provider's charge, and who served it. #88's helpers say the words.
 - No answer reads "Cost not reported." It never becomes $0.00, and the estimate is never shown as a bill.
 - The late charge **replaces** the unknown one. Adding it would count the call twice.
@@ -131,7 +132,7 @@ No sound, no path, no passage text. An older build will refuse a session that ho
 | Rate limited (429) | Try again in a moment | nothing |
 | Provider error, silence or a timeout | The audio didn't come back; it may be charged | nothing |
 | Not the format asked for, or empty | No audio Cadence could play | nothing |
-| Stopped | May still be charged | nothing |
+| Stopped | May still be charged in full, then what it cost | nothing |
 | Can't be saved | It came back but couldn't be saved | nothing |
 | Shorter than expected | It may stop before the end | the audio |
 | File gone | Generate again | the record |
