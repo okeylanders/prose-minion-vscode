@@ -184,7 +184,7 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
 | 73 | A persona's to-do read reaches every saved session: each session's search index carries its to-dos, so the read stops opening whole session files under a 64 MiB budget (Okey's read covered 57 of 147 sessions) | Low | Small to medium. Not in the 2.19 scope. **Paging (#55, SP5) is the fix for now** (Okey, 2026-12-07); this index is the later speed-up, with the legacy-identities backfill. T1–T5 leans. The To-dos screen already shows everything. | [persona to-dos reach every session](feature-workshop-persona-todos-reach-every-session/README.md) |
-| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **Designed and approved, ready to build** (Okey, 2026-12-03) ([design](feature-read-aloud-voice/design.md); Fable, 2026-12-03): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
+| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **Planned for the next release, being planned** (Okey, 2026-12-28; [kickoff](feature-read-aloud-voice/plan-kickoff.md)). Designed and approved on 2026-12-03 ([design](feature-read-aloud-voice/design.md)): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1 answered: OpenRouter has the voice models. Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
 
 ## ⏳ Not bundled yet
 
@@ -245,8 +245,8 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    Flags, #83 search result sections, #84 `resource.search` paging, #77
    line numbers on `resource.read`, #81 saved reports (ADR first; the
    anchor), and the two Medium tabs bugs (0b, 1).
-5. **Then:** #73's indexes as the to-do speed-up, #61 read aloud (designed and approved; V1, the provider
-   check, still open).
+5. **Then:** #73's indexes as the to-do speed-up, #61 read aloud, now planned for the next
+   release (Okey, 2026-12-28).
 
 **Larger, when the time is right:** a context and memory epic (19, 17),
 other providers (5), Lightbox tabs (9's other half), the Markdown editor
