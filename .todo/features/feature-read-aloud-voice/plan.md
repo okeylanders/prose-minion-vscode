@@ -71,9 +71,10 @@ In order. Each can ship alone. Sizes are small, medium or large.
 - the audio is in extension storage, and never in the project;
 - the 20-file and 300 MB caps hold;
 - the security line allows the webview's own source and no more;
+- audio never starts without a press, and Opus is never asked for;
 - help says what it costs and where the audio is.
 
-**You check:** in desktop VS Code, generate a page, play it, drag the slider, hide the sidebar while it plays, reload the window. Then Stop one halfway.
+**You check:** on your own computer, generate a page and listen. Drag the slider, and hide the sidebar while it plays. Then Stop one halfway. I've run loading, jumping, hiding, moving and reloading in desktop VS Code on Linux; your ears and your system are what's left.
 
 ### Slice 2: What it cost (small)
 
@@ -124,7 +125,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 | Models with no listed limit cut a long passage | Call 10 |
 | Stop still charges in full | Call 11, then its record |
 | The cost record arrives late, or not at all | Every call: time how long its record takes |
-| Desktop VS Code plays differently from the one I ran | One minute by hand, at the start of slice 1 |
+| Playback in desktop VS Code | **Settled on Linux, 1.151.1:** MP3, WAV and FLAC play and jump; Opus doesn't, so it's never asked for. macOS and Windows: slice 1's check by hand |
 | The price rule breaks when a new kind of model appears | An unknown shape shows no price, never a wrong one. A test holds today's 56 |
 | The new security rule loosens other pages | Only the webview's own source, and only the folder on two surfaces; a test holds both |
 | Loud marks in the text get read out, or acted | The spoken-text tests, and call 6 with a bracket in it |

@@ -39,6 +39,13 @@
    the Chromium 114 floor.
    ============================================================ */
 
+/* A warning's text colour in the sidebar. The full tabs have --pm-warning; the
+   sidebar doesn't, so .mb-badge.warn falls back to coral there. These are the
+   full tabs' own two shades. In the product the second selector is
+   body.vscode-light and body.vscode-high-contrast-light. */
+.app-container { --pm-warning: #d7a84a; }
+.vsc-light .app-container[data-pm-theme="follow"] { --pm-warning: #7f5c00; }
+
 /* The voice: a button that opens the voice list. A select can't hold 500. */
 .pm-voice-field { display: grid; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--pm-text-2); }
 .pm-voice-pick {
@@ -55,7 +62,7 @@
 .pm-voice-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 8px; border: 1px solid var(--pm-border); border-radius: 8px; background: var(--pm-surface-2); }
 .pm-voice-row.selected { border-color: var(--pm-accent); background: var(--pm-inset); }
 .pm-voice-star { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--pm-muted); font-size: 15px; cursor: pointer; }
-.pm-voice-star[aria-pressed="true"] { color: var(--pm-amber, var(--pm-accent-hi)); }
+.pm-voice-star[aria-pressed="true"] { color: var(--pm-warning); }
 .pm-voice-name { min-width: 0; padding: 0; border: 0; background: none; color: var(--pm-text); font: 600 13px var(--pm-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .pm-voice-name small { display: block; color: var(--pm-muted); font: 11px var(--pm-mono); }
 .pm-voice-hear { min-height: 26px; padding: 3px 9px; border: 1px solid var(--pm-border-2); border-radius: 999px; background: var(--pm-surface); color: var(--pm-text); font: 11.5px var(--pm-sans); white-space: nowrap; cursor: pointer; }
