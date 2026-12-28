@@ -1,7 +1,7 @@
 # Feature #61: A Voice Model Reads the Passage Aloud
 
 **Date Identified:** 2026-12-03
-**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (V2–V5 among them). Medium. V1, the provider check, is still open. Revisits #31's R6 ("No audio playback for now").
+**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (V2–V5 among them). Medium. **Planned for the next release** (Okey, 2026-12-28: "I think that'll be my next release. We'll use the voice models on openrouter."). V1 is answered: OpenRouter lists 56 speech models on 2026-12-28. A planning session is checking the details and updating the design ([kickoff](plan-kickoff.md)). Revisits #31's R6 ("No audio playback for now").
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -41,7 +41,7 @@
 
 | # | Question | Ada's lean |
 |---|---|---|
-| V1 | Which voice model, and through which provider? | First check whether OpenRouter's catalog offers an audio-output model the existing key covers. If not, this waits on [#5 other providers](../feature-model-providers/README.md). The browser's free speech synthesis could be a no-cost fallback if its voices pass R6's check. |
+| V1 | Which voice model, and through which provider? | **Answered 2026-12-28: OpenRouter** (Okey). Its catalog has 56 speech models on a separate endpoint, `/api/v1/audio/speech`. The [planning session](plan-kickoff.md) works out which to offer. |
 | V2 | Where does the audio file live? | The extension's workspace storage, never the project folder. |
 | V3 | How long can a reading be? | Cadence's own bound: one chapter at most (64 KiB), priced first. |
 | V4 | Rhythm guidance on by default? | Off. It's an experiment; let the writer try it. |
