@@ -13,7 +13,9 @@
  * - the theme's text at 4.5:1 on the derived surfaces, so the ramp never
  *   washes out the theme's own foreground;
  * - the primary button's label at 4.5:1, with VS Code's default themes'
- *   button colours and with follow mode's coral fallback.
+ *   button colours and with follow mode's coral fallback;
+ * - a link in rendered Markdown at 4.5:1 on every surface that draws one, the
+ *   sidebar's result box included, in both palettes.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -177,6 +179,26 @@ describe('the theme’s text on follow mode’s surfaces', () => {
       expect(contrast(hex(foreground), rgb)).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+describe('a link in rendered Markdown', () => {
+  const sidebarCss = read('index.css');
+  const link = /^color-mix\(in oklab, var\(--pm-accent\) (\d+)%, var\(--pm-text\)\)$/
+    .exec(block(sidebarCss, '.markdown-content a {').color);
+  /** The well a sidebar result sits in: the anchor, toward black. */
+  const wellShare = Number(/--pm-inset:\s*color-mix\(in oklab, var\(--pm-anchor\) (\d+)%, #000\)/.exec(sidebarCss)?.[1]) / 100;
+  const warmAnchor = /--pm-anchor:\s*(#[0-9a-f]{6});/i.exec(sidebarCss)?.[1] ?? '';
+  const warmText = /--pm-text:\s*(#[0-9a-f]{6});/i.exec(sidebarCss)?.[1] ?? '';
+
+  it.each(Object.entries({ ...LIGHT_THEMES, ...DARK_THEMES, 'High Contrast': ['#000000', '#ffffff'], 'High Contrast Light': ['#ffffff', '#292929'], 'the warm-dark palette': [warmAnchor, warmText] }))(
+    'holds 4.5:1 on %s', (_name, [anchor, foreground]) => {
+      const color = mixOklab(hex(warmDark['--pm-accent']), hex(foreground), Number(link?.[1]) / 100);
+      const surfaces = { ...followSurfaces(hex(anchor)), well: mixOklab(hex(anchor), [0, 0, 0], wellShare) };
+      const short = Object.entries(surfaces)
+        .map(([surface, rgb]) => [surface, round(contrast(color, rgb))] as const)
+        .filter(([, ratio]) => !(ratio >= 4.5));
+      expect(short).toEqual([]);
+    });
 });
 
 describe('the primary button in follow mode', () => {

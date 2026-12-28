@@ -2236,6 +2236,25 @@ body.vscode-high-contrast-light .assistant-excerpt-file-pill {
   margin-bottom: var(--spacing-md);
 }
 
+/* Tailwind's base strips list markers and link styling. Here a "1." starts a
+   numbered step and a link is a link, so both come back. The link's accent is
+   mixed halfway to the ink: over 4.5:1 on every theme, where a stronger accent
+   is not on a light one. The extra inset holds a two-digit number. */
+.markdown-content ul {
+  list-style: disc;
+}
+
+.markdown-content ol {
+  list-style: decimal;
+  padding-left: var(--spacing-sm);
+}
+
+.markdown-content a {
+  color: color-mix(in oklab, var(--pm-accent) 50%, var(--pm-text));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .markdown-content li {
   margin-bottom: var(--spacing-xs);
 }

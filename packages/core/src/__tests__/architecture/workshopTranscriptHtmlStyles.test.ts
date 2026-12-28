@@ -119,6 +119,15 @@ describe('styled-HTML transcript stylesheet', () => {
     expect(selectors).toContain('[data-pm-surface="workshop"] .pm-ws-turn-reply-part');
   });
 
+  // Tailwind's base strips both, so a rule must bring them back on every screen that draws Markdown.
+  it('numbers and bullets a list, and underlines a link, in the app and the export', () => {
+    const rules = topLevelRules(WORKSHOP_TRANSCRIPT_MIRRORED_STYLES[0].css);
+    const declarations = (selector: string) => rules.filter((rule) => rule.selector === selector).flatMap((rule) => rule.declarations);
+    expect(declarations('.markdown-content ul')).toContain('list-style: disc');
+    expect(declarations('.markdown-content ol')).toContain('list-style: decimal');
+    expect(declarations('.markdown-content a')).toContain('text-decoration: underline');
+  });
+
   it('carries the Workshop palette tokens the mirrored rules resolve against', () => {
     // Frame tokens and the Workshop's own tokens are separate layers since Lightbox Slice 1.
     const tokens = WORKSHOP_TRANSCRIPT_MIRRORED_STYLES
