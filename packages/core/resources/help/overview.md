@@ -98,7 +98,7 @@ Temperature controls variation in generation. Max Tokens limits the length of a 
 
 In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. To see every saved report in the project, choose **Sessions → Saved reports…** in the Workshop ([All your saved reports](workshop.md#all-your-saved-reports)). The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
 
-**Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** displays the saved Markdown without running the analysis again. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
+**Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** shows the report, formatted as the Assistant shows a result, without running the analysis again. In its corner, **Copy** takes the report's text and **Save** writes a copy under `prose-minion/assistant/` and opens it. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
 
 Choosing **Run** on a [Workshop batch](workshop.md#run-a-batch-of-reports) saves each successful result here, even with automatic saving off.
 

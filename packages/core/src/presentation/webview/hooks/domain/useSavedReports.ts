@@ -1,9 +1,11 @@
 /** A source reply names the host binding. Later replies must match that file and the last request. */
 import * as React from 'react';
 import {
-  MessageType, type SavedReportRow, type SavedReportsAction, type SavedReportsPage, type SavedReportsReplyMessage,
-  type SavedReportsSource
+  MessageType, type CopyResultSuccessMessage, type ErrorMessage, type SaveResultSuccessMessage, type SavedReportRow,
+  type SavedReportsAction, type SavedReportsPage, type SavedReportsReplyMessage, type SavedReportsSource
 } from '@messages';
+import { resultToolNameForWorkshopTool } from '@shared/constants/resultToolNames';
+import { savedReportExportHeader } from '@utils/savedReportWords';
 import { useVSCodeApi } from '../useVSCodeApi';
 
 export type SavedReportsController = ReturnType<typeof useSavedReports>;
@@ -15,6 +17,9 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
   const [source, setSource] = React.useState<SavedReportsSource>();
   const [page, setPage] = React.useState<SavedReportsPage>();
   const [detail, setDetail] = React.useState<{ entry: SavedReportRow; markdown: string }>();
+  // The last Copy or Save of the report on screen: which one still waits for its answer, and what became of it.
+  const exporting = React.useRef<'copy' | 'save'>();
+  const [exportNote, setExportNote] = React.useState('');
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [notice, setNotice] = React.useState('');
@@ -41,17 +46,23 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
     });
   }, [vscode]);
 
+  const showDetail = React.useCallback((next?: { entry: SavedReportRow; markdown: string }) => {
+    exporting.current = undefined;
+    setExportNote('');
+    setDetail(next);
+  }, []);
+
   const bind = React.useCallback(() => {
     acceptedKey.current = undefined;
     setOpen(false);
     setPage(undefined);
-    setDetail(undefined);
+    showDetail();
     setSource(undefined);
     setStatus('loading');
     setNotice('');
     refreshLater.current = false;
     ask({ action: 'source', ...(excerptRef !== undefined && { excerptRef, ...(excerptUri && { excerptUri }) }) });
-  }, [ask, excerptRef, excerptUri]);
+  }, [ask, excerptRef, excerptUri, showDetail]);
 
   React.useEffect(() => { bind(); }, [bind]);
 
@@ -102,7 +113,7 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
         if (refreshLater.current) { list(payload.all, payload.page); }
         break;
       case 'open':
-        setDetail(payload);
+        showDetail(payload);
         break;
       case 'deleted':
         setNotice('Report deleted.');
@@ -133,9 +144,39 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
     ask({ action, sourceKey: source.sourceKey, id: entry.id, revision: entry.revision });
   };
 
+  // Copy and Save are the Assistant result's own, on the report's text. A saved report keeps no excerpt or context, so
+  // Copy sends the report alone and the saved file's header says what it read.
+  const exportReport = (kind: 'copy' | 'save') => {
+    if (!detail || !source || exporting.current) { return; }
+    const { entry, markdown: content } = detail;
+    const toolName = resultToolNameForWorkshopTool(entry.toolId);
+    exporting.current = kind;
+    setExportNote('');
+    vscode.postMessage(kind === 'copy'
+      ? { type: MessageType.COPY_RESULT, source: 'webview.analysis.tab', timestamp: Date.now(), payload: { toolName, content } }
+      : {
+        type: MessageType.SAVE_RESULT, source: 'webview.analysis.tab', timestamp: Date.now(),
+        payload: { toolName, content, metadata: { ...savedReportExportHeader(entry), relativePath: source.displayPath, timestamp: Date.now() } }
+      });
+  };
+
+  function handleExported(message: CopyResultSuccessMessage | SaveResultSuccessMessage) {
+    const kind = message.type === MessageType.COPY_RESULT_SUCCESS ? 'copy' : 'save';
+    if (exporting.current !== kind) { return; }
+    exporting.current = undefined;
+    setExportNote(message.type === MessageType.COPY_RESULT_SUCCESS ? 'Copied.' : 'Saved a copy to ' + message.payload.filePath);
+  }
+
+  function handleExportError({ payload }: ErrorMessage) {
+    if (!exporting.current || payload.source !== 'file_ops.' + exporting.current) { return; }
+    const refused = exporting.current === 'copy' ? 'Couldn’t copy this report.' : 'Couldn’t save a copy.';
+    exporting.current = undefined;
+    setExportNote(payload.details ? refused + ' ' + payload.details : refused);
+  }
+
   const close = () => {
     if (detail) {
-      setDetail(undefined);
+      showDetail();
       if (refreshLater.current) { list(page?.all, page?.page); }
       return;
     }
@@ -148,6 +189,12 @@ export function useSavedReports(excerptRef?: string | null, excerptUri?: string)
 
   return {
     source, status, page, detail, open, busy, notice, saveWarning: failedSaveOn !== undefined, savesAutomatically, handleReply, close, actOn, bind,
+    exportNote, exportReport, handleExported, handleExportError,
+    reportRenderError(message: string) {
+      vscode.postMessage({
+        type: MessageType.WEBVIEW_ERROR, source: 'webview.markdown_renderer', timestamp: Date.now(), payload: { message }
+      });
+    },
     openSavingSetting() {
       // Not a lookup: it takes no reply and leaves the pending request alone.
       vscode.postMessage({

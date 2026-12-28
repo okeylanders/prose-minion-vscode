@@ -105,7 +105,7 @@ const makeDeps = () => {
       takeScopeSource: jest.fn(() => false), abandonScopeSource: jest.fn(),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
-    savedReports: { handleReply: jest.fn() },
+    savedReports: { handleReply: jest.fn(), handleExported: jest.fn(), handleExportError: jest.fn() },
     selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn(), filePicker: {handleReply: jest.fn()} },
     publishingSettings: { handlePublishingStandardsData: jest.fn() },
     wordSearchSettings: { handleSettingsData: jest.fn() },
@@ -158,6 +158,22 @@ describe('buildAppMessageRoutes', () => {
       payload: { requestId: 'report-1', kind: 'unavailable' } } as const;
     buildAppMessageRoutes(deps)[MessageType.SAVED_REPORTS_REPLY]!(message);
     expect(deps.savedReports?.handleReply).toHaveBeenCalledWith(message);
+  });
+
+  it('tells an opened saved report what became of its Copy or Save, and Settings too', () => {
+    const deps = makeDeps();
+    const routes = buildAppMessageRoutes(deps);
+    const copied = { type: MessageType.COPY_RESULT_SUCCESS, payload: { toolName: 'writing_tools_fresh' } } as never;
+    const saved = { type: MessageType.SAVE_RESULT_SUCCESS, payload: { toolName: 'writing_tools_fresh', filePath: 'a.md' } } as never;
+    const failed = { type: MessageType.ERROR, payload: { source: 'file_ops.save', message: 'Failed to save result' } } as never;
+    routes[MessageType.COPY_RESULT_SUCCESS]!(copied);
+    routes[MessageType.SAVE_RESULT_SUCCESS]!(saved);
+    routes[MessageType.ERROR]!(failed);
+    expect(deps.savedReports?.handleExported).toHaveBeenNthCalledWith(1, copied);
+    expect(deps.savedReports?.handleExported).toHaveBeenNthCalledWith(2, saved);
+    expect(deps.savedReports?.handleExportError).toHaveBeenCalledWith(failed);
+    expect(deps.settings.handleSupportCopySuccess).toHaveBeenCalledWith(copied);
+    expect(deps.setError).toHaveBeenCalledWith('Failed to save result');
   });
 
   it('ANALYSIS_RESULT delegates to analysis and clears the error', () => {

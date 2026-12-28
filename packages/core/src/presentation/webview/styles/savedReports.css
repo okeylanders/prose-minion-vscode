@@ -14,7 +14,7 @@
   gap: 6px;
 }
 .app-container .report-trigger,
-.app-container .assistant-reports button {
+.app-container .assistant-reports button:not(:where(.icon-button)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -67,7 +67,7 @@
   background: var(--pm-surface);
 }
 .app-container .report-trigger:enabled:hover,
-.app-container .assistant-reports button:not([aria-disabled="true"]):hover {
+.app-container .assistant-reports button:not([aria-disabled="true"]):not(:where(.icon-button)):hover {
   border-color: var(--pm-accent);
   background: color-mix(in srgb, var(--pm-accent) 17%, var(--pm-surface));
 }
@@ -122,10 +122,11 @@
   gap: 6px;
 }
 .assistant-reports .pm-ws-session-browser-head { align-items: start; flex-wrap: nowrap; }
-.assistant-reports h2, .assistant-reports h3, .assistant-reports p { margin: 0; }
-.assistant-reports h2 { font-weight: 650; font-size: 18px; }
-.assistant-reports h3 { font-weight: 650; font-size: 14px; }
-.assistant-reports p, .assistant-reports .report-flex > span { color: var(--pm-muted); }
+/* The dialog's own headings and lines. A report's Markdown keeps the shared result typography. */
+.assistant-reports :is(h2, h3, p):not(:where(.markdown-content *)) { margin: 0; }
+.assistant-reports h2:not(:where(.markdown-content *)) { font-weight: 650; font-size: 18px; }
+.assistant-reports h3:not(:where(.markdown-content *)) { font-weight: 650; font-size: 14px; }
+.assistant-reports p:not(:where(.markdown-content *)), .assistant-reports .report-flex > span { color: var(--pm-muted); }
 .assistant-reports .pm-ws-eyebrow { color: var(--pm-muted); letter-spacing: .08em; text-transform: uppercase; font-size: 10px; }
 .assistant-reports .pm-ws-session-browser-head p,
 .assistant-reports .report-snapshot > p:first-of-type { font-family: var(--vscode-editor-font-family, monospace); }
@@ -154,17 +155,28 @@
 .assistant-reports .report-state.current { color: var(--report-current, var(--pm-green)); }
 .assistant-reports .report-flex .report-state:not(.current) { color: var(--report-warning, #f3be72); }
 .app-container .assistant-reports .danger { color: var(--report-danger, #fc9a8d); background: transparent; }
-.assistant-reports .report-snapshot pre {
-  padding: 12px;
-  border: 1px solid var(--pm-border-2);
-  border-radius: 8px;
-  background: var(--pm-inset);
-  font-family: var(--vscode-editor-font-family, monospace);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow-y: auto;
-  margin: 2px;
+/* An opened report: the Assistant's result box, its two buttons fixed above the text that scrolls. */
+.assistant-reports .report-reader {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 0 0;
 }
+.assistant-reports .report-reader .result-action-bar { align-items: center; margin: 0 12px 8px; }
+.assistant-reports .report-reader-note { flex: 1; min-width: 0; color: var(--pm-muted); }
+.assistant-reports .report-reader-body {
+  min-height: 0;
+  padding: 4px 14px 14px;
+  overflow: auto;
+  overflow-wrap: break-word;
+  border-radius: 0 0 var(--pm-r-card) var(--pm-r-card);
+}
+.assistant-reports .report-reader-body:focus-visible { outline-offset: -2px; }
+.assistant-reports .report-reader .markdown-fallback { white-space: pre-wrap; }
+.assistant-reports .report-reader .markdown-content > :first-child { margin-top: 0; }
+/* The dialog is narrower than the tab, so a table's cells give up some padding. A wider one scrolls with the report. */
+.assistant-reports .report-reader :is(th, td) { padding: 6px 8px; }
 .assistant-reports .report-snapshot > button { align-self: flex-end; }
 @media (max-width: 355px) {
   .app-container .reports-entry > span:first-child { flex-basis: calc(100% - 44px); }

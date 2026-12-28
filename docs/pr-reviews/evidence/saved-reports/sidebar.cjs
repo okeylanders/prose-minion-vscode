@@ -26,15 +26,36 @@ function installFixture(light) {
     excerptSource: { ...source, startLine: 41, endLine: 42, lineLayoutVerified: true }
   };
   const sourceKey = 'bound';
+  // A report shaped as Fresh writes one: headings, bold leads, lists, a rule, a quotation, code and a table.
+  const fresh = [
+    '### 1. Sequential Context Assessment', '',
+    '*Read on its own, from the passage alone (`chapters/tea.md`).*', '',
+    '**This passage:**',
+    '- **Apparent function:** Settles Alice at the table and plants the fourth spoon.',
+    '- **Tension level:** Medium, rising with each unanswered question.', '',
+    '> Three guests, four spoons.', '',
+    '---', '',
+    '### 2. Quick Diagnostic', '',
+    'The extra chair drew my eye before Alice sat down. I kept waiting for its guest. **Overall: Strong.**', '',
+    '| Beat | What it does | Pull |', '| --- | --- | --- |',
+    '| Counting the spoons | Asks a question without a speaker | High |',
+    '| Folding the napkin | Answers a different one | Medium |', '',
+    '### 3. Character Engagement Audit', '',
+    '**Character:** Alice',
+    '1. **Investment:** High. She notices what no one explains.',
+    '2. **Agency:** Reactive until she reaches for the pot.', '',
+    'See [the note on tea](https://example.com/tea).'
+  ].join('\n');
   let rows = [
     ['stock-and-signature', '2026-12-15T14:08:00Z', 'workshop', 0.04, 'Alice holds her breath at each unanswered question.'],
-    ['fresh', '2026-12-15T14:06:00Z', 'assistant', 0.05, 'The extra chair drew my eye before Alice sat down. I kept waiting for its guest.'],
+    ['fresh', '2026-12-15T14:06:00Z', 'assistant', 0.05, fresh],
     ['fresh', '2026-12-14T09:42:00Z', 'assistant', 0.02, 'The Hatter folds his napkin between questions.']
   ].map(([toolId, createdAt, origin, costUsd, markdown], index) => ({
     id: 'id-' + index, revision: 'rev-' + index, toolId, createdAt, origin, costUsd, markdown, model: 'Claude Sonnet 5',
     standing: index === 2 ? 'earlier' : 'current', ...(index === 2 && { selection: { startLine: 41, endLine: 58 } })
   }));
   window.reportRequests = [];
+  window.reportExports = [];
   function postMessage(message) {
     const send = (type, result) => setTimeout(() => window.postMessage({
       type, source: 'extension.analysis', timestamp: Date.now(), payload: { requestId: message.payload.requestId, ...result }
@@ -44,6 +65,11 @@ function installFixture(light) {
         ? { kind: 'catalog', entries: [] }
         : { kind: 'file', text: 'The tea party\n\n' + excerpt + '\n\n“Time for one more,” he said.',
           source: { ...source, reportSourceRef: 'chosen', startLine: 1, endLine: 5, wholeFile: true } });
+    }
+    if (message.type === 'copy_result' || message.type === 'save_result') {
+      window.reportExports.push(message);
+      const saving = message.type === 'save_result';
+      send(message.type + '_success', { toolName: message.payload.toolName, ...(saving && { filePath: 'prose-minion/assistant/fresh-3.md' }) });
     }
     if (message.type !== 'saved_reports_request') { return; }
     window.reportRequests.push(message.payload);
@@ -133,8 +159,24 @@ async function capture(browser, width, mode) {
   await page.getByText('Showing 2 of 3').waitFor();
   await button(/Open Fresh/).click();
   await button('Back to list').waitFor();
+  // The Markdown is drawn, and the two buttons stay put while the report scrolls (D5c).
+  await page.getByRole('heading', { name: '2. Quick Diagnostic' }).waitFor();
+  assert.doesNotMatch(await page.getByRole('dialog').innerText(), /###|\*\*|\| ---/);
   await shot('open');
-  await loop(4);
+  const report = page.getByRole('region', { name: 'Fresh report' });
+  const corner = await button('Copy report').boundingBox();
+  await report.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  assert.deepEqual(await button('Copy report').boundingBox(), corner);
+  await button('Copy report').click();
+  await page.getByText('Copied.').waitFor();
+  await button('Save a copy').click();
+  await page.getByText(/Saved a copy to/).waitFor();
+  await shot('open-saved');
+  const [copied, saved] = await page.evaluate(() => window.reportExports.map(message => message.payload));
+  assert.match(copied.content, /^### 1\. Sequential/);
+  assert.equal(saved.content, copied.content);
+  assert.match(saved.metadata.excerpt, /^Whole file, as read on Dec 15, 2026/);
+  await loop(8);
   await key('Escape');
   await focus(/Open Fresh/);
   await button(/Delete Fresh/).click();
