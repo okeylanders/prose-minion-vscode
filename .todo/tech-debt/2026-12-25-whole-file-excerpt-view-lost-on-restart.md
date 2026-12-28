@@ -1,7 +1,7 @@
 # After a restart, a whole-file excerpt is labelled with line numbers
 
 **Date:** 2026-12-25
-**Status:** Identified. Not caused by [#519](https://github.com/okeylanders/prose-minion-vscode/pull/519), and not planned.
+**Status:** In progress for 2.21.1 in [#525](https://github.com/okeylanders/prose-minion-vscode/pull/525) (Okey, 2026-12-28). Not caused by [#519](https://github.com/okeylanders/prose-minion-vscode/pull/519).
 **Priority:** Low. Display only.
 **Found in:** the fix session's live check of #519 in VS Code 1.151.1
 
