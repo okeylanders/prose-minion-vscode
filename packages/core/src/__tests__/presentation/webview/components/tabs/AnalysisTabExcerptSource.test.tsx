@@ -65,7 +65,7 @@ describe('Assistant excerpt source', () => {
     fireEvent.click(screen.getByRole('button',{name:/Chapters & Scenes/}));
     fireEvent.click(screen.getByRole('button',{name:/chapters\/new.md/}));
     expect(request()).toEqual({action:'pick',fileKey:'opaque',requestId:expect.any(String)});
-    const fileSource = {uri:'file:///draft/chapters/new.md',displayPath:'chapters/new.md',startLine:1,endLine:2};
+    const fileSource = {uri:'file:///draft/chapters/new.md',displayPath:'chapters/new.md',wholeFile:true as const,startLine:1,endLine:2};
     act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
       payload:{requestId:request().requestId,kind:'file',source:fileSource,text:'A new chapter.\nThe end.'}}));
     expect(selection.persistedState).toEqual({selectedText:'A new chapter.\nThe end.',excerptSource:fileSource});
@@ -100,7 +100,7 @@ describe('Assistant excerpt source', () => {
     const requestId = () => message(MessageType.ASSISTANT_EXCERPT_FILE_REQUEST).payload.requestId;
     fireEvent.click(screen.getByRole('button', {name: 'Close project picker'}));
     act(() => selection.filePicker.explore());
-    const fileSource = {uri:'file:///draft/chapters/rabbit-hole.md',displayPath:'chapters/part-one/rabbit-hole.md',startLine:1,endLine:1};
+    const fileSource = {uri:'file:///draft/chapters/rabbit-hole.md',displayPath:'chapters/part-one/rabbit-hole.md',wholeFile:true as const,startLine:1,endLine:1};
     act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
       payload:{requestId:requestId(),kind:'file',source:fileSource,text:'Down, down, down.'}}));
     const box = document.querySelector('.assistant-excerpt-box');
@@ -111,6 +111,27 @@ describe('Assistant excerpt source', () => {
     expect(selection.persistedState).toEqual({selectedText:'Down, down, down.'});
     expect(box?.classList.contains('is-whole-file')).toBe(false);
     expect(document.querySelector('.assistant-excerpt-file-overlay')).toBeNull();
+  });
+
+  it('draws a restored whole file as it was chosen, until an edit, and an edited one as plain text', () => {
+    const wholeFile = {uri:'file:///draft/chapters/tea.md',displayPath:'chapters/tea.md',wholeFile:true as const,startLine:1,endLine:2};
+    vscode.getState.mockReturnValue({ selectedText: excerpt, excerptSource: { ...wholeFile, reportSourceRef: 'issued' } });
+    const ui = render(<Assistant />);
+    expect(screen.getByTitle('chapters/tea.md').textContent).toContain('tea.md');
+    expect(document.querySelector('.assistant-excerpt-box')?.classList.contains('is-whole-file')).toBe(true);
+    expect(screen.queryByText(/Source:/)).toBeNull();
+
+    const edited = `${excerpt} Alice sat.`;
+    fireEvent.change(screen.getByPlaceholderText(/Select text in your editor/), { target: { value: edited } });
+    expect(document.querySelector('.assistant-excerpt-file-overlay')).toBeNull();
+    expect(screen.getByText(/Source: chapters\/tea.md · lines 1–2/)).toBeTruthy();
+
+    vscode.getState.mockReturnValue(selection.persistedState);
+    ui.unmount();
+    render(<Assistant />);
+    expect(screen.getByPlaceholderText<HTMLTextAreaElement>(/Select text in your editor/).value).toBe(edited);
+    expect(document.querySelector('.assistant-excerpt-file-overlay')).toBeNull();
+    expect(screen.getByText(/Source: chapters\/tea.md · lines 1–2/)).toBeTruthy();
   });
 
   it('middle-truncates a long name: the folders and the name\'s start may go, its end and extension stay', () => {
