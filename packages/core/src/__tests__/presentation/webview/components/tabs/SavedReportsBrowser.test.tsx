@@ -230,7 +230,7 @@ describe('Saved reports entry and browser', () => {
     expect(button('Saved reports (3)').closest('.assistant-excerpt-file-overlay')).toBeTruthy();
   });
 
-  it('pages earlier versions, opens inert Markdown and shows session and recovery states', () => {
+  it('pages earlier versions, opens a report without its images and shows session and recovery states', () => {
     start();
     expect(screen.getByText('Current')).toBeTruthy();
     fireEvent.click(button('All versions'));
@@ -247,9 +247,101 @@ describe('Saved reports entry and browser', () => {
     expect(dialog.getByText('From an earlier version')).toBeTruthy();
     fireEvent.click(button(/Open Fresh/));
     expect(last()).toMatchObject({ action: 'open', sourceKey: source.sourceKey, id: row.id, revision: row.revision });
-    reply({ kind: 'open', sourceKey: source.sourceKey, entry: { ...row, standing: 'earlier' }, markdown: '<img src="spy">' });
-    expect(screen.getByText('<img src="spy">').tagName).toBe('PRE');
+    reply({ kind: 'open', sourceKey: source.sourceKey, entry: { ...row, standing: 'earlier' }, markdown: '# Tea\n\n<img src="spy"><script>spy()</script>' });
+    expect(screen.getByRole('heading', { name: 'Tea' })).toBeTruthy();
     expect(document.querySelector('img[src=spy]')).toBeNull();
+    expect(screen.getByRole('dialog').querySelector('script')).toBeNull();
+  });
+
+  describe('an opened report', () => {
+    const markdown = '### Quick look\n\nThe **spare chair** waits.\n\n- Four spoons\n\n| Beat | Pull |\n| --- | --- |\n| Tea | High |';
+    const openReport = (entry: object = row) => {
+      start();
+      fireEvent.click(button(/Open Fresh/));
+      reply({ kind: 'open', sourceKey: source.sourceKey, entry, markdown });
+    };
+    const exports = () => bridge.postMessage.mock.calls.map(([value]) => value)
+      .filter(value => value.type === MessageType.COPY_RESULT || value.type === MessageType.SAVE_RESULT);
+    const note = () => within(screen.getByRole('dialog')).getByRole('status').textContent;
+    const exported = (type: MessageType.COPY_RESULT_SUCCESS | MessageType.SAVE_RESULT_SUCCESS, filePath = '') => act(() =>
+      reports.handleExported({ type, source: 'extension.file_ops', timestamp: 1, payload: { toolName: 'any', filePath } } as never));
+    const failed = (from: string, details?: string) => act(() => reports.handleExportError(
+      { type: MessageType.ERROR, source: 'extension.file_ops', timestamp: 1, payload: { source: from, message: 'Failed', details } } as never));
+
+    it('renders the Markdown as the Assistant’s own result does', () => {
+      openReport();
+      const region = within(screen.getByRole('region', { name: 'Fresh report' }));
+      expect(region.getByRole('heading', { name: 'Quick look' }).tagName).toBe('H3');
+      expect(region.getByText('spare chair').tagName).toBe('STRONG');
+      expect(region.getByRole('listitem').textContent).toBe('Four spoons');
+      expect(region.getByRole('cell', { name: 'High' })).toBeTruthy();
+      expect(screen.getByRole('dialog').textContent).not.toMatch(/###|\*\*|\| ---/);
+    });
+
+    it('copies the report’s own Markdown and says so, once the host has', () => {
+      openReport();
+      fireEvent.click(button('Copy report'));
+      expect(exports()).toEqual([expect.objectContaining({
+        type: MessageType.COPY_RESULT, payload: { toolName: 'writing_tools_fresh', content: markdown }
+      })]);
+      expect(note()).toBe('');
+      exported(MessageType.SAVE_RESULT_SUCCESS, 'other.md');
+      expect(note()).toBe('');
+      exported(MessageType.COPY_RESULT_SUCCESS);
+      expect(note()).toBe('Copied.');
+    });
+
+    it('saves a copy whose header says what was read, and names the file', () => {
+      openReport({ ...row, selection: { startLine: 4, endLine: 9 } });
+      fireEvent.click(button('Save a copy'));
+      fireEvent.click(button('Save a copy'));
+      expect(exports()).toHaveLength(1);
+      expect(exports()[0]).toMatchObject({
+        type: MessageType.SAVE_RESULT,
+        payload: { toolName: 'writing_tools_fresh', content: markdown, metadata: { relativePath: 'tea.md' } }
+      });
+      expect(exports()[0].payload.metadata.excerpt).toMatch(/^Lines 4–9, as read on Dec 1, 2026.*doesn’t keep the text itself\.$/);
+      expect(exports()[0].payload.metadata.context).toMatch(/doesn’t keep the context/);
+      expect(JSON.stringify(exports()[0].payload.metadata)).not.toMatch(/file:/);
+      exported(MessageType.SAVE_RESULT_SUCCESS, 'prose-minion/assistant/fresh-1.md');
+      expect(note()).toBe('Saved a copy to prose-minion/assistant/fresh-1.md');
+    });
+
+    it('says why a copy could not be saved, where the dialog covers the sidebar’s own error', () => {
+      openReport();
+      fireEvent.click(button('Save a copy'));
+      failed('file_ops.copy', 'not this one');
+      expect(note()).toBe('');
+      failed('file_ops.save', 'Open a workspace folder before saving results.');
+      expect(note()).toBe('Couldn’t save a copy. Open a workspace folder before saving results.');
+      fireEvent.click(button('Copy report'));
+      expect(note()).toBe('');
+      failed('file_ops.copy');
+      expect(note()).toBe('Couldn’t copy this report.');
+    });
+
+    it('drops a late answer once the report is closed', () => {
+      openReport();
+      fireEvent.click(button('Copy report'));
+      fireEvent.click(button('Back to list'));
+      exported(MessageType.COPY_RESULT_SUCCESS);
+      fireEvent.click(button(/Open Fresh/));
+      reply({ kind: 'open', sourceKey: source.sourceKey, entry: row, markdown });
+      exported(MessageType.COPY_RESULT_SUCCESS);
+      expect(note()).toBe('');
+    });
+
+    it('keeps Tab inside the dialog, a link in the report included', () => {
+      start();
+      fireEvent.click(button(/Open Fresh/));
+      reply({ kind: 'open', sourceKey: source.sourceKey, entry: row, markdown: 'See [the note](https://example.com/a).' });
+      const stops = ['Back to saved reports', 'Copy report', 'Save a copy', 'Fresh report', 'the note', 'Back to list', 'Back to saved reports'];
+      const seen = stops.map((_, index) => {
+        if (index) { fireEvent.keyDown(document.activeElement!, { key: 'Tab' }); }
+        return document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent;
+      });
+      expect(seen).toEqual(stops);
+    });
   });
 
   it('requires confirmation, cancels with Escape, and refreshes just the bound file after Delete', () => {

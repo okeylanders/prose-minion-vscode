@@ -43,7 +43,7 @@ import { UseAccountBalanceReturn } from './domain/useAccountBalance';
 /** Everything the route map closes over: the domain hooks + the two UI setters. */
 export interface AppMessageRouterDeps {
   analysis: UseAnalysisReturn;
-  savedReports?: Pick<SavedReportsController, 'handleReply'>;
+  savedReports?: Pick<SavedReportsController, 'handleReply' | 'handleExported' | 'handleExportError'>;
   recentSessions: RecentWorkshopSessions;
   unsavedSessions: UnsavedWorkshopSessions;
   metrics: UseMetricsReturn;
@@ -246,11 +246,15 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
       dictionary.handleClearTransientApiKeyWarning(msg);
       context.handleClearTransientApiKeyWarning(msg);
     },
-    // Settings covers the sidebar status line, so its copy acknowledgement is shown in the overlay.
-    [MessageType.COPY_RESULT_SUCCESS]: settings.handleSupportCopySuccess,
-    [MessageType.SAVE_RESULT_SUCCESS]: () => { /* no-op: save success needs no webview action */ },
+    // Settings and an opened saved report cover the sidebar status line, so each shows its own acknowledgement.
+    [MessageType.COPY_RESULT_SUCCESS]: (msg) => {
+      settings.handleSupportCopySuccess(msg);
+      deps.savedReports?.handleExported(msg);
+    },
+    [MessageType.SAVE_RESULT_SUCCESS]: msg => deps.savedReports?.handleExported(msg),
     [MessageType.ERROR]: (msg) => {
       settings.handleSupportCopyError(msg);
+      deps.savedReports?.handleExportError(msg);
       const { source, message: errorMessage } = msg.payload;
       setError(errorMessage);
 

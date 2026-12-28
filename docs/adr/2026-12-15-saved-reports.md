@@ -316,6 +316,25 @@ Only a later save on that file clears it now, or moving to another file. A
 save that lands while the file is being looked up sends no refresh, so the
 `source` answer says how it went (`lastSave`).
 
+#### D5c. An opened report reads like a result (2026-12-28)
+
+The Assistant's viewer printed a report's Markdown as plain text. It now
+draws it as the Assistant draws its own result, in the same box, through the
+shared sanitized `MarkdownRenderer`: no image loads and no script runs.
+
+- **Copy and Save** sit in the box's corner and stay there while the report
+  scrolls. They use the result's own routes (`COPY_RESULT`, `SAVE_RESULT`)
+  and tool names, so a saved copy is a new numbered file under
+  `prose-minion/assistant/`. The saved report itself never changes.
+- **A saved report keeps no excerpt or context.** Copy takes the report
+  alone. A saved copy's header says what was read (the whole file or the
+  lines), when, and that neither text was kept.
+- **The dialog covers the sidebar's status and error lines,** so the viewer
+  says what became of a press. An answer is taken only while its report is
+  still open.
+- Saving opens the new file, as it does for a result. When the list follows
+  the active editor, that is a change of file, and the viewer closes.
+
 ## Slice 02 · Discovery is private and free
 
 ### D6. Scope every report read

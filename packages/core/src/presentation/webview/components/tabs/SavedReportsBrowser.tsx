@@ -7,6 +7,7 @@ import { newerVersionHint } from '@shared/constants/newerVersionWords';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import { SAVED_REPORT_PAGE_SIZE, type SavedReportRow } from '@messages';
 import type { SavedReportsController } from '@hooks/domain/useSavedReports';
+import { SavedReportReader } from './SavedReportReader';
 import {
   SAVED_REPORT_ORIGIN_WORDS, SAVED_REPORT_SESSION_HINT, SAVED_REPORT_STANDING_WORDS, savedReportCostWords, savedReportSpanWords
 } from '@utils/savedReportWords';
@@ -102,7 +103,7 @@ function reportRow(reports: SavedReportsController, row: SavedReportRow, control
 function trapReportTab(event: React.KeyboardEvent<HTMLDivElement>) {
   if (event.key !== 'Tab') { return; }
   const scope = event.currentTarget.querySelector('.report-confirm') ?? event.currentTarget;
-  const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not([aria-disabled="true"]), pre[tabindex]'));
+  const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not(:disabled):not([aria-disabled="true"]), [tabindex="0"], a[href]'));
   const current = controls.findIndex(element => element === document.activeElement);
   event.preventDefault();
   const next = event.shiftKey ? (current <= 0 ? controls.length - 1 : current - 1) : (current + 1) % controls.length;
@@ -143,7 +144,9 @@ export const SavedReportsBrowser: React.FC<Props> = ({ reports }) => {
         <p>{source.displayPath}</p>
         <p>{caption(detail.entry)}</p>
         <p className={'report-state ' + detail.entry.standing}>{standing[detail.entry.standing]}</p>
-        <pre tabIndex={0} aria-label="Saved report Markdown">{detail.markdown}</pre>
+        <SavedReportReader tool={workshopToolLabel(detail.entry.toolId)} markdown={detail.markdown} note={reports.exportNote}
+          onCopy={() => reports.exportReport('copy')} onSave={() => reports.exportReport('save')}
+          onRenderError={reports.reportRenderError} />
         <button type="button" onClick={close}>Back to list</button>
       </WorkshopModalShell>
     </div>;
