@@ -13,11 +13,9 @@
  *    rule here to its source rule, so restyling the thread fails that test
  *    until this copy is updated to match. Regenerate rather than hand-edit.
  * 3. PAGE — export-only rules: a document instead of a scrolling pane, a
- *    title header, and print behavior. Two deliberate departures from the
- *    thread live here too: the webview's preflight strips list markers and
- *    link styling inside replies. A static document has no other way to show
- *    that "1." begins a numbered step or that a phrase is a link, so the
- *    export restores both without changing layout.
+ *    title header, and print behavior. List markers and link styling, which
+ *    the preflight strips, are restored by the thread's own rules since
+ *    2026-12-28, so they are mirrored like the rest.
  *
  * The page renders under `data-pm-surface="workshop"` and
  * `data-pm-frame="fulltab"` on <body>, the same two stamps the editor tab's
@@ -168,6 +166,18 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
 .markdown-content ol {
   margin-left: var(--spacing-lg);
   margin-bottom: var(--spacing-md);
+}
+.markdown-content ul {
+  list-style: disc;
+}
+.markdown-content ol {
+  list-style: decimal;
+  padding-left: var(--spacing-sm);
+}
+.markdown-content a {
+  color: color-mix(in oklab, var(--pm-accent) 50%, var(--pm-text));
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .markdown-content li {
   margin-bottom: var(--spacing-xs);
@@ -745,17 +755,6 @@ body {
   font: 10px var(--pm-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-[data-pm-surface="workshop"] .pm-ws-export .markdown-content ul {
-  list-style: disc;
-}
-[data-pm-surface="workshop"] .pm-ws-export .markdown-content ol {
-  list-style: decimal;
-}
-[data-pm-surface="workshop"] .pm-ws-export .markdown-content a {
-  color: var(--pm-accent-hi);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 [data-pm-surface="workshop"] .pm-ws-export .pm-ws-reaction-item {
   cursor: default;
