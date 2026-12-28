@@ -179,6 +179,7 @@ elsewhere.
 | Low–Medium | [Lists in rendered Markdown have no bullets or numbers](../archive/tech-debt/2026-12-28-markdown-lists-have-no-markers.md) (#523's evidence) | Resolved in 2.21.1 (#524) |
 | Low | [Checklists in rendered Markdown lose their checkboxes](2026-12-28-markdown-checklists-lose-their-boxes.md) (#524's release review) | Identified |
 | Low | [In a narrow sidebar, the title overlaps the OpenRouter balance](2026-12-28-narrow-sidebar-title-overlaps-balance.md) (2.21.1 installed smoke) | Identified |
+| Low | [The model browser's selected filter is hard to read in a light sidebar](2026-12-28-model-browser-active-filter-contrast.md) (#61's design work) | Identified |
 | Medium | [Writing tools: one registry, and the Workshop's four wrong descriptions](../archive/tech-debt/2026-12-19-writing-tool-registry.md) (Okey's extensibility question, 2026-12-19) | Resolved in 2.21 by #514; archived |
 | Low | [The 2.20.0 lists of what needs 2.20.0 don't name a request cut off at the response limit](../archive/tech-debt/2026-12-17-cut-off-reason-missing-from-2-20-lists.md) (#512 release review P3-1) | Resolved in 2.20.0 release prep (`8fab3ac`); archived |
 | Medium | [Save session says "Nothing to draft from yet" in a room with a conversation](../archive/tech-debt/2026-12-15-session-draft-nothing-to-draft-with-turns.md) (Okey, 2026-12-15; confirmed: a room that began with a Tools run and had no typed message) | **Resolved** in 2.20 by #496 |
