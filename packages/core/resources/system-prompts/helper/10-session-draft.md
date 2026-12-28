@@ -9,7 +9,7 @@ The request holds:
 
 Return one JSON object with exactly these fields:
 
-- `nameSummary`: one line of 1 to 10 words, at most 80 characters, saying what the session was about. It sits between the excerpt's file name and the date, which are added for you: never write a file name, a persona's name for its own sake, or a date. Use the conversation's own names and terms, in plain words, with no quotation marks and no ending period.
+- `nameSummary`: one line of 1 to 10 words, at most 80 characters, saying what the session was about. It sits between the excerpt's file name and the date, which are added for you, so leave both out unless one is the subject. Don't name a persona for its own sake. Use the conversation's own names and terms, in plain words, with no quotation marks and no ending period.
 - `topics`: one line of one to three sentences, at most 600 characters: what the conversation discussed and what it settled. Do not list the `changes`; they are shown beside your summary. Write it as notes, not as a story about the conversation: "Whether the watch runs backward", not "The writer asked whether".
 
 Draft from the messages alone. Never add a fact, a name or a decision they do not hold. When the messages leave something open, say it is open rather than choosing an answer.

@@ -89,6 +89,7 @@ export class DictionaryUtility {
       options: {
         temperature: options?.temperature ?? 0.4,
         maxTokens: options?.maxTokens ?? 10000,
+        maxTokensIsSetting: true,
         signal: options?.signal,
         onToken: options?.onToken
       }

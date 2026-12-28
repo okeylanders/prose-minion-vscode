@@ -11,6 +11,26 @@ import { isReportId, reportDigest } from '@/infrastructure/storage/SavedReportCo
 
 type Operation = WorkshopSavedRequest['capability'];
 
+/* eslint-disable @typescript-eslint/naming-convention -- keyed by the closed operation names. */
+/** Every field each operation has. */
+const FIELDS: Readonly<Record<Operation, readonly string[]>> = {
+  'reports.catalog': ['group', 'path', 'page', 'versions'],
+  'reports.read': ['id'],
+  'dictionary.history': ['query', 'file', 'page'],
+  'dictionary.entry': ['id']
+};
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/** Where a file listing's group goes: a group beside a path is refused, so the field's name alone would mislead. */
+export const WORKSHOP_REPORTS_GROUP_REQUIRED =
+  'Name the group once: <group>chapters</group> for a whole group, or as the attribute of one file, ' +
+  '<path group="chapters">…</path>. Never send both.';
+
+/** A field a rejection may name: one the grammar has. Any other name is the caller's own text. */
+export function isWorkshopSavedField(operation: string, field: string): boolean {
+  return Object.prototype.hasOwnProperty.call(FIELDS, operation) && FIELDS[operation as Operation].includes(field);
+}
+
 export function savedReportReference(group: string, path: string, id: string): string {
   return ['report', group, reportDigest(group + '\0' + path), id].join('.');
 }
@@ -34,8 +54,7 @@ export function inspectWorkshopSavedCall(operation: Operation, call: WorkshopCap
   const { fields, elements } = call;
   const reject = (reason: WorkshopCapabilityRejectionReason, field: string): WorkshopCapabilityInspection =>
     ({ kind: 'invalid', reason, field, operation });
-  const names = operation === 'reports.catalog' ? ['group', 'path', 'page', 'versions']
-    : operation === 'dictionary.history' ? ['query', 'file', 'page'] : ['id'];
+  const names = FIELDS[operation];
   for (const element of elements) {
     if (!names.includes(element.name)) { return reject('unexpected-field', element.name); }
     if (!element.value.trim()) { return reject(element.name === 'page' ? 'invalid-page' : 'empty-field', element.name); }

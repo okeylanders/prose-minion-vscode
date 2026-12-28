@@ -36,7 +36,8 @@ import {
   isNonNegativeInteger,
   isRecord,
   isTimestamp,
-  normalizeTimestamp
+  normalizeTimestamp,
+  unsupportedFormatVersion
 } from '@/application/services/workshop/persistedValidation';
 import {
   clonePersistedJson
@@ -200,7 +201,7 @@ function assertSupportedWorkshopPersistedSessionEnvelope(
     throw new Error('Workshop session file must contain a JSON object.');
   }
   if (value.schemaVersion !== 1 && value.schemaVersion !== 2) {
-    throw new Error(`Unsupported Workshop session schema: ${String(value.schemaVersion)}`);
+    throw unsupportedFormatVersion('Workshop session', value.schemaVersion, CURRENT_WORKSHOP_PERSISTED_SESSION_SCHEMA_VERSION);
   }
   exactKeys(
     value,
@@ -247,7 +248,7 @@ function assertCurrentWorkshopPersistedSessionEnvelope(
 ): asserts value is Record<string, unknown> {
   assertSupportedWorkshopPersistedSessionEnvelope(value);
   if (value.schemaVersion !== CURRENT_WORKSHOP_PERSISTED_SESSION_SCHEMA_VERSION) {
-    throw new Error(`Unsupported Workshop session schema: ${String(value.schemaVersion)}`);
+    throw unsupportedFormatVersion('Workshop session', value.schemaVersion, CURRENT_WORKSHOP_PERSISTED_SESSION_SCHEMA_VERSION);
   }
 }
 

@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const bundle = path.resolve('apps/vscode-extension/dist/webview.js');
+const bundle = path.resolve(process.env.WEBVIEW_BUNDLE || 'apps/vscode-extension/dist/webview.js');
 const out = path.resolve(process.argv[2] || __dirname);
 
-function installFixture(light) {
+function installFixture({ light, saved }) {
   const palette = {
     'editor-background': light ? '#fafafa' : '#1f1f1f', foreground: light ? '#343434' : '#e2e2e2',
     'font-family': '"Liberation Sans",sans-serif', 'editor-font-family': 'monospace', 'font-size': '13px',
@@ -21,20 +21,41 @@ function installFixture(light) {
   const excerpt = 'Alice counted the spoons. Three guests, four spoons. Before she could ask about the fourth, the Hatter folded his napkin into a watch.';
   const displayPath = 'chapters/tea.md';
   const source = { reportSourceRef: 'issued', uri: 'file:///novel/' + displayPath, displayPath };
-  let state = {
+  let state = saved || {
     selectedText: excerpt, sourceFound: true,
     excerptSource: { ...source, startLine: 41, endLine: 42, lineLayoutVerified: true }
   };
   const sourceKey = 'bound';
+  // A report shaped as Fresh writes one: headings, bold leads, lists, a rule, a quotation, code and a table.
+  const fresh = [
+    '### 1. Sequential Context Assessment', '',
+    '*Read on its own, from the passage alone (`chapters/tea.md`).*', '',
+    '**This passage:**',
+    '- **Apparent function:** Settles Alice at the table and plants the fourth spoon.',
+    '- **Tension level:** Medium, rising with each unanswered question.', '',
+    '> Three guests, four spoons.', '',
+    '---', '',
+    '### 2. Quick Diagnostic', '',
+    'The extra chair drew my eye before Alice sat down. I kept waiting for its guest. **Overall: Strong.**', '',
+    '| Beat | What it does | Pull |', '| --- | --- | --- |',
+    '| Counting the spoons | Asks a question without a speaker | High |',
+    '| Folding the napkin | Answers a different one | Medium |', '',
+    '### 3. Character Engagement Audit', '',
+    '**Character:** Alice',
+    '1. **Investment:** High. She notices what no one explains.',
+    '2. **Agency:** Reactive until she reaches for the pot.', '',
+    'See [the note on tea](https://example.com/tea).'
+  ].join('\n');
   let rows = [
     ['stock-and-signature', '2026-12-15T14:08:00Z', 'workshop', 0.04, 'Alice holds her breath at each unanswered question.'],
-    ['fresh', '2026-12-15T14:06:00Z', 'assistant', 0.05, 'The extra chair drew my eye before Alice sat down. I kept waiting for its guest.'],
+    ['fresh', '2026-12-15T14:06:00Z', 'assistant', 0.05, fresh],
     ['fresh', '2026-12-14T09:42:00Z', 'assistant', 0.02, 'The Hatter folds his napkin between questions.']
   ].map(([toolId, createdAt, origin, costUsd, markdown], index) => ({
     id: 'id-' + index, revision: 'rev-' + index, toolId, createdAt, origin, costUsd, markdown, model: 'Claude Sonnet 5',
     standing: index === 2 ? 'earlier' : 'current', ...(index === 2 && { selection: { startLine: 41, endLine: 58 } })
   }));
   window.reportRequests = [];
+  window.reportExports = [];
   function postMessage(message) {
     const send = (type, result) => setTimeout(() => window.postMessage({
       type, source: 'extension.analysis', timestamp: Date.now(), payload: { requestId: message.payload.requestId, ...result }
@@ -45,11 +66,16 @@ function installFixture(light) {
         : { kind: 'file', text: 'The tea party\n\n' + excerpt + '\n\n“Time for one more,” he said.',
           source: { ...source, reportSourceRef: 'chosen', startLine: 1, endLine: 5, wholeFile: true } });
     }
+    if (message.type === 'copy_result' || message.type === 'save_result') {
+      window.reportExports.push(message);
+      const saving = message.type === 'save_result';
+      send(message.type + '_success', { toolName: message.payload.toolName, ...(saving && { filePath: 'prose-minion/assistant/fresh-3.md' }) });
+    }
     if (message.type !== 'saved_reports_request') { return; }
     window.reportRequests.push(message.payload);
     const { action, id, all } = message.payload;
     const reply = result => send('saved_reports_reply', result);
-    const meta = { sourceKey, displayPath, total: rows.length, durability: 'project' };
+    const meta = { sourceKey, displayPath, total: rows.length, durability: 'project', savesAutomatically: !window.savingOffFixture };
     if (window.sessionFixture) {
       meta.durability = 'session';
       meta.sessionReason = 'remote';
@@ -70,10 +96,10 @@ function installFixture(light) {
       reply({ kind: 'deleted', sourceKey });
     }
   }
-  window.acquireVsCodeApi = () => ({ getState: () => state, setState: value => { state = value; }, postMessage });
+  window.acquireVsCodeApi = () => ({ getState: () => state, setState: value => { state = value; window.viewState = value; }, postMessage });
 }
 
-async function capture(browser, width, mode) {
+async function openSidebar(browser, width, mode, saved) {
   const page = await browser.newPage({
     viewport: { width, height: 890 }, deviceScaleFactor: 1, timezoneId: 'America/Chicago', locale: 'en-US'
   });
@@ -81,11 +107,16 @@ async function capture(browser, width, mode) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setContent('<!DOCTYPE html><body class="vscode-' + mode + '"><div id="root"></div></body>');
-  await page.evaluate(installFixture, mode === 'light');
+  await page.evaluate(installFixture, { light: mode === 'light', saved });
   const script = 'https://assistant.invalid/webview.js';
   await page.route('**/*', route => route.request().url() === script
     ? route.fulfill({ path: bundle, contentType: 'application/javascript' }) : route.abort());
   await page.addScriptTag({ url: script });
+  return { page, errors };
+}
+
+async function capture(browser, width, mode) {
+  const { page, errors } = await openSidebar(browser, width, mode);
   const button = name => page.getByRole('button', { name });
   const key = value => page.keyboard.press(value);
   async function focus(name) {
@@ -116,6 +147,13 @@ async function capture(browser, width, mode) {
   await page.locator('.assistant-excerpt-file-overlay').waitFor();
   await opener.waitFor();
   await shot('whole');
+  // A restart draws the same whole file from what the sidebar persisted (D5a).
+  const restarted = await openSidebar(browser, width, mode, await page.evaluate(() => window.viewState));
+  await restarted.page.locator('.assistant-excerpt-file-overlay').waitFor();
+  await restarted.page.getByRole('button', { name: 'Saved reports (3)' }).waitFor();
+  await restarted.page.screenshot({ path: path.join(out, ['whole-restarted', mode, width].join('-') + '.png'), animations: 'disabled' });
+  assert.deepEqual(restarted.errors, []);
+  await restarted.page.close();
   await opener.click();
   await page.getByText('Showing 2 of 3').waitFor();
   await focus('Close saved reports');
@@ -133,8 +171,24 @@ async function capture(browser, width, mode) {
   await page.getByText('Showing 2 of 3').waitFor();
   await button(/Open Fresh/).click();
   await button('Back to list').waitFor();
+  // The Markdown is drawn, and the two buttons stay put while the report scrolls (D5c).
+  await page.getByRole('heading', { name: '2. Quick Diagnostic' }).waitFor();
+  assert.doesNotMatch(await page.getByRole('dialog').innerText(), /###|\*\*|\| ---/);
   await shot('open');
-  await loop(4);
+  const report = page.getByRole('region', { name: 'Fresh report' });
+  const corner = await button('Copy report').boundingBox();
+  await report.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  assert.deepEqual(await button('Copy report').boundingBox(), corner);
+  await button('Copy report').click();
+  await page.getByText('Copied.').waitFor();
+  await button('Save a copy').click();
+  await page.getByText(/Saved a copy to/).waitFor();
+  await shot('open-saved');
+  const [copied, saved] = await page.evaluate(() => window.reportExports.map(message => message.payload));
+  assert.match(copied.content, /^### 1\. Sequential/);
+  assert.equal(saved.content, copied.content);
+  assert.match(saved.metadata.excerpt, /^Whole file, as read on Dec 15, 2026/);
+  await loop(8);
   await key('Escape');
   await focus(/Open Fresh/);
   await button(/Delete Fresh/).click();
@@ -155,7 +209,9 @@ async function capture(browser, width, mode) {
   await focus('Saved reports (2)');
   const requests = await page.evaluate(() => window.reportRequests);
   assert.deepEqual(requests.filter(item => item.action === 'source').map(item => item.excerptRef), ['issued', undefined, 'chosen']);
-  assert.doesNotMatch(JSON.stringify(requests), /file:|novel|sourceUri/);
+  // Only a `source` request names the remembered excerpt's own file (ADR 2026-12-15 D5a).
+  assert.doesNotMatch(JSON.stringify(requests.map(({ excerptUri, ...rest }) => rest)), /file:|novel|sourceUri/);
+  assert.ok(requests.every(item => !('excerptUri' in item) || (item.action === 'source' && item.excerptRef !== undefined)));
   await page.evaluate(() => { window.sessionFixture = true; });
   await button('Saved reports (2)').click();
   await page.getByText(/Session only. Remote workspaces/).waitFor();
@@ -163,6 +219,22 @@ async function capture(browser, width, mode) {
   await shot('session');
   await key('Escape');
   await focus('Saved reports (2)');
+  // Automatic saving off, over the whole file and then beside the active file (D4a).
+  const saving = savesAutomatically => page.evaluate(value => window.postMessage({
+    type: 'saved_reports_reply', source: 'extension.analysis', timestamp: Date.now(),
+    payload: { kind: 'saving', savesAutomatically: value }
+  }, '*'), savesAutomatically);
+  await page.evaluate(() => { window.savingOffFixture = true; });
+  await saving(false);
+  await page.getByText(/Automatic saving is off/).waitFor();
+  await shot('saving-off-whole');
+  await button('Open setting').click();
+  assert.equal(await page.evaluate(() => window.reportRequests.at(-1).action), 'open-setting');
+  await page.locator('.assistant-excerpt-file-clear').click();
+  await page.getByText(/Active file/).waitFor();
+  await shot('saving-off-active');
+  await saving(true);
+  await page.getByText(/Automatic saving is off/).waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   console.log(mode, width, 'passed');
   await page.close();

@@ -13,11 +13,13 @@
  *   awaited and again before the answer lands; a room replaced meanwhile is
  *   refused.
  * - **Code builds the name** from the excerpt's file name, the draft's
- *   middle and the room's start date (`workshopSessionName`).
+ *   middle and the room's start date (`workshopSessionName`). A draft whose
+ *   middle could not be used answers with its topics and no name.
  * - **The open room keeps its draft** by the machine rule (the coordinator's
  *   `acceptMachineTopics`); a saved session's row only has it offered.
  * - **One draft serves the room as it stands.** An opening answers from the
- *   last draft while the room's revision and ledger length are the same.
+ *   last draft while the room's revision and ledger length are the same. A
+ *   draft with no name is not reused.
  * - **One call at a time.** A newer request, `WORKSHOP_SESSION_DRAFT_CANCEL`
  *   and disposal abort the call in flight; a stopped call answers nothing
  *   and lands nothing (design Q4).
@@ -232,20 +234,25 @@ export class WorkshopSessionDraftHandler {
         turnCount: facts.turns.length,
         writtenAt: (this.ports.now?.() ?? new Date()).toISOString()
       };
-      const name = workshopSessionName({
+      const { nameSummary, nameFault } = result.value;
+      const name = nameSummary === undefined ? undefined : workshopSessionName({
         excerptName: workshopSessionExcerptName(facts.scope, facts.excerptSource),
-        middle: result.value.nameSummary,
+        middle: nameSummary,
         startedAt: facts.start.startedAt,
         timeZone: facts.start.timezone
       });
-      const drafted: WorkshopSessionDraftResultPayload = { requestId, outcome: 'drafted', name, topics };
+      const drafted: WorkshopSessionDraftResultPayload = { requestId, outcome: 'drafted', ...(name === undefined ? {} : { name }), topics };
+      const counts = `messages=${input.messages.length}${nameFault ? `; name left out: ${nameFault}` : ''}`;
       if (sessionId === undefined) {
         const landing = this.sessions.acceptMachineTopics(topics);
-        this.last = { revision: this.room.readRoomRevision(), turns: facts.turns.length, result: drafted };
-        this.answer(drafted, `topics ${landing}; messages=${input.messages.length}`);
+        // A draft with no name is not kept, so the next opening asks for one again. It also ends an earlier draft's
+        // turn: reusing that would put older topics over these.
+        this.last = name === undefined ? undefined
+          : { revision: this.room.readRoomRevision(), turns: facts.turns.length, result: drafted };
+        this.answer(drafted, `topics ${landing}; ${counts}`);
       } else {
         this.sessions.offerSavedTopics(sessionId, topics);
-        this.answer(drafted, `saved session; messages=${input.messages.length}`);
+        this.answer(drafted, `saved session; ${counts}`);
       }
     } catch (error) {
       this.log(`request ${requestId} failed: ${error instanceof Error ? error.name : 'error'}`);

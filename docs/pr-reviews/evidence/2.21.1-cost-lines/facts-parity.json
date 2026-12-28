@@ -1,0 +1,74 @@
+{
+ "bookmarks-1240": {
+  "same": true,
+  "rows": 1,
+  "markup": "770ea51f053f735d",
+  "styles": "d791046e93e322d8"
+ },
+ "bookmarks-480": {
+  "same": true,
+  "rows": 1,
+  "markup": "770ea51f053f735d",
+  "styles": "4b4a79ba65f4681e"
+ },
+ "bookmarks-760": {
+  "same": true,
+  "rows": 1,
+  "markup": "770ea51f053f735d",
+  "styles": "b95d174fd4bbd25b"
+ },
+ "reactions-1240": {
+  "same": true,
+  "rows": 1,
+  "markup": "9410f092c9f183a8",
+  "styles": "a55f52162b2af576"
+ },
+ "reactions-480": {
+  "same": true,
+  "rows": 1,
+  "markup": "9410f092c9f183a8",
+  "styles": "4e4e591217a75555"
+ },
+ "reactions-760": {
+  "same": true,
+  "rows": 1,
+  "markup": "9410f092c9f183a8",
+  "styles": "ba108e1b04bbae4a"
+ },
+ "sessions-1240": {
+  "same": true,
+  "rows": 3,
+  "markup": "b7236d08556b76c2",
+  "styles": "5884d960457930b2"
+ },
+ "sessions-480": {
+  "same": true,
+  "rows": 3,
+  "markup": "b7236d08556b76c2",
+  "styles": "05065f02de085413"
+ },
+ "sessions-760": {
+  "same": true,
+  "rows": 3,
+  "markup": "b7236d08556b76c2",
+  "styles": "639485c90d2030ba"
+ },
+ "todos-1240": {
+  "same": true,
+  "rows": 1,
+  "markup": "48b18bd41deb3b98",
+  "styles": "5253a6b049cdbb94"
+ },
+ "todos-480": {
+  "same": true,
+  "rows": 1,
+  "markup": "48b18bd41deb3b98",
+  "styles": "896f78c5b8af0af3"
+ },
+ "todos-760": {
+  "same": true,
+  "rows": 1,
+  "markup": "48b18bd41deb3b98",
+  "styles": "8c2fc3bacbae2ed5"
+ }
+}

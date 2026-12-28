@@ -80,6 +80,7 @@ export class ContextAssistant {
       options: {
         temperature: options.temperature ?? 0.7,
         maxTokens: options.maxTokens ?? 10000,
+        maxTokensIsSetting: true,
         signal: options.signal,
         onToken: options.onToken
       }

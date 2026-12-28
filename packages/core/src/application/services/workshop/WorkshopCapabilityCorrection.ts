@@ -3,7 +3,10 @@
  * asked by the engine after a rejected capability request.
  *
  * - **Today's words first**, unchanged: the closed reason, the field, the
- *   multiple-call note, and "Do not claim that the capability ran".
+ *   multiple-call note, and "Do not claim that the capability ran". A saved
+ *   record's field is named only when its grammar has it, and a report
+ *   listing with no group is told where the group goes: the helper cannot
+ *   supply a value the persona never wrote.
  * - **A trailer written as a call** (D10, `workshopTrailerWrittenAsCall`): an
  *   unknown operation that folds to a trailer's tag gets that trailer's form
  *   from a fixed table, in host words. No model is asked, and the name the
@@ -43,6 +46,7 @@ import {
   type WorkshopCapabilityInspection,
   type WorkshopCapabilityXmlCodec
 } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { WORKSHOP_REPORTS_GROUP_REQUIRED, isWorkshopSavedField } from '@/application/services/workshop/saved/WorkshopSavedXmlCodec';
 import { WORKSHOP_CADENCE_SENTENCES_REQUIRED } from '@/application/services/workshop/measure/WorkshopMeasureCopy';
 import {
   buildWorkshopRepairSkeleton,
@@ -99,7 +103,7 @@ const CONTRACT_GROUPS = CONTEXT_PATH_GROUPS.map((group) => ({ group, fileCount: 
 /** Each family's grammar: its persona prompt file, or `undefined` where the grammar is the capability contract in code. */
 const GRAMMAR_FILES: Readonly<Record<WorkshopCapabilityFamily, string | undefined>> = Object.freeze({
   dictionary: undefined,
-  saved: undefined,
+  saved: 'workshop-personas/saved-capability.md',
   resource: undefined,
   analysis: 'workshop-personas/analysis-capability.md',
   transcript: 'workshop-personas/transcript-recall-capability.md',
@@ -119,11 +123,26 @@ const NOT_FORM = new Set<Rejection['reason']>(['oversized-input', 'mixed-content
 const CALL_OPEN = '<prose-minion-tool-call';
 const CALL_CLOSE = '</prose-minion-tool-call>';
 
-/** Today's words (moved from `WorkshopPersonaCapability`), unchanged. */
+/** The field a rejection may name to the persona and on its card. A measure's is never named, a saved record's only when its grammar has it. */
+export function workshopRejectionField(rejection: Rejection): string | undefined {
+  const { operation, field } = rejection;
+  if (!field || !isWorkshopCapabilityOperation(operation)) {
+    return field;
+  }
+  switch (workshopCapabilityFamily(operation)) {
+    case 'measure':
+      return undefined;
+    case 'saved':
+      return isWorkshopSavedField(operation, field) ? field : undefined;
+    default:
+      return field;
+  }
+}
+
+/** Today's words (moved from `WorkshopPersonaCapability`). */
 export function workshopCapabilityCorrectionWords(rejection: Rejection): string {
-  const privateField = isWorkshopCapabilityOperation(rejection.operation)
-    && ['measure', 'saved'].includes(workshopCapabilityFamily(rejection.operation));
-  const field = !privateField && rejection.field ? ` Field: ${rejection.field}.` : '';
+  const named = workshopRejectionField(rejection);
+  const field = named ? ` Field: ${named}.` : '';
   const multipleCalls = rejection.callMarkerCount !== undefined
     ? `Your response contained ${rejection.callMarkerCount} tool-call opening tags. ` +
       'None of those requests ran. Send exactly one bare XML tool call with no other calls or prose, ' +
@@ -132,6 +151,7 @@ export function workshopCapabilityCorrectionWords(rejection: Rejection): string 
   return [
     `Your Workshop capability request was rejected (${rejection.reason}).${field}`,
     ...(rejection.reason === 'missing-cadence-sentences' ? [WORKSHOP_CADENCE_SENTENCES_REQUIRED] : []),
+    ...(rejection.operation === 'reports.catalog' && rejection.reason === 'missing-field' ? [WORKSHOP_REPORTS_GROUP_REQUIRED] : []),
     ...(multipleCalls ? [multipleCalls] : []),
     'Do not claim that the capability ran. Either send one corrected bare XML call using the documented closed schema, or answer honestly without it.'
   ].join(' ');
@@ -180,7 +200,7 @@ export class WorkshopCapabilityCorrection {
     }
     const words = workshopCapabilityCorrectionWords(rejection);
     const operation = rejection.operation;
-    if (!this.repair || !isWorkshopCapabilityOperation(operation) || workshopCapabilityFamily(operation) === 'saved' || NOT_FORM.has(rejection.reason)
+    if (!this.repair || !isWorkshopCapabilityOperation(operation) || NOT_FORM.has(rejection.reason)
       || rejection.callMarkerCount !== undefined || candidate === undefined || this.signal.aborted) {
       return words;
     }

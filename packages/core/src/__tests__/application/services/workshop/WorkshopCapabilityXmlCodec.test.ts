@@ -225,6 +225,21 @@ describe('WorkshopCapabilityXmlCodec', () => {
       .toEqual({ kind: 'invalid', reason: 'mixed-content' });
   });
 
+  it('ignores one empty closing tag after the call, and nothing more', () => {
+    const call = '<prose-minion-tool-call name="help.read"><section>workshop#drawings</section></prose-minion-tool-call>';
+    const request = codec.inspect(call);
+    expect(request).toMatchObject({ kind: 'request', request: { capability: 'help.read' } });
+    for (const candidate of [`${call}</>`, `\n\n${call}\n</>`, `\`\`\`xml\n${call}\n</>\n\`\`\``]) {
+      expect(codec.inspect(candidate)).toEqual(request);
+      expect(codec.stripToolCalls(candidate)).not.toContain('</>');
+    }
+    for (const tail of ['</></>', '</> Done.', '</section>', '<>', `</>${call}`]) {
+      expect(codec.inspect(`${call}\n${tail}`)).toMatchObject({ kind: 'invalid', reason: 'mixed-content' });
+    }
+    // The call itself is held to the same rules.
+    expect(codec.inspect('<prose-minion-tool-call name="help.read"></prose-minion-tool-call></>')).toMatchObject({ kind: 'invalid', reason: 'missing-field' });
+  });
+
   it.each([
     ['narrated preamble', `I should check the configured files first.\n${dictionaryCall()}`],
     ['Markdown fence garnish', `\`\`\`xml\n${dictionaryCall()}\n\`\`\``]

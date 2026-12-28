@@ -2,13 +2,15 @@
 
 ## About this reference
 
-Reference version: 2.21.0
+Reference version: 2.21.1
 
 Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics and Dictionary. Open Workshop for an ongoing conversation about a draft. Use **New Workshop Tab** to keep a second room open beside it. Open Lightbox for a board of measurements and readings about one chapter. For proofreading and line notes, right-click a Markdown or plain-text editor and open the Prose Minion submenu.
 
 Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. A persona can also answer "What's new?" or "When did this change?" from the release notes that ship with Prose Minion: it reads the newest release's notes, or searches every release for a feature's name, and names the release it read. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
 
-## What's new in 2.21.0
+## What's new in 2.21.1
+
+2.21.0 was not published on its own. Everything in it is here.
 
 Choose **Sessions → Saved reports…** in the Workshop to see every report Prose Minion has saved on your files. Group them by file, date or tool, search their names or their text, and open one without running the tool again. See **All your saved reports** in the Workshop help.
 
@@ -20,7 +22,9 @@ If you use your own OpenAI or Anthropic key through OpenRouter, a cost now says 
 
 A Workshop tab you never used leaves nothing under **Unsaved Sessions**, and opening a saved session from it uses that tab. Decision Points leaves plain *said*, *told* and *asked* alone. Files Workshop creates, and saved reports, get your system's normal permissions. Nine more models join the pickers.
 
-**Update every computer that shares a project before opening its sessions.** 2.20.0 can't open a session once 2.21.0 has replied in it. See **Saved sessions across versions and windows** in the Workshop help. The Workshop startup tour opens again after this update, with the 2.21.0 pages first.
+Small fixes: a saved report opened in the Assistant is formatted, with **Copy** and **Save** in its corner. Lists show their bullets and numbers, and links look like links. After a restart, a whole file chosen as the excerpt keeps its name over the text, and the Assistant finds a restored file's saved reports again. With automatic saving off, it says so. **Save session** keeps the helper's topics when its suggested name can't be used. Opening a session that a newer version may have saved tells you to update.
+
+**Update every computer that shares a project before opening its sessions.** 2.20.0 can't open a session once 2.21.1 has replied in it. See **Saved sessions across versions and windows** in the Workshop help. The Workshop startup tour opens again after this update, with the 2.21 pages first.
 
 ## What's new in 2.20.0
 
@@ -94,11 +98,11 @@ Temperature controls variation in generation. Max Tokens limits the length of a 
 
 In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. To see every saved report in the project, choose **Sessions → Saved reports…** in the Workshop ([All your saved reports](workshop.md#all-your-saved-reports)). The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
 
-**Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** displays the saved Markdown without running the analysis again. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
+**Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** shows the report, formatted as the Assistant shows a result, without running the analysis again. In its corner, **Copy** takes the report's text and **Save** writes a copy under `prose-minion/assistant/` and opens it. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
 
 Choosing **Run** on a [Workshop batch](workshop.md#run-a-batch-of-reports) saves each successful result here, even with automatic saving off.
 
-By default, the Assistant and Workshop keep a copy of each completed analysis of a file or a verified selection. A persona can use any Assistant tool on one configured file. A pasted passage without a verified source and text a persona supplies or prepends do not create a file report. Copy and the Assistant’s dated Markdown Save still work as before. Turn off `proseMinion.reports.saveAutomatically` to stop new automatic copies. A User setting of off wins even if the workspace turns it on. You can still open existing reports.
+By default, the Assistant and Workshop keep a copy of each completed analysis of a file or a verified selection. A persona can use any Assistant tool on one configured file. A pasted passage without a verified source and text a persona supplies or prepends do not create a file report. Copy and the Assistant’s dated Markdown Save still work as before. Turn off `proseMinion.reports.saveAutomatically` to stop new automatic copies. A User setting of off wins even if the workspace turns it on. While it is off, the Assistant shows **Automatic saving is off** beside **Saved reports**, and **Open setting** takes you to it. Turning it back on saves new analyses only. You can still open existing reports.
 
 In a supported local workspace with one folder, each report has its own file under `prose-minion/reports/files/`. A report can quote your manuscript. Check these files before sharing the project or committing it to Git. To keep temporary work and recovery copies out of Git, add `prose-minion/reports/files/*/.stage-*/` and `prose-minion/reports/files/*/.claim-*/` to your project’s `.gitignore`. Leave these folders in place while checking for missing reports.
 

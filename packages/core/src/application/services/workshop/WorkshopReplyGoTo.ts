@@ -137,6 +137,7 @@ export function workshopSavedGoToVerdict(read: WorkshopRecallSavedSession | Work
       return { kind: 'dropped', reason: 'ambiguous-session' };
     case 'busy':
     case 'recovery-required':
+    case 'newer-version':
     case 'unreadable':
       return { kind: 'dropped', reason: 'session-unreadable' };
     default:

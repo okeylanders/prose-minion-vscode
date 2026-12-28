@@ -51,7 +51,7 @@ import { findExecutableMarkerIndex } from './ResourceReadXmlCodec';
 import { trimmedAllowance, withThinkingTime } from '@orchestration/ReasoningRequest';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { getModelRunTokenLimits } from '@providers/ModelRunCapabilities';
-import { AGENT_RUN_NO_REPLY_NOTE, noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
+import { AGENT_RUN_NO_REPLY_NOTE, AGENT_RUN_TRUNCATED_FIXED_SUFFIX, noReplyAtCeilingNotice } from '@shared/constants/agentRunTruncation';
 import { untilAborted } from '@/utils/untilAborted';
 import { wrapAgentFetchedArtifactEvidence } from '@/utils/workshopPromptFrames';
 import { coerceClaudeCacheTtl } from '@messages';
@@ -94,12 +94,12 @@ export function inferenceCallsFromError(error: unknown): readonly InferenceCallE
   return typeof error === 'object' && error !== null ? failedRunEvidence.get(error) : undefined;
 }
 
-/** Failed requests that asked for thinking room, as each was sent, for the words of a refusal over credits. */
-const requestsWithThinkingRoom = new WeakSet<object>();
+/** Failed requests that asked for thinking room, as each was sent, for the words of a refusal over credits: whether Max Tokens set the ceiling. */
+const requestsWithThinkingRoom = new WeakMap<object, { readonly ceilingIsSetting: boolean }>();
 
-function noteThinkingRoom(error: unknown, allowance: number): void {
+function noteThinkingRoom(error: unknown, allowance: number, ceilingIsSetting = false): void {
   if (allowance > 0 && typeof error === 'object' && error !== null) {
-    requestsWithThinkingRoom.add(error);
+    requestsWithThinkingRoom.set(error, { ceilingIsSetting });
   }
 }
 
@@ -138,16 +138,19 @@ export class AgentRunUnavailableError extends Error {
     readonly providerDetails?: string,
     readonly retryAfterSeconds?: number,
     /** The refused request asked for thinking room, which the provider's reserve counts (addendum 2026-12-22b T11). */
-    readonly reservedThinking = false
+    readonly reservedThinking = false,
+    /** The reply's ceiling was the writer's own setting, so lowering it would help (`AgentRunOptions.maxTokensIsSetting`). */
+    ceilingIsSetting = false
   ) {
-    super(AgentRunUnavailableError.messageFor(reason, retryAfterSeconds, reservedThinking));
+    super(AgentRunUnavailableError.messageFor(reason, retryAfterSeconds, reservedThinking, ceilingIsSetting));
     this.name = 'AgentRunUnavailableError';
   }
 
   private static messageFor(
     reason: AgentRunUnavailableReason,
     retryAfterSeconds?: number,
-    reservedThinking = false
+    reservedThinking = false,
+    ceilingIsSetting = false
   ): string {
     switch (reason) {
       case 'missing-credentials':
@@ -156,7 +159,8 @@ export class AgentRunUnavailableError extends Error {
         return 'OpenRouter rejected the saved API key. Update it and try again.';
       case 'insufficient-credits':
         return reservedThinking
-          ? 'OpenRouter refused this request for insufficient credits. It reserves the most a request could cost, room for thinking included. Add credits, or lower the model\'s Reasoning in the model picker or Max Tokens in settings, and try again.'
+          ? 'OpenRouter refused this request for insufficient credits. It reserves the most a request could cost, room for thinking included. Add credits, or lower the model\'s Reasoning in the model picker'
+            + (ceilingIsSetting ? ' or Max Tokens in settings, and try again.' : ', and try again.')
           : 'The OpenRouter account or API key has insufficient credits. Add credits and try again.';
       case 'token-budget-exceeded':
         return 'OpenRouter stopped the request at its token budget. Shorten the request or adjust the API key limit before trying again.';
@@ -511,7 +515,19 @@ export class AgentRunEngine {
     // Whether the latest call reported usage: only then does a total describe the history this turn commits (PR #285 F-02).
     let finalCallMeasured = false;
     let peakPromptTokens = 0;
+    // Corrections since a capability request was last answered, and in the whole run (addendum 2026-12-24).
     let correctionTurns = 0;
+    let runCorrectionTurns = 0;
+    const maxRunCorrectionTurns = policy.maxCorrectionTurnsPerRun ?? policy.maxCorrectionTurns;
+    const correctionsSpent = (): boolean => correctionTurns >= policy.maxCorrectionTurns || runCorrectionTurns >= maxRunCorrectionTurns;
+    const countCorrection = (after: string): void => {
+      correctionTurns += 1;
+      runCorrectionTurns += 1;
+      this.outputChannel?.appendLine(
+        `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} ` +
+        `(${runCorrectionTurns}/${maxRunCorrectionTurns} this run) after a rejected ${after}.`
+      );
+    };
     let remindCapabilityProtocol = false;
     // Captured before the first request, with nothing awaited between: a
     // selection change during the run must not relabel it (D7; PR #144 F-03).
@@ -686,18 +702,15 @@ export class AgentRunEngine {
         return last;
       }
       artifacts.push(...(capability.handleInvalidRequest?.(rejection) ?? []));
-      if (correctionTurns >= policy.maxCorrectionTurns) {
+      if (correctionsSpent()) {
         const fallback = 'The assistant could not complete its tool request. Please try again; if the problem continues, try another model.';
         this.outputChannel?.appendLine(
-          `[AgentRunEngine] ${policy.id} exhausted ${policy.maxCorrectionTurns} correction turn(s).`
+          `[AgentRunEngine] ${policy.id} has no correction turn left (${correctionTurns}/${policy.maxCorrectionTurns} in a row, ${runCorrectionTurns}/${maxRunCorrectionTurns} this run).`
         );
         runOptions.onToken?.(fallback);
         return { ...last, content: fallback, visibleContent: fallback, invalidRequest: undefined, hostFallback: true };
       }
-      correctionTurns += 1;
-      this.outputChannel?.appendLine(
-        `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} after a rejected capability request.`
-      );
+      countCorrection('capability request');
       // The words may be awaited (ADR 2026-12-04 D9): asked only after the correction is counted, and a Stop meanwhile ends the run stopped.
       const instruction = await capability.invalidRequestInstruction(rejection);
       if (this.isAborted(runOptions.signal)) {
@@ -736,6 +749,8 @@ export class AgentRunEngine {
           const call: OpenRouterMessage = { role: 'assistant', content: this.privateSafe(capability, last.content) };
           const fulfillment = await this.fulfillCapability(capability, request, provider,
             body => currentMessages([call, { role: 'user', content: frame(body) }]), runOptions);
+          // The model wrote a request the capability could read, so a later slip is a new one.
+          correctionTurns = 0;
           totalUsage = this.addUsage(totalUsage, fulfillment.usage);
           recordNestedCalls(fulfillment);
           artifacts.push(...fulfillment.artifacts);
@@ -807,17 +822,14 @@ export class AgentRunEngine {
         if (verdict === undefined) {
           break;
         }
-        if (verdict === AGENT_FINAL_REPLY_REFUSED || correctionTurns >= policy.maxCorrectionTurns) {
+        if (verdict === AGENT_FINAL_REPLY_REFUSED || correctionsSpent()) {
           finalReplyRejected = true;
           this.outputChannel?.appendLine(
             `[AgentRunEngine] ${policy.id} final reply ${verdict === AGENT_FINAL_REPLY_REFUSED ? 'refused' : 'rejected with no correction turn left'}; nothing retained.`
           );
           break;
         }
-        correctionTurns += 1;
-        this.outputChannel?.appendLine(
-          `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} after a rejected final reply.`
-        );
+        countCorrection('final reply');
         // The correction request replays the rejected reply; retained history keeps the owner's form of it (PR #252 F-02).
         rejectedFinalReplies.push({ index: pendingMessages.length, content: checked });
         last = await recoverInvalidRequest(await runInstructedTurn(last, verdict, 'correction'));
@@ -827,7 +839,8 @@ export class AgentRunEngine {
         last.content,
         last.finishReason,
         capability,
-        last.visibleContent
+        last.visibleContent,
+        runOptions.maxTokensIsSetting
       );
       const cancelled = last.cancelled || this.isAborted(runOptions.signal);
       // A ceiling reached with no words written is not a report with a notice under it: the host says why.
@@ -835,7 +848,7 @@ export class AgentRunEngine {
         && !this.toVisibleContent(last.content, undefined, capability, last.visibleContent);
       if ((!visibleContent || spent) && !cancelled) {
         visibleContent = spent
-          ? noReplyAtCeilingNotice({ outputTokens: last.usage?.completionTokens, reasoningTokens: last.reasoningTokens })
+          ? noReplyAtCeilingNotice({ outputTokens: last.usage?.completionTokens, reasoningTokens: last.reasoningTokens }, runOptions.maxTokensIsSetting)
           : 'The assistant returned no usable final response. Please try again.';
         last = { ...last, hostFallback: true };
         runOptions.onToken?.(visibleContent);
@@ -1302,7 +1315,7 @@ export class AgentRunEngine {
         if (this.isAbortError(error)) {
           return { content: '', cancelled: true };
         }
-        noteThinkingRoom(error, allowance);
+        noteThinkingRoom(error, allowance, options.maxTokensIsSetting);
         throw error;
       }
     }
@@ -1385,7 +1398,7 @@ export class AgentRunEngine {
           + 'retaining the incomplete response.'
         );
       } else {
-        noteThinkingRoom(error, allowance);
+        noteThinkingRoom(error, allowance, options.maxTokensIsSetting);
         throw error;
       }
     }
@@ -1463,7 +1476,8 @@ export class AgentRunEngine {
       status === 402 ||
       errorType === 'payment_required'
     ) {
-      return new AgentRunUnavailableError('insufficient-credits', message, undefined, requestsWithThinkingRoom.has(error));
+      const reserve = requestsWithThinkingRoom.get(error);
+      return new AgentRunUnavailableError('insufficient-credits', message, undefined, reserve !== undefined, reserve?.ceilingIsSetting);
     }
     if (errorType === 'token_limit_exceeded') {
       return new AgentRunUnavailableError('token-budget-exceeded', message);
@@ -1486,13 +1500,14 @@ export class AgentRunEngine {
     content: string,
     finishReason?: string,
     capability?: AnyAgentCapability,
-    streamedVisibleContent?: string
+    streamedVisibleContent?: string,
+    ceilingIsSetting = false
   ): string {
     const cleaned = (streamedVisibleContent ?? this.stripAllToolCalls(content, capability))
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     if (finishReason === 'length') {
-      return `${cleaned}${AGENT_RUN_TRUNCATED_SUFFIX}`;
+      return `${cleaned}${ceilingIsSetting ? AGENT_RUN_TRUNCATED_SUFFIX : AGENT_RUN_TRUNCATED_FIXED_SUFFIX}`;
     }
     if (finishReason === AGENT_RUN_INTERRUPTED_FINISH_REASON) {
       return `${cleaned}\n\n---\n\n⚠️ The provider interrupted this response. The answer above was retained and may be incomplete.`;

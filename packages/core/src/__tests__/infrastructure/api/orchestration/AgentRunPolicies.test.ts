@@ -30,6 +30,7 @@ describe('agent-run caller-to-policy matrix', () => {
       retention: 'retain',
       maxCapabilityRounds: PROMPT_BUDGETS.workshopCapability.callsPerTurn,
       maxCorrectionTurns: 1,
+      maxCorrectionTurnsPerRun: 3,
       onCapabilityLimit: 'forceFinalResponse',
       cleanupOwner: 'workshop-session'
     });

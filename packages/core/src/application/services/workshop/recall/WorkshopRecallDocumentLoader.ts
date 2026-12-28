@@ -55,7 +55,7 @@ export type WorkshopRecallLoadedDocument =
    * past it (D6e; only a go-to link's read tells them apart, ADR
    * 2026-12-04 D13); `unreadable`: it could not read one.
    */
-  | { readonly document?: undefined; readonly reason: 'missing' | 'conflict' | 'busy' | 'recovery-required' | 'unreadable' };
+  | { readonly document?: undefined; readonly reason: 'missing' | 'conflict' | 'busy' | 'recovery-required' | 'newer-version' | 'unreadable' };
 
 export class WorkshopRecallDocumentLoader {
   constructor(
@@ -154,7 +154,8 @@ export class WorkshopRecallDocumentLoader {
       const name = error instanceof Error ? error.name : '';
       return {
         reason: name === IDENTITY_CONFLICT ? 'conflict' : name === UNCONFIRMED ? 'missing'
-          : name === LOCK_BUSY ? 'busy' : name === LOCK_RECOVERY ? 'recovery-required' : 'unreadable'
+          : name === LOCK_BUSY ? 'busy' : name === LOCK_RECOVERY ? 'recovery-required'
+            : name === NEWER_VERSION ? 'newer-version' : 'unreadable'
       };
     }
     throwIfRecallAborted(signal);
@@ -176,6 +177,8 @@ const UNCONFIRMED = 'WorkshopNamedSessionUnconfirmedError';
 /** The store's answers for a locked file: within its lease, and past it (D6e). */
 const LOCK_BUSY = 'WorkshopNamedSessionBusyError';
 const LOCK_RECOVERY = 'WorkshopNamedSessionRecoveryRequiredError';
+/** The store's answer for a file holding a field or version this build doesn't know. */
+const NEWER_VERSION = 'WorkshopSessionNewerVersionError';
 
 export function throwIfRecallAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) {

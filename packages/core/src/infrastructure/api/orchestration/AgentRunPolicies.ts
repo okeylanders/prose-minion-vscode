@@ -28,7 +28,8 @@ export const AGENT_RUN_POLICIES = {
   workshopHost: policy({
     id: 'workshop-host', capabilityCatalog: 'workshopPersona', retention: 'retain',
     maxCapabilityRounds: PROMPT_BUDGETS.workshopCapability.callsPerTurn,
-    maxCorrectionTurns: 1,
+    // One slip early in a long turn must not leave a later one uncorrected (ADR 2026-07-10, addendum 2026-12-24).
+    maxCorrectionTurns: 1, maxCorrectionTurnsPerRun: 3,
     onCapabilityLimit: 'forceFinalResponse', visibleArtifact: 'final-response', cleanupOwner: 'workshop-session'
   }),
   dictionary: policy({

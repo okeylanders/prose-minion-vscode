@@ -70,15 +70,52 @@ describe('today\'s words', () => {
   });
 });
 
-it.each(['reports.catalog', 'reports.read', 'dictionary.history', 'dictionary.entry'])(
-  'keeps a rejected %s request away from the repair helper and omits caller-supplied names', async operation => {
-    const call = '<prose-minion-tool-call name="' + operation + '"><secret-name>private snippet</secret-name></prose-minion-tool-call>';
-    const { subject, helper, logs } = correction(drafted(CORRECTED));
+describe('a saved record\'s rejected request (ADR 2026-12-15 D8, amended 2026-12-24)', () => {
+  it.each(['reports.catalog', 'reports.read', 'dictionary.history', 'dictionary.entry'])(
+    '%s: a name its grammar does not have is never repeated, and no value reaches the helper', async operation => {
+      const call = `<prose-minion-tool-call name="${operation}"><secret-name>private snippet</secret-name></prose-minion-tool-call>`;
+      const { subject, inputs, logs } = correction({ kind: 'rejected', fault: 'too-long' }, { shipped: true });
+      const instruction = await subject.instruction(rejectionOf(call), call);
+      expect(instruction).toContain('unexpected-field');
+      expect(JSON.stringify([logs, instruction])).not.toMatch(/secret-name|private snippet/);
+      expect(inputs).toHaveLength(1);
+      expect(JSON.stringify(inputs)).not.toContain('private snippet');
+      expect(toolCallRepairSent(inputs[0]).grammar).toContain(`<prose-minion-tool-call name="${operation}"`);
+    });
+
+  it.each([
+    ['a path with no group attribute', '<path>alice/06.md</path>'],
+    ['no field at all', '']
+  ])('reports.catalog with %s: names the group and both places it can go', async (_label, body) => {
+    const call = `<prose-minion-tool-call name="reports.catalog">${body}</prose-minion-tool-call>`;
+    const { subject } = correction({ kind: 'rejected', fault: 'too-long' });
     const instruction = await subject.instruction(rejectionOf(call), call);
-    expect(instruction).toContain('unexpected-field');
-    expect(helper.run).not.toHaveBeenCalled();
-    expect(JSON.stringify([logs, instruction])).not.toMatch(/secret-name|private snippet/);
+    expect(instruction).toContain('(missing-field). Field: group.');
+    expect(instruction).toContain('<group>chapters</group>');
+    expect(instruction).toContain('<path group="chapters">');
+    expect(instruction).not.toContain('alice');
   });
+
+  it('names the id a read left out, with no word about groups', () => {
+    const words = workshopCapabilityCorrectionWords(rejectionOf('<prose-minion-tool-call name="reports.read"></prose-minion-tool-call>'));
+    expect(words).toContain('Field: id.');
+    expect(words).not.toContain('<group>');
+  });
+
+  it('quotes a checked correction, the persona\'s own label put back exactly', async () => {
+    const call = '<prose-minion-tool-call name="dictionary.history"><word>rabbit  hole</word><file>Novel/alice/06.md</file></prose-minion-tool-call>';
+    const { subject } = correction(drafted(
+      '<prose-minion-tool-call name="dictionary.history"><query>⟦1⟧</query><file>⟦2⟧</file></prose-minion-tool-call>', 'Renamed the first field.'));
+    expect(await subject.instruction(rejectionOf(call), call)).toContain(
+      '<prose-minion-tool-call name="dictionary.history"><query>rabbit  hole</query><file>Novel/alice/06.md</file></prose-minion-tool-call>');
+  });
+
+  it('never supplies a group the persona did not write', async () => {
+    const call = '<prose-minion-tool-call name="reports.catalog"><path>alice/06.md</path></prose-minion-tool-call>';
+    const { subject } = correction(drafted('<prose-minion-tool-call name="reports.catalog"><path group="chapters">⟦1⟧</path></prose-minion-tool-call>'));
+    expect(await subject.instruction(rejectionOf(call), call)).toBe(workshopCapabilityCorrectionWords(rejectionOf(call)));
+  });
+});
 
 describe('a trailer written as a call (D10)', () => {
   it('shows the trailer\'s form in host words, asks no model and never echoes the name', async () => {

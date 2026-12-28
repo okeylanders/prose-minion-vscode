@@ -8,7 +8,8 @@
  * `live-session`: the id is the open room's own, so the room's ledger
  * decides. A store that found the file locked says so (`busy`, or
  * `recovery-required` for a lock past its lease): nothing here waits or
- * takes a lock over.
+ * takes a lock over. `newer-version`: the file holds something this build doesn't
+ * know, so trying again can't help.
  */
 
 import type { WorkshopRecallLoadedDocument } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
@@ -20,7 +21,7 @@ export type WorkshopRecallSavedSession =
       /** Whether the named turn is in the session: `none` when no turn was named. */
       readonly turn: 'found' | 'gone' | 'none';
     }
-  | { readonly kind: 'live-session' | 'unknown-session' | 'ambiguous-session' | 'busy' | 'recovery-required' | 'unreadable' };
+  | { readonly kind: 'live-session' | 'unknown-session' | 'ambiguous-session' | 'busy' | 'recovery-required' | 'newer-version' | 'unreadable' };
 
 export async function workshopRecallSavedSession(
   sessionId: string,
@@ -40,6 +41,7 @@ export async function workshopRecallSavedSession(
         return { kind: 'ambiguous-session' };
       case 'busy':
       case 'recovery-required':
+      case 'newer-version':
       case 'unreadable':
         return { kind: loaded.reason };
       default:

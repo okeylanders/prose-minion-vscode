@@ -48,7 +48,7 @@ describe('WorkshopReportBrowserModal', () => {
     expect(screen.getByText('2 reports · 1 current')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull();
     expect(screen.getByRole('button', { name: '1 earlier version' }).getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByText('2 report files couldn’t be read and aren’t listed. They were left as they are.')).toBeTruthy();
+    expect(screen.getByText('2 report files couldn’t be read and aren’t listed. They were left as they are. They may have been saved by a newer version of Prose Minion. If so, update to open them.')).toBeTruthy();
     expect(screen.getByText('Read all 2 files with reports.')).toBeTruthy();
     // The browser focuses its search once open; the confirm takes focus after that.
     act(() => { jest.runOnlyPendingTimers(); });

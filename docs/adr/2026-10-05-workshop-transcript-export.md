@@ -95,9 +95,9 @@ layer. `workshopTranscriptHtmlStyles.test.ts` parses each source stylesheet
 and fails when any mirrored rule drifts. Icon geometry moved to
 `@shared/constants/iconPaths` so host and webview draw the same glyphs.
 
-The page layer makes two deliberate departures: it restores list markers and
-link styling inside replies, which the webview's preflight strips. A static
-document has no other cue that "1." starts a numbered step.
+Since 2026-12-28 the thread itself restores list markers and link styling,
+which the webview's preflight strips, so the export mirrors those rules like
+any other. Until then the page layer restored them for the export alone.
 
 ## Consequences
 
