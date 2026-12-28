@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-28
 **For:** [#61](README.md), answering [the kickoff's](plan-kickoff.md) six questions.
-**No model was called.** Facts come from OpenRouter's public catalog and docs, this repository, and a real VS Code run here. Each one says which.
+**No model was called for the investigation.** Okey then allowed 11 test calls; [what they settled](#7-what-the-test-calls-settled) is at the end, and it wins where the two differ. Facts come from OpenRouter's public catalog and docs, this repository, and a real VS Code run here. Each one says which.
 
 How sure each fact is:
 
@@ -38,9 +38,9 @@ Source, unless noted: [OpenRouter's speech guide](https://openrouter.ai/docs/gui
 - **Some models act out square brackets.** Fish, HeyGen and Eleven's v3 and v4 read `[whispers]` as a direction. A manuscript's own `[sic]` could be performed or dropped.
 - **Two models aren't readers.** Seed Audio 1.0 and 1.5 are sound makers. The guide says 1.0 treats the text as a prompt that can make sound effects; 1.5's own description says it makes speech, effects and music from a prompt.
 
-**Does a stop end the charge?** Not known for speech. The [general streaming page](https://openrouter.ai/docs/api/reference/streaming.md) says aborting stops billing for some providers and lists Google, Mistral, MiniMax and Alibaba as not supporting it. It doesn't mention ElevenLabs, Deepgram, Inworld or speech at all. The approved words, "The call may still be charged", stay right.
+**Does a stop end the charge?** Not on Mistral: [a test call](#7-what-the-test-calls-settled) stopped after two seconds was charged in full. Others aren't known. The [general streaming page](https://openrouter.ai/docs/api/reference/streaming.md) says aborting stops billing for some providers and lists Google, Mistral, MiniMax and Alibaba as not supporting it. It doesn't mention ElevenLabs, Deepgram, Inworld or speech at all. The approved words, "The call may still be charged", stay right.
 
-**What did it cost?** The sound carries no cost. `GET /api/v1/generation?id=…` returns `total_cost`, `is_byok` and `upstream_inference_cost`, and lists `tts` among its call types. I couldn't check how soon the record appears.
+**What did it cost?** The sound carries no cost. `GET /api/v1/generation?id=…` returns `total_cost`, `is_byok` and `upstream_inference_cost`, and lists `tts` among its call types. The test calls found it ready in 7 to 13 seconds, and 20 after a stop.
 
 **The writer's own provider key (BYOK).** OpenRouter's [page](https://openrouter.ai/docs/guides/overview/auth/byok.md) says its fee is 5% of the usual price, after a free allowance, and the provider bills the writer directly. The same generation record says which happened. #88's rules then apply: name who billed it, and never show "$0.00".
 
@@ -69,11 +69,11 @@ I compared the two numbers with the unit printed on all 56 model pages. This rul
 Four traps:
 
 - **Fish charges by the UTF-8 byte.** Its pages say so and the catalog doesn't. A curly quote or a dash is three bytes, so counting characters comes in low for prose.
-- **A token price needs a rate.** Google documents 25 audio tokens a second (**reported**), though some developers measured about 32. I found no rate for Qwen's Flash model, so its price can't be worked out.
+- **A token price needs a rate.** Google documents 25 audio tokens a second (**reported**), and the test calls measured exactly that three times. I found no rate for Qwen's Flash model, so its price can't be worked out.
 - **Two routes, two prices.** Kokoro costs $0.99 per million characters at DeepInfra and $4 at Together. A request that falls through to the second costs four times what was shown.
 - **Prices move.** Both Gemini 3.8 models show "50% off". Google's page says the 3.8 Flash price goes from $9 to $18 per million audio tokens on 2027-01-01 (**reported**). Read the price each time and never ship one.
 
-**What 1,500 words costs:** under 1 cent (Kokoro) to 83 cents (MiniMax HD). Most sit between 9 and 33 cents. The [table](evidence/catalog-2026-12-28.md) has all 56.
+**What 1,500 words costs:** under 1 cent (Kokoro) to 83 cents (MiniMax HD). Most sit between 7 and 33 cents. The [table](evidence/catalog-2026-12-28.md) has all 56.
 
 ## 3. Playback in VS Code
 
@@ -127,7 +127,7 @@ Of the 41 models, 21 list a limit. 9 of those are below 1,500 words (about 8,300
 
 I found no provider that promises exact stress. One Gemini user reports that style notes barely changed the pace (**reported**).
 
-**So:** not in the first release on faith. Two paired listening calls would show whether it does anything ([the list](plan.md#listening-calls)). This is the one approved decision I'd ask Okey to change (Q4 and state 4).
+**So:** not on faith. The paired test calls then showed that notes **do** change a reading's pauses and pace. Whether they change it well needs Okey's ears.
 
 ## 6. The code today
 
@@ -154,3 +154,24 @@ Paths are under `packages/core/src/` unless they start with `apps/`.
 - **Following the words:** each word is already drawn with an address (`CadenceSentences.tsx:110`), so the drawing half exists. Matching a model's timings to those words doesn't.
 
 **The design's old findings:** the Workshop now follows VS Code's theme and card buttons now have a fill, so findings 6 and 7 and decision Q14 are done. **Listen was never renamed.**
+
+## 7. What the test calls settled
+
+Eleven calls, $0.40. [Every figure](evidence/listening-calls.md). **Ran.**
+
+| Question | Answer |
+|---|---|
+| Is the price rule right? | **Yes.** All eight calls priced by the character were charged exactly what the rule said. Gemini's three came within about 22% |
+| Gemini's rate | Exactly 25 audio tokens a second, three times out of three |
+| How fast do they read? | **180 to 220 words a minute,** not 150. The plan now uses 190, so 1,500 words is about 8 minutes |
+| Do long readings stop early? | Neither did. Gemini and Voxtral kept the pace of their short readings for 1,445 words |
+| Do long voices drift? | No steady change in pitch or loudness, by a rough measure. An ear may disagree |
+| Does Mistral's unlisted limit cut 1,500 words? | No |
+| **What does Stop save?** | **On Mistral, nothing.** Stopped after two seconds, charged in full: $0.098 for 5.8 seconds of sound |
+| When is the cost known? | 7 to 13 seconds after the sound |
+| How long is the wait? | Under 15 seconds for most. Gemini took 54 before its long reading arrived |
+| **Do rhythm notes do anything?** | **Yes, to pauses and pace.** Gemini went from 12 pauses to 19 and from 37 seconds to 51. Inworld went from 5 to 12, and 31 to 38. That is one pair each, so some of it could be chance. I can't tell whether the pauses fell at the words asked for, or whether it sounds better |
+
+- **Voxtral's MP3 has no length in it.** The player read 407 seconds for 417. The host should measure the length itself, and the slider will be slightly out on such files.
+- **A slower reading costs more on Gemini:** the rhythm notes added 38% to that call.
+- **Still open:** how each voice sounds, and what happens to a bracketed word (calls 6 and 8 have a "[sic]" after the first "thought Alice").

@@ -15,13 +15,13 @@
 
 ![The player](assets/03-player.png)
 
-**What it costs to use.** About 1,500 words, ten minutes of listening:
+**What it costs to use.** About 1,500 words, eight minutes of listening:
 
 | Voice model | About |
 |---|---|
 | Kokoro | under 1 cent |
 | Mistral Voxtral 3.1 | 11 cents |
-| Gemini 3.8 Flash | 14 cents, and about 27 from January 1, when Google's price is due to double |
+| Gemini 3.8 Flash | 11 cents, and about 21 from January 1, when Google's price is due to double |
 | Eleven v4 Turbo | 33 cents |
 | Eleven v4 | 66 cents |
 | MiniMax HD | 83 cents |
@@ -34,8 +34,8 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 
 | # | Question | My recommendation |
 |---|---|---|
-| 1 | **May I make 11 test calls, about 46 cents in all (62 after January 1)?** You'd get the recordings. They settle which model starts as the default and most of the risks below. [The list](#listening-calls) | **Yes, before the build starts.** Nobody has heard any of these yet, and I can't pick a voice from a price list. |
-| 2 | **Leave "Read with the measured rhythm" out of the first release?** You approved it on December 3. Since then: 11 of the 41 models take instructions at all, and no provider says they'd follow a measured stress. | **Leave it out unless the test calls show a difference you can hear.** Two of the 11 calls are that test. |
+| 1 | **Which voice should you start on?** The 11 test calls are made ($0.40) and you have the recordings. By the figures, all of them do the job; only your ears can choose. | **Listen to 1 to 5 and pick.** If two sound equal, take Voxtral: a third of Eleven's price, and it keeps nothing. |
+| 2 | **Does "Read with the measured rhythm" sound better?** Compare 4 with 7, and 6 with 8. The notes clearly added pauses and slowed both readings. | **If you like 7 or 8 better, build it as slice 6 of 2.22, off by default, as you first approved. If not, leave it out.** I was ready to drop it before the calls. |
 | 3 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. You leaned this way on December 3. | **Yes, in the same release.** |
 | 4 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text",** and start you on one that doesn't. |
 
@@ -45,7 +45,7 @@ Everything else you decided on December 3 stands.
 
 | Left out of 2.22 | Why | When |
 |---|---|---|
-| **The rhythm checkbox** | Unproven, and the finer controls would mean changing your words before they're read. | When a test call earns it |
+| **The rhythm checkbox** | The test calls show the notes change a reading. Whether for the better is your question 2. | Slice 6, or not at all |
 | **Following the words** | The best next step: Cadence already draws every word separately. But 17 of the 41 models give timings, they come in a different reply format, and matching them to your text is real work. The audio's record keeps what this will need. | First after 2.22 |
 | **Longer passages, in parts** | Several calls, several failures, and money already spent when one breaks midway. | After following the words |
 | **Reading the Assistant's excerpt, or a chapter file** | Cadence already reads a selection or the open file. The excerpt box has no frozen copy on the host. | When you miss it |
@@ -114,40 +114,40 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 **Scope:** labels, help and the panel's words. Settings and saved data keep their names.
 
+### Slice 6: Read with the measured rhythm (medium, only if you like how it sounds)
+
+**Scope:** the approved checkbox, for the 11 models that take instructions. Notes are written from the measure: where breaths fall, which words carry stress. The price allows for a slower reading on Gemini.
+
+**Done when** notes go out only when the box is ticked, and nothing in your text is changed.
+
+**You check:** one passage of your own, with and without.
+
 **If 2.22 has to be smaller,** ship slices 1 to 3. The card is the natural cut.
 
 ## Risks
 
 | Risk | What would settle it |
 |---|---|
-| A model reads badly, or changes words | Listening calls 1–6 |
-| A long reading drifts or stops early | Calls 9 and 10 |
-| Models with no listed limit cut a long passage | Call 10 |
-| Stop still charges in full | Call 11, then its record |
-| The cost record arrives late, or not at all | Every call: time how long its record takes |
+| A model reads badly, or changes words | **Your ears,** on recordings 1 to 6 |
+| A long reading drifts or stops early | **Neither stopped early,** and no steady drift was measured. Your ears, on 9 and 10. The "may stop before the end" line stays as a guard |
+| Models with no listed limit cut a long passage | **Voxtral didn't.** The same guard covers the rest |
+| Stop still charges in full | **It does on Mistral.** The words say so, and the real cost follows |
+| The cost record arrives late, or not at all | **Settled:** 7 to 13 seconds, 20 after a stop |
 | Playback in desktop VS Code | **Settled on Linux, 1.151.1:** MP3, WAV and FLAC play and jump; Opus doesn't, so it's never asked for. macOS and Windows: slice 1's check by hand |
 | The price rule breaks when a new kind of model appears | An unknown shape shows no price, never a wrong one. A test holds today's 56 |
 | The new security rule loosens other pages | Only the webview's own source, and only the folder on two surfaces; a test holds both |
-| Loud marks in the text get read out, or acted | The spoken-text tests, and call 6 with a bracket in it |
+| Loud marks in the text get read out, or acted | The spoken-text tests, and recording 6, which has a "[sic]" in it |
 
 ## Listening calls
 
-**None of these has been made.** The first eight read the same 120 words from the opening of *Alice's Adventures in Wonderland* (about 650 characters). Calls 9 to 11 use about 1,480 words of the first chapter (about 8,200 characters).
+**Made on 2026-12-28, with Okey's yes: 11 calls, $0.40.** [Every figure](evidence/listening-calls.md), and [what they settled](investigation.md#7-what-the-test-calls-settled). All but Grok's were held to routes that keep nothing (Google may keep what its safety checks flag).
 
-| # | Model and voice | Text | About | Decides |
-|---|---|---|---|---|
-| 1 | Eleven v4 Turbo, `george` | short | $0.03 | the default |
-| 2 | Mistral Voxtral 3.1, `en_paul_neutral` | short | $0.01 | the default, at a third of the price |
-| 3 | Microsoft MAI-Voice-2.1, an `en-US` voice | short | $0.01 | the default |
-| 4 | Gemini 3.8 Flash, `Kore` | short | $0.01 | the default; the 25-a-second rate |
-| 5 | xAI Grok Voice, `eve` | short | $0.01 | whether a model that may keep text is worth listing |
-| 6 | Inworld TTS-2, one voice | short, with one bracketed word | $0.01 | what happens to brackets |
-| 7 | Gemini 3.8 Flash, `Kore`, **with rhythm notes** | short | $0.01 | the checkbox, against 4 |
-| 8 | Inworld TTS-2, same voice, **with rhythm notes** | short | $0.01 | the checkbox, against 6 |
-| 9 | Gemini 3.8 Flash, `Kore` | long | $0.14 | drift, and stopping early |
-| 10 | Voxtral 3.1, `en_paul_neutral` | long | $0.11 | whether an unlisted limit cuts it |
-| 11 | Voxtral 3.1, stopped after two seconds | long | up to $0.11 | what Stop costs |
+| # | Recording | Listen for |
+|---|---|---|
+| 1 to 5 | Eleven v4 Turbo, Voxtral, MAI-Voice, Gemini, Grok | which you'd want to hear your own pages in |
+| 6 | Inworld TTS-2, with a "[sic]" in the text | whether the bracket is spoken, acted or skipped |
+| 7 against 4 | Gemini, with rhythm notes | better, or only slower |
+| 8 against 6 | Inworld, with rhythm notes | the same |
+| 9 and 10 | Gemini and Voxtral, about 8 and 7 minutes | the voice changing as it goes |
 
-**Total: about 46 cents.** After January 1 the Gemini calls roughly double, for about 62 cents. I'd stop at 75 cents whatever happens. Each call's cost record is read afterwards; reading it is free.
-
-Two free models would each take one more call, at no charge: HeyGen Turbo (its sample rate) and Fish S3 Pro (whether it needs a voice). They count as calls, so they need your yes too, and neither has a zero-retention route.
+Two free models could still be tried for nothing: HeyGen Turbo and Fish S3 Pro. They would be new calls, so they'd need a new yes. I don't think 2.22 needs them.

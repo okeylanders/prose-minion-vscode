@@ -185,18 +185,18 @@ const rhythm = (state) => state === 'off'
   ? `<div class="pm-voice-rhythm" aria-disabled="true"><input type="checkbox" aria-disabled="true" aria-labelledby="rl" aria-describedby="rn" class="focus-demo"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Not available: this voice model doesn’t take reading instructions. Choose another voice model to try it.</small></span></div>`
   : `<div class="pm-voice-rhythm"><input type="checkbox" ${state === 'on' ? 'checked' : ''} aria-labelledby="rl" aria-describedby="rn"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Tells the voice model where the breaths fall and which words carry the stress. It may not follow them.</small></span></div>`;
 
-const player = ({ at = '0:07', of = '0:25', share = 28, playing = false, facts, focus }) => `
+const player = ({ at = '0:07', of = '0:18', share = 39, playing = false, facts, focus }) => `
   <div class="pm-audio" role="group" aria-label="Read-aloud audio">
     <div class="pm-audio-row">
       <button type="button" class="pm-audio-play ${focus ? 'focus-demo' : ''}" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? PAUSE : PLAY}</button>
-      <div class="pm-audio-seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="25" aria-valuenow="7" aria-valuetext="7 seconds of 25"><i style="width:${share}%"></i><b style="left:${share}%"></b></div>
+      <div class="pm-audio-seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="18" aria-valuenow="7" aria-valuetext="7 seconds of 18"><i style="width:${share}%"></i><b style="left:${share}%"></b></div>
       <span class="pm-audio-time">${at} / ${of}</span>
     </div>
     <p class="pm-audio-facts">${facts}</p>
   </div>`;
 
 const price = (line, meta) => `<div class="pm-ps-estimate"><p class="pm-ps-estimate-line">${line}</p><p class="pm-ps-meta">${meta}</p></div>`;
-const estimate = (line = '≈ $0.01 · 1 call') => price(line, `<span>Reads the passage as measured: 7 sentences, 58 words, about 25 seconds of audio.</span><br>Measured source: <strong>${MEASURED}</strong>`);
+const estimate = (line = '≈ $0.01 · 1 call') => price(line, `<span>Reads the passage as measured: 7 sentences, 58 words, about 18 seconds of audio.</span><br>Measured source: <strong>${MEASURED}</strong>`);
 
 const HINT = '<p class="pm-cad-hint">A voice model reads the measured passage aloud. The audio is kept on this computer, outside your project.</p>';
 
@@ -241,7 +241,7 @@ const MODELS = dialog('Voice model (Read aloud)', 'Choose a voice model', 'Price
   [['Reads this passage', 32], ['All', 41], ['Zero retention', 30]],
   `<div class="mb-grid">
    ${card('ElevenLabs: Eleven v4 Turbo', '≈ $0.33', 'this passage', ['21 voices', 'up to 100,000 characters', 'zero retention'], '$40 per million characters.', true)}
-   ${card('Google: Gemini 3.8 Flash TTS', '≈ $0.14', 'this passage', ['30 voices', 'no limit listed', 'zero retention*'], '$9 per million audio tokens. A slower reading costs more.')}
+   ${card('Google: Gemini 3.8 Flash TTS', '≈ $0.11', 'this passage', ['30 voices', 'no limit listed', 'zero retention*'], '$9 per million audio tokens. A slower reading costs more.')}
    ${card('Mistral: Voxtral Mini TTS 3.1', '≈ $0.11', 'this passage', ['66 voices', 'no limit listed', 'zero retention'], '$13 per million characters.')}
    ${card('xAI: Grok Voice TTS 1.0', '≈ $0.12', 'this passage', ['5 voices', 'up to 60,000 characters', '!may keep the text'], '$15 per million characters.')}
    ${card('Qwen: Qwen-Audio-3.1-TTS Flash', 'No price', 'for a passage', ['153 voices', 'no limit listed', '!may keep the text'], 'No price is listed for this model.')}</div>`,
@@ -255,7 +255,7 @@ const MANY = dialog('Deepgram Flux', 'Choose a voice', 'A sample reads your pass
   [['All', 239], ['Favourites', 0], ['Recent', 1], ['English', 126], ['Spanish', 19], ['7 more languages', 94]],
   `<div class="pm-voice-list">${row(false, 'Aisha', 'flux-aisha-en', 'Sample · < $0.01', true)}${row(false, 'Alexis', 'flux-alexis-en', 'Sample · < $0.01')}${row(false, 'Alicia', 'flux-alicia-en', 'Sample · < $0.01')}${row(false, 'Alma', 'flux-alma-en', 'Sample · < $0.01')}<button type="button" class="btn btn-secondary pm-voice-more">Show 50 more</button></div>`,
   'Free examples of this model on openrouter.ai ↗');
-const LONG = 'Reads 96 sentences, 1,480 words, about 10 minutes of audio.';
+const LONG = 'Reads 96 sentences, 1,480 words, about 8 minutes of audio.';
 
 const SIDEBAR = [
   ['s1', '1 · Read aloud, priced before anything is sent', cadence(`${form()}${estimate()}${GENERATE}`)],
@@ -268,7 +268,7 @@ const SIDEBAR = [
   ['s8', '8 · Failed', cadence(`${form()}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${GENERATE}`)],
   ['s14', '14 · The price line, for each kind of price', `<div class="pm-cad-panel"><div class="input-container pm-cad-source"><section>
     ${price('≈ $0.33 · 1 call', `By the character: 8,204 characters on Eleven v4 Turbo.<br>${LONG}`)}
-    ${price('≈ $0.14 · 1 call', `By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.<br>${LONG}`)}
+    ${price('≈ $0.11 · 1 call', `By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.<br>${LONG}`)}
     ${price('Free · 1 call', `Listed at no charge: HeyGen Voice 1 Turbo.<br>${LONG}`)}
     ${price('No price is listed for this model.', `Qwen-Audio-3.1-TTS Flash. What it cost shows with the audio.<br>${LONG}`)}
   </section></div></div>`],
@@ -276,7 +276,7 @@ const SIDEBAR = [
   ['s16', '16 · Choosing a voice, and hearing one', VOICES],
   ['s17', '17 · A model with hundreds of voices', MANY],
   ['s18', '18 · The model’s own limit is the lower one', cadence(`${HINT}${picker('Aura-2')}${voice('Thalia', false, '90 voices')}<p class="pm-ps-refusal" role="alert">This voice model reads up to 2,000 characters at a time. This passage is 8,204. Choose another voice model, or select a shorter passage.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Choose another model'))}`)],
-  ['s19', '19 · The audio is shorter than the passage should take', cadence(`${player({ at: '0:00', of: '4:12', share: 0, facts: '<b>alice-ch3.md · lines 12–140</b><br>Kore · Gemini 3.8 Flash TTS · cost $0.0577' })}<p class="pm-audio-note" role="status"><b>This may stop before the end.</b> The passage should take about 10 minutes, and this audio is about 4. The voice model may have stopped early.</p>${actions(btn('Generate again…'), btn('Delete audio'))}`)]
+  ['s19', '19 · The audio is shorter than the passage should take', cadence(`${player({ at: '0:00', of: '4:12', share: 0, facts: '<b>alice-ch3.md · lines 12–140</b><br>Kore · Gemini 3.8 Flash TTS · cost $0.0577' })}<p class="pm-audio-note" role="status"><b>This may stop before the end.</b> The passage should take about 8 minutes, and this audio is about 4. The voice model may have stopped early.</p>${actions(btn('Generate again…'), btn('Delete audio'))}`)]
 ];
 
 /* The Workshop card, under a persona's reply. */
@@ -294,17 +294,17 @@ const sb = (label, { off, focus } = {}) => `<button type="button" class="setting
 const CARDS = [
   ['c1', '9 · A persona’s request: what, the voice, the price, Generate', cardShell(`
     <div class="pm-cps-applied">${voice('George', true, '21 voices')}</div>
-    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 25 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div></div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div></div>
     <div class="pm-cps-actions">${sb('Generate')}${sb('Cancel')}</div>`)],
   ['c2', '10 · Generating', cardShell(`
     <div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>
     <div class="pm-cps-actions">${sb('Stop')}</div>`)],
   ['c3', '11 · The player on the card', cardShell(`
-    ${player({ playing: true, at: '0:12', share: 48, facts: 'George · Eleven v4 Turbo · cost $0.0129 · kept on this computer' })}
+    ${player({ playing: true, at: '0:12', share: 67, facts: 'George · Eleven v4 Turbo · cost $0.0129 · kept on this computer' })}
     <div class="pm-cps-actions">${sb('Generate again…')}${sb('Delete audio')}</div>`)],
   ['c4', '12 · The audio is no longer available', cardShell(`
     <div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed, or this session was opened on another one.</div>
-    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 25 seconds of audio</div></div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio</div></div>
     <div class="pm-cps-actions">${sb('Generate again')}</div>`)],
   ['c5', '13 · A request that can’t be read', cardShell(`
     <div class="pm-cps-applied">The list of voice models couldn’t be loaded from OpenRouter, so this can’t be read aloud yet.</div>
