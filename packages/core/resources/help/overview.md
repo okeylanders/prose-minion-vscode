@@ -22,7 +22,7 @@ If you use your own OpenAI or Anthropic key through OpenRouter, a cost now says 
 
 A Workshop tab you never used leaves nothing under **Unsaved Sessions**, and opening a saved session from it uses that tab. Decision Points leaves plain *said*, *told* and *asked* alone. Files Workshop creates, and saved reports, get your system's normal permissions. Nine more models join the pickers.
 
-Small fixes: after a restart, the Assistant finds a restored file's saved reports again, and with automatic saving off it says so. **Save session** keeps the helper's topics when its suggested name can't be used. Opening a session that a newer version may have saved tells you to update.
+Small fixes: a saved report opened in the Assistant is formatted, with **Copy** and **Save** in its corner. Lists show their bullets and numbers, and links look like links. After a restart, a whole file chosen as the excerpt keeps its name over the text, and the Assistant finds a restored file's saved reports again. With automatic saving off, it says so. **Save session** keeps the helper's topics when its suggested name can't be used. Opening a session that a newer version may have saved tells you to update.
 
 **Update every computer that shares a project before opening its sessions.** 2.20.0 can't open a session once 2.21.1 has replied in it. See **Saved sessions across versions and windows** in the Workshop help. The Workshop startup tour opens again after this update, with the 2.21 pages first.
 

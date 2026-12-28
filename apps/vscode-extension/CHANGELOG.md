@@ -2,7 +2,7 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
-## [2.21.1] - 2026-12-25
+## [2.21.1] - 2026-12-28
 
 ### Updating from 2.20.0
 
@@ -13,6 +13,7 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ### Changed
 
+- A saved report opened in the Assistant is now formatted like any other result, with **Copy** and **Save** in its corner. Before, it showed raw Markdown and had neither.
 - With automatic saving off, the Assistant says **Automatic saving is off** beside **Saved reports**, with **Open setting** to change it.
 - Opening a session that a newer version may have saved now says to update Prose Minion, instead of "Try again". Counts of reports and Lightbox boards that couldn't be read mention the same possibility.
 - **Browse all sessions** says how many saved sessions it couldn't list. Before, they were missing without a word.
@@ -20,7 +21,9 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 ### Fixed
 
 - A persona can correct a request that Prose Minion turned down later in the same turn too, up to three times, and is told which field was missing. Before, one small slip early on could end the turn at the next one.
+- Lists show their bullets and numbers again, and links look like links, in results, saved reports, Dictionary entries, Metrics, Search, Workshop replies and a conversation exported as a web page.
 - After a restart, a whole file or selection restored in the Assistant shows its saved reports again, instead of "File unavailable".
+- After a restart, a whole file chosen as the excerpt shows its name over the text again, not a line range. Once you edit the text, it's an ordinary excerpt, as before.
 - **Save session** keeps the helper's topics when the name it suggested can't be used. Before, a suggested name with a date or too many words lost both.
 - A reply's cost table no longer breaks words, and a row in the **Reports** tab shows its whole cost in a narrow tab.
 - Messages about a cut-off or refused reply name **Max Tokens** only when that setting is the limit.

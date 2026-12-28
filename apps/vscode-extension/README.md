@@ -74,7 +74,7 @@ If you use your own OpenAI or Anthropic key through OpenRouter, requests on that
 
 **Smaller touches.** Decision Points leaves plain *said*, *told* and *asked* alone. Six tools have corrected descriptions in the Workshop's **Tools** picker. Files Workshop creates, and saved reports, get your system's normal permissions.
 
-**Fixes along the way.** After a restart, the Assistant finds a restored file's saved reports again, and with automatic saving off it says so. **Save session** keeps the helper's topics when its suggested name can't be used. A persona gets more chances to correct a request that was turned down. And opening a session that a newer version may have saved now tells you to update.
+**Fixes along the way.** A saved report opened in the Assistant is formatted, with **Copy** and **Save** in its corner. Lists show their bullets and numbers, and links look like links, wherever a result or reply is shown. After a restart, a whole file chosen as the excerpt keeps its name over the text, and the Assistant finds a restored file's saved reports again. With automatic saving off, it says so. **Save session** keeps the helper's topics when its suggested name can't be used. A persona gets more chances to correct a request that was turned down. And opening a session that a newer version may have saved now tells you to update.
 
 **New models.** Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Hy4.1 Flash, INTELLECT-4, Mistral 5 Flash, Mistral 5 Nano, Muse Glimmer 1.5 and SubQ Savant 1.5 join the pickers as opt-in choices.
 

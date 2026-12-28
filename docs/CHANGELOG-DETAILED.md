@@ -5,11 +5,11 @@ All notable changes to the Prose Minion VSCode extension will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.21.1] - 2026-12-25 — Fixes on 2.21.0, and the first public release since 2.20.0
+## [2.21.1] - 2026-12-28 — Fixes on 2.21.0, and the first public release since 2.20.0
 
 ### Overview
 
-2.21.0 was accepted and merged into `main` (`52ebe5e`) but not published on its own (Okey, 2026-12-24), so every upgrade comes from 2.20.0 and the entry below ships inside this release. `release/v2.21.1` was cut from that merge. Four PRs merged into it, each approved by the release reviewer at its merged head with CI green ([review queue](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.1/.todo/releases/v2.21.1-review-queue.md)). No dependency, command or setting was added. The startup notice stays at `v18`, which no public build has shown.
+2.21.0 was accepted and merged into `main` (`52ebe5e`) but not published on its own (Okey, 2026-12-24), so every upgrade comes from 2.20.0 and the entry below ships inside this release. `release/v2.21.1` was cut from that merge. Seven PRs merged into it, each approved by the release reviewer at its merged head with CI green ([review queue](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.1/.todo/releases/v2.21.1-review-queue.md)). No dependency, command or setting was added. The startup notice stays at `v18`, which no public build has shown.
 
 ### Persona requests
 
@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The sidebar's `source` request carries the remembered `excerptUri`, read only when the host doesn't know the reference and held to the existing `browserSource` checks ([ADR 2026-12-15](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.21.1/docs/adr/2026-12-15-saved-reports.md) D4a, D5a). It is the only saved-reports message with a URI. With `proseMinion.reports.saveAutomatically` off, the Assistant shows a note with **Open setting** (`ShellService`). [#519](https://github.com/okeylanders/prose-minion-vscode/pull/519)
 - Only a later successful save, or another file, clears the save-failed warning; a lookup reports how the last save went (`lastSave`). [#522](https://github.com/okeylanders/prose-minion-vscode/pull/522)
+- `SavedReportReader` draws an opened report through the shared `MarkdownRenderer`, with Copy and Save on the existing `COPY_RESULT` and `SAVE_RESULT` routes. The dialog covers the status line, so it shows each outcome itself (ADR 2026-12-15 D5c). [#523](https://github.com/okeylanders/prose-minion-vscode/pull/523)
+
+### Formatted text and the excerpt
+
+- `.markdown-content` restores the list markers and link styling that Tailwind's base strips, and the HTML transcript's mirrored rules follow. Link ink is mixed to stay over 4.5:1 on every theme. [#524](https://github.com/okeylanders/prose-minion-vscode/pull/524)
+- `excerptIsWholeFile` is read from the persisted source (`wholeFile` with a verified line layout) instead of view state, so a restart keeps it and an edit ends it. [#525](https://github.com/okeylanders/prose-minion-vscode/pull/525)
 
 ### Session names and topics
 
