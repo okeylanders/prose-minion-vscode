@@ -58,6 +58,8 @@ Everything else you decided on December 3 stands.
 
 In order. Each can ship alone. Sizes are small, medium or large.
 
+**Base:** the build's epic branch is cut from `release/v2.22.0`, and its pull requests target it.
+
 ### Slice 1: Sound out of Cadence (large)
 
 **Scope:** Read aloud in the Cadence tool with one default model and voice, shown as plain text. Price, Generate, Stop, the player, Delete, every failure line, and the ended-early note.
