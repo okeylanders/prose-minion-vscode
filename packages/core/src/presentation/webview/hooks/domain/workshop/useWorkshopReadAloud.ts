@@ -183,7 +183,7 @@ function after(held: WorkshopReadAloudCardState, answer: Exclude<WorkshopReadAlo
   switch (answer.outcome) {
     case 'running': return { ...held, phase: answer.phase };
     case 'priced': return { ...kept, estimate: answer.estimate };
-    case 'changed': return { ...kept, changed: true };
+    case 'changed': return { ...kept, changed: true, endedId: held.requestId };
     case 'price-changed': return { ...kept, estimate: answer.estimate, ending: { status: 'price-changed' } };
     case 'ready': return { arrivals: (held.arrivals ?? 0) + 1 };
     case 'stopped': return { ...kept, ending: { status: 'stopped' }, endedId: held.requestId };

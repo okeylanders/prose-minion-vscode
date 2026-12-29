@@ -228,15 +228,14 @@ export class ReadAloudVoiceRoute {
         answer({ status: 'priceChanged', newOfferId: id, ...(usd !== undefined && { sampleUsd: usd }) });
       };
       if (!offer.approval || !sameForAnyVoice(offer.approval, priced.plan.approval)) { renew(); return; }
-      // The last thing awaited before the call is prepared. The service reads the signal again as it sends.
-      if (hold && (!await hold.stands() || signal.aborted)) { answer({ status: 'failed', reason: 'unavailable' }); return; }
-      const outcome = await this.service.run(priced.plan, signal);
+      if (signal.aborted) { answer({ status: 'failed', reason: 'unavailable' }); return; }
+      const outcome = await this.service.run(priced.plan, signal, undefined, hold && (() => hold.stands()));
       if (outcome.status === 'ready') {
         const made = this.sampleView(outcome.audio);
         answer(made ? { status: 'ready', sample: made } : { status: 'failed', reason: 'notSaved' });
       } else {
         if (outcome.status === 'priceChanged') { renew(); return; }
-        answer({ status: 'failed', reason: outcome.status === 'failed' ? outcome.reason : 'provider' });
+        answer({ status: 'failed', reason: outcome.status === 'failed' ? outcome.reason : outcome.status === 'changed' ? 'unavailable' : 'provider' });
       }
     } catch {
       answer({ status: 'failed', reason: 'provider' });

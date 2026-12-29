@@ -83,7 +83,8 @@ export type ReadAloudEstimate =
 export type ReadAloudOutcome = (
   | { readonly status: 'ready'; readonly audio: StoredAudio }
   | { readonly status: 'failed'; readonly reason: ReadAloudFailure }
-  | { readonly status: 'priceChanged' | 'stopped' }
+  /** `changed`: the passage no longer reads as it was priced, so it isn't said. */
+  | { readonly status: 'priceChanged' | 'stopped' | 'changed' }
 ) & { readonly cost?: Promise<InferenceCharges | undefined> };
 
 export interface ReadAloudKeys {
@@ -115,6 +116,10 @@ const readingSeconds = (text: string, words: number): number => words / bounds.w
 
 /** A pick's reply is numbers: about three tokens each, and the object around them. */
 const pickTokens = (most: number): number => 10 + 3 * most;
+
+/** How long a passage that can change stays as read, and how often it's read again before giving up. */
+const FRESH_MS = 100;
+const REREADS = 5;
 
 export type ReadAloudPhase = 'stresses' | 'audio';
 
@@ -206,8 +211,8 @@ export class ReadAloudService {
   }
 
   /** One call to the helper. No answer leaves the pauses, which need none. */
-  private async pick(rhythm: PlannedRhythm, signal: AbortSignal): Promise<{ readonly refused?: true; readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
-    const answer = await this.ports.helper.run('reading-weight', rhythm.ask, { signal, approved: rhythm.pick }).catch(() => undefined);
+  private async pick(rhythm: PlannedRhythm, signal: AbortSignal, stands?: () => Promise<boolean>): Promise<{ readonly refused?: true; readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
+    const answer = await this.ports.helper.run('reading-weight', rhythm.ask, { signal, approved: rhythm.pick, ...(stands && { stands }) }).catch(() => undefined);
     if (answer?.kind === 'failed' && answer.reason === 'not-approved') { return { refused: true }; }
     const charges = answer && 'charges' in answer ? answer.charges : undefined;
     if (answer?.kind !== 'drafted') { return { ...(charges && { charges }) }; }
@@ -228,6 +233,17 @@ export class ReadAloudService {
     return apiKey && sameApproval(approved, { ...now, account: apiKeyFingerprint(apiKey) }) ? apiKey : undefined;
   }
 
+  /** `cleared`, with the passage read again no more than a moment before the send, however long the key took. */
+  private async clearedLast(approved: ReadAloudApproval, now: ReadAloudApproval, stands: (() => Promise<boolean>) | undefined): Promise<string | undefined> {
+    for (let tries = 0; tries < REREADS; tries++) {
+      if (stands && !await stands()) { return undefined; }
+      const read = Date.now();
+      const apiKey = await this.cleared(approved, now);
+      if (!apiKey || !stands || Date.now() - read <= FRESH_MS) { return apiKey; }
+    }
+    return undefined;
+  }
+
   /**
    * One press: one call to the voice, and before it one to pick the words when
    * the plan says two. The price is read again first, and a changed one sends
@@ -237,8 +253,13 @@ export class ReadAloudService {
    * After a pick, the voice's price is not read again: the pick is already
    * paid for, and the price shown was "about". The key is read again. The
    * route and retention are the approved ones, since the request is built from them.
+   *
+   * `reread` is for a passage that can change under the press, such as a
+   * card's file: does it still say what was priced? It's asked right before
+   * each call, after every other wait. A frozen measurement has none.
    */
-  async run(plan: ReadAloudPlan, signal: AbortSignal, onPhase: (phase: ReadAloudPhase) => void = () => {}): Promise<ReadAloudOutcome> {
+  async run(plan: ReadAloudPlan, signal: AbortSignal, onPhase: (phase: ReadAloudPhase) => void = () => {},
+    reread?: () => Promise<boolean>): Promise<ReadAloudOutcome> {
     const started = Date.now();
     const controller = new AbortController();
     const stop = () => controller.abort();
@@ -251,12 +272,15 @@ export class ReadAloudService {
         if (apiKeyFingerprint(key) !== sentOn) { keyChanged = true; stop(); }
       });
     });
+    let changed = false;
+    const stands = reread && (async () => !(changed = !await reread().catch(() => false)));
     let outcome: ReadAloudOutcome = { status: 'failed', reason: 'provider' };
     let bytes = 0;
     try {
       const again = await this.plan(plan.request);
-      let apiKey = again.status === 'ready' ? await this.cleared(plan.approval, again.plan.approval) : undefined;
+      let apiKey = again.status === 'ready' ? await this.clearedLast(plan.approval, again.plan.approval, stands) : undefined;
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
+      if (changed) { return outcome = { status: 'changed' }; }
       if (keyChanged || !apiKey) { return outcome = { status: 'priceChanged' }; }
       const { approval, direction } = plan;
       const rhythm = direction?.rhythm;
@@ -265,12 +289,13 @@ export class ReadAloudService {
       let spent: InferenceCharges | undefined;
       if (rhythm && !picks) {
         onPhase('stresses');
-        const picked = await this.pick(rhythm, controller.signal);
+        const picked = await this.pick(rhythm, controller.signal, stands);
         // Neither call was made, so the writer sees the new price before either is.
-        if (picked.refused) { return outcome = { status: keyChanged || !signal.aborted ? 'priceChanged' : 'stopped' }; }
+        if (picked.refused) { return outcome = { status: changed ? 'changed' : keyChanged || !signal.aborted ? 'priceChanged' : 'stopped' }; }
         ({ picks, charges: spent } = picked);
         const paid = spent ? { cost: Promise.resolve(spent) } : {};
-        apiKey = await this.cleared(approval, approval);
+        apiKey = await this.clearedLast(approval, approval, stands);
+        if (changed) { return outcome = { status: 'changed', ...paid }; }
         if (keyChanged || !apiKey) { return outcome = { status: 'failed', reason: 'keyChanged', ...paid }; }
         if (signal.aborted) { return outcome = { status: 'stopped', ...paid }; }
         onPhase('audio');

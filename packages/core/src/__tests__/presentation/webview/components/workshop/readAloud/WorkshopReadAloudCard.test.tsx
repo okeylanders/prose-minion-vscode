@@ -141,6 +141,17 @@ it('says which machine keeps the audio, whether or not a price was ever shown', 
   expect(text()).not.toContain('remote machine');
 });
 
+it('says what a pick cost when the passage changed before it was read', () => {
+  render(<Room />);
+  price({ ...priced, calls: 2 });
+  fireEvent.click(button(/^Generate\. /));
+  const run = last(MessageType.WORKSHOP_READ_ALOUD_RUN);
+  answer(run, { action: 'run', outcome: 'changed' });
+  answer(run, { action: 'run', outcome: 'cost', cost: { status: 'known', text: 'cost $0.0002' } });
+  expect(text()).toContain('has changed since Jill asked');
+  expect(text()).toContain('It cost $0.0002.');
+});
+
 it('says when no route reads with the chosen model, and checks again', () => {
   render(<Room />);
   price({ status: 'refused', reason: 'noRoute', modelName: 'Eleven v4 Turbo', where: 'alice/03.md', opening: 'Down.', remote: false, choice: priced.choice } as WorkshopReadAloudEstimate);

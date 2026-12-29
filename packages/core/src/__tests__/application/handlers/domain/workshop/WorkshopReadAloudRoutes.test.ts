@@ -21,7 +21,7 @@ const settle = () => new Promise<void>(done => setImmediate(done));
 async function setup({ guest = false, reply = trailer, settings = {} as Record<string, unknown> } = {}) {
   const now = { text: CHAPTER, usd: 0.01 as number | undefined };
   let finish!: (outcome: ReadAloudOutcome) => void;
-  const run = jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal, _onPhase?: (phase: 'stresses' | 'audio') => void) => new Promise<ReadAloudOutcome>(done => { finish = done; }));
+  const run = jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal, _onPhase?: (phase: 'stresses' | 'audio') => void, _reread?: () => Promise<boolean>) => new Promise<ReadAloudOutcome>(done => { finish = done; }));
   const service = {
     plan: jest.fn(async (request: { passage: string; voice?: string; model: string; direction?: object }) => ({ status: 'ready' as const, plan: { planKey: JSON.stringify([request, now.usd]), voice: request.voice, request, approval: { voice: request.voice, words: request.passage, usd: now.usd },
       seconds: 4, characters: 43, calls: 1, account: 'a', ...(now.usd !== undefined && { usd: now.usd }), route: { zeroRetention: true }, model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan })),
@@ -97,6 +97,19 @@ it('never reads a passage that has changed since it was asked for', async () => 
   await press(T.estimate);
   expect(last()).toMatchObject({ action: 'estimate', outcome: 'changed' });
   expect(run).not.toHaveBeenCalled();
+});
+
+it('gives the service a check of the passage to make right before it sends', async () => {
+  const { now, run, press, price, last, finish } = await setup();
+  const running = press(T.run, await price());
+  await settle();
+  const reread = run.mock.calls[0][3]!;
+  expect(await reread()).toBe(true);
+  now.text = CHAPTER.replace('never', 'ever');
+  expect(await reread()).toBe(false);
+  finish({ status: 'changed' });
+  await running;
+  expect(last()).toMatchObject({ action: 'run', outcome: 'changed' });
 });
 
 it.each([
@@ -241,7 +254,6 @@ describe('a voice sample', () => {
   });
 
   it.each([
-    ['its file has changed', async (s: Awaited<ReturnType<typeof sampling>>) => { s.now.text = CHAPTER.replace('never', 'ever'); }],
     ['the card is cancelled', async (s: Awaited<ReturnType<typeof sampling>>) => { await s.press(T.cancel); }],
     ['the room is replaced', async (s: Awaited<ReturnType<typeof sampling>>) => { await s.route(MessageType.WORKSHOP_RESET_SESSION, { start: 'empty' }); }],
     ['the tab closes', async (s: Awaited<ReturnType<typeof sampling>>) => { s.h.handler.dispose(); }]
@@ -251,6 +263,19 @@ describe('a voice sample', () => {
     await s.look();
     await s.pressed;
     expect(s.run).not.toHaveBeenCalled();
+  });
+
+  it('gives the service the same check, for the whole passage', async () => {
+    const { now, run, look, told, finish, pressed } = await sampling();
+    await look();
+    const reread = run.mock.calls[0][3]!;
+    expect(await reread()).toBe(true);
+    // The sentence the sample says is as it was. The passage it was offered for isn't.
+    now.text = CHAPTER.replace('never', 'ever');
+    expect(await reread()).toBe(false);
+    finish({ status: 'changed' });
+    await pressed;
+    expect(told()).toMatchObject({ status: 'failed', reason: 'unavailable' });
   });
 
   it.each([

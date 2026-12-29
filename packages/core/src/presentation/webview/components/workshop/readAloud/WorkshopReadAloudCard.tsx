@@ -116,7 +116,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
         </>}
       </>}
       {ending?.status === 'failed' && <p className="pm-ra-alert" role="alert">{READ_ALOUD_FAILURES[ending.reason]}</p>}
-      {ending?.status === 'failed' && state.endingCost && <p role="status">{wasCharged(state.endingCost)}</p>}
+      {(ending?.status === 'failed' || state.changed) && state.endingCost && <p role="status">{wasCharged(state.endingCost)}</p>}
       {ending?.status === 'price-changed' && <p role="status">The price or your API key changed. Check the price, then press Generate.</p>}
       {priced && <p className="pm-ra-price">{`${plural(priced.calls, 'call')} · ${cost} on ${priced.modelName} · ${aboutLength(priced.seconds)} of audio`}</p>}
       {reason && <p id={reasonId} role={state.changed || refused || message !== undefined ? 'alert' : undefined} className={pricing ? undefined : 'pm-ra-alert'}>{reason}</p>}

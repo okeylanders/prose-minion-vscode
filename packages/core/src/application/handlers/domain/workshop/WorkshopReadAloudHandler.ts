@@ -106,18 +106,23 @@ export class WorkshopReadAloudHandler {
     this.sampling?.controller.abort();
   }
 
+  /** Is the card's passage still the one that was asked for, in the room it was asked for in? Asked again right before a call. */
+  private stillStands(turnId: string, ports: WorkshopReadAloudPorts): () => Promise<boolean> {
+    const [instance, roomRevision] = [this.room.persistence.openRoomInstance(), this.room.session.readRoomRevision()];
+    return async () => {
+      const request = this.request(turnId);
+      const passage = request && await unchangedReadAloudPassage(request, { files: ports.files, excerpt: () => this.room.session.getExcerpt() });
+      if (request && !passage) { this.passages.delete(turnId); }
+      return !!passage && !this.disposed && !!this.request(turnId) && instance === this.room.persistence.openRoomInstance() && roomRevision === this.room.session.readRoomRevision();
+    };
+  }
+
   /** A sample says the passage's own words, so it's held to what a full reading is: this room, this request, this text. */
   private hold(turnId: string, ports: WorkshopReadAloudPorts): ReadAloudPassageHold {
     const sampling = this.sampling = { turnId, controller: new AbortController() };
-    const [instance, roomRevision] = [this.room.persistence.openRoomInstance(), this.room.session.readRoomRevision()];
     return {
       signal: sampling.controller.signal,
-      stands: async () => {
-        const request = this.request(turnId);
-        const passage = request && await unchangedReadAloudPassage(request, { files: ports.files, excerpt: () => this.room.session.getExcerpt() });
-        if (request && !passage) { this.passages.delete(turnId); }
-        return !!passage && !this.disposed && !!this.request(turnId) && instance === this.room.persistence.openRoomInstance() && roomRevision === this.room.session.readRoomRevision();
-      },
+      stands: this.stillStands(turnId, ports),
       release: () => { if (this.sampling === sampling) { this.sampling = undefined; } }
     };
   }
@@ -264,7 +269,7 @@ export class WorkshopReadAloudHandler {
         settled = { action, outcome: 'price-changed', estimate: priced.estimate };
       };
       if (!plan || choosing !== this.choosing || !planKey || offered !== planKey || plan.planKey !== planKey) { reprice(); return; }
-      const outcome = await ports.service.run(plan, signal, progress);
+      const outcome = await ports.service.run(plan, signal, progress, this.stillStands(turnId, ports));
       const kept = outcome.status === 'ready' ? outcome.audio : undefined;
       const { cost } = outcome;
       if (kept && cost) { this.awaited.add(kept.id); }

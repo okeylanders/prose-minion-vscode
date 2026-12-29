@@ -145,7 +145,8 @@ Okey, 2026-12-29, after eight readings of a page: "Thoughts only is best." Many 
 - It settles before the reply commits, through the group's own listing (`resolveConfiguredResource`). A bad one is dropped with a typed reason and joins trailer outcomes, the writer's warning and Try again.
 - Generate always waits for the writer (V5). Generate, Cancel and Delete go behind the room's gate. Price and Stop don't.
 - The text's fingerprint is checked again at the press: "The file this would read has changed."
-- A voice sample from the card says the passage's own words. So it's read again just before the call too, and is stopped when the card is cancelled or the room is replaced or closed.
+- The passage is read once more as the last thing before each call, after the price and the key, and nothing is sent once it reads differently. A pick already paid for is said.
+- A voice sample from the card says the passage's own words. So the same check covers it, and it's stopped when the card is cancelled or the room is replaced or closed.
 - The persona never hears whether it was generated.
 
 ### D10. Session file
