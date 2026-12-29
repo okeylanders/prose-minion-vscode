@@ -328,3 +328,22 @@ it('keeps the not-saved line with its result across a restart, and drops it at t
   expect(second.run).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(/Report not saved/)).toBeNull();
 });
+
+it('ignores a late not-saved answer for an older run', async () => {
+  const { deliver, press, box } = setup();
+  const answers: unknown[] = [];
+  const keep = ({ data }: MessageEvent) => { if (data.type === MessageType.ANALYSIS_REPORT_NOT_SAVED) { answers.push(data); } };
+  window.addEventListener('message', keep);
+  try {
+    await deliver();
+    fireEvent.change(box(), { target: { value: before + ' She knocked.' } });
+    press('Prose');
+    await deliver();
+    expect(answers).toHaveLength(1);
+    press('Clear excerpt source');
+    press('Prose');
+    await deliver();
+    act(() => { window.dispatchEvent(new MessageEvent('message', { data: answers[0] })); });
+    expect(screen.queryByText(/Report not saved/)).toBeNull();
+  } finally { window.removeEventListener('message', keep); }
+});
