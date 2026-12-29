@@ -2911,6 +2911,7 @@ Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice
 - **`speechPriceUnit` infers the unit** the catalog doesn't name. An unknown shape has no price, never a wrong one. Its test writes out every model of `openrouter-speech-2026-12-28.json`. No price is built in.
 - **`spokenText` says what is sent.** It drops syntax and unwraps brackets, and never rewords. Each stretch maps back to the passage.
 - **Audio lives in the extension's storage** (`FolderStorage`, which names files and never paths), never in the project. Its record holds a fingerprint of the text, never the text. MP3 or WAV: desktop VS Code can't play Opus. The host reads the length from the file.
+- **The real charge comes later** (D11), by the call's generation id, for stopped and failed calls too. It replaces the unknown one and is counted once (`charged`). Its words are #88's, through `readAloudCost`. An upstream charge of 0 on the writer's own key is no figure.
 - **`media-src` is the webview's own source and nothing more,** and only a surface with a player gets the audio folder in `localResourceRoots` and `uiActions.audio`. Tests pin both.
 - **`ReadAloudPlayer` never starts by itself** and names nothing about reading aloud. VS Code refuses a `play()` no press asked for.
 - **Rhythm reading and Read aloud hold each other off,** and both hold off Measure and pronunciation edits. A closed view lets its paid call finish: the audio is found again by its text when the passage is measured.

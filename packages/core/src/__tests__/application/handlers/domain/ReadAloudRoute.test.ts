@@ -1,5 +1,5 @@
 import type { ReadAloudOutcome, ReadAloudPlan } from '@/application/services/readAloud/ReadAloudService';
-import { ReadAloudRoute, type ReadAloudPort } from '@/application/handlers/domain/ReadAloudRoute';
+import { ReadAloudRoute, readAloudCost, type ReadAloudPort } from '@/application/handlers/domain/ReadAloudRoute';
 import { MessageRouter } from '@/application/handlers/MessageRouter';
 import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import type { StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
@@ -85,6 +85,28 @@ it('refuses a press while the other paid call is out', async () => {
   busy();
   await press();
   expect(service.run).not.toHaveBeenCalled();
+});
+
+it('sends the late cost after the audio, and after a stop', async () => {
+  const { sent, price, press, finish } = setup();
+  await price();
+  const run = press();
+  finish({ status: 'ready', audio, cost: Promise.resolve({ calls: 1, openRouter: { usd: 0.0129, unknownCalls: 0 } }) });
+  await run;
+  await Promise.resolve();
+  expect(sent.at(-2)?.payload).toMatchObject({ status: 'ready', audio: { cost: { status: 'awaited' } } });
+  expect(last(sent)).toEqual({ runId: 'run-1', cost: { status: 'known', text: 'cost $0.0129' } });
+});
+
+it.each([
+  [undefined, { status: 'unreported' }],
+  [{ calls: 1, openRouter: { usd: 0, unknownCalls: 0 }, byok: { keys: [{ provider: 'ElevenLabs', reportedUsd: 0.0237, reportedCalls: 1, unpriced: [], unknownCalls: 0 }] } },
+    { status: 'known', text: 'cost $0.0237, billed to your ElevenLabs key' }],
+  // On the writer's own key a missing figure is unavailable, never $0.00.
+  [{ calls: 1, openRouter: { usd: 0, unknownCalls: 0 }, byok: { keys: [{ provider: 'ElevenLabs', reportedUsd: 0, reportedCalls: 0, unpriced: [], unknownCalls: 1 }] } },
+    { status: 'known', text: 'cost unavailable, billed to your ElevenLabs key' }]
+])('says who was billed: %#', (charges, cost) => {
+  expect(readAloudCost(charges)).toEqual(cost);
 });
 
 it('answers Stop when the call ends, so sound that had already arrived is still kept', async () => {

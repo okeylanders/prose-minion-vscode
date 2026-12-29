@@ -5,10 +5,14 @@
  * It never retries. A second try could be a second charge.
  */
 import type { ApiKeyProvider } from '@/infrastructure/account';
+import type { InferenceCallEvidence } from '@messages';
+import { servedProviderName } from '@shared/utils/servedProviderName';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { readSpeechAudio, type SpeechAudioFormat } from './speechAudio';
 
 const SPEECH_URL = 'https://openrouter.ai/api/v1/audio/speech';
+const GENERATION_URL = 'https://openrouter.ai/api/v1/generation';
+const COST_TIMEOUT_MS = 8_000;
 const OPENROUTER_HEADERS = {
   'HTTP-Referer': 'https://github.com/okeylanders/prose-minion-vscode',
   'X-Title': 'Prose Minion VS Code Extension'
@@ -29,6 +33,8 @@ export type SpeechReply =
   | { readonly status: 'stopped'; readonly generationId?: string }
   | { readonly status: 'failed'; readonly reason: SpeechCallFailure; readonly generationId?: string };
 
+const amount = (value: unknown): number | undefined => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+
 function failureOf(status: number): SpeechCallFailure {
   switch (status) {
     case 401: return 'noKey';
@@ -41,6 +47,35 @@ function failureOf(status: number): SpeechCallFailure {
 
 export class OpenRouterSpeechClient {
   constructor(private readonly keys: ApiKeyProvider) {}
+
+  /**
+   * What one call cost, as OpenRouter recorded it (D11): sound comes back with
+   * no price on it. Undefined until the record is there. Asking is free.
+   */
+  async cost(generationId: string): Promise<InferenceCallEvidence | undefined> {
+    try {
+      const apiKey = await this.keys.getApiKey();
+      if (!apiKey) { return undefined; }
+      const response = await fetch(`${GENERATION_URL}?id=${encodeURIComponent(generationId)}`, {
+        headers: { 'Authorization': `Bearer ${apiKey}`, ...OPENROUTER_HEADERS }, signal: AbortSignal.timeout(COST_TIMEOUT_MS)
+      });
+      if (!response.ok) { return undefined; }
+      const { data } = await response.json() as { data?: Record<string, unknown> };
+      const billedCostUsd = amount(data?.total_cost);
+      if (!data || billedCostUsd === undefined) { return undefined; }
+      const byok = data.is_byok === true;
+      // OpenRouter leaves the provider's own charge at null or 0 when it doesn't know it, so 0 is no figure.
+      const upstreamCostUsd = byok ? amount(data.upstream_inference_cost) || undefined : undefined;
+      const servedProvider = servedProviderName(data.provider_name);
+      return {
+        purpose: 'reply', billedCostUsd, byok,
+        ...(typeof data.model === 'string' && data.model && { servedModelId: data.model }),
+        ...(upstreamCostUsd !== undefined && { upstreamCostUsd }), ...(servedProvider && { servedProvider })
+      };
+    } catch {
+      return undefined;
+    }
+  }
 
   async speak(request: SpeechRequest, signal: AbortSignal): Promise<SpeechReply> {
     const apiKey = await this.keys.getApiKey();

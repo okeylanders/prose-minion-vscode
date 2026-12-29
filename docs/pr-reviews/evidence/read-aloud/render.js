@@ -45,7 +45,7 @@ function drawing(words = 58) {
     source: { choice: 'selection', fileName: 'alice-ch3.md', startLine: 12, endLine: 18, words, bytes: 300, label: `alice-ch3.md · lines 12–18 · ${words} words selected` } };
 }
 const priced = { status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george', seconds: 18.3, characters: 312, byLength: false, usd: 0.0125 };
-const kept = { audioId: 'a', url: AUDIO, seconds: 18, modelName: 'Eleven v4 Turbo', voice: 'george', textIdentity: 'text', sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected' };
+const kept = { audioId: 'a', url: AUDIO, seconds: 18, modelName: 'Eleven v4 Turbo', voice: 'george', textIdentity: 'text', sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected', cost: { status: 'awaited' } };
 
 const STATES = {
   '01-priced': {},
@@ -56,6 +56,8 @@ const STATES = {
     await page.waitForFunction(() => Math.abs(document.querySelector('audio').currentTime - 5) < 0.1);
     await page.getByRole('button', { name: 'Play', exact: true }).focus();
   } },
+  '03b-own-key': { press: true, result: { status: 'ready', audio: kept }, cost: { status: 'known', text: 'cost $0.0129, billed to your ElevenLabs key' } },
+  '02b-stopped': { press: true, result: { status: 'stopped' }, cost: { status: 'known', text: 'cost $0.0980' } },
   '05-over-the-limit': { estimate: { status: 'refused', reason: 'tooLong', words: 4812 }, words: 4812 },
   '06-no-model-list': { estimate: { status: 'refused', reason: 'noList' } },
   '07-audio-gone': { found: kept, gone: true },
@@ -91,7 +93,7 @@ async function openSidebar(browser, theme, width, state) {
         if (state.found) { await post('read_aloud_found', { ...payload, audio: state.found }); }
         await post('read_aloud_estimate', { ...payload, remote: false, ...(state.estimate ?? priced) });
         break;
-      case 'read_aloud_run': if (state.result) { await post('read_aloud_result', { ...payload, ...state.result }); } break;
+      case 'read_aloud_run': if (state.result) { await post('read_aloud_result', { ...payload, ...state.result }); await post('read_aloud_cost', { runId: payload.runId, cost: state.cost ?? { status: 'known', text: 'cost $0.0129' } }); } break;
       case 'read_aloud_audio_request': await post('read_aloud_audio_state', { requestId: payload.requestId, audioId: payload.audioId, state: state.gone ? 'missing' : 'present' }); break;
     }
   });

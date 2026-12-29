@@ -2,9 +2,11 @@ import type { ReadAloudPlan, ReadAloudService } from '@/application/services/rea
 import { mayHaveEndedEarly } from '@/application/services/readAloud/ReadAloudService';
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
 import { READ_ALOUD_START } from '@shared/constants/readAloud';
+import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import {
-  MessageType, type ReadAloudAudioRequestMessage, type ReadAloudAudioView, type ReadAloudEstimatePayload,
+  MessageType, type InferenceCharges, type ReadAloudAudioRequestMessage, type ReadAloudAudioView, type ReadAloudCost, type ReadAloudEstimatePayload,
   type ReadAloudExtensionToWebviewMessage, type ReadAloudPlanMessage, type ReadAloudResultPayload, type ReadAloudRunMessage,
   type ReadAloudRunPayload, type ReadAloudStopMessage
 } from '@messages';
@@ -21,6 +23,15 @@ export interface ReadAloudHost {
 }
 
 type Estimate = ReadAloudEstimatePayload extends infer P ? P extends unknown ? Omit<P, 'remote'> : never : never;
+
+/** #88's words for who billed what, as they stand after the voice and the model. */
+export function readAloudCost(charges: InferenceCharges | undefined): ReadAloudCost {
+  if (!charges) { return { status: 'unreported' }; }
+  // A voice model's charge is never worked out from chat rates.
+  const { text } = describeInferenceCharges(charges, () => undefined);
+  const { costUnavailable } = INFERENCE_COST_WORDS;
+  return { status: 'known', text: text.startsWith(costUnavailable) ? costUnavailable.toLowerCase() + text.slice(costUnavailable.length) : `cost ${text}` };
+}
 
 const validId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 128;
 
@@ -80,13 +91,13 @@ export class ReadAloudRoute {
     this.send({ type: MessageType.READ_ALOUD_RESULT, source: 'extension.metrics', timestamp: Date.now(), payload });
   }
 
-  private view(audio: StoredAudio, snapshotId: string): ReadAloudAudioView | undefined {
+  private view(audio: StoredAudio, snapshotId: string, cost = readAloudCost(audio.charges)): ReadAloudAudioView | undefined {
     const record = this.snapshots.lookup(snapshotId);
     const name = ReadAloudAudioStore.fileName(audio);
     const url = name && this.host.audioUrl(name);
     return record && url ? {
       audioId: audio.id, url, seconds: audio.seconds, modelName: audio.modelName, voice: audio.voice,
-      textIdentity: record.textIdentity, sourceLabel: record.source.label,
+      textIdentity: record.textIdentity, sourceLabel: record.source.label, cost,
       ...(mayHaveEndedEarly(audio) && { expectedSeconds: audio.expectedSeconds })
     } : undefined;
   }
@@ -145,11 +156,13 @@ export class ReadAloudRoute {
     try {
       const outcome = await this.service.run(offer.plan, active.controller.signal);
       if (outcome.status !== 'ready') {
-        settled = { ...ids, ...outcome };
+        settled = { ...ids, status: outcome.status, ...(outcome.status === 'failed' && { reason: outcome.reason }) } as ReadAloudResultPayload;
       } else {
-        const audio = this.view(outcome.audio, snapshotId);
+        const audio = this.view(outcome.audio, snapshotId, { status: outcome.cost ? 'awaited' : 'unreported' });
         settled = audio ? { ...ids, status: 'ready', audio } : { ...ids, status: 'failed', reason: 'notSaved' };
       }
+      void outcome.cost?.then(charges => this.send({ type: MessageType.READ_ALOUD_COST, source: 'extension.metrics', timestamp: Date.now(),
+        payload: { runId, cost: readAloudCost(charges) } }));
     } catch {
       // The service answers every outcome it knows. Anything else may still have been charged.
     } finally {

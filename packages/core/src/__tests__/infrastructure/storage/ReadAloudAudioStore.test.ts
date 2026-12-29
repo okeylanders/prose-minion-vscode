@@ -77,6 +77,17 @@ it('leaves a damaged record alone and reads past it', async () => {
   expect(await store.find('abc')).toEqual(kept);
 });
 
+it('adds the late cost to a kept sound, and never brings a deleted one back', async () => {
+  const { store, files } = setup();
+  const kept = await store.save(sound, 'mp3', details);
+  const charges = { calls: 1, openRouter: { usd: 0.0237, unknownCalls: 0 } };
+  await store.recordCost(kept.id, charges);
+  expect(await store.find('abc')).toEqual({ ...kept, charges });
+  await store.delete(kept.id);
+  await store.recordCost(kept.id, charges);
+  expect(files.size).toBe(0);
+});
+
 it('deletes both files, by a whole id only', async () => {
   const { store, files } = setup();
   const { id } = await store.save(sound, 'mp3', details);

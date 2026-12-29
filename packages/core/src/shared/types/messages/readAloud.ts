@@ -10,6 +10,9 @@ export type ReadAloudRefusal =
 export type ReadAloudFailure =
   | 'noKey' | 'credit' | 'budget' | 'rateLimited' | 'provider' | 'notAudio' | 'keyChanged' | 'notSaved';
 
+/** What a call cost, in the host's words, once OpenRouter has said. */
+export type ReadAloudCost = { readonly status: 'awaited' | 'unreported' } | { readonly status: 'known'; readonly text: string };
+
 /** A kept reading as a player shows it. The URL is the webview's own. */
 export interface ReadAloudAudioView {
   readonly audioId: string;
@@ -22,6 +25,7 @@ export interface ReadAloudAudioView {
   readonly sourceLabel: string;
   /** Set when the audio is much shorter than the passage should take. */
   readonly expectedSeconds?: number;
+  readonly cost: ReadAloudCost;
 }
 
 export type ReadAloudPlanPayload = { requestId: string; snapshotId: string };
@@ -46,6 +50,8 @@ export type ReadAloudResultPayload = ReadAloudRunPayload & (
   | { status: 'failed'; reason: ReadAloudFailure }
   | { status: 'priceChanged' | 'stopped' }
 );
+/** The late charge of the call named by `runId`, whether it kept audio or not. */
+export type ReadAloudCostPayload = { runId: string; cost: ReadAloudCost };
 export type ReadAloudAudioStatePayload = { requestId: string; audioId: string; state: 'present' | 'missing' | 'deleted' | 'notDeleted' };
 
 type Envelope<T extends MessageType, P> = MessageEnvelope<P> & { type: T };
@@ -56,7 +62,8 @@ export type ReadAloudAudioRequestMessage = Envelope<MessageType.READ_ALOUD_AUDIO
 export type ReadAloudEstimateMessage = Envelope<MessageType.READ_ALOUD_ESTIMATE, ReadAloudEstimatePayload>;
 export type ReadAloudFoundMessage = Envelope<MessageType.READ_ALOUD_FOUND, ReadAloudFoundPayload>;
 export type ReadAloudResultMessage = Envelope<MessageType.READ_ALOUD_RESULT, ReadAloudResultPayload>;
+export type ReadAloudCostMessage = Envelope<MessageType.READ_ALOUD_COST, ReadAloudCostPayload>;
 export type ReadAloudAudioStateMessage = Envelope<MessageType.READ_ALOUD_AUDIO_STATE, ReadAloudAudioStatePayload>;
 
 export type ReadAloudWebviewToExtensionMessage = ReadAloudPlanMessage | ReadAloudRunMessage | ReadAloudStopMessage | ReadAloudAudioRequestMessage;
-export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudAudioStateMessage;
+export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudCostMessage | ReadAloudAudioStateMessage;

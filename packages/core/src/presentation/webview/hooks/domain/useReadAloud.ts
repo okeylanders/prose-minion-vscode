@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
-  MessageType, type CadenceDrawingView, type ReadAloudAudioStateMessage, type ReadAloudAudioView, type ReadAloudEstimateMessage,
+  MessageType, type CadenceDrawingView, type ReadAloudAudioStateMessage, type ReadAloudAudioView, type ReadAloudCost,
+  type ReadAloudCostMessage, type ReadAloudEstimateMessage,
   type ReadAloudEstimatePayload, type ReadAloudFailure, type ReadAloudFoundMessage, type ReadAloudPlanPayload, type ReadAloudRefusal,
   type ReadAloudResultMessage, type ReadAloudRunPayload, type ReadAloudWebviewToExtensionMessage
 } from '@messages';
@@ -20,6 +21,8 @@ export interface ReadAloudState {
   remote: boolean | undefined;
   run: 'idle' | 'running' | 'stopping';
   ending: ReadAloudEnding | undefined;
+  /** What the call that ended without audio cost, once OpenRouter has said. */
+  endingCost: string | undefined;
   audio: ReadAloudAudioView | undefined;
   /** The file behind `audio` was removed. */
   audioGone: boolean;
@@ -46,6 +49,7 @@ export interface ReadAloudActions {
   handleEstimate(message: ReadAloudEstimateMessage): void;
   handleFound(message: ReadAloudFoundMessage): void;
   handleResult(message: ReadAloudResultMessage): void;
+  handleCost(message: ReadAloudCostMessage): void;
   handleAudioState(message: ReadAloudAudioStateMessage): void;
 }
 
@@ -68,6 +72,7 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   const [remote, setRemote] = React.useState<boolean>();
   const [run, setRun] = React.useState<ReadAloudState['run']>('idle');
   const [ending, setEnding] = React.useState<ReadAloudEnding>();
+  const [endingCost, setEndingCost] = React.useState<string>();
   const [audio, setAudio] = React.useState<ReadAloudAudioView>();
   const [audioGone, setGone] = React.useState(false);
   const [audioTrouble, setTrouble] = React.useState<ReadAloudState['audioTrouble']>();
@@ -80,6 +85,8 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   const active = React.useRef<ReadAloudRunPayload>();
   const audioRequest = React.useRef<{ requestId: string; audioId: string; unplayable: boolean }>();
   const position = React.useRef(0);
+  /** The last call that settled, and the audio it brought, if any. */
+  const settled = React.useRef<{ runId: string; audioId?: string }>();
   const held = React.useRef<ReadAloudAudioView>();
   held.current = audio;
   const isRunning = React.useCallback(() => !!active.current, []);
@@ -128,6 +135,7 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
     active.current = payload;
     offer.current = undefined;
     setEnding(undefined);
+    setEndingCost(undefined);
     setTrouble(undefined);
     setRun('running');
     post(MessageType.READ_ALOUD_RUN, payload);
@@ -143,6 +151,7 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   const handleResult = React.useCallback(({ payload }: ReadAloudResultMessage) => {
     if (active.current?.runId !== payload.runId) { return; }
     active.current = undefined;
+    settled.current = { runId: payload.runId, ...(payload.status === 'ready' && { audioId: payload.audio.audioId }) };
     setRun('idle');
     if (payload.status === 'ready') {
       show(payload.audio);
@@ -153,6 +162,14 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
     // The host used that price. Another call needs a new one and another press.
     reprice();
   }, [show]);
+
+  const handleCost = React.useCallback(({ payload }: ReadAloudCostMessage) => {
+    if (settled.current?.runId !== payload.runId) { return; }
+    const { audioId } = settled.current;
+    const cost: ReadAloudCost = payload.cost;
+    if (audioId) { setAudio(current => current?.audioId === audioId ? { ...current, cost } : current); }
+    else if (cost.status === 'known') { setEndingCost(cost.text); }
+  }, []);
 
   const askAudio = React.useCallback((action: 'check' | 'delete', unplayable = false) => {
     const audioId = held.current?.audioId;
@@ -174,13 +191,13 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   }, []);
 
   return {
-    open, estimate, remote, run, ending, audio, audioGone, audioTrouble, again, arrivals, position: position.current,
+    open, estimate, remote, run, ending, endingCost, audio, audioGone, audioTrouble, again, arrivals, position: position.current,
     earlierText: !!audio && !!measurement && audio.textIdentity !== measurement.textIdentity,
     setOpen: setOpenState, generate, stop, checkPrice: reprice, isRunning,
     generateAgain: React.useCallback(() => setAgain(true), []),
     deleteAudio: React.useCallback(() => askAudio('delete'), [askAudio]),
     checkAudio: React.useCallback((unplayable = false) => askAudio('check', unplayable), [askAudio]),
     setPosition: React.useCallback((seconds: number) => { position.current = seconds; }, []),
-    handleEstimate, handleFound, handleResult, handleAudioState, persistedState: {}
+    handleEstimate, handleFound, handleResult, handleCost, handleAudioState, persistedState: {}
   };
 }
