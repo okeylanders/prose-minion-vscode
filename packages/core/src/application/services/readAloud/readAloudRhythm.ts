@@ -9,7 +9,7 @@
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import type { ReadingWeightInput } from '@services/helper/tasks/ReadingWeightTask';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import type { SpokenText } from './spokenText';
+import { spokenAt, type SpokenPlace as Place, type SpokenText } from './spokenText';
 
 const bounds = PROMPT_BUDGETS.readAloud.rhythm;
 
@@ -21,41 +21,27 @@ export interface RhythmSentence {
   readonly sags: readonly { readonly start: number; readonly length: number }[];
 }
 
-export type RhythmCarrier = 'marks' | 'notes';
+export type DirectionCarrier = 'marks' | 'notes';
 
 /** These act on `[pause]` in the text (listening calls 12 and 13; their own pages for the others). */
 const TAKES_MARKS: ReadonlySet<string> = new Set(['elevenlabs/eleven-v4', 'elevenlabs/eleven-v4-turbo', 'elevenlabs/eleven-v3']);
 
-/** How a model can be told, or undefined when it has no way to be. */
-export function rhythmCarrier({ id, instructions }: Pick<SpeechModel, 'id' | 'instructions'>): RhythmCarrier | undefined {
+/** How a model can be directed, or undefined when it reads the words as they are. */
+export function directionCarrier({ id, instructions }: Pick<SpeechModel, 'id' | 'instructions'>): DirectionCarrier | undefined {
   return TAKES_MARKS.has(id) ? 'marks' : instructions ? 'notes' : undefined;
 }
 
-interface Place { readonly start: number; readonly end: number }
+/** A stretch of the copy that is sent, and what takes its place. */
+export interface Mark extends Place { readonly text: string }
 interface Breath extends Place { readonly at: number; readonly mark: string; readonly syllables: number }
 
 export interface ReadAloudRhythm {
-  readonly carrier: RhythmCarrier;
+  readonly carrier: DirectionCarrier;
   readonly breaths: readonly Breath[];
   /** The words that may be weighted. The first is number 1. */
   readonly candidates: readonly Place[];
   /** What the model that picks them reads. */
   readonly ask: ReadingWeightInput;
-}
-
-/** Where a passage offset stands in the spoken text, if it is spoken at all. */
-function finder({ text, stretches }: SpokenText): (source: number) => number | undefined {
-  return source => {
-    let [low, high] = [0, stretches.length - 1];
-    while (low <= high) {
-      const middle = (low + high) >> 1;
-      const { at, source: from, length } = stretches[middle];
-      if (source < from) { high = middle - 1; }
-      else if (source >= from + length) { low = middle + 1; }
-      else { return at + source - from < text.length ? at + source - from : undefined; }
-    }
-    return undefined;
-  };
 }
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
@@ -67,9 +53,9 @@ function breathAt(text: string, word: Place, next: Place): Pick<Breath, 'at' | '
 }
 
 /** Undefined when the passage has neither a breath to mark nor a word to weight. */
-export function planRhythm(spoken: SpokenText, sentences: readonly RhythmSentence[], words: number, carrier: RhythmCarrier): ReadAloudRhythm | undefined {
+export function planRhythm(spoken: SpokenText, sentences: readonly RhythmSentence[], words: number, carrier: DirectionCarrier, report?: string): ReadAloudRhythm | undefined {
   const { text } = spoken;
-  const find = finder(spoken);
+  const find = (source: number) => spokenAt(spoken, source);
   const breaths: Breath[] = [];
   const candidates: Place[] = [];
   const labels = new Map<number, string>();
@@ -127,6 +113,8 @@ export function planRhythm(spoken: SpokenText, sentences: readonly RhythmSentenc
   return {
     carrier, breaths: kept, candidates,
     ask: {
+      // A model that takes notes is given the report itself.
+      ...(report && carrier === 'marks' && { report }),
       passage: passage + text.slice(from), candidates: candidates.length, most,
       flat: flat.sort((a, b) => b.length - a.length).slice(0, bounds.stretches).map(stretch => stretch.text), crowded: crowded.slice(0, bounds.stretches)
     }
@@ -156,30 +144,24 @@ function phraseAt(text: string, all: string, { start, end }: Place): string {
   return phrase;
 }
 
-/** What is sent: the text, with a note beside it or marks within it. */
-export function voicedRhythm(text: string, { carrier, breaths, candidates }: ReadAloudRhythm, picks: readonly number[]): { readonly text: string; readonly instructions?: string } {
+/** The breaths and the weights as notes, for a model that takes them beside the text. */
+export function rhythmNotes(text: string, { breaths, candidates }: ReadAloudRhythm, picks: readonly number[]): string[] {
+  const all = ` ${wordsOnly(text)} `;
+  const phrase = (place: Place) => phraseAt(text, all, place);
   const weighted = picks.map(pick => candidates[pick - 1]);
-  if (carrier === 'notes') {
-    const all = ` ${wordsOnly(text)} `;
-    const phrase = (place: Place) => phraseAt(text, all, place);
-    const lines = [
-      breaths.length > 0 && `Take a full breath after each of these words: ${breaths.map(place => `"${phrase(place)}"`).join(', ')}.`,
-      weighted.length > 0 && `Give extra weight to these words: ${weighted.map(place => {
-        const [word, found] = [wordsOnly(text.slice(place.start, place.end)), phrase(place)];
-        return word === found ? `"${word}"` : `"${word}" in "${found}"`;
-      }).join(', ')}.`
-    ].filter(Boolean);
-    return { text, ...(lines.length > 0 && { instructions: lines.join(' ') }) };
-  }
-  const changes = [
+  return [
+    ...(breaths.length > 0 ? [`Take a full breath after each of these words: ${breaths.map(place => `"${phrase(place)}"`).join(', ')}.`] : []),
+    ...(weighted.length > 0 ? [`Give extra weight to these words: ${weighted.map(place => {
+      const [word, found] = [wordsOnly(text.slice(place.start, place.end)), phrase(place)];
+      return word === found ? `"${word}"` : `"${word}" in "${found}"`;
+    }).join(', ')}.`] : [])
+  ];
+}
+
+/** The same, as changes to the copy that is sent. */
+export function rhythmMarks(text: string, { breaths, candidates }: ReadAloudRhythm, picks: readonly number[]): Mark[] {
+  return [
     ...breaths.map(({ at, mark }) => ({ start: at, end: at, text: mark })),
-    ...weighted.map(({ start, end }) => ({ start, end, text: text.slice(start, end).toLocaleUpperCase('en-US') }))
-  ].sort((a, b) => a.start - b.start || a.end - b.end);
-  let sent = '';
-  let from = 0;
-  for (const change of changes) {
-    sent += text.slice(from, change.start) + change.text;
-    from = change.end;
-  }
-  return { text: sent + text.slice(from) };
+    ...picks.map(pick => candidates[pick - 1]).map(({ start, end }) => ({ start, end, text: text.slice(start, end).toLocaleUpperCase('en-US') }))
+  ];
 }

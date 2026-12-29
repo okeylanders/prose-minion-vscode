@@ -15,8 +15,11 @@ import type { ReadAloudFailure, ReadAloudRefusal } from '@messages/readAloud';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { addInferenceCharges, summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
+import { proseSentenceSpans } from '@/tools/measure/passageProseStats';
 import { countWords } from '@/utils/textUtils';
-import { checkedPicks, planRhythm, rhythmCarrier, voicedRhythm, type ReadAloudRhythm, type RhythmSentence } from './readAloudRhythm';
+import { directed, type ReadAloudDirection } from './readAloudDirection';
+import { checkedPicks, directionCarrier, planRhythm, type ReadAloudRhythm, type RhythmSentence } from './readAloudRhythm';
+import { findThoughts } from './readAloudThoughts';
 import { spokenText } from './spokenText';
 
 export interface ReadAloudRequest {
@@ -27,8 +30,14 @@ export interface ReadAloudRequest {
   readonly voice?: string;
   /** A trial of a voice on the passage's first sentence. */
   readonly sample?: true;
-  /** The passage's measure, when it is to be read with its rhythm. A model that can't take one reads plainly. */
-  readonly measure?: readonly RhythmSentence[];
+  /** How the writer asked for it to be read. A model that can't be directed reads the words as they are. */
+  readonly direction?: {
+    readonly thoughts?: boolean;
+    /** The passage's measure, for its rhythm. */
+    readonly measure?: readonly RhythmSentence[];
+    /** A Scansion Report's comments on this very passage. Only with the measure. */
+    readonly report?: string;
+  };
 }
 
 export interface ReadAloudPlan {
@@ -39,9 +48,9 @@ export interface ReadAloudPlan {
   readonly model: SpeechModel;
   readonly voice: string;
   readonly route: SpeechRoute;
-  /** What is said. Without a rhythm, exactly what is sent. */
+  /** What is said. Without a direction, exactly what is sent. */
   readonly text: string;
-  readonly rhythm?: ReadAloudRhythm & { readonly key: string; /** Absent until a model has chosen them, which is a call of its own. */ readonly picks?: readonly number[] };
+  readonly direction?: Omit<ReadAloudDirection, 'rhythm'> & { readonly rhythm?: PlannedRhythm; readonly withReport: boolean };
   /** Characters sent, any marks included. */
   readonly characters: number;
   readonly calls: 1 | 2;
@@ -49,6 +58,12 @@ export interface ReadAloudPlan {
   readonly seconds: number;
   /** Absent when no price can be worked out. */
   readonly usd?: number;
+}
+
+export interface PlannedRhythm extends ReadAloudRhythm {
+  readonly key: string;
+  /** Absent until a model has chosen them, which is a call of its own. */
+  readonly picks?: readonly number[];
 }
 
 export type ReadAloudEstimate =
@@ -86,6 +101,9 @@ const bounds = PROMPT_BUDGETS.readAloud;
 const refused = (refusal: ReadAloudRefusal): ReadAloudEstimate => ({ status: 'refused', refusal });
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 
+/** Clipped dialogue reads far slower than narration of the same length, so its sentences count as well as its words. */
+const readingSeconds = (text: string, words: number): number => words / bounds.wordsPerMinute * 60 + proseSentenceSpans(text).length * bounds.secondsPerSentence;
+
 /** A pick's reply is numbers: about three tokens each, and the object around them. */
 const pickTokens = (most: number): number => 10 + 3 * most;
 
@@ -114,46 +132,52 @@ export class ReadAloudService {
     if (!model) { return refused({ reason: 'modelGone' }); }
     const voice = request.voice ?? model.voices[0];
     if (!model.voices.includes(voice)) { return refused({ reason: 'voiceGone', modelName: model.name }); }
-    const seconds = words / bounds.wordsPerMinute * 60;
-    const rhythm = await this.rhythm(request, model);
+    const seconds = readingSeconds(text, words);
+    const direction = await this.direct(request, model);
+    const rhythm = direction?.plan.rhythm;
+    const sent = direction?.sent ?? { text };
     // A model that charges by the audio's length is priced for a slower reading.
     const priced = (rates: SpeechRoute['rates']) => estimateSpeechUsd({
-      modelId: model.id, text: rhythm?.sent ?? text, seconds: rhythm ? seconds * bounds.rhythm.lengthShare : seconds, rates
+      modelId: model.id, text: sent.text, notes: sent.instructions, seconds: rhythm ? seconds * bounds.rhythm.lengthShare : seconds, rates
     });
     const route = await this.ports.catalog.route(model, priced);
     if (!route) { return refused({ reason: 'noList' }); }
-    const characters = rhythm?.sent.length ?? text.length;
+    const characters = sent.text.length;
     if (route.maxCharacters !== undefined && characters > route.maxCharacters) {
       return refused({ reason: 'modelLimit', characters, limit: route.maxCharacters });
     }
     const voiceUsd = priced(route.rates);
-    const usd = !rhythm || rhythm.plan.picks ? voiceUsd : voiceUsd === undefined || rhythm.pickUsd === undefined ? undefined : voiceUsd + rhythm.pickUsd;
+    const usd = !rhythm || rhythm.picks ? voiceUsd : voiceUsd === undefined || direction?.pickUsd === undefined ? undefined : voiceUsd + direction.pickUsd;
     const account = apiKeyFingerprint(apiKey);
     const planKey = sha256(JSON.stringify([model.id, voice, model.format, text, route, usd ?? null, account,
-      ...(rhythm ? [rhythm.plan.key, rhythm.plan.picks ?? null] : [])]));
+      ...(direction ? [sent, rhythm?.key ?? null, rhythm?.picks ?? null] : [])]));
     return { status: 'ready', plan: Object.freeze({
-      planKey, account, request, model, voice, route, text, words, seconds, characters, calls: rhythm && !rhythm.plan.picks ? 2 : 1, ...(rhythm && { rhythm: rhythm.plan }), ...(usd !== undefined && { usd })
+      planKey, account, request, model, voice, route, text, words, seconds, characters, calls: rhythm && !rhythm.picks ? 2 : 1, ...(direction && { direction: direction.plan }), ...(usd !== undefined && { usd })
     }) };
   }
 
-  /** The breaths, the words a model may weigh, and what asking it costs. */
-  private async rhythm({ passage, measure, sample }: ReadAloudRequest, model: SpeechModel):
-  Promise<{ readonly plan: NonNullable<ReadAloudPlan['rhythm']>; readonly sent: string; readonly pickUsd?: number } | undefined> {
-    const carrier = measure && !sample ? rhythmCarrier(model) : undefined;
-    if (!carrier) { return undefined; }
+  /** What the voice can be told of this passage, and what asking for the words to weight costs. */
+  private async direct({ passage, direction, sample }: ReadAloudRequest, model: SpeechModel):
+  Promise<{ readonly plan: NonNullable<ReadAloudPlan['direction']>; readonly sent: ReturnType<typeof directed>; readonly pickUsd?: number } | undefined> {
+    const carrier = direction && !sample ? directionCarrier(model) : undefined;
+    if (!direction || !carrier) { return undefined; }
     const spoken = spokenText(passage);
-    const planned = planRhythm(spoken, measure!, countWords(spoken.text), carrier);
-    if (!planned) { return undefined; }
-    const sent = voicedRhythm(spoken.text, planned, []).text;
-    if (!planned.candidates.length) { return { plan: { ...planned, key: carrier, picks: [] }, sent }; }
+    const thoughts = direction.thoughts ? findThoughts(spoken) : [];
+    const { measure } = direction;
+    const report = measure && direction.report;
+    const planned = measure && planRhythm(spoken, measure, countWords(spoken.text), carrier, report);
+    const plan = { carrier, thoughts, withReport: !!report, ...(report && carrier === 'notes' && { report }) };
+    if (!planned) { return thoughts.length || plan.report ? { plan, sent: directed(spoken.text, plan) } : undefined; }
+    const sent = directed(spoken.text, { ...plan, rhythm: planned });
+    if (!planned.candidates.length) { return { plan: { ...plan, rhythm: { ...planned, key: carrier, picks: [] } }, sent }; }
     const asked = await this.ports.helper.estimate('reading-weight', planned.ask, pickTokens(planned.ask.most));
     const key = sha256(JSON.stringify([carrier, planned.ask, asked?.model ?? null]));
     const picks = this.picked.get(key);
-    return { plan: { ...planned, key, ...(picks && { picks }) }, sent, ...(asked?.usd !== undefined && { pickUsd: asked.usd }) };
+    return { plan: { ...plan, rhythm: { ...planned, key, ...(picks && { picks }) } }, sent, ...(asked?.usd !== undefined && { pickUsd: asked.usd }) };
   }
 
   /** One call to the helper. No answer leaves the pauses, which need none. */
-  private async pick(rhythm: NonNullable<ReadAloudPlan['rhythm']>, signal: AbortSignal): Promise<{ readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
+  private async pick(rhythm: PlannedRhythm, signal: AbortSignal): Promise<{ readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
     const answer = await this.ports.helper.run('reading-weight', rhythm.ask, { signal }).catch(() => undefined);
     const charges = answer && 'charges' in answer ? answer.charges : undefined;
     if (answer?.kind !== 'drafted') { return { ...(charges && { charges }) }; }
@@ -191,7 +215,8 @@ export class ReadAloudService {
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
       // The key read here is the one that is sent, so it is compared itself: a change can be read before it is announced.
       if (keyChanged || !apiKey || apiKeyFingerprint(apiKey) !== plan.account || again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
-      const { model, voice, route, text, rhythm } = plan;
+      const { model, voice, route, text, direction } = plan;
+      const rhythm = direction?.rhythm;
       sentOn = plan.account;
       let picks = rhythm?.picks;
       let spent: InferenceCharges | undefined;
@@ -204,8 +229,8 @@ export class ReadAloudService {
         if (signal.aborted) { return outcome = { status: 'stopped', ...paid }; }
         onPhase('audio');
       }
-      const voiced = rhythm ? voicedRhythm(text, rhythm, picks ?? []) : { text };
-      const followed = picks?.length ? 'measured' as const : rhythm?.breaths.length ? 'pauses' as const : undefined;
+      const voiced = direction ? directed(text, direction, picks) : { text };
+      const followed = picks?.length ? direction?.withReport ? 'report' as const : 'measured' as const : rhythm?.breaths.length ? 'pauses' as const : undefined;
       const reply = await this.ports.client.speak(
         { model: model.id, voice, ...voiced, format: model.format, route }, apiKey, controller.signal);
       const asked = reply.generationId;
@@ -264,7 +289,7 @@ export class ReadAloudService {
   measure(passage: string): { readonly text: string; readonly words: number; readonly seconds: number } {
     const { text } = spokenText(passage);
     const words = countWords(text);
-    return { text, words, seconds: words / bounds.wordsPerMinute * 60 };
+    return { text, words, seconds: readingSeconds(text, words) };
   }
 
   has(audioId: string): Promise<boolean> { return this.ports.store.has(audioId); }

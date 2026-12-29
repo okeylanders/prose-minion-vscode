@@ -4,6 +4,7 @@ import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/serv
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { isReadAloudRhythm } from '@shared/constants/readAloud';
 import { formatUsd } from '@shared/utils/inferenceCost';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
 import {
@@ -73,7 +74,7 @@ export class ReadAloudVoiceRoute {
     const record = snapshotId === undefined ? undefined : this.snapshots.lookup(snapshotId);
     const passage = record && this.service.measure(record.text);
     this.reply(MessageType.READ_ALOUD_MODELS, {
-      requestId, selected, selectedName, status: 'ready', rhythm: this.choices.rhythm(),
+      requestId, selected, selectedName, status: 'ready', thoughts: this.choices.thoughts(), rhythm: this.choices.rhythm(),
       models: models.map((model): ReadAloudModelView => {
         const usd = passage && estimateSpeechUsd({ modelId: model.id, text: passage.text, seconds: passage.seconds, rates: model.rates });
         const priced = estimateSpeechUsd({ modelId: model.id, text: 'a', seconds: 1, rates: model.rates }) !== undefined;
@@ -119,9 +120,11 @@ export class ReadAloudVoiceRoute {
 
   private async choose({ payload }: ReadAloudChooseMessage): Promise<void> {
     if (!validId(payload?.requestId)) { return; }
-    if (payload.kind === 'rhythm') {
-      const kept = await this.choices.chooseRhythm(payload.on === true).then(() => true, () => false);
-      this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId: payload.requestId, kind: 'rhythm', saved: kept });
+    if (payload.kind === 'rhythm' || payload.kind === 'thoughts') {
+      if (payload.kind === 'rhythm' && !isReadAloudRhythm(payload.rhythm)) { return; }
+      const choice = payload.kind === 'rhythm' ? this.choices.chooseRhythm(payload.rhythm) : this.choices.chooseThoughts(payload.on === true);
+      const kept = await choice.then(() => true, () => false);
+      this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId: payload.requestId, kind: payload.kind, saved: kept });
       return;
     }
     if (!validId(payload.modelId) || !['model', 'voice', 'favourite'].includes(payload.kind) ||

@@ -11,11 +11,12 @@ it('starts on one model and voice, and reads an empty or damaged setting as that
   expect(held().voice('x/voice')).toBeUndefined();
 });
 
-it('reads the rhythm as off until it is exactly on', () => {
-  for (const value of [undefined, 'true', 1, false]) {
-    expect(new ReadAloudChoices(createFakeSettings({ 'proseMinion.readAloud.rhythm': value }), createFakeGlobalState()).rhythm()).toBe(false);
-  }
-  expect(new ReadAloudChoices(createFakeSettings({ 'proseMinion.readAloud.rhythm': true }), createFakeGlobalState()).rhythm()).toBe(true);
+it('starts with thoughts on and the rhythm off, and reads an odd rhythm as off', () => {
+  const of = (values: Record<string, unknown>) => new ReadAloudChoices(createFakeSettings(values), createFakeGlobalState());
+  expect([of({}).thoughts(), of({}).rhythm()]).toEqual([true, 'off']);
+  expect(of({ 'proseMinion.readAloud.thoughts': false }).thoughts()).toBe(false);
+  for (const value of ['loud', true, 1]) { expect(of({ 'proseMinion.readAloud.rhythm': value }).rhythm()).toBe('off'); }
+  for (const value of ['measured', 'measured-and-report']) { expect(of({ 'proseMinion.readAloud.rhythm': value }).rhythm()).toBe(value); }
 });
 
 it('remembers each model’s last voice, its favourites and its last five', async () => {

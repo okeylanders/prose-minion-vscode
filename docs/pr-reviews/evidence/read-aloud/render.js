@@ -47,8 +47,9 @@ function drawing(words = 58) {
 const priced = { status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george', seconds: 18.3, characters: 312, calls: 1, byLength: false, usd: 0.0125 };
 
 const START = 'elevenlabs/eleven-v4-turbo';
-const choice = { modelId: START, modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', rhythm: { on: false, available: true } };
-const rhythmic = { ...choice, rhythm: { on: true, available: true } };
+const choice = { modelId: START, modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', direction: { thoughts: true, rhythm: 'off', report: false } };
+const rhythmic = { ...choice, direction: { thoughts: true, rhythm: 'measured', report: false } };
+const reported = { ...choice, modelName: 'Gemini 3.8 Flash TTS', voices: 30, voice: 'Kore', direction: { thoughts: true, rhythm: 'measured-and-report', report: true } };
 const priced2 = { calls: 2, usd: 0.0139 };
 const row = (id, name, voices, maxCharacters, retention, rate, usd, fits = true) => ({ id, name, voices, ...(maxCharacters && { maxCharacters }), retention, rate, ...(usd !== undefined && { usd }), fits });
 const MODELS = [
@@ -76,10 +77,11 @@ const STATES = {
   '15-voice-models': { dialog: true, then: async page => { await page.getByRole('button', { name: /^Voice model/ }).click(); await page.getByText('Deepgram: Aura-2').waitFor(); } },
   '16-voices': { dialog: true, samples: true, then: async page => { await openPicker(page); await page.getByRole('button', { name: 'Sarah' }).first().scrollIntoViewIfNeeded(); await page.locator('.pm-voice-scroll').evaluate(el => { el.scrollTop = 0; }); } },
   '17-502-voices': { dialog: true, many: true, then: async page => { await openPicker(page); await page.getByRole('button', { name: 'Show 50 more' }).waitFor(); } },
-  '18-model-limit': { estimate: { status: 'refused', reason: 'modelLimit', characters: 312, limit: 200 }, choice: { modelId: 'sample/short-voice', modelName: 'Short Voice', voices: 1, voice: 'default', rhythm: { on: false, available: false } } },
+  '18-model-limit': { estimate: { status: 'refused', reason: 'modelLimit', characters: 312, limit: 200 }, choice: { modelId: 'sample/short-voice', modelName: 'Short Voice', voices: 1, voice: 'default' } },
   '01-priced': {},
   '04-rhythm': { choice: rhythmic, over: priced2 },
-  '04b-no-rhythm': { choice: { modelId: 'v', modelName: 'Voxtral Mini TTS 3.1', voices: 66, voice: 'en_paul_neutral', rhythm: { on: true, available: false } }, over: { modelName: 'Voxtral Mini TTS 3.1', usd: 0.004 } },
+  '04a-report': { choice: reported, over: { ...priced2, modelName: 'Gemini 3.8 Flash TTS', byLength: true } },
+  '04b-not-directed': { choice: { modelId: 'v', modelName: 'Voxtral Mini TTS 3.1', voices: 66, voice: 'en_paul_neutral' }, over: { modelName: 'Voxtral Mini TTS 3.1', usd: 0.004 } },
   '04c-finding': { choice: rhythmic, over: priced2, press: true, phase: 'stresses' },
   '04d-rhythm-player': { choice: rhythmic, over: priced2, press: true, result: { status: 'ready', audio: { ...kept, rhythm: 'measured' } }, cost: { status: 'known', text: 'cost $0.0142' } },
   '02-generating': { press: true },
@@ -126,7 +128,7 @@ async function openSidebar(browser, theme, width, state) {
         if (state.found) { await post('read_aloud_found', { ...payload, audio: state.found }); }
         await post('read_aloud_estimate', { ...payload, remote: false, choice: state.choice ?? (state.many ? { ...choice, modelName: 'MAI Voice 2', voices: 502, voice: MANY[0] } : choice), ...(state.estimate ?? { ...priced, ...state.over }) });
         break;
-      case 'read_aloud_models_request': await post('read_aloud_models', { requestId: payload.requestId, status: 'ready', rhythm: false, selected: START, selectedName: 'Eleven v4 Turbo', models: MODELS, passage: { words: 58, characters: 312 } }); break;
+      case 'read_aloud_models_request': await post('read_aloud_models', { requestId: payload.requestId, status: 'ready', thoughts: true, rhythm: 'off', selected: START, selectedName: 'Eleven v4 Turbo', models: MODELS, passage: { words: 58, characters: 312 } }); break;
       case 'read_aloud_voices_request': await post('read_aloud_voices', { ...payload, status: 'ready', modelId: START, modelName: state.many ? 'MAI Voice 2' : 'Eleven v4 Turbo',
         voices: state.many ? MANY : VOICES, selected: state.many ? MANY[0] : 'george', favourites: state.many ? [] : ['alice', 'lily'], recent: ['george'], sampleUsd: 0.0013,
         samples: state.samples ? [{ voice: 'george', url: AUDIO, seconds: 3 }] : [] }); break;

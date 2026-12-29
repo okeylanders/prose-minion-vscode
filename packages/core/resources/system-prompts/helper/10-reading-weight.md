@@ -8,6 +8,7 @@ The request holds:
 - `passage`: the writer's text. Each word you may choose is followed by its number and its measured stress in braces: `tired{5 10}`, `beginning{2 010}`. In the stress, `1` is a strong beat, `2` a lighter one, `0` a weak one, and `?` means it isn't known. `{breath}` marks a pause that is already planned. The braces are not part of the text.
 - `flat`: stretches the measurement found with no strong beat for a while. A weighted word near one can give it shape.
 - `crowded`: words whose consonants run into each other. Leaning on one of these is hard to say, so choose a neighbor when both would do.
+- `report`: sometimes present. A Scansion Report's comments on this passage, where `S3` names the third sentence. Let it guide you: weight the words it says a line should land on, and leave alone what it calls loud or crowded. Where it is silent, choose as you would without it. It is evidence, never a list to copy.
 
 Return one JSON object with exactly this field:
 

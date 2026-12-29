@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { checkedPicks, planRhythm, rhythmCarrier, voicedRhythm, type RhythmCarrier } from '@/application/services/readAloud/readAloudRhythm';
+import { directed } from '@/application/services/readAloud/readAloudDirection';
+import { checkedPicks, directionCarrier, planRhythm, type DirectionCarrier } from '@/application/services/readAloud/readAloudRhythm';
 import { spokenText } from '@/application/services/readAloud/spokenText';
 import { readSpeechListing } from '@/infrastructure/api/speech/SpeechCatalog';
 import { buildHelperUserMessage } from '@services/helper/HelperAgentService';
@@ -18,15 +19,15 @@ const ALICE = `Alice was beginning to get very tired of sitting by her sister on
 
 So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.`;
 
-async function planned(passage: string, carrier: RhythmCarrier = 'marks') {
+async function planned(passage: string, carrier: DirectionCarrier = 'marks') {
   const [sentences] = await cadence.scan([{ text: passage }]);
   const spoken = spokenText(passage);
   return { text: spoken.text, rhythm: planRhythm(spoken, sentences, countWords(spoken.text), carrier) };
 }
-async function voiced(passage: string, words: readonly string[] = [], carrier: RhythmCarrier = 'marks') {
+async function voiced(passage: string, words: readonly string[] = [], carrier: DirectionCarrier = 'marks') {
   const { text, rhythm } = await planned(passage, carrier);
   const picks = words.map(word => rhythm!.candidates.findIndex(({ start, end }) => text.slice(start, end) === word) + 1);
-  return voicedRhythm(text, rhythm!, picks);
+  return directed(text, { carrier, thoughts: [], rhythm: rhythm! }, picks);
 }
 
 it('marks the long breaths of the passage Okey heard, seven as his chosen reading had, and changes nothing else', async () => {
@@ -91,7 +92,7 @@ it('counts only real, distinct numbers, and thins too many evenly', async () => 
 
 it('has a way to tell fourteen of the models offered, and none to tell the rest', () => {
   const models = readSpeechListing(speechLists.speech, speechLists.models, speechLists.zdr)!.models;
-  const by = (carrier?: RhythmCarrier) => models.filter(model => rhythmCarrier(model) === carrier).map(({ id }) => id);
+  const by = (carrier?: DirectionCarrier) => models.filter(model => directionCarrier(model) === carrier).map(({ id }) => id);
   expect(by('marks').sort()).toEqual(['elevenlabs/eleven-v3', 'elevenlabs/eleven-v4', 'elevenlabs/eleven-v4-turbo']);
   expect(by('notes')).toHaveLength(11);
   expect(by()).toContain('elevenlabs/eleven-v3-conversational');
@@ -108,6 +109,15 @@ describe('the reading-weight task', () => {
     if (!read.ok) { throw new Error(read.fault); }
     expect(checkedPicks(rhythm!, read.value.words)).toEqual(read.value.words);
     expect(read.value.words.map(word => text.slice(rhythm!.candidates[word - 1].start, rhythm!.candidates[word - 1].end))).toEqual(['tired', 'nothing']);
+  });
+
+  it('gives a report’s comments only to the picker of a model that takes marks', async () => {
+    const [sentences] = await cadence.scan([{ text: ALICE }]);
+    const spoken = spokenText(ALICE);
+    const ask = (carrier: DirectionCarrier) => planRhythm(spoken, sentences, 112, carrier, 'S1 lands on "tired".')!.ask;
+    expect(READING_WEIGHT_POLICY.buildInput(ask('marks'))).toMatchObject({ report: 'S1 lands on "tired".' });
+    expect(READING_WEIGHT_POLICY.buildInput(ask('notes'))).not.toHaveProperty('report');
+    expect(PROMPT).toContain('- `report`:');
   });
 
   it('takes numbers and nothing else', () => {

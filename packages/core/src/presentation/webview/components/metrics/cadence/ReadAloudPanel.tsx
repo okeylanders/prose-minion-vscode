@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { ReadAloudFailure, ReadAloudRefusal } from '@messages';
+import type { ReadAloudAudioView, ReadAloudFailure, ReadAloudRefusal } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { speechVoiceName } from '@shared/utils/speechVoiceName';
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
@@ -8,6 +8,7 @@ import type { ReadAloudState } from '@hooks/domain/useReadAloud';
 import { ReadAloudPlayer, type ReadAloudPlayerHandle } from '../../shared/ReadAloudPlayer';
 import { VoiceModelPicker } from '../../shared/voices/VoiceModelBrowser';
 import { VoicePickerModal } from '../../shared/voices/VoicePickerModal';
+import { ReadAloudDirectionControls } from './ReadAloudDirectionControls';
 import { spokenPrice } from './CadenceListenPanel';
 
 const failures: Record<ReadAloudFailure, string> = {
@@ -23,6 +24,7 @@ const failures: Record<ReadAloudFailure, string> = {
 const STOPPED = 'Stopped. No audio was kept. The call may still be charged in full.';
 /** "cost $0.0980" after a call that kept nothing. */
 const wasCharged = (cost: string): string => cost.startsWith('cost $') ? `It ${cost}.` : `${cost[0].toUpperCase()}${cost.slice(1)}.`;
+const followed: Record<NonNullable<ReadAloudAudioView['rhythm']>, string> = { measured: 'measured rhythm', report: 'rhythm and report', pauses: 'pauses only' };
 const number = (value: number): string => value.toLocaleString('en-US');
 
 function refusalWords(refusal: ReadAloudRefusal): string {
@@ -64,7 +66,6 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
   const voiceId = React.useId();
   const reasonId = React.useId();
   const sourceId = React.useId();
-  const rhythmId = React.useId();
   const [choosing, setChoosing] = React.useState<'model' | 'voice'>();
   const running = run !== 'idle';
 
@@ -92,7 +93,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
     <ReadAloudPlayer ref={player} key={audio.audioId} label="Read-aloud audio" src={audio.url} seconds={audio.seconds}
       position={readAloud.position} onPosition={readAloud.setPosition} onUnplayable={() => checkAudio(true)}>
       <p className="pm-audio-facts"><b>{audio.sourceLabel.replace(/ · [\d,]+ words? selected$/, '')}</b><br />
-        {speechVoiceName(audio.voice).name} · {audio.modelName}{audio.rhythm ? audio.rhythm === 'measured' ? ' · measured rhythm' : ' · pauses only' : ''}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
+        {speechVoiceName(audio.voice).name} · {audio.modelName}{audio.rhythm ? ` · ${followed[audio.rhythm]}` : ''}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
     </ReadAloudPlayer>
     {audio.expectedSeconds !== undefined && <p className="pm-audio-note"><b>This may stop before the end.</b> The passage should take {aboutLength(audio.expectedSeconds)}, and this audio is {aboutLength(audio.seconds)}. The voice model may have stopped early.</p>}
     {readAloud.audioTrouble && <p className="pm-ps-refusal pm-cad-alert" role="alert">{readAloud.audioTrouble === 'notDeleted'
@@ -116,8 +117,6 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
       : cadence.writingPronunciation ? 'Saving the project pronunciation list…' : pricing ? 'Pricing…' : '';
   const { choice } = readAloud;
   const voice = choice?.voice && speechVoiceName(choice.voice).name;
-  // The switch answers at once. The price and the saved setting follow.
-  const rhythmOn = readAloud.voices.rhythm ?? choice?.rhythm.on ?? false;
   const words = measurement.source.words;
   const sentences = measurement.sentences.length;
   const spoken = priced && !running ? `Generate audio. ${priced.usd === undefined ? 'No listed price' : priced.usd === 0 ? 'Free' : spokenPrice(priced.usd)}, ${priced.calls === 2 ? 'two calls, the last' : 'one call'} to ${priced.modelName}.` : 'Generate audio';
@@ -155,13 +154,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
           <span>Reads the passage as measured: {number(sentences)} {sentences === 1 ? 'sentence' : 'sentences'}, {number(words)} {words === 1 ? 'word' : 'words'}, {aboutLength(priced.seconds)} of audio.</span><br />
           {priced.mayKeepText && <><span>The provider may keep the text it is sent.</span><br /></>}
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
-      {choice?.voices !== undefined && <label className={`pm-audio-rhythm ${choice.rhythm.available ? '' : 'is-off'}`}>
-        <input type="checkbox" checked={choice.rhythm.available && rhythmOn} aria-disabled={!choice.rhythm.available || running} aria-describedby={rhythmId}
-          onChange={event => { if (choice.rhythm.available && !running) { readAloud.voices.setRhythm(event.target.checked); } }} />
-        <span><b>Read with the measured rhythm</b><small id={rhythmId}>{choice.rhythm.available
-          ? 'Adds pauses where the measured breaths fall, and weight to the stressed words. It may not follow them exactly.'
-          : 'Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do.'}</small></span>
-      </label>}
+      {choice?.voices !== undefined && <ReadAloudDirectionControls direction={choice.direction} voices={readAloud.voices} locked={running} />}
       <div className="pm-ps-actions pm-cad-confirm-actions">
         <button ref={generate} type="button" className="btn btn-primary" aria-label={spoken} aria-disabled={!!reason} aria-describedby={describedBy}
           onClick={() => { if (!reason && priced) { readAloud.generate(); } }}>Generate audio</button>

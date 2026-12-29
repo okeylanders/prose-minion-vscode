@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { ReadAloudRhythmChoice } from '@shared/constants/readAloud';
 import {
   MessageType, type ReadAloudChosenMessage, type ReadAloudFailure, type ReadAloudModelsMessage, type ReadAloudModelsPayload,
   type ReadAloudSampleResultMessage, type ReadAloudVoicesMessage, type ReadAloudVoicesPayload, type ReadAloudWebviewToExtensionMessage
@@ -12,8 +13,9 @@ export interface ReadAloudVoicesState {
   models: VoiceModels | undefined;
   /** The chosen model's name, known without the browser open. */
   modelName: string | undefined;
-  /** The rhythm setting, once a list or a price has said. */
-  rhythm: boolean | undefined;
+  /** The two direction settings, once a list has said or the writer has chosen. */
+  thoughts: boolean | undefined;
+  rhythm: ReadAloudRhythmChoice | undefined;
   voiceList: VoiceList | undefined;
   /** The voice whose sample is being made. */
   sampling: string | undefined;
@@ -27,7 +29,8 @@ export interface ReadAloudVoicesActions {
   loadVoices(): void;
   chooseModel(modelId: string): void;
   chooseVoice(voice: string): void;
-  setRhythm(on: boolean): void;
+  setThoughts(on: boolean): void;
+  setRhythm(rhythm: ReadAloudRhythmChoice): void;
   setFavourite(voice: string, on: boolean): void;
   makeSample(voice: string): void;
   isSampling(): boolean;
@@ -56,7 +59,8 @@ interface Options {
 export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen }: Options): UseReadAloudVoicesReturn {
   const [models, setModels] = React.useState<VoiceModels>();
   const [modelName, setModelName] = React.useState<string>();
-  const [rhythm, setRhythmState] = React.useState<boolean>();
+  const [thoughts, setThoughtsState] = React.useState<boolean>();
+  const [rhythm, setRhythmState] = React.useState<ReadAloudRhythmChoice>();
   const [voiceList, setVoiceList] = React.useState<VoiceList>();
   const [sampling, setSampling] = React.useState<string>();
   const [sampleTrouble, setTrouble] = React.useState<ReadAloudVoicesState['sampleTrouble']>();
@@ -86,7 +90,7 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     if (payload.requestId !== modelsRequest.current) { return; }
     modelsRequest.current = undefined;
     setModelName(payload.selectedName);
-    if (payload.status === 'ready') { setRhythmState(payload.rhythm); }
+    if (payload.status === 'ready') { setThoughtsState(payload.thoughts); setRhythmState(payload.rhythm); }
     setModels(payload.status === 'ready' ? payload : { status: 'unavailable' });
   }, []);
   const handleVoices = React.useCallback(({ payload }: ReadAloudVoicesMessage) => {
@@ -107,9 +111,13 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     change(held => ({ ...held, selected: voice }));
     post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'voice', modelId, voice });
   }, [change, nextId, post]);
-  const setRhythm = React.useCallback((on: boolean) => {
-    setRhythmState(on);
-    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'rhythm', on });
+  const setThoughts = React.useCallback((on: boolean) => {
+    setThoughtsState(on);
+    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'thoughts', on });
+  }, [nextId, post]);
+  const setRhythm = React.useCallback((next: ReadAloudRhythmChoice) => {
+    setRhythmState(next);
+    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'rhythm', rhythm: next });
   }, [nextId, post]);
   const setFavourite = React.useCallback((voice: string, on: boolean) => {
     if (list.current?.status !== 'ready') { return; }
@@ -123,7 +131,7 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     if (payload.kind === 'favourite') { return; }
     if (payload.kind === 'model') { setVoiceList(undefined); }
     // A change made elsewhere, or one that wasn't saved, is read back.
-    if (payload.kind === 'model' || payload.kind === 'rhythm') { loadModels(); }
+    if (payload.kind !== 'voice') { loadModels(); }
     onChosen();
   }, [loadModels, onChosen]);
 
@@ -152,7 +160,7 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
   }, [change]);
 
   return {
-    models, modelName, rhythm, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample,
+    models, modelName, thoughts, rhythm, setThoughts, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample,
     isSampling, handleModels, handleVoices, handleChosen, handleSample, persistedState: {}
   };
 }

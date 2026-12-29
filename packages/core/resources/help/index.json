@@ -27,6 +27,7 @@
   "proseMinion.cadenceModel": "sidebar-tools#cadence",
   "proseMinion.readAloud.model": "sidebar-tools#read-aloud",
   "proseMinion.readAloud.rhythm": "sidebar-tools#read-aloud",
+  "proseMinion.readAloud.thoughts": "sidebar-tools#read-aloud",
   "proseMinion.craftModel": "draft-edit#craft-flags",
   "proseMinion.helperModel": "workshop-memory#saving-project-notes",
   "proseMinion.craftFlags.categories": "draft-edit#craft-flags",

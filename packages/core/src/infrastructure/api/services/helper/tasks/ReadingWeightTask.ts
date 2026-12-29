@@ -16,6 +16,8 @@ export interface ReadingWeightInput {
   readonly flat: readonly string[];
   /** Words whose consonants crowd each other. */
   readonly crowded: readonly string[];
+  /** A Scansion Report's comments on the passage, when the writer asked for them. */
+  readonly report?: string;
 }
 
 export interface ReadingWeight { readonly words: readonly number[] }
@@ -32,8 +34,8 @@ export function decodeReadingWeight(root: Readonly<Record<string, unknown>>): He
 
 export const READING_WEIGHT_POLICY: HelperTaskPolicy<ReadingWeightInput, ReadingWeight> = {
   promptSection: 'helper/10-reading-weight.md',
-  buildInput: ({ most, passage, flat, crowded }) => ({ most, passage, flat: [...flat], crowded: [...crowded] }),
-  describeInput: ({ passage, candidates, most }) => ({ characters: passage.length, words: candidates, most }),
+  buildInput: ({ most, passage, flat, crowded, report }) => ({ most, passage, flat: [...flat], crowded: [...crowded], ...(report && { report }) }),
+  describeInput: ({ passage, candidates, most, report }) => ({ characters: passage.length + (report?.length ?? 0), words: candidates, most }),
   decode: decodeReadingWeight,
   call: { temperature: 0, outputTokens: BUDGET.outputTokens, responseCharacters: BUDGET.responseCharacters, timeoutMs: 30_000 }
 };

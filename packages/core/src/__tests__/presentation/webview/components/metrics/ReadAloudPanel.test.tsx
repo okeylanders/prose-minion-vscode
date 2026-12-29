@@ -51,10 +51,10 @@ function setup() {
   };
   const answer = (over: object = {}) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
     ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george',
-    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', rhythm: { on: false, available: true } }, calls: 1,
+    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', direction: { thoughts: true, rhythm: 'off', report: false } }, calls: 1,
     seconds: 18.3, characters: 300, byLength: false, usd: 0.012, ...over } as ReadAloudEstimatePayload }));
   const refuse = (refusal: ReadAloudRefusal) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
-    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', choice: { modelId: 'm', modelName: 'Eleven v4 Turbo', rhythm: { on: false, available: false } }, ...refusal } }));
+    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', choice: { modelId: 'm', modelName: 'Eleven v4 Turbo' }, ...refusal } }));
   const done = (outcome: { status: 'ready'; audio: ReadAloudAudioView } | { status: 'failed'; reason: ReadAloudFailure } | { status: 'stopped' | 'priceChanged' }) =>
     act(() => cadence.readAloud.handleResult({ ...host, type: MessageType.READ_ALOUD_RESULT, payload: { ...last(MessageType.READ_ALOUD_RUN), ...outcome } }));
   const cost = (value: ReadAloudCost) => act(() => cadence.readAloud.handleCost({ ...host, type: MessageType.READ_ALOUD_COST,
@@ -323,55 +323,65 @@ it('shows one voice as text, with nothing to choose', () => {
   const kit = setup();
   kit.measure();
   kit.open();
-  kit.answer({ choice: { modelId: 'm', modelName: 'Chatterbox Turbo', voices: 1, voice: 'default', rhythm: { on: true, available: false } } });
+  kit.answer({ choice: { modelId: 'm', modelName: 'Chatterbox Turbo', voices: 1, voice: 'default' } });
   expect(panel().getByText('Default')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Voice\. / })).toBeNull();
 });
 
-describe('the rhythm switch', () => {
-  const box = () => screen.getByRole('checkbox', { name: /^Read with the measured rhythm/ }) as HTMLInputElement;
-  const on = { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', rhythm: { on: true, available: true } };
+describe('how it is to be read', () => {
+  const radio = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement;
+  const thoughts = () => screen.getByRole('checkbox', { name: /^Read italics as thoughts/ }) as HTMLInputElement;
+  const of = (direction?: object) => ({ modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', ...(direction && { direction }) });
+  const opened = (over: object) => { const kit = setup(); kit.measure(); kit.open(); kit.answer(over); return kit; };
 
-  it('changes the setting at once and prices again', () => {
+  it('starts with thoughts on and the rhythm off, and each choice is a setting that prices again', () => {
     const kit = ready();
-    expect(box().checked).toBe(false);
-    fireEvent.click(box());
-    expect(box().checked).toBe(true);
-    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'rhythm', on: true });
+    expect([thoughts().checked, radio(/^Off/).checked]).toEqual([true, true]);
+    fireEvent.click(radio(/^Measured rhythm Pauses|^Measured rhythmPauses/));
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'rhythm', rhythm: 'measured' });
     const asked = kit.sent(MessageType.READ_ALOUD_PLAN).length;
     kit.chosen('rhythm');
     expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(asked + 1);
-    kit.answer({ choice: on, calls: 2 });
+    kit.answer({ choice: of({ thoughts: true, rhythm: 'measured', report: false }), calls: 2 });
     expect(panel().getByText('≈ $0.01 · 2 calls')).toBeTruthy();
     expect(button('Generate audio. About 1 cent, two calls, the last to Eleven v4 Turbo.')).toBeTruthy();
+    fireEvent.click(thoughts());
+    expect(thoughts().checked).toBe(false);
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'thoughts', on: false });
   });
 
-  it('says which call is out, and what the voice followed', () => {
-    const kit = setup();
-    kit.measure();
-    kit.open();
-    kit.answer({ choice: on, calls: 2 });
+  it('offers the report only when this passage has one', () => {
+    const kit = ready();
+    expect(described(radio(/and Scansion Report/))).toBe('There’s no Scansion Report for this passage yet.');
+    fireEvent.click(radio(/and Scansion Report/));
+    expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
+    kit.chosen('rhythm');
+    kit.answer({ choice: of({ thoughts: true, rhythm: 'off', report: true }) });
+    fireEvent.click(radio(/and Scansion Report/));
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toMatchObject({ rhythm: 'measured-and-report' });
+  });
+
+  it('says which call is out, locks the choices, and says what the voice followed', () => {
+    const kit = opened({ choice: of({ thoughts: true, rhythm: 'measured', report: false }), calls: 2 });
     kit.press();
     kit.progress('stresses');
     expect(panel().getByText('Finding the stresses…')).toBeTruthy();
-    expect(box().getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(box());
+    fireEvent.click(radio(/^Off/));
+    fireEvent.click(thoughts());
     expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
     kit.progress('audio');
     expect(panel().getByText('Generating audio…')).toBeTruthy();
-    kit.done({ status: 'ready', audio: { ...kept, rhythm: 'measured' } });
-    expect(panel().getByText(/George · Eleven v4 Turbo · measured rhythm/)).toBeTruthy();
+    kit.done({ status: 'ready', audio: { ...kept, rhythm: 'report' } });
+    expect(panel().getByText(/George · Eleven v4 Turbo · rhythm and report/)).toBeTruthy();
   });
 
-  it('stays unchecked with its reason where a model can’t take one, and keeps the choice', () => {
-    const kit = setup();
-    kit.measure();
-    kit.open();
-    kit.answer({ choice: { ...on, modelName: 'Voxtral', rhythm: { on: true, available: false } } });
-    expect(box().checked).toBe(false);
-    expect(described(box())).toBe('Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do.');
-    fireEvent.click(box());
-    expect(box().checked).toBe(false);
+  it('says one thing where a model can’t be directed', () => {
+    const kit = opened({ choice: of() });
+    const box = screen.getByRole('checkbox', { name: /^Thoughts and rhythm/ }) as HTMLInputElement;
+    expect(described(box)).toBe('Not available: this voice model can’t be directed. It reads your words as they are. Eleven v4 Turbo and Gemini can.');
+    fireEvent.click(box);
+    expect(box.checked).toBe(false);
+    expect(screen.queryByRole('radio')).toBeNull();
     expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
   });
 });

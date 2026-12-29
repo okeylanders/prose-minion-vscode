@@ -5,7 +5,7 @@
  */
 import type { GlobalStateStore, SettingsStore } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { READ_ALOUD_MODEL_SETTING, READ_ALOUD_RHYTHM_SETTING, READ_ALOUD_START } from '@shared/constants/readAloud';
+import { READ_ALOUD_MODEL_SETTING, READ_ALOUD_RHYTHM_SETTING, READ_ALOUD_START, READ_ALOUD_THOUGHTS_SETTING, isReadAloudRhythm, type ReadAloudRhythmChoice } from '@shared/constants/readAloud';
 
 const STATE_KEY = 'proseMinion.readAloud.voices';
 
@@ -25,8 +25,14 @@ export class ReadAloudChoices {
     return typeof chosen === 'string' && chosen.trim() ? chosen.trim() : READ_ALOUD_START.model;
   }
 
-  rhythm(): boolean {
-    return this.settings.get<unknown>(READ_ALOUD_RHYTHM_SETTING.section, READ_ALOUD_RHYTHM_SETTING.key) === true;
+  /** A setting that isn't one of the choices costs nothing extra: it reads as off. */
+  rhythm(): ReadAloudRhythmChoice {
+    const chosen = this.settings.get<unknown>(READ_ALOUD_RHYTHM_SETTING.section, READ_ALOUD_RHYTHM_SETTING.key);
+    return isReadAloudRhythm(chosen) ? chosen : 'off';
+  }
+
+  thoughts(): boolean {
+    return this.settings.get<unknown>(READ_ALOUD_THOUGHTS_SETTING.section, READ_ALOUD_THOUGHTS_SETTING.key) !== false;
   }
 
   /** The voice last used with a model, or the starting one on the starting model. */
@@ -45,8 +51,12 @@ export class ReadAloudChoices {
     await this.settings.update(READ_ALOUD_MODEL_SETTING.section, READ_ALOUD_MODEL_SETTING.key, model);
   }
 
-  async chooseRhythm(on: boolean): Promise<void> {
-    await this.settings.update(READ_ALOUD_RHYTHM_SETTING.section, READ_ALOUD_RHYTHM_SETTING.key, on);
+  async chooseRhythm(rhythm: ReadAloudRhythmChoice): Promise<void> {
+    await this.settings.update(READ_ALOUD_RHYTHM_SETTING.section, READ_ALOUD_RHYTHM_SETTING.key, rhythm);
+  }
+
+  async chooseThoughts(on: boolean): Promise<void> {
+    await this.settings.update(READ_ALOUD_THOUGHTS_SETTING.section, READ_ALOUD_THOUGHTS_SETTING.key, on);
   }
 
   async chooseVoice(model: string, voice: string): Promise<void> {

@@ -394,11 +394,32 @@
           "markdownDescription": "**Voice model (Read aloud)** reads a measured passage in **Metrics → Cadence**. Choose it there or in Prose Minion's Settings, where each voice model shows its price and whether it may keep your text. Enter an OpenRouter speech model ID.",
           "order": 5.625
         },
-        "proseMinion.readAloud.rhythm": {
+        "proseMinion.readAloud.thoughts": {
           "type": "boolean",
-          "default": false,
-          "markdownDescription": "**Read with the measured rhythm (Read aloud)** adds pauses where Cadence measured a breath, and weight to stressed words. The helper model (`#proseMinion.helperModel#`) picks those words first, so a reading is two calls. Only voice models that can take a rhythm use it.",
+          "default": true,
+          "markdownDescription": "**Read italics as thoughts (Read aloud)** reads a whole sentence in italics quietly, as a character's thought. A title or one stressed word isn't one. Turn it off if your italics are letters or songs. Only voice models that can be directed use it.",
           "order": 5.626
+        },
+        "proseMinion.readAloud.rhythm": {
+          "type": "string",
+          "enum": [
+            "off",
+            "measured",
+            "measured-and-report"
+          ],
+          "enumItemLabels": [
+            "Off",
+            "Measured rhythm",
+            "Measured rhythm and Scansion Report"
+          ],
+          "enumDescriptions": [
+            "The voice finds its own rhythm.",
+            "Pauses where Cadence measured a breath, and weight on stressed words. The helper model picks the words first, so a reading is two calls.",
+            "Also uses the comments in a saved Scansion Report of the same passage. It never runs one."
+          ],
+          "default": "off",
+          "markdownDescription": "**Rhythm (Read aloud)** shapes a reading in **Metrics → Cadence** by what Cadence measured. Only voice models that can be directed use it.",
+          "order": 5.627
         },
         "proseMinion.helperModel": {
           "type": "string",

@@ -63,6 +63,12 @@ export interface PromptBudgets {
     keptSamples: number;
     sampleCharacters: number;
     recentVoices: number;
+    /** Seconds between sentences, on top of their words. */
+    secondsPerSentence: number;
+    /** Thoughts named in a note, how much of each is quoted, and how much before one whose words repeat. */
+    thoughts: Readonly<{ named: number; characters: number; before: number }>;
+    /** A Scansion Report's comments, at most. The trial's ran to 22,000. */
+    reportCharacters: number;
     /** The measured rhythm (ADR 2026-12-29 D5a): breath and tail in syllables, one weight in so many words, and how much longer such a reading runs. */
     rhythm: Readonly<{
       breathSyllables: number; tailSyllables: number; wordsPerWeight: number; notePlaces: number; stretches: number; phraseWords: number; lengthShare: number; keptPicks: number;
@@ -1148,7 +1154,10 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     scansion: { passageWords: 2000, opensWords: 6, revisions: 12, revisionWords: 400 }
   },
   readAloud: {
-    passageWords: 1500, minimumModelCharacters: 1000, wordsPerMinute: 190, earlyEndShare: 0.6,
+    passageWords: 1500, minimumModelCharacters: 1000, // Three pages heard: 112 words in 2 sentences ran 36 s, 273 in 58 ran 119 s, 1,445 ran about 450 s.
+    wordsPerMinute: 200, secondsPerSentence: 0.65,
+    thoughts: { named: 20, characters: 160, before: 40 }, reportCharacters: 40_000,
+    earlyEndShare: 0.6,
     silenceMs: 120_000, replyBytes: 64 * 1024 * 1024, keptReadings: 20, keptSamples: 40, sampleCharacters: 200, recentVoices: 5, keptBytes: 300 * 1024 * 1024,
     // The call Okey chose marked 7 breaths and weighted 6 words in 112. A model that charges by length ran a third longer.
     rhythm: { breathSyllables: 8, tailSyllables: 6, wordsPerWeight: 18, notePlaces: 40, stretches: 20, phraseWords: 5, lengthShare: 4 / 3, keptPicks: 20 }

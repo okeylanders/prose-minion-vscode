@@ -26,6 +26,8 @@
 
 All are built once in `extension.ts` and passed in through `CoreServices`. No handler builds one.
 
+**Changed after slice 00 (2026-12-29).** D4's length, D5a's three choices and D5b came from [Okey's direction trial](../../.todo/features/feature-read-aloud-voice/evidence/direction-trial.md).
+
 **Correction to the draft (2026-12-29).** `ReadAloudRoute` is registered by `CadenceRoute`, not beside it. Measuring, a pronunciation edit and a Rhythm reading must each wait for a generation, and `CadenceRoute` already holds that state for `CadenceListenRoute`.
 
 ### D0. "Listen" becomes "Rhythm reading"
@@ -64,7 +66,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 - `speechPriceUnit(prompt, completion)` is pure: character, token, free or unknown, by investigation §2's rule. Any other shape is **unknown**.
 - Characters are counted on the text sent. **Fish models are counted in UTF-8 bytes,** if they are offered.
 - A token price needs a known rate. A small table holds Google's 25 a second and nothing else. A model outside it reads "No price is listed for this model."
-- Audio length is reckoned at 190 words a minute (the test calls ran 180 to 220) and always said as "about". The real length is read from the file by the host: an MP3 may not state it.
+- Audio length is reckoned at 200 words a minute plus 0.65 seconds a sentence, and always said as "about". Words alone don't do: narration ran 180 to 220 words a minute, and a page of clipped dialogue 123 to 145. The two together come within a tenth of the three pages heard (112 words, 2 sentences: 36 s; 273 and 58: 119 s; 1,445: about 450 s). The real length is read from the file by the host: an MP3 may not state it.
 - The plan key covers the model, voice, text, routes and prices. A press with an old key answers "the price changed" and sends nothing.
 
 ### D5. Plan and run
@@ -80,7 +82,8 @@ A model is offered when it can read a manuscript and the host can say what it is
 
 Okey, 2026-12-29: build it, as a setting shown where Generate is.
 
-- `proseMinion.readAloud.rhythm`, a boolean, off by default. The switch by Generate and the Settings row write the same key. It is read at the press and is part of the plan key.
+- `proseMinion.readAloud.rhythm`: `off` (the default), `measured`, or `measured-and-report` (Okey, 2026-12-29). The choice by Generate and the Settings row write the same key. It is part of the plan key.
+- **`measured-and-report`** also uses a saved Scansion Report's comments, sections 1 to 7 only. Its rewrites and tables are left out: a voice might read them. Models that take instructions get the comments whole. For ElevenLabs the small model reads them and picks the words. The report must be of exactly this text, by its hash, and none is ever run for it. Without one the choice is unavailable and says so, and the reading follows the measure alone.
 - **One source, two carriers.** A pure function turns the frozen measure into a rhythm: where breaths fall, which words carry stress. A closed table says how a model family takes it:
   - **notes:** a sentence or two in `instructions`, for the 11 offered models that list it (Gemini, Inworld TTS-2, Seed TTS, Qwen);
   - **marks:** `[pause]` in the copy that is sent, for three ElevenLabs models: v4, v4 Turbo and v3. They take no instructions, but OpenRouter's listing says each acts on audio tags, and its pages for v4 and v3 each have a sample with `[pause]` in it. v4 Turbo's page shows other tags, not that one. **It works on v4 Turbo:** two test calls lengthened the silence at all seven marked places. **Okey chose pauses with weight** (2026-12-29), so the stressed words go out in capitals too, as in call 13. v3 Conversational stays under *none*: its listing doesn't mention tags. ElevenLabs' own guide says it takes them (reported from a search), so it can join after a test;
@@ -99,6 +102,15 @@ Okey, 2026-12-29: build it, as a setting shown where Generate is.
 - The price for a token-priced model allows a third more audio with the rhythm on. Gemini's test ran 38% longer.
 - **As built (2026-12-29).** A breath is marked once eight syllables have been said since the last one, unless fewer than six are left in the sentence, so a speech tag stays with its line. On the passage of calls 12 and 13 that marks seven places, five of them the ones marked by hand. Notes hold at most 40 places in all, half of them weights.
 - A card's passage has no measure of its own, so the host measures it first. Measuring is free and calls no model.
+
+### D5b. Italics read as thoughts
+
+Okey, 2026-12-29, after eight readings of a page: "Thoughts only is best." Many writers set a character's thoughts in italics with no "she thought". A voice sees only the words, so the host tells it.
+
+- `proseMinion.readAloud.thoughts`, on by default. It works with the rhythm off, needs no report and calls no model.
+- **The rule, pure:** a Markdown italic run that ends like a sentence (`.`, `?`, `!`, `…` or a dash) is a thought. A title inside a sentence isn't, nor one stressed word. **Added in the build:** a run inside double quotation marks isn't either, since someone is saying it. A letter or a song in italics is misread, which is why it can be turned off.
+- **Carriers, as in D5a.** ElevenLabs gets `[quietly, a private thought]` before each thought, as heard in the trial. Models that take instructions get a note that quotes the thoughts. A thought whose words stand elsewhere too is told apart by what comes before it. After 20 the note says "every other line set apart as a thought".
+- **Not heard yet:** a thought in the middle of a paragraph on ElevenLabs. Nothing marks the return, so the quiet could carry into the narration after it.
 
 ### D6. Where the audio lives
 

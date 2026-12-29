@@ -16,6 +16,8 @@ import { UseWordFrequencySettingsReturn } from '../hooks/domain/useWordFrequency
 import { UseWordSearchSettingsReturn } from '../hooks/domain/useWordSearchSettings';
 import { CATEGORY_MODELS } from '@providers/OpenRouterModels';
 import type { UseReadAloudVoicesReturn } from '../hooks/domain/useReadAloudVoices';
+import { READ_ALOUD_RHYTHMS, type ReadAloudRhythmChoice } from '@shared/constants/readAloud';
+import { RHYTHM_CHOICES } from '@components/metrics/cadence/ReadAloudDirectionControls';
 import { VoiceModelPicker } from '@components/shared/voices/VoiceModelBrowser';
 import { VSCodeAPI } from '../types/vscode';
 
@@ -225,11 +227,16 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
           <div className="settings-description">Reads a measured passage aloud in Cadence. Each voice model remembers the voice you last used.</div>
         </div>}
         {voices && <label className="settings-checkbox-label">
-          <input type="checkbox" checked={voices.rhythm ?? false} disabled={cadenceRunning || voices.rhythm === undefined}
-            onChange={(e) => voices.setRhythm(e.target.checked)} /> Read with the measured rhythm (Read aloud)
-          <div className="settings-description">
-            Adds pauses where the measured breaths fall, and weight to the stressed words. The helper model picks those words first, so a reading is two calls. Used only by voice models that can take it.
-          </div>
+          <input type="checkbox" checked={voices.thoughts ?? true} disabled={cadenceRunning || voices.thoughts === undefined}
+            onChange={(e) => voices.setThoughts(e.target.checked)} /> Read italics as thoughts (Read aloud)
+          <div className="settings-description">Whole sentences in italics are read quietly, as a character’s thoughts. Titles and single words aren’t. Used only by voice models that can be directed.</div>
+        </label>}
+        {voices && <label className="settings-label">
+          <div className="settings-label-title">Rhythm (Read aloud)</div>
+          <select value={voices.rhythm ?? 'off'} disabled={cadenceRunning || voices.rhythm === undefined}
+            onChange={(e) => voices.setRhythm(e.target.value as ReadAloudRhythmChoice)}>
+            {READ_ALOUD_RHYTHMS.map(value => <option key={value} value={value}>{RHYTHM_CHOICES[value].label}</option>)}</select>
+          <div className="settings-description">Measured rhythm adds pauses at the measured breaths and weight on the stressed words. The helper model picks those words first, so a reading is two calls. The third choice also uses a saved Scansion Report of the same passage.</div>
         </label>}
         {renderModelSelect('helper', 'Helper Model', 'Runs the helper’s small automatic tasks, such as drafting a memory’s title and summary. Left on “Same as Proofread”, it uses the Proofread Model above; pick a model to give the helper its own.')}
         {renderModelSelect('passageSearch', 'Passage Search', 'Reads your files to find passages that answer a question. Left on “Same as Category Search”, it uses the Category Search Model above; pick a model to give Passage Search its own.')}

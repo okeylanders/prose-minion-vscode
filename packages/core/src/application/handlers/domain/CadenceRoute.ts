@@ -8,7 +8,7 @@ import { workshopCadenceRows } from '@services/measurement/WorkshopMeasureCadenc
 import type { MessageTransport } from '../MessageHandlerContracts';
 import type { MessageRouter } from '../MessageRouter';
 import { CadenceListenRoute, type CadenceListenPort } from './CadenceListenRoute';
-import { ReadAloudRoute, type ReadAloudHost, type ReadAloudPort } from './ReadAloudRoute';
+import { ReadAloudRoute, type ReadAloudHost, type ReadAloudReports, type ReadAloudPort } from './ReadAloudRoute';
 import {
   MessageType, type CadenceSourceRequestMessage, type CadenceSourceMessage, type CadenceMeasureMessage,
   type CadenceMeasureResultMessage, type CadenceActionResultMessage, type CadenceEditPronunciationMessage,
@@ -20,7 +20,7 @@ export interface CadenceRouteDeps {
   readonly writer: CadencePronunciationWriter;
   readonly listen: CadenceListenPort;
   /** Absent on a surface with no player. */
-  readonly readAloud?: { readonly service: ReadAloudPort; readonly choices: ReadAloudChoices; readonly host: ReadAloudHost };
+  readonly readAloud?: { readonly service: ReadAloudPort; readonly choices: ReadAloudChoices; readonly reports: ReadAloudReports; readonly host: ReadAloudHost };
   readonly shell: Pick<ShellService, 'copyToClipboard'>;
   readonly editor: Pick<EditorContext, 'onDidChangeSelection'>;
 }
@@ -69,7 +69,7 @@ export class CadenceRoute {
 
   constructor(private readonly deps: CadenceRouteDeps, private readonly postMessage: MessageTransport) {
     this.listen = new CadenceListenRoute(deps.listen, postMessage, () => this.pendingWrites === 0 && !this.readAloud?.running);
-    this.readAloud = deps.readAloud && new ReadAloudRoute(deps.readAloud.service, deps.readAloud.choices, deps.snapshots, deps.readAloud.host, postMessage,
+    this.readAloud = deps.readAloud && new ReadAloudRoute(deps.readAloud.service, deps.readAloud.choices, deps.snapshots, deps.readAloud.reports, deps.readAloud.host, postMessage,
       () => this.pendingWrites === 0 && !this.listen.running);
   }
 

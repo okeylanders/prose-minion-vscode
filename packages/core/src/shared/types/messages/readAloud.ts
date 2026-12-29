@@ -1,3 +1,4 @@
+import type { ReadAloudRhythmChoice } from '@shared/constants/readAloud';
 import type { MessageEnvelope, MessageType } from './base';
 
 /** Why a passage can't be priced (ADR 2026-12-29 D13). Nothing was sent. */
@@ -26,7 +27,7 @@ export interface ReadAloudAudioView {
   /** Set when the audio is much shorter than the passage should take. */
   readonly expectedSeconds?: number;
   readonly cost: ReadAloudCost;
-  readonly rhythm?: 'measured' | 'pauses';
+  readonly rhythm?: 'measured' | 'report' | 'pauses';
 }
 
 export type ReadAloudPlanPayload = { requestId: string; snapshotId: string };
@@ -41,8 +42,8 @@ export interface ReadAloudChoice {
   /** Absent when the model isn't listed now. */
   readonly voices?: number;
   readonly voice?: string;
-  /** Read with the measured rhythm: the writer's setting, and whether this model can take one. */
-  readonly rhythm: { readonly on: boolean; readonly available: boolean };
+  /** How it will be read, as the writer's settings and this model and passage allow. Absent when the model can't be directed. */
+  readonly direction?: { readonly thoughts: boolean; readonly rhythm: ReadAloudRhythmChoice; /** A Scansion Report of this very passage is saved. */ readonly report: boolean };
 }
 
 /** One voice model in the browser. Rates and prices are the host's words. */
@@ -62,7 +63,7 @@ export interface ReadAloudModelView {
 export type ReadAloudModelsRequestPayload = { requestId: string; snapshotId?: string };
 export type ReadAloudModelsPayload = { requestId: string; selected: string; selectedName: string } & (
   | { status: 'unavailable' }
-  | { status: 'ready'; rhythm: boolean; models: readonly ReadAloudModelView[]; passage?: { words: number; characters: number } }
+  | { status: 'ready'; thoughts: boolean; rhythm: ReadAloudRhythmChoice; models: readonly ReadAloudModelView[]; passage?: { words: number; characters: number } }
 );
 export type ReadAloudVoicesRequestPayload = { requestId: string; snapshotId: string };
 /** A sample of a voice already made, which plays for nothing. */
@@ -81,10 +82,11 @@ export type ReadAloudChoosePayload = { requestId: string } & (
   | { kind: 'model'; modelId: string }
   | { kind: 'voice'; modelId: string; voice: string }
   | { kind: 'favourite'; modelId: string; voice: string; on: boolean }
-  | { kind: 'rhythm'; on: boolean }
+  | { kind: 'rhythm'; rhythm: ReadAloudRhythmChoice }
+  | { kind: 'thoughts'; on: boolean }
 );
-/** The model, voice or rhythm changed, here or in Settings (`requestId` null). */
-export type ReadAloudChosenPayload = { requestId: string | null; kind: 'model' | 'voice' | 'favourite' | 'rhythm'; saved: boolean };
+/** The model, voice or direction changed, here or in Settings (`requestId` null). */
+export type ReadAloudChosenPayload = { requestId: string | null; kind: 'model' | 'voice' | 'favourite' | 'rhythm' | 'thoughts'; saved: boolean };
 export type ReadAloudSamplePayload = { requestId: string; snapshotId: string; modelId: string; voice: string };
 export type ReadAloudSampleResultPayload = ReadAloudSamplePayload & (
   | { status: 'ready'; sample: ReadAloudSampleView }
