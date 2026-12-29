@@ -36,10 +36,9 @@
 .pm-cad-source-rest { color: var(--pm-muted); }
 .pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
 
-/* The free measure and the Rhythm reading disclosure share the source they act on.
-   Scansion Report joins them on one row when the panel is wide enough;
-   otherwise Measure and Rhythm reading share the first row and Scansion Report spans
-   the second, never a half-width orphan (2.19 design patches, item 2B). */
+/* The free measure and the paid disclosures share the source they act on.
+   All four sit two by two at every width. Before a measure there is no
+   Scansion Report: Measure and Rhythm reading share a row over Read aloud. */
 .pm-cad-panel .pm-cad-source {
   container: pm-cad-source / inline-size;
 }
@@ -60,14 +59,7 @@
 .pm-cad-source-actions > .btn-secondary[aria-expanded="true"] {
   border-color: var(--pm-primary);
 }
-.pm-cad-source-actions > [data-cadence-scansion] { flex-basis: 100%; }
-/* 368px holds the three labels on one line each, with two 8px gaps and room
-   for rounding; past it each button keeps its own width and the row's spare
-   room is shared. */
-@container pm-cad-source (min-width: 368px) {
-  .pm-cad-source-actions > .btn,
-  .pm-cad-source-actions > [data-cadence-scansion] { flex: 1 1 auto; }
-}
+.pm-cad-source-actions.has-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pm-cad-panel .pm-cad-estimate-panel {
   margin-top: 14px;
   padding-top: 12px;
@@ -303,3 +295,28 @@
 .pm-cad-chips { flex-wrap: wrap; }
 .pm-cad-panel .pm-cad-live { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pm-cad-suggest .pm-cad-w { max-width: 100%; }
+
+/* Kept audio's player (ADR 2026-12-29 D7). Tokens every surface defines, so a Workshop card can hold it. */
+.pm-audio { margin: 10px 0 0; padding: 9px 10px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-inset); }
+.pm-audio-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.pm-audio-play {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--vscode-contrastBorder, var(--pm-border-2)); border-radius: 50%;
+  background: var(--pm-primary); color: var(--pm-primary-text); cursor: pointer;
+}
+.pm-audio-play:hover { background: var(--pm-primary-hover); }
+.pm-audio-play:focus-visible, .pm-audio-seek:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-primary)); outline-offset: 2px; }
+.pm-audio-seek { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 16px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.pm-audio-seek::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--pm-audio-played, var(--pm-primary)) var(--pm-audio-at, 0%), var(--pm-border-2) var(--pm-audio-at, 0%));
+}
+.pm-audio-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--pm-text); }
+/* A High Contrast button can be as black as the page. The part already played can't be. */
+body.vscode-high-contrast .pm-audio-seek, body.vscode-high-contrast-light .pm-audio-seek { --pm-audio-played: var(--pm-text); }
+.pm-audio-time { font: 11.5px var(--pm-mono); color: var(--pm-text-2); white-space: nowrap; }
+.pm-audio-facts { margin: 7px 0 0; font: 11px/1.5 var(--pm-mono); color: var(--pm-muted); overflow-wrap: anywhere; }
+.pm-audio-facts b { color: var(--pm-text-2); font-weight: 600; }
+.pm-audio-note { margin: 7px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-audio-gone { margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-audio-gone b { display: block; color: var(--pm-text); }

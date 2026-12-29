@@ -262,7 +262,8 @@ export class MessageHandler {
       outputChannel,
       textSourceResolver,
       { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, listen: services.cadenceListen,
-        shell: platform.shell, editor: platform.editor }
+        shell: platform.shell, editor: platform.editor,
+        readAloud: uiActions.audio && { service: services.readAloud, host: uiActions.audio } }
     );
 
     this.disposeSearchStatusListener = categorySearchService.addStatusListener(

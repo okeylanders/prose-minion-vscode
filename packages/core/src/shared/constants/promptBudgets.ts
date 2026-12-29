@@ -46,6 +46,21 @@ export interface PromptBudgets {
     /** The Scansion writing tool: what one report reads, and how its host-written section is drawn. */
     scansion: Readonly<{ passageWords: number; opensWords: number; revisions: number; revisionWords: number }>;
   }>;
+  /** A voice model reading a passage (ADR 2026-12-29): what one call takes, and what is kept. */
+  readonly readAloud: Readonly<{
+    passageWords: number;
+    /** A model that takes less than this can't read a manuscript passage. */
+    minimumModelCharacters: number;
+    /** How fast a voice reads, for the length and price shown before a call. */
+    wordsPerMinute: number;
+    /** Audio shorter than this share of the expected length may have stopped early. */
+    earlyEndShare: number;
+    /** Give up after this long with nothing arriving. */
+    silenceMs: number;
+    replyBytes: number;
+    keptReadings: number;
+    keptBytes: number;
+  }>;
   readonly workshopMeasure: Readonly<{
     scopes: number;
     files: number;
@@ -1121,6 +1136,10 @@ export const PROMPT_BUDGETS: PromptBudgets = {
       estimate: { baseTokens: 900, perWord: 2, perSentence: 55, maxTokens: 4200 }
     },
     scansion: { passageWords: 2000, opensWords: 6, revisions: 12, revisionWords: 400 }
+  },
+  readAloud: {
+    passageWords: 1500, minimumModelCharacters: 1000, wordsPerMinute: 190, earlyEndShare: 0.6,
+    silenceMs: 120_000, replyBytes: 64 * 1024 * 1024, keptReadings: 20, keptBytes: 300 * 1024 * 1024
   },
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,

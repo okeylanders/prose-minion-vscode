@@ -149,6 +149,8 @@ export interface WorkshopUiActions {
   captureWorkshopHandoff?: LightboxWorkshopPorts['captureWorkshopHandoff'];
   handOffToWorkshop?: (handoff: LightboxWorkshopHandoff) => Promise<LightboxWorkshopHandoffOutcome>;
   openAssistantSettings?: () => void;
+  /** How this webview reaches kept audio (ADR 2026-12-29 D7). Only a surface with a player has it. */
+  audio?: import('./domain/ReadAloudRoute').ReadAloudHost;
 }
 
 /** Per-MessageHandler replay cache. Never share this across webview lifetimes. */
@@ -189,6 +191,8 @@ export interface CoreServices {
   cadenceSnapshots: CadenceSnapshots;
   cadencePronunciations: CadencePronunciationWriter;
   cadenceListen: CadenceListenService;
+  /** A voice model reads a passage (ADR 2026-12-29). Built in `extension.ts`; no handler constructs it. */
+  readAloud: import('@/application/services/readAloud/ReadAloudService').ReadAloudService;
   styleFlagsService: StyleFlagsService;
   wordFrequencyService: WordFrequencyService;
   wordSearchService: WordSearchService;
@@ -340,6 +344,7 @@ export type WindowServices = Pick<CoreServices,
   | 'cadenceSnapshots'
   | 'cadencePronunciations'
   | 'cadenceListen'
+  | 'readAloud'
   | 'styleFlagsService'
   | 'wordFrequencyService'
   | 'wordSearchService'

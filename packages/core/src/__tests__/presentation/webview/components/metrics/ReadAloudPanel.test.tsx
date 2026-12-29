@@ -1,0 +1,251 @@
+/** @jest-environment jsdom */
+import * as React from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  MessageType, type CadenceDrawingView, type ReadAloudAudioView, type ReadAloudEstimatePayload, type ReadAloudFailure, type ReadAloudRefusal
+} from '@messages';
+import { useCadence, type UseCadenceReturn } from '@hooks/domain/useCadence';
+import { useModelsSettings } from '@hooks/domain/useModelsSettings';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { CadencePanel } from '@components/metrics/cadence/CadencePanel';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+
+jest.mock('@hooks/useVSCodeApi');
+
+const host = { source: 'extension.metrics' as const, timestamp: 1 };
+const drawing = (id = 'first', textIdentity = 'text', words = 58): CadenceDrawingView => ({
+  id, textIdentity, measurementIdentity: textIdentity,
+  source: { choice: 'selection', fileName: 'alice-ch3.md', startLine: 12, endLine: 18, bytes: 300, words, label: `alice-ch3.md · lines 12–18 · ${words} words selected` },
+  sentences: [{ id: 'F1:S1', text: 'Tea.', start: 0, end: 4, syllables: 1, stress: '1', twin: null, words: [], terminal: 'stressed', breaths: [], sags: [], pileups: [] }]
+});
+const kept: ReadAloudAudioView = {
+  audioId: 'audio-1', url: 'webview://audio-1.mp3', seconds: 18, modelName: 'Eleven v4 Turbo', voice: 'george', textIdentity: 'text',
+  sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected'
+};
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const panel = () => within(screen.getByRole('region', { name: 'Read aloud' }));
+const described = (control: HTMLElement) => control.getAttribute('aria-describedby')?.split(' ').map(id => document.getElementById(id)?.textContent).join(' ') ?? '';
+
+beforeEach(() => {
+  jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async function (this: HTMLMediaElement) { fireEvent.play(this); });
+  jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { fireEvent.pause(this); });
+});
+afterEach(() => { jest.restoreAllMocks(); });
+
+function setup() {
+  const vscode = createMockVSCode();
+  (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+  let cadence!: UseCadenceReturn;
+  const Harness = ({ visible = true }: { visible?: boolean }) => {
+    const models = useModelsSettings();
+    cadence = useCadence(vscode, 'test/reader', true, 'test/reader');
+    return visible ? <CadencePanel cadence={cadence} modelsSettings={models} /> : null;
+  };
+  const view = render(<Harness />);
+  const sent = (type: MessageType) => vscode.postMessage.mock.calls.map(([m]) => m).filter(m => m.type === type);
+  const last = (type: MessageType) => sent(type).at(-1)?.payload;
+  const measure = (snapshot = drawing()) => {
+    fireEvent.click(button(/^Measure( again)?$/));
+    act(() => cadence.handleMeasureResult({ ...host, type: MessageType.CADENCE_MEASURE_RESULT, payload: {
+      requestId: last(MessageType.CADENCE_MEASURE).requestId, status: 'measured', snapshot, project: { available: true, entries: [], storedCount: 0 } } }));
+  };
+  const answer = (over: object = {}) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
+    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george',
+    seconds: 18.3, characters: 300, byLength: false, usd: 0.012, ...over } as ReadAloudEstimatePayload }));
+  const refuse = (refusal: ReadAloudRefusal) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
+    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', ...refusal } }));
+  const done = (outcome: { status: 'ready'; audio: ReadAloudAudioView } | { status: 'failed'; reason: ReadAloudFailure } | { status: 'stopped' | 'priceChanged' }) =>
+    act(() => cadence.readAloud.handleResult({ ...host, type: MessageType.READ_ALOUD_RESULT, payload: { ...last(MessageType.READ_ALOUD_RUN), ...outcome } }));
+  const audioState = (state: 'present' | 'missing' | 'deleted' | 'notDeleted') => act(() => cadence.readAloud.handleAudioState({ ...host,
+    type: MessageType.READ_ALOUD_AUDIO_STATE, payload: { ...last(MessageType.READ_ALOUD_AUDIO_REQUEST), state } }));
+  const found = (audio = kept) => act(() => cadence.readAloud.handleFound({ ...host, type: MessageType.READ_ALOUD_FOUND,
+    payload: { ...last(MessageType.READ_ALOUD_PLAN), audio } }));
+  const open = () => fireEvent.click(button('Read aloud'));
+  const press = () => { const generate = button(/^Generate audio/); generate.focus(); fireEvent.click(generate); };
+  return { sent, last, measure, answer, refuse, done, audioState, found, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
+}
+function ready() { const kit = setup(); kit.measure(); kit.open(); kit.answer(); return kit; }
+function listening() { const kit = ready(); kit.press(); kit.done({ status: 'ready', audio: kept }); return kit; }
+
+it('asks for no price until the panel opens, and never before a measure', () => {
+  const kit = setup();
+  kit.open();
+  expect(panel().getByText('Measure a passage first to see the price.')).toBeTruthy();
+  expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toEqual([]);
+  kit.open();
+  kit.measure();
+  expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toEqual([]);
+  kit.open();
+  expect(kit.last(MessageType.READ_ALOUD_PLAN)).toEqual({ requestId: expect.any(String), snapshotId: 'first' });
+});
+
+it('shows the price, what is sent and where it is kept, and sends only a plan’s name', () => {
+  const kit = ready();
+  expect(panel().getByText('≈ $0.01 · 1 call')).toBeTruthy();
+  expect(panel().getByText('Eleven v4 Turbo · George')).toBeTruthy();
+  expect(panel().getByText(/The audio is kept on this computer, outside your project\./)).toBeTruthy();
+  const generate = button('Generate audio. About 1 cent, one call to Eleven v4 Turbo.');
+  expect(described(generate)).toContain('1 sentence, 58 words, about 18 seconds of audio.');
+  expect(described(generate)).toContain('Measured source: alice-ch3.md · lines 12–18');
+  kit.press();
+  expect(kit.last(MessageType.READ_ALOUD_RUN)).toEqual({ requestId: expect.any(String), snapshotId: 'first', planKey: 'plan', runId: expect.any(String) });
+  kit.press();
+  expect(kit.sent(MessageType.READ_ALOUD_RUN)).toHaveLength(1);
+});
+
+it.each([
+  [{ usd: 0 }, 'Free · 1 call', 'By the character: 300 characters on Eleven v4 Turbo.'],
+  [{ usd: undefined }, 'No price is listed for this model.', 'By the character: 300 characters on Eleven v4 Turbo.'],
+  [{ byLength: true, modelName: 'Gemini 3.8 Flash TTS' }, '≈ $0.01 · 1 call', 'By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.']
+])('says each kind of price: %p', (over, line, kind) => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.answer(over);
+  expect(panel().getByText(line)).toBeTruthy();
+  expect(panel().getByText(kind)).toBeTruthy();
+});
+
+it('says the audio is on the remote machine where it is', () => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.answer({ remote: true });
+  expect(panel().getByText(/kept on the remote machine, outside your project/)).toBeTruthy();
+});
+
+it('keeps one priced panel open at a time', () => {
+  ready();
+  fireEvent.click(button('Rhythm reading'));
+  expect(button('Read aloud').getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(button('Read aloud'));
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('false');
+});
+
+it('holds the measures while audio is made, says why, and stops once', () => {
+  const kit = ready();
+  kit.press();
+  for (const name of ['Measure again', 'Rhythm reading', 'Read aloud']) {
+    expect(button(name).getAttribute('aria-disabled')).toBe('true');
+    expect(described(button(name))).toBe('Wait for the audio, or Stop.');
+    fireEvent.click(button(name));
+  }
+  expect(kit.sent(MessageType.CADENCE_MEASURE)).toHaveLength(1);
+  expect(described(button('Generate audio'))).toBe('Generating audio…');
+  expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Generating audio.');
+  fireEvent.click(button('Stop'));
+  fireEvent.click(button('Stop'));
+  expect(kit.sent(MessageType.READ_ALOUD_STOP)).toHaveLength(1);
+  kit.done({ status: 'stopped' });
+  expect(panel().getByText('Stopped. No audio was kept. The call may still be charged in full.')).toBeTruthy();
+  expect(document.activeElement).toBe(button('Generate audio'));
+  // A new price is asked for; nothing is sent until another press.
+  expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(2);
+  expect(kit.sent(MessageType.READ_ALOUD_RUN)).toHaveLength(1);
+});
+
+it('swaps the form for the player and moves to Play without starting', () => {
+  const kit = listening();
+  expect(document.activeElement).toBe(button('Play'));
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  expect(panel().getByRole('group', { name: 'Read-aloud audio' }).textContent).toContain('alice-ch3.md · lines 12–18George · Eleven v4 Turbo');
+  expect(screen.queryByRole('button', { name: /^Generate audio/ })).toBeNull();
+  expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Audio ready. 18 seconds.');
+  kit.answer();
+  fireEvent.click(button('Generate again…'));
+  expect(button(/^Generate audio\. About/)).toBeTruthy();
+  expect(button('Play')).toBeTruthy();
+});
+
+it('says when the audio may have stopped early', () => {
+  const kit = ready();
+  kit.press();
+  kit.done({ status: 'ready', audio: { ...kept, seconds: 252, expectedSeconds: 480 } });
+  expect(panel().getByText(/The passage should take about 8 minutes, and this audio is about 4 minutes\./)).toBeTruthy();
+});
+
+it('brings back a kept reading of the same passage, and marks one of an earlier text', () => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.found(); kit.answer();
+  expect(button('Play')).toBeTruthy();
+  kit.measure(drawing('second', 'changed'));
+  kit.answer();
+  expect(panel().getByText('Read from an earlier version of this text')).toBeTruthy();
+});
+
+it('deletes at once, and says so when it can’t', () => {
+  const kit = listening();
+  kit.answer();
+  fireEvent.click(button('Delete audio'));
+  expect(kit.last(MessageType.READ_ALOUD_AUDIO_REQUEST)).toMatchObject({ audioId: 'audio-1', action: 'delete' });
+  kit.audioState('notDeleted');
+  expect(panel().getByRole('alert').textContent).toBe('The audio couldn’t be deleted. Try again.');
+  fireEvent.click(button('Delete audio'));
+  kit.audioState('deleted');
+  expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  expect(button(/^Generate audio\. About/)).toBeTruthy();
+});
+
+it('finds a removed file on opening, and offers to make it again', () => {
+  const kit = listening();
+  kit.answer();
+  expect(kit.last(MessageType.READ_ALOUD_AUDIO_REQUEST)).toMatchObject({ action: 'check' });
+  kit.audioState('missing');
+  expect(panel().getByText('This audio is no longer available.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  expect(button(/^Generate audio\. About/)).toBeTruthy();
+});
+
+it('tells a file that won’t play from one that’s gone', () => {
+  const kit = listening();
+  fireEvent.error(kit.view.container.querySelector('audio')!);
+  kit.audioState('present');
+  expect(panel().getByRole('alert').textContent).toBe('This audio couldn’t be played here.');
+});
+
+it('pauses when the tool is left and picks up the place on return', () => {
+  const kit = listening();
+  const audio = kit.view.container.querySelector('audio')!;
+  audio.currentTime = 7;
+  fireEvent.timeUpdate(audio);
+  kit.show(false);
+  expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled();
+  kit.show(true);
+  expect(screen.getByText('0:07 / 0:18')).toBeTruthy();
+});
+
+it.each([
+  [{ reason: 'noKey' }, 'Add an OpenRouter key in Settings to use Read aloud.'],
+  [{ reason: 'tooLong', words: 4812 }, 'up to about 1,500 words. This one is about 4,812.'],
+  [{ reason: 'modelLimit', limit: 2000, characters: 8204 }, 'reads up to 2,000 characters at a time. This passage is 8,204.'],
+  [{ reason: 'modelGone' }, 'isn’t in OpenRouter’s list now'],
+  [{ reason: 'voiceGone', modelName: 'Aura-2' }, 'Aura-2 doesn’t list the chosen voice now'],
+  [{ reason: 'nothingToRead' }, 'no words to read aloud'],
+  [{ reason: 'expired' }, 'Measure again']
+] as [ReadAloudRefusal, string][])('explains %p and stays focusable', (refusal, words) => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.refuse(refusal);
+  expect(panel().getByRole('alert').textContent).toContain(words);
+  const generate = button('Generate audio');
+  expect(generate.getAttribute('aria-disabled')).toBe('true');
+  expect(generate.hasAttribute('disabled')).toBe(false);
+  expect(described(generate)).toContain(words);
+  fireEvent.click(generate);
+  expect(kit.sent(MessageType.READ_ALOUD_RUN)).toEqual([]);
+});
+
+it('reads the list again on Check again', () => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.refuse({ reason: 'noList' });
+  fireEvent.click(button('Check again'));
+  expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(2);
+});
+
+it.each([
+  ['provider', 'may still be charged'], ['notAudio', 'no audio Cadence could play'], ['credit', 'out of credit'], ['budget', 'spending limit'],
+  ['rateLimited', 'Try again in a moment'], ['keyChanged', 'API key changed'], ['notSaved', 'couldn’t be saved'], ['noKey', 'didn’t accept the API key']
+] as [ReadAloudFailure, string][])('says what %s came to, and waits for another press', (reason, words) => {
+  const kit = ready();
+  kit.press();
+  kit.done({ status: 'failed', reason });
+  expect(panel().getByRole('alert').textContent).toContain(words);
+  kit.answer();
+  expect(kit.sent(MessageType.READ_ALOUD_RUN)).toHaveLength(1);
+  expect(button(/^Generate audio\. About/)).toBeTruthy();
+});

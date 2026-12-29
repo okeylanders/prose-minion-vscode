@@ -112,6 +112,20 @@ describe('app-shell provider assembly', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('lets only the sidebar load kept audio, from one folder in the extension’s own storage (ADR 2026-12-29 D7)', () => {
+    const roots = collectSourceFiles(PROVIDERS_ROOT)
+      .flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(/localResourceRoots: (.+?)(?:, retain|\s*[,}]?\s*[};]*\n)/g)]
+        .map((match) => `${path.basename(file)}: ${match[1].trim()}`));
+    expect([...new Set(roots)].sort()).toEqual([
+      'LightboxPanelProvider.ts: [this.extensionUri]',
+      'ProseToolsViewProvider.ts: this.audioFolder ? [this.extensionUri, this.audioFolder] : [this.extensionUri]',
+      'WorkshopPanelProvider.ts: [this.extensionUri]',
+      'WorkshopPanelTab.ts: [this.extensionUri]'
+    ]);
+    expect(fs.readFileSync(EXTENSION_ENTRY, 'utf8')).toContain(
+      "const audioFolder = vscode.Uri.joinPath(context.storageUri ?? context.globalStorageUri, 'read-aloud');");
+  });
+
   it('binds the Workshop handler to services acquired for its attached room', () => {
     const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
     expect(source).toContain([
