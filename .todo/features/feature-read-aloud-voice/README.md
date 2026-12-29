@@ -1,7 +1,7 @@
 # Feature #61: A Voice Model Reads the Passage Aloud
 
 **Date Identified:** 2026-12-03
-**Status:** Read aloud merged into 2.22.0 on 2026-12-29 ([#541](https://github.com/okeylanders/prose-minion-vscode/pull/541)); the persona's card is still to come. Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (V2–V5 among them). Medium. **Planned for the next release** (Okey, 2026-12-28: "I think that'll be my next release. We'll use the voice models on openrouter."). V1 is answered: OpenRouter lists 56 speech models on 2026-12-28. **The plan is ready for Okey: [plan](plan.md)**, with the [investigation](investigation.md) and a [draft ADR](adr-draft.md). Revisits #31's R6 ("No audio playback for now").
+**Status:** Merged into 2.22.0 on 2026-12-29 ([#541](https://github.com/okeylanders/prose-minion-vscode/pull/541), and the persona's card in [#542](https://github.com/okeylanders/prose-minion-vscode/pull/542)). Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (V2–V5 among them). Medium. **Planned for the next release** (Okey, 2026-12-28: "I think that'll be my next release. We'll use the voice models on openrouter."). V1 is answered: OpenRouter lists 56 speech models on 2026-12-28. **The plan is ready for Okey: [plan](plan.md)**, with the [investigation](investigation.md) and a [draft ADR](adr-draft.md). Revisits #31's R6 ("No audio playback for now").
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 

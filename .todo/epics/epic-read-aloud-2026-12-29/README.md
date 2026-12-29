@@ -1,7 +1,7 @@
 # Epic: Read Aloud (#61)
 
 **Date:** 2026-12-29 · **Release:** 2.22.0, lane A · **Branch:** `epic/read-aloud`
-**Status:** Slices 1 to 4 are in `release/v2.22.0`. Slice 5, the persona's card, is left. Started on 2026-12-29, on Okey's go-ahead. **Builder:** `session_01Urwcerbh4wJFS5Qx7p4pmC`
+**Status:** Done. Slices 1 to 4 merged into `release/v2.22.0` in [#541](https://github.com/okeylanders/prose-minion-vscode/pull/541), and slice 5 in [#542](https://github.com/okeylanders/prose-minion-vscode/pull/542) as `5425007ab`, both on 2026-12-29. Okey's [live pass](live-pass.md) is open. Started on 2026-12-29, on Okey's go-ahead. **Builder:** `session_01Urwcerbh4wJFS5Qx7p4pmC`
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) · **Spec:** [plan](../../features/feature-read-aloud-voice/plan.md), [draft ADR](../../features/feature-read-aloud-voice/adr-draft.md), [design](../../features/feature-read-aloud-voice/design.md)
 
 ## Slices
@@ -17,7 +17,8 @@
 | 4b | One approval, checked the same way before every paid send | Merged into the epic, 2026-12-29 | [#538](https://github.com/okeylanders/prose-minion-vscode/pull/538) |
 | 4c | Seven fixes from the builder's own review of slices 1 to 4 | Merged into the epic, 2026-12-29 | [#540](https://github.com/okeylanders/prose-minion-vscode/pull/540) |
 | Release | Slices 1 to 4 into `release/v2.22.0` | Merged, 2026-12-29, as `f77fc76e2` | [#541](https://github.com/okeylanders/prose-minion-vscode/pull/541) |
-| 5 | A persona's card | Written, in full checks. Next: a check in a real VS Code window, then its own release PR | [#539](https://github.com/okeylanders/prose-minion-vscode/pull/539) |
+| 5 | A persona's card | Merged into the epic, 2026-12-29 | [#539](https://github.com/okeylanders/prose-minion-vscode/pull/539) |
+| Release | Slice 5 into `release/v2.22.0` | Merged, 2026-12-29, as `5425007ab` | [#542](https://github.com/okeylanders/prose-minion-vscode/pull/542) |
 
 ## Defaults taken
 
