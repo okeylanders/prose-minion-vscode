@@ -141,6 +141,26 @@ it('says which machine keeps the audio, whether or not a price was ever shown', 
   expect(text()).not.toContain('remote machine');
 });
 
+it('says what a press did under the buttons, and brings it into view', () => {
+  const seen: string[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.className); };
+  try {
+    render(<Room />);
+    price();
+    expect(seen).toEqual([]);
+    const under = (words: RegExp, control: HTMLElement) => !!(control.compareDocumentPosition(screen.getByText(words)) & Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(button(/^Generate\. /));
+    expect(under(/^Generating audio…/, button('Stop'))).toBe(true);
+    expect(seen).toEqual(['pm-ra-outcome']);
+    answer(last(MessageType.WORKSHOP_READ_ALOUD_RUN), { action: 'run', outcome: 'failed', reason: 'provider' });
+    price();
+    expect(under(/^The audio didn’t come back/, button(/^Generate\. /))).toBe(true);
+    expect(seen.length).toBeGreaterThan(1);
+  } finally {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  }
+});
+
 it('says what a pick cost when the passage changed before it was read', () => {
   render(<Room />);
   price({ ...priced, calls: 2 });

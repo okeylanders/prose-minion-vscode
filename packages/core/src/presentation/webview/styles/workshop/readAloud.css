@@ -27,7 +27,10 @@
 }
 [data-pm-surface="workshop"] .pm-ws-read-aloud .pm-ra-where { color: var(--pm-text); font-family: var(--pm-mono); unicode-bidi: isolate; }
 [data-pm-surface="workshop"] .pm-ws-read-aloud > .pm-ra-price { color: var(--pm-text); font: 600 12.5px/1.5 var(--pm-mono); }
-[data-pm-surface="workshop"] .pm-ws-read-aloud > .pm-ra-alert { color: var(--pm-warn); }
+[data-pm-surface="workshop"] .pm-ws-read-aloud .pm-ra-alert { color: var(--pm-warn); }
+/* What a press did, under the buttons. With nothing to say it takes no room. */
+[data-pm-surface="workshop"] .pm-ws-read-aloud > .pm-ra-outcome { margin-top: -9px; scroll-margin-bottom: 14px; color: var(--pm-text-2); font-size: 12px; }
+[data-pm-surface="workshop"] .pm-ws-read-aloud .pm-ra-outcome > * { margin: 9px 0 0; }
 [data-pm-surface="workshop"] .pm-ws-read-aloud .pm-ra-status:empty { display: none; }
 [data-pm-surface="workshop"] .pm-ws-read-aloud .pm-ra-status:has(.pm-ra-said) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [data-pm-surface="workshop"] .pm-ws-read-aloud .pm-ra-actions { display: flex; flex-wrap: wrap; gap: 8px; }

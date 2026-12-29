@@ -47,6 +47,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
   const player = React.useRef<ReadAloudPlayerHandle>(null);
   const generate = React.useRef<HTMLButtonElement>(null);
   const section = React.useRef<HTMLElement>(null);
+  const outcome = React.useRef<HTMLDivElement>(null);
   const position = React.useRef<{ audioId: string; at: number }>();
   const reasonId = React.useId();
   const running = !!card?.running || state.action === 'run';
@@ -59,16 +60,17 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
   React.useEffect(() => { if (audioId) { checkAudio(id, audioId); } }, [audioId, checkAudio, id]);
 
   // Focus goes to Play when audio arrives, and to Generate when a run or a delete leaves the form.
-  const seen = React.useRef({ arrivals, running, audioId });
+  const seen = React.useRef({ arrivals, running, audioId, ending });
   React.useLayoutEffect(() => {
     const before = seen.current;
     const focused = document.activeElement;
     if (!focused || focused === document.body || section.current?.contains(focused)) {
       if (before.arrivals !== arrivals && audioId) { player.current?.focus(); }
       else if ((before.running && !running) || (before.audioId && !audioId)) { generate.current?.focus(); }
+      if (before.arrivals === arrivals && (before.running !== running || (ending && ending !== before.ending))) { outcome.current?.scrollIntoView?.({ block: 'nearest' }); }
     }
-    seen.current = { arrivals, running, audioId };
-  }, [arrivals, audioId, running]);
+    seen.current = { arrivals, running, audioId, ending };
+  }, [arrivals, audioId, ending, running]);
 
   if (!card) { return null; }
   const persona = turn.personaLabel ?? 'the persona';
@@ -107,7 +109,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
     </>}
     {showForm && <>
       {shown && !state.changed && <>
-        {shown.opening && <blockquote className="pm-ra-passage">{shown.opening}{shown.closing && <> … {shown.closing}</>}</blockquote>}
+        {shown.opening && <blockquote className="pm-ra-passage">{shown.opening}{shown.closing && <>{shown.opening.endsWith('…') ? ' ' : ' … '}{shown.closing}</>}</blockquote>}
         <p>Where: <span className="pm-ra-where">{shown.where}</span> · {plural(card.words, 'word')}</p>
         {wasRefused !== 'noList' && wasRefused !== 'tooLong' && <>
           <ReadAloudVoiceField choice={shown.choice} disabled={controls.locked} onOpen={() => controls.chooseVoice(id)} />
@@ -115,9 +117,6 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
             <ReadAloudDirectionControls direction={shown.choice.direction} voices={controls.voices} locked={controls.locked} />}
         </>}
       </>}
-      {ending?.status === 'failed' && <p className="pm-ra-alert" role="alert">{READ_ALOUD_FAILURES[ending.reason]}</p>}
-      {(ending?.status === 'failed' || state.changed) && state.endingCost && <p role="status">{wasCharged(state.endingCost)}</p>}
-      {ending?.status === 'price-changed' && <p role="status">The price or your API key changed. Check the price, then press Generate.</p>}
       {priced && <p className="pm-ra-price">{`${plural(priced.calls, 'call')} · ${cost} on ${priced.modelName} · ${aboutLength(priced.seconds)} of audio`}</p>}
       {reason && <p id={reasonId} role={state.changed || refused || message !== undefined ? 'alert' : undefined} className={pricing ? undefined : 'pm-ra-alert'}>{reason}</p>}
       {priced && <>
@@ -127,9 +126,6 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
         <p>The audio is kept {keptOn(card.remote)}, outside your project and this session’s file.</p>
       </>}
     </>}
-    <div className="pm-ra-status" role="status">{running ? doing : ending?.status === 'stopped' ? stoppedWords(state.endingCost)
-      : arrivals && audio && !ending ? <span className="pm-ra-said">Audio ready. {aboutLength(audio.seconds).replace('about ', '')}.</span> : ''}</div>
-    {running && <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div>}
     <div className="pm-ra-actions">
       {running && runId && <button type="button" className="settings-button" aria-disabled={!!state.stopping}
         onClick={() => controls.stop(id, runId)}>Stop</button>}
@@ -145,6 +141,15 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
         {!showForm && <button type="button" className="settings-button" onClick={() => controls.generateAgain(id)}>Generate again…</button>}
         <button type="button" className="settings-button" aria-disabled={locked} onClick={() => { if (!locked) { controls.deleteAudio(id, audio.audioId); } }}>Delete audio</button>
       </>}
+    </div>
+    {/* Under the buttons: in a narrow tab, what stands above the choices is out of sight. */}
+    <div ref={outcome} className="pm-ra-outcome">
+      {showForm && ending?.status === 'failed' && <p className="pm-ra-alert" role="alert">{READ_ALOUD_FAILURES[ending.reason]}</p>}
+      {showForm && (ending?.status === 'failed' || state.changed) && state.endingCost && <p role="status">{wasCharged(state.endingCost)}</p>}
+      {showForm && ending?.status === 'price-changed' && <p role="status">The price or your API key changed. Check the price, then press Generate.</p>}
+      <div className="pm-ra-status" role="status">{running ? doing : ending?.status === 'stopped' ? stoppedWords(state.endingCost)
+        : arrivals && audio && !ending ? <span className="pm-ra-said">Audio ready. {aboutLength(audio.seconds).replace('about ', '')}.</span> : ''}</div>
+      {running && <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div>}
     </div>
   </section>;
 }
