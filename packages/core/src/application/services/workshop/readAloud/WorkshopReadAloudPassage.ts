@@ -83,10 +83,14 @@ Promise<(WorkshopReadAloudPassage & { readonly endLine?: number }) | Drop> {
 
 export const readAloudTextSha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
-/** The same passage the persona asked for, or undefined once it reads differently or is gone. */
-export async function unchangedReadAloudPassage(request: WorkshopReadAloudRequest, sources: WorkshopReadAloudSources): Promise<WorkshopReadAloudPassage | undefined> {
+/**
+ * The same passage the persona asked for, `changed` once it reads differently
+ * or is gone, or `unreadable` when it couldn't be read just now, which says nothing about it.
+ */
+export async function unchangedReadAloudPassage(request: WorkshopReadAloudRequest, sources: WorkshopReadAloudSources): Promise<WorkshopReadAloudPassage | 'changed' | 'unreadable'> {
   const passage = await readWorkshopReadAloudPlace(request.place, sources);
-  return typeof passage === 'string' || readAloudTextSha256(passage.text) !== request.textSha256 ? undefined : passage;
+  if (passage === 'catalog-unreadable' || passage === 'file-unreadable') { return 'unreadable'; }
+  return typeof passage === 'string' || readAloudTextSha256(passage.text) !== request.textSha256 ? 'changed' : passage;
 }
 
 /** What would be said: its words and sentences, and enough of each end to recognize it by. */

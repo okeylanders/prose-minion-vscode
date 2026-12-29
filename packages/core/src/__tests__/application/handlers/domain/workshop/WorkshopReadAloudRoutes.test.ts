@@ -3,6 +3,7 @@ import { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoi
 import type { ReadAloudOutcome, ReadAloudPlan } from '@/application/services/readAloud/ReadAloudService';
 import { validateWorkshopSessionStateV1 } from '@/application/services/workshop/WorkshopSessionStateV1Integrity';
 import type { StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import type { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { createFakeGlobalState, createFakeSettings } from '@/__tests__/mocks/platform';
 import { analysisResult, createWorkshopRouteTestHarness, message } from './WorkshopRouteTestHarness';
 
@@ -19,12 +20,14 @@ const T = {
 const settle = () => new Promise<void>(done => setImmediate(done));
 
 async function setup({ guest = false, reply = trailer, settings = {} as Record<string, unknown> } = {}) {
-  const now = { text: CHAPTER, usd: 0.01 as number | undefined };
+  const now = { text: CHAPTER, usd: 0.01 as number | undefined, unreadable: false };
+  let keyChanged = () => {};
   let finish!: (outcome: ReadAloudOutcome) => void;
   const run = jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal, _onPhase?: (phase: 'stresses' | 'audio') => void, _reread?: () => Promise<boolean>) => new Promise<ReadAloudOutcome>(done => { finish = done; }));
   const service = {
     plan: jest.fn(async (request: { passage: string; voice?: string; model: string; direction?: object }) => ({ status: 'ready' as const, plan: { planKey: JSON.stringify([request, now.usd]), voice: request.voice, request, approval: { voice: request.voice, words: request.passage, usd: now.usd },
       seconds: 4, characters: 43, calls: 1, account: 'a', ...(now.usd !== undefined && { usd: now.usd }), route: { zeroRetention: true }, model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan })),
+    onKeyChanged: (listener: () => void) => { keyChanged = listener; return { dispose: () => { keyChanged = () => {}; } }; },
     run, find: jest.fn(async () => undefined), has: jest.fn(async () => true), delete: jest.fn(async () => {}),
     models: jest.fn(async () => [{ id: MODEL, name: 'Eleven v4 Turbo', voices: ['george', 'adam'], instructions: false }] as never), samples: jest.fn(async () => []),
     measure: jest.fn(() => ({ text: PASSAGE, words: 8, seconds: 4 }))
@@ -35,7 +38,7 @@ async function setup({ guest = false, reply = trailer, settings = {} as Record<s
   const h = createWorkshopRouteTestHarness({ readAloud: {
     service: service as never, choices, reports: { newestOn: jest.fn(async () => undefined), onChanged: listener => { changed.push(listener); return () => {}; } },
     host: { audioUrl: name => `webview://${name}`, remote: false }, measures: { measureText },
-    files: { resolve: jest.fn(async () => ({ kind: 'files' as const, leftOut: [], files: [{ identity: 'x', displayPath: 'alice/03.md', absolutePath: '/ws/alice/03.md', text: now.text, lineOffset: 0, lines: 'document' as const }] })) }
+    files: { resolve: jest.fn(async () => now.unreadable ? { kind: 'refused' as const, refusal: { reason: 'catalog-unreadable' as const } } : ({ kind: 'files' as const, leftOut: [], files: [{ identity: 'x', displayPath: 'alice/03.md', absolutePath: '/ws/alice/03.md', text: now.text, lineOffset: 0, lines: 'document' as const }] })) }
   } });
   const route = (type: MessageType, payload: object) => h.router.route(message(type, payload) as never);
   await h.pin();
@@ -58,7 +61,7 @@ async function setup({ guest = false, reply = trailer, settings = {} as Record<s
     return { planKey: answer.outcome === 'priced' && answer.estimate.status === 'ready' ? answer.estimate.planKey : undefined };
   };
   const card = () => h.posted(MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.session.turns.find((t: { id: string }) => t.id === turn().id).readAloudCard;
-  return { h, route, now, service, run, choices, changed, measureText, turn, answers, last, press, price, card, finish: (outcome: ReadAloudOutcome) => finish(outcome) };
+  return { setKey: () => keyChanged(), h, route, now, service, run, choices, changed, measureText, turn, answers, last, press, price, card, finish: (outcome: ReadAloudOutcome) => finish(outcome) };
 }
 
 it.each([false, true])('shows a card, and one press buys one call (guest %s)', async guest => {
@@ -110,6 +113,38 @@ it('gives the service a check of the passage to make right before it sends', asy
   finish({ status: 'changed' });
   await running;
   expect(last()).toMatchObject({ action: 'run', outcome: 'changed' });
+});
+
+it('keeps a card that can be tried again when its file can’t be read just now', async () => {
+  const { now, run, press, price, last, finish } = await setup();
+  const quote = await price();
+  now.unreadable = true;
+  await press(T.estimate);
+  expect(last()).toMatchObject({ action: 'estimate', outcome: 'refused', message: expect.stringMatching(/couldn’t be read just now/) });
+  await press(T.run, quote);
+  expect(last()).toMatchObject({ action: 'run', outcome: 'refused' });
+  expect(run).not.toHaveBeenCalled();
+  now.unreadable = false;
+  const running = press(T.run, await price());
+  await settle();
+  now.unreadable = true;
+  expect(await run.mock.calls[0][3]!()).toBe(false);
+  finish({ status: 'changed' });
+  await running;
+  expect(last()).toMatchObject({ action: 'run', outcome: 'refused', message: expect.stringMatching(/couldn’t be read just now/) });
+});
+
+it.each([
+  ['the key changes', async (s: Awaited<ReturnType<typeof setup>>) => { s.setKey(); }],
+  ['a voice is chosen in another view', async (s: Awaited<ReturnType<typeof setup>>) => { await s.choices.chooseVoice(MODEL, 'adam'); }]
+])('withdraws its price and says so when %s', async (_what, change) => {
+  const s = await setup();
+  const quote = await s.price();
+  await change(s);
+  expect(s.h.posted(MessageType.READ_ALOUD_CHOSEN).map(({ payload }) => payload)).toEqual([expect.objectContaining({ requestId: null, saved: true })]);
+  await s.press(T.run, quote);
+  expect(s.last()).toMatchObject({ outcome: 'price-changed' });
+  expect(s.run).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -263,6 +298,20 @@ describe('a voice sample', () => {
     await s.look();
     await s.pressed;
     expect(s.run).not.toHaveBeenCalled();
+  });
+
+  it('takes the room’s one paid place, so no other paid work or reload runs beside it, and gives it back', async () => {
+    const s = await sampling();
+    const paid = (s.h.handler as unknown as { sliceComposition: { paidRuns: WorkshopPaidRunSlot } }).sliceComposition.paidRuns;
+    expect(paid.live()).toMatchObject({ kind: 'voice-sample' });
+    expect(paid.take('saved-reports', 'other', 'request', jest.fn())).toBeUndefined();
+    // Its own card can still be priced.
+    await s.press(T.estimate);
+    expect(s.last()).toMatchObject({ outcome: 'priced' });
+    await s.look();
+    s.finish({ status: 'stopped' });
+    await s.pressed;
+    expect(paid.live()).toBeUndefined();
   });
 
   it('gives the service the same check, for the whole passage', async () => {

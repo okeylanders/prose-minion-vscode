@@ -191,7 +191,7 @@ function after(held: WorkshopReadAloudCardState, answer: Exclude<WorkshopReadAlo
     case 'deleted': return { arrivals: held.arrivals };
     case 'not-deleted': return { ...kept, trouble: 'not-deleted' };
     case 'cancelled': return {};
-    case 'refused': return { ...kept, message: answer.message };
+    case 'refused': return { ...kept, message: answer.message, ...(held.action === 'run' && { endedId: held.requestId }) };
     default: return held;
   }
 }

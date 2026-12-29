@@ -65,10 +65,17 @@ it('has nothing to say of a reply without one, and drops every frame where none 
 
 it('is gone once the passage reads differently, wherever it was', async () => {
   const { card } = await settled(`${file}<startLine>2</startLine><endLine>3</endLine>`);
-  expect(await unchangedReadAloudPassage(card!, sources(CHAPTER.replace('never', 'ever')))).toBeUndefined();
-  expect(await unchangedReadAloudPassage(card!, sources(`${CHAPTER}More.`))).toBeDefined();
+  expect(await unchangedReadAloudPassage(card!, sources(CHAPTER.replace('never', 'ever')))).toBe('changed');
+  expect(await unchangedReadAloudPassage(card!, sources(`${CHAPTER}More.`))).toMatchObject({ where: 'alice/03.md, lines 2–3' });
   const quoted = (await settled('<excerpt/><quote>Down, down, down.</quote>')).card!;
-  expect(await unchangedReadAloudPassage(quoted, { ...sources(), excerpt: () => ({ ...excerpt, text: 'Short.' }) })).toBeUndefined();
+  expect(await unchangedReadAloudPassage(quoted, { ...sources(), excerpt: () => ({ ...excerpt, text: 'Short.' }) })).toBe('changed');
+});
+
+it.each([['catalog-unreadable', 'unreadable'], ['file-too-large', 'unreadable'], ['unknown-file', 'changed']])('reads a file refused as %s as %s', async (reason, state) => {
+  const from = sources();
+  const { card } = await settled(file, from);
+  from.resolve.mockResolvedValue({ kind: 'refused', refusal: { reason } } as never);
+  expect(await unchangedReadAloudPassage(card!, from)).toBe(state);
 });
 
 it('shows both ends of a passage, and a long sentence cut at a word', () => {

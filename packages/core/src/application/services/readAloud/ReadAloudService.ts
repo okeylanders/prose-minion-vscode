@@ -117,10 +117,6 @@ const readingSeconds = (text: string, words: number): number => words / bounds.w
 /** A pick's reply is numbers: about three tokens each, and the object around them. */
 const pickTokens = (most: number): number => 10 + 3 * most;
 
-/** How long a passage that can change stays as read, and how often it's read again before giving up. */
-const FRESH_MS = 100;
-const REREADS = 5;
-
 export type ReadAloudPhase = 'stresses' | 'audio';
 
 /**
@@ -225,23 +221,26 @@ export class ReadAloudService {
 
   /**
    * The key to send on, while everything the writer approved still stands.
-   * The key is read last and compared itself: a change can be read before it
-   * is announced. The caller sends without awaiting anything else.
+   * The key itself is compared: a change can be read before it is announced.
    */
   private async cleared(approved: ReadAloudApproval, now: ReadAloudApproval): Promise<string | undefined> {
     const apiKey = await this.ports.keys.getApiKey();
     return apiKey && sameApproval(approved, { ...now, account: apiKeyFingerprint(apiKey) }) ? apiKey : undefined;
   }
 
-  /** `cleared`, with the passage read again no more than a moment before the send, however long the key took. */
-  private async clearedLast(approved: ReadAloudApproval, now: ReadAloudApproval, stands: (() => Promise<boolean>) | undefined): Promise<string | undefined> {
-    for (let tries = 0; tries < REREADS; tries++) {
-      if (stands && !await stands()) { return undefined; }
-      const read = Date.now();
+  /**
+   * `cleared`, then the passage read again as the last thing awaited, however
+   * long the key took. A key changed during that read is read again too. The
+   * caller sends without awaiting anything else.
+   */
+  private async clearedLast(approved: ReadAloudApproval, now: ReadAloudApproval, stands: (() => Promise<boolean>) | undefined, keyChanges: () => number): Promise<string | undefined> {
+    for (;;) {
+      const seen = keyChanges();
       const apiKey = await this.cleared(approved, now);
-      if (!apiKey || !stands || Date.now() - read <= FRESH_MS) { return apiKey; }
+      if (!apiKey || !stands) { return apiKey; }
+      if (!await stands()) { return undefined; }
+      if (keyChanges() === seen) { return apiKey; }
     }
-    return undefined;
   }
 
   /**
@@ -265,8 +264,10 @@ export class ReadAloudService {
     const stop = () => controller.abort();
     signal.addEventListener('abort', stop);
     let keyChanged = false;
+    let keyChanges = 0;
     let sentOn: string | undefined;
     const subscription = this.ports.keys.onDidChange(() => {
+      keyChanges++;
       if (sentOn === undefined) { keyChanged = true; return; }
       void this.ports.keys.getApiKey().then(key => {
         if (apiKeyFingerprint(key) !== sentOn) { keyChanged = true; stop(); }
@@ -278,7 +279,7 @@ export class ReadAloudService {
     let bytes = 0;
     try {
       const again = await this.plan(plan.request);
-      let apiKey = again.status === 'ready' ? await this.clearedLast(plan.approval, again.plan.approval, stands) : undefined;
+      let apiKey = again.status === 'ready' ? await this.clearedLast(plan.approval, again.plan.approval, stands, () => keyChanges) : undefined;
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
       if (changed) { return outcome = { status: 'changed' }; }
       if (keyChanged || !apiKey) { return outcome = { status: 'priceChanged' }; }
@@ -294,7 +295,7 @@ export class ReadAloudService {
         if (picked.refused) { return outcome = { status: changed ? 'changed' : keyChanged || !signal.aborted ? 'priceChanged' : 'stopped' }; }
         ({ picks, charges: spent } = picked);
         const paid = spent ? { cost: Promise.resolve(spent) } : {};
-        apiKey = await this.clearedLast(approval, approval, stands);
+        apiKey = await this.clearedLast(approval, approval, stands, () => keyChanges);
         if (changed) { return outcome = { status: 'changed', ...paid }; }
         if (keyChanged || !apiKey) { return outcome = { status: 'failed', reason: 'keyChanged', ...paid }; }
         if (signal.aborted) { return outcome = { status: 'stopped', ...paid }; }
@@ -369,6 +370,9 @@ export class ReadAloudService {
     const words = countWords(text);
     return { text, words, seconds: readingSeconds(text, words) };
   }
+
+  /** A price refused for want of a key, or worked out on another account, can be asked for again. */
+  onKeyChanged(listener: () => void): PlatformDisposable { return this.ports.keys.onDidChange(listener); }
 
   has(audioId: string): Promise<boolean> { return this.ports.store.has(audioId); }
   delete(audioId: string): Promise<void> { return this.ports.store.delete(audioId); }

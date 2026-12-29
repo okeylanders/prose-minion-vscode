@@ -133,7 +133,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
         aria-label={priced && !reason ? `${remade ? 'Generate again' : 'Generate'}. ${priced.usd === undefined ? 'No listed price' : priced.usd === 0 ? 'Free' : spokenPrice(priced.usd)}, ${priced.calls === 2 ? 'two calls, the last' : 'one call'} to ${priced.modelName}.` : undefined}
         aria-disabled={!!reason || locked} aria-describedby={reason ? reasonId : undefined}
         onClick={() => { if (!reason && !locked) { controls.generate(id); } }}>{remade ? 'Generate again' : 'Generate'}</button>}
-      {showForm && (refused?.reason === 'noList' || refused?.reason === 'noRoute' || refused?.reason === 'keyChanging' || message !== undefined) && <button type="button" className="settings-button" aria-disabled={locked}
+      {showForm && (['noList', 'noRoute', 'noKey', 'keyChanging'].includes(refused?.reason ?? '') || message !== undefined) && <button type="button" className="settings-button" aria-disabled={locked}
         onClick={() => { if (!locked) { controls.estimate(id); } }}>Check again</button>}
       {showForm && !audio && <button type="button" className="settings-button" aria-disabled={controls.locked || state.action === 'cancel'}
         onClick={() => controls.cancel(id)}>Cancel</button>}
@@ -145,7 +145,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
     {/* Under the buttons: in a narrow tab, what stands above the choices is out of sight. */}
     <div ref={outcome} className="pm-ra-outcome">
       {showForm && ending?.status === 'failed' && <p className="pm-ra-alert" role="alert">{READ_ALOUD_FAILURES[ending.reason]}</p>}
-      {showForm && (ending?.status === 'failed' || state.changed) && state.endingCost && <p role="status">{wasCharged(state.endingCost)}</p>}
+      {showForm && (ending ? ending.status === 'failed' : state.changed || message !== undefined) && state.endingCost && <p role="status">{wasCharged(state.endingCost)}</p>}
       {showForm && ending?.status === 'price-changed' && <p role="status">The price or your API key changed. Check the price, then press Generate.</p>}
       <div className="pm-ra-status" role="status">{running ? doing : ending?.status === 'stopped' ? stoppedWords(state.endingCost)
         : arrivals && audio && !ending ? <span className="pm-ra-said">Audio ready. {aboutLength(audio.seconds).replace('about ', '')}.</span> : ''}</div>

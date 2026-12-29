@@ -14,7 +14,7 @@ import { ReadAloudVoiceRoute, type ReadAloudPassageHold } from '@handlers/domain
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import type { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
-import { mayHaveEndedEarly } from '@/application/services/readAloud/ReadAloudService';
+import { mayHaveEndedEarly, type ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
 import { priceReadAloud, readAloudCost, type PricedReadAloud } from '@/application/services/readAloud/readAloudPricing';
 import { describeReadAloudText, unchangedReadAloudPassage } from '@/application/services/workshop/readAloud/WorkshopReadAloudPassage';
 import { workshopReadAloudCard } from '@/application/services/workshop/readAloud/WorkshopReadAloudRecords';
@@ -26,7 +26,7 @@ import type { WorkshopMutationRouteRegistrar } from './WorkshopRouteContracts';
 import type { WorkshopPaidRun, WorkshopPaidRunSlot } from './WorkshopPaidRunSlot';
 
 export interface WorkshopReadAloudPorts {
-  readonly service: ReadAloudPort;
+  readonly service: ReadAloudPort & Pick<ReadAloudService, 'onKeyChanged'>;
   readonly choices: ReadAloudChoices;
   readonly reports: ReadAloudReports;
   readonly host: ReadAloudHost;
@@ -51,6 +51,7 @@ type Measured = { readonly text: string; readonly sentences: Awaited<ReturnType<
 
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
 const BUSY = 'Wait for the current operation to finish.';
+const UNREADABLE = 'The file this would read couldn’t be read just now. Check again.';
 const UNAVAILABLE = 'This passage couldn’t be measured, so it can’t be read aloud now. Check again.';
 
 function pressOf(value: unknown): Press | undefined {
@@ -65,7 +66,7 @@ export class WorkshopReadAloudHandler {
   private readonly passages = new Map<string, Measured>();
   private readonly offers = new Map<string, string>();
   /** The passage a voice sample is being made of, until it's answered. */
-  private sampling?: { readonly turnId: string; readonly controller: AbortController };
+  private sampling?: WorkshopPaidRun;
   private readonly running = new WeakMap<WorkshopPaidRun, WorkshopReadAloudRunning>();
   /** Readings whose charge OpenRouter hasn't reported yet, by audio id. */
   private readonly awaited = new Set<string>();
@@ -80,7 +81,10 @@ export class WorkshopReadAloudHandler {
     if (!ports) { return; }
     this.voices = new ReadAloudVoiceRoute(ports.service, ports.choices, { lookup: turnId => this.passages.get(turnId), hold: turnId => this.hold(turnId, ports) }, name => ports.host.audioUrl(name),
       message => { if (!this.disposed) { void this.room.postMessage(message); } }, () => !this.disposed && !room.paid.live(), () => this.withdraw());
-    this.unsubscribe.push(ports.reports.onChanged(() => { if (this.passages.size) { this.voices?.directionChanged(); } }));
+    const priceAgain = () => { if (this.passages.size) { this.voices?.directionChanged(); } };
+    this.unsubscribe.push(ports.reports.onChanged(priceAgain));
+    const keys = ports.service.onKeyChanged(priceAgain);
+    this.unsubscribe.push(() => keys.dispose(), () => this.voices?.dispose());
   }
 
   /** Every price on screen was for a choice, or a room, that no longer stands. */
@@ -107,23 +111,35 @@ export class WorkshopReadAloudHandler {
   }
 
   /** Is the card's passage still the one that was asked for, in the room it was asked for in? Asked again right before a call. */
-  private stillStands(turnId: string, ports: WorkshopReadAloudPorts): () => Promise<boolean> {
+  private stillStands(turnId: string, ports: WorkshopReadAloudPorts, onUnreadable: () => void = () => {}): () => Promise<boolean> {
     const [instance, roomRevision] = [this.room.persistence.openRoomInstance(), this.room.session.readRoomRevision()];
     return async () => {
       const request = this.request(turnId);
       const passage = request && await unchangedReadAloudPassage(request, { files: ports.files, excerpt: () => this.room.session.getExcerpt() });
-      if (request && !passage) { this.passages.delete(turnId); }
-      return !!passage && !this.disposed && !!this.request(turnId) && instance === this.room.persistence.openRoomInstance() && roomRevision === this.room.session.readRoomRevision();
+      if (passage === 'changed') { this.passages.delete(turnId); }
+      if (passage === 'unreadable') { onUnreadable(); }
+      return typeof passage === 'object' && !this.disposed && !!this.request(turnId) && instance === this.room.persistence.openRoomInstance() && roomRevision === this.room.session.readRoomRevision();
     };
   }
 
-  /** A sample says the passage's own words, so it's held to what a full reading is: this room, this request, this text. */
-  private hold(turnId: string, ports: WorkshopReadAloudPorts): ReadAloudPassageHold {
-    const sampling = this.sampling = { turnId, controller: new AbortController() };
+  /**
+   * A sample says the passage's own words, so it's held to what a full reading
+   * is: this room, this request, this text. It's a paid call, so it takes the room's one paid place.
+   */
+  private hold(turnId: string, ports: WorkshopReadAloudPorts): ReadAloudPassageHold | undefined {
+    const { paid } = this.room;
+    const sampling = paid.take('voice-sample', turnId, 'voice-sample', detached => detached.controller.abort());
+    if (!sampling) { return undefined; }
+    this.sampling = sampling;
     return {
       signal: sampling.controller.signal,
       stands: this.stillStands(turnId, ports),
-      release: () => { if (this.sampling === sampling) { this.sampling = undefined; } }
+      release: () => {
+        const held = paid.owns(sampling);
+        paid.release(sampling);
+        if (this.sampling === sampling) { this.sampling = undefined; }
+        if (held && !this.disposed) { this.room.settled(); }
+      }
     };
   }
 
@@ -203,11 +219,12 @@ export class WorkshopReadAloudHandler {
     this.room.postSessionState();
   }
 
-  /** The passage read again and priced with the writer's choices, or `changed` when it isn't the one that was asked for. */
+  /** The passage read again and priced with the writer's choices, or why it can't be. */
   private async price(turnId: string, request: WorkshopReadAloudRequest, ports: WorkshopReadAloudPorts):
-  Promise<(PricedReadAloud & { readonly estimate: WorkshopReadAloudEstimate; readonly measured: Measured }) | 'changed'> {
+  Promise<(PricedReadAloud & { readonly estimate: WorkshopReadAloudEstimate; readonly measured: Measured }) | 'changed' | 'unreadable'> {
     const passage = await unchangedReadAloudPassage(request, { files: ports.files, excerpt: () => this.room.session.getExcerpt() });
-    if (!passage) { this.passages.delete(turnId); return 'changed'; }
+    if (passage === 'changed') { this.passages.delete(turnId); }
+    if (typeof passage === 'string') { return passage; }
     const { text, where, uri } = passage;
     const { words, sentences: _count, ...ends } = describeReadAloudText(text);
     // A passage over the limit is refused by its length, so its rhythm is never needed.
@@ -227,6 +244,7 @@ export class WorkshopReadAloudHandler {
       const priced = await this.price(turnId, request, ports);
       if (!current()) { return; }
       if (priced === 'changed') { return this.answer(press, { action: 'estimate', outcome: 'changed' }); }
+      if (priced === 'unreadable') { return this.answer(press, { action: 'estimate', outcome: 'refused', message: UNREADABLE }); }
       this.passages.set(turnId, priced.measured);
       if (priced.plan) { this.offers.set(turnId, priced.plan.planKey); }
       this.answer(press, { action: 'estimate', outcome: 'priced', estimate: priced.estimate });
@@ -262,6 +280,7 @@ export class WorkshopReadAloudHandler {
       if (!owns()) { return; }
       if (signal.aborted) { settled = { action, outcome: 'stopped' }; return; }
       if (priced === 'changed') { settled = { action, outcome: 'changed' }; return; }
+      if (priced === 'unreadable') { settled = { action, outcome: 'refused', message: UNREADABLE }; return; }
       if (persistence.isSessionOperationPending()) { settled = { action, outcome: 'refused', message: BUSY }; return; }
       const { plan } = priced;
       const reprice = () => {
@@ -269,7 +288,8 @@ export class WorkshopReadAloudHandler {
         settled = { action, outcome: 'price-changed', estimate: priced.estimate };
       };
       if (!plan || choosing !== this.choosing || !planKey || offered !== planKey || plan.planKey !== planKey) { reprice(); return; }
-      const outcome = await ports.service.run(plan, signal, progress, this.stillStands(turnId, ports));
+      let unreadable = false;
+      const outcome = await ports.service.run(plan, signal, progress, this.stillStands(turnId, ports, () => { unreadable = true; }));
       const kept = outcome.status === 'ready' ? outcome.audio : undefined;
       const { cost } = outcome;
       if (kept && cost) { this.awaited.add(kept.id); }
@@ -280,6 +300,7 @@ export class WorkshopReadAloudHandler {
         persistence.markDirty('Read aloud audio');
       }
       if (outcome.status === 'priceChanged') { reprice(); }
+      else if (outcome.status === 'changed' && unreadable) { settled = { action, outcome: 'refused', message: UNREADABLE }; }
       else { settled = outcome.status === 'failed' ? { action, outcome: 'failed', reason: outcome.reason } : { action, outcome: outcome.status }; }
     } catch {
       // The service answers every outcome it knows. Anything else may still have been charged.

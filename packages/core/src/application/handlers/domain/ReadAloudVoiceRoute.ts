@@ -20,8 +20,8 @@ import type { MessageRouter } from '../MessageRouter';
 /** A passage a voice is chosen for: its first sentence is what a sample says. */
 export interface ReadAloudVoicePassages {
   lookup(id: string): Pick<CadenceSnapshotRecord, 'text' | 'sentences'> | undefined;
-  /** For a passage that can change or go away after its price was shown. A frozen one has no need of it. */
-  hold?(id: string): ReadAloudPassageHold;
+  /** For a passage that can change or go away after its price was shown. A frozen one has no need of it. Undefined when it can't be held now. */
+  hold?(id: string): ReadAloudPassageHold | undefined;
 }
 
 export interface ReadAloudPassageHold {
@@ -62,6 +62,9 @@ export class ReadAloudVoiceRoute {
   private offer?: { readonly id: string; readonly snapshotId: string; readonly modelId: string; readonly approval?: ReadAloudApproval; readonly usd?: number };
   private sampling = false;
   private announced: string;
+  /** This view is choosing a voice itself, and is answered on its own. */
+  private choosingVoice = false;
+  private readonly voiceChosen: { dispose(): void };
 
   constructor(
     private readonly service: ReadAloudVoicePort,
@@ -74,11 +77,17 @@ export class ReadAloudVoiceRoute {
     private readonly onChoosing: () => void
   ) {
     this.announced = this.settings();
+    this.voiceChosen = choices.onVoiceChosen(() => { if (!this.choosingVoice) { this.settingsChanged(); } });
   }
 
-  private settings(): string { return JSON.stringify([this.choices.model(), this.choices.rhythm(), this.choices.thoughts()]); }
+  dispose(): void { this.voiceChosen.dispose(); }
 
-  /** Settings changed the model or the direction somewhere else. The view prices again. */
+  private settings(): string {
+    const model = this.choices.model();
+    return JSON.stringify([model, this.choices.voice(model), this.choices.rhythm(), this.choices.thoughts()]);
+  }
+
+  /** The model, the voice or the direction was chosen somewhere else. The view prices again. */
   settingsChanged(): void {
     if (this.settings() === this.announced) { return; }
     this.onChoosing();
@@ -187,7 +196,10 @@ export class ReadAloudVoiceRoute {
     if (model && (payload.kind === 'model' || model.voices.includes(payload.voice))) {
       try {
         if (payload.kind === 'model') { await this.choices.chooseModel(modelId); }
-        else if (payload.kind === 'voice') { await this.choices.chooseVoice(modelId, payload.voice); }
+        else if (payload.kind === 'voice') {
+          this.choosingVoice = true;
+          await this.choices.chooseVoice(modelId, payload.voice).finally(() => { this.choosingVoice = false; });
+        }
         else { await this.choices.favourite(modelId, payload.voice, payload.on === true); }
         saved = true;
       } catch {
@@ -213,8 +225,9 @@ export class ReadAloudVoiceRoute {
       answer({ status: 'priceChanged', newOfferId: offer.id, ...(offer.usd !== undefined && { sampleUsd: offer.usd }) });
       return;
     }
-    this.sampling = true;
     const hold = this.snapshots.hold?.(snapshotId);
+    if (this.snapshots.hold && !hold) { answer({ status: 'failed', reason: 'unavailable' }); return; }
+    this.sampling = true;
     const signal = hold?.signal ?? new AbortController().signal;
     try {
       const sentence = sampleSentence(record);

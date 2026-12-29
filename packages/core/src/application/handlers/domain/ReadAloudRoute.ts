@@ -95,6 +95,7 @@ export class ReadAloudRoute {
   dispose(): void {
     this.disposed = true;
     this.unsubscribe();
+    this.voices.dispose();
     this.setSnapshot(undefined);
   }
 
