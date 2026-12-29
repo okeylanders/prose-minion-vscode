@@ -66,14 +66,15 @@ function pastId3(bytes: Uint8Array, at: number): number {
   return at + 10 + size;
 }
 
-/** Counts frames. The file must open on one that another follows, so stray bytes never read as sound. */
+/** Counts whole frames. The file must open on one that another follows, so stray bytes never read as sound. */
 function mp3Seconds(bytes: Uint8Array): number | undefined {
   let at = pastId3(bytes, 0);
   const first = mp3Frame(bytes, at);
-  if (!first || (at + first.length < bytes.length && !mp3Frame(bytes, at + first.length))) { return undefined; }
+  if (!first || at + first.length > bytes.length || (at + first.length < bytes.length && !mp3Frame(bytes, at + first.length))) { return undefined; }
   let seconds = 0;
   while (at < bytes.length) {
     const frame = mp3Frame(bytes, at);
+    if (frame && at + frame.length > bytes.length) { break; }
     if (frame) {
       seconds += frame.seconds;
       at += frame.length;

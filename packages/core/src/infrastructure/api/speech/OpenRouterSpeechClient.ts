@@ -4,7 +4,6 @@
  *
  * It never retries. A second try could be a second charge.
  */
-import type { ApiKeyProvider } from '@/infrastructure/account';
 import type { InferenceCallEvidence } from '@messages';
 import { servedProviderName } from '@shared/utils/servedProviderName';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -46,16 +45,13 @@ function failureOf(status: number): SpeechCallFailure {
 }
 
 export class OpenRouterSpeechClient {
-  constructor(private readonly keys: ApiKeyProvider) {}
-
   /**
    * What one call cost, as OpenRouter recorded it (D11): sound comes back with
    * no price on it. Undefined until the record is there. Asking is free.
+   * Only the account that made the call can read its record.
    */
-  async cost(generationId: string): Promise<InferenceCallEvidence | undefined> {
+  async cost(generationId: string, apiKey: string): Promise<InferenceCallEvidence | undefined> {
     try {
-      const apiKey = await this.keys.getApiKey();
-      if (!apiKey) { return undefined; }
       const response = await fetch(`${GENERATION_URL}?id=${encodeURIComponent(generationId)}`, {
         headers: { 'Authorization': `Bearer ${apiKey}`, ...OPENROUTER_HEADERS }, signal: AbortSignal.timeout(COST_TIMEOUT_MS)
       });
@@ -77,10 +73,11 @@ export class OpenRouterSpeechClient {
     }
   }
 
-  async speak(request: SpeechRequest, signal: AbortSignal): Promise<SpeechReply> {
-    const apiKey = await this.keys.getApiKey();
-    if (!apiKey) { return { status: 'failed', reason: 'noKey' }; }
+  /** Sent before anything is awaited, on the caller's key, so no other key can take its place. */
+  async speak(request: SpeechRequest, apiKey: string, signal: AbortSignal): Promise<SpeechReply> {
     if (signal.aborted) { return { status: 'stopped' }; }
+    // An empty list would let OpenRouter choose the route, and so the price and who keeps the text.
+    if (!request.route.only.length) { return { status: 'failed', reason: 'provider' }; }
     const controller = new AbortController();
     const stop = () => controller.abort();
     signal.addEventListener('abort', stop);
