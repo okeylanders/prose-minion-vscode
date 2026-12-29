@@ -3,13 +3,16 @@ import { OpenRouterSpeechClient } from '@/infrastructure/api/speech/OpenRouterSp
 import { SpeechCatalog } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { READ_ALOUD_START } from '@shared/constants/readAloud';
+import { HelperAgentService } from '@services/helper/HelperAgentService';
+import { HELPER_TASK_POLICIES } from '@services/helper/HelperTaskPolicies';
+import { apiKeyFingerprint } from '@orchestration/apiKeyFingerprint';
 import { json, listsOnly, memoryFolder, mp3, speechLists, wav } from '../../../mocks/speech';
 
 const passage = 'Alice was beginning to get _very_ tired of sitting by her sister on the bank.';
 const SPEECH = 'https://openrouter.ai/api/v1/audio/speech';
 const live = () => new AbortController().signal;
 
-const pickApproval = { model: 'small/model', account: 'helper-account', systemMessage: 'Pick.', userMessage: 'Words.', ask: { maxTokens: 100 } };
+const pickApproval = { model: 'small/model', account: apiKeyFingerprint('key-one'), systemMessage: 'Pick.', userMessage: 'Words.', ask: { maxTokens: 100 } };
 const spent = { calls: 1, openRouter: { usd: 0.003, unknownCalls: 0 } };
 
 function setup() {
@@ -305,6 +308,37 @@ describe('with the measured rhythm', () => {
     kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'not-approved' });
     expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
     expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ approved: pickApproval });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('has no price to press while the helper would be paid by another account', async () => {
+    const kit = setup();
+    const plan = await kit.priced({ direction: { measure } });
+    kit.helper.estimate.mockResolvedValue({ model: 'small/model', usd: 0.002, approval: { ...pickApproval, account: apiKeyFingerprint('key-old') } });
+    expect(await kit.service.plan({ ...kit.request, direction: { measure } })).toEqual({ status: 'refused', refusal: { reason: 'keyChanging' } });
+    expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
+    expect(kit.helper.run).not.toHaveBeenCalled();
+    expect(kit.speak).not.toHaveBeenCalled();
+    // One call on one account needs no helper.
+    expect((await kit.service.plan(kit.request)).status).toBe('ready');
+  });
+
+  it('says so with the real helper, whose engine still holds the old key', async () => {
+    const kit = setup();
+    const runInitial = jest.fn();
+    let adopted = 'key-old';
+    const helper = new HelperAgentService({ ensureInitialized: async () => {}, getEngine: () => ({ getModel: () => 'small/model', runInitial }) as never, adoptedKeyFingerprint: () => apiKeyFingerprint(adopted) },
+      { loadPrompts: async () => 'Pick words.' }, HELPER_TASK_POLICIES, { facts: async () => undefined, alwaysReasons: async () => false } as never, { appendLine: () => {} });
+    kit.helper.estimate.mockImplementation(((...asked: Parameters<typeof helper.estimate>) => helper.estimate(...asked)) as never);
+    kit.helper.run.mockImplementation(((...asked: Parameters<typeof helper.run>) => helper.run(...asked)) as never);
+    const asked = { ...kit.request, direction: { measure } };
+    expect(await kit.service.plan(asked)).toMatchObject({ refusal: { reason: 'keyChanging' } });
+    adopted = 'key-one';
+    const plan = await kit.priced({ direction: { measure } });
+    expect(plan.approval.pick?.account).toBe(plan.approval.account);
+    adopted = 'key-old';
+    expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
+    expect(runInitial).not.toHaveBeenCalled();
     expect(kit.speak).not.toHaveBeenCalled();
   });
 

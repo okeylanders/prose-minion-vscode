@@ -162,6 +162,15 @@ describe('the voice picker', () => {
     expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toHaveLength(2);
   });
 
+  it('asks for the new model’s voices when Settings changes the model under an open list', () => {
+    const kit = setup('voices');
+    kit.list();
+    const before = kit.last(MessageType.READ_ALOUD_VOICES_REQUEST).requestId;
+    act(() => kit.voices().handleChosen({ ...host, type: MessageType.READ_ALOUD_CHOSEN, payload: { requestId: null, kind: 'model', saved: true } }));
+    expect(kit.last(MessageType.READ_ALOUD_VOICES_REQUEST).requestId).not.toBe(before);
+    expect(screen.getByText('Loading the voices…')).toBeTruthy();
+  });
+
   it('offers a sample again when the kept one couldn’t be played', () => {
     const kit = setup('voices');
     kit.list({ samples: [{ voice: 'adam', url: 'webview://gone.mp3', seconds: 3 }] });

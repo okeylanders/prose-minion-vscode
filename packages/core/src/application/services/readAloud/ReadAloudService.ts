@@ -150,6 +150,9 @@ export class ReadAloudService {
     const seconds = readingSeconds(text, words);
     const direction = await this.direct(request, model);
     const rhythm = direction?.plan.rhythm;
+    const account = apiKeyFingerprint(apiKey);
+    // The helper takes up a new key a moment after it is saved. Until then one press would be paid by two accounts.
+    if (rhythm?.pick && rhythm.pick.account !== account) { return refused({ reason: 'keyChanging' }); }
     const sent = direction?.sent ?? { text };
     // A model that charges by the audio's length is priced for a slower reading.
     const priced = (rates: SpeechRoute['rates']) => estimateSpeechUsd({
@@ -164,7 +167,7 @@ export class ReadAloudService {
     const voiceUsd = priced(route.rates);
     const usd = !rhythm || rhythm.picks ? voiceUsd : voiceUsd === undefined || direction?.pickUsd === undefined ? undefined : voiceUsd + direction.pickUsd;
     const approval: ReadAloudApproval = Object.freeze({
-      account: apiKeyFingerprint(apiKey), model: model.id, voice, format: model.format, route, text, sent,
+      account, model: model.id, voice, format: model.format, route, text, sent,
       ...(rhythm && { rhythm: { key: rhythm.key, picks: rhythm.picks }, pick: rhythm.pick }), usd
     });
     return { status: 'ready', plan: Object.freeze({
@@ -224,7 +227,8 @@ export class ReadAloudService {
    * priced on. Once sent, a key put back as it was stops nothing.
    *
    * After a pick, the voice's price is not read again: the pick is already
-   * paid for, and the price shown was "about". Everything else still is.
+   * paid for, and the price shown was "about". The key is read again. The
+   * route and retention are the approved ones, since the request is built from them.
    */
   async run(plan: ReadAloudPlan, signal: AbortSignal, onPhase: (phase: ReadAloudPhase) => void = () => {}): Promise<ReadAloudOutcome> {
     const started = Date.now();

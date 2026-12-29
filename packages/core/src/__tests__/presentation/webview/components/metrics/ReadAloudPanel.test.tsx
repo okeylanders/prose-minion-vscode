@@ -270,9 +270,9 @@ it.each([
   expect(kit.sent(MessageType.READ_ALOUD_RUN)).toEqual([]);
 });
 
-it('reads the list again on Check again', () => {
+it.each(['noList', 'keyChanging'] as const)('asks again on Check again after %s', reason => {
   const kit = setup();
-  kit.measure(); kit.open(); kit.refuse({ reason: 'noList' });
+  kit.measure(); kit.open(); kit.refuse({ reason });
   fireEvent.click(button('Check again'));
   expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(2);
 });

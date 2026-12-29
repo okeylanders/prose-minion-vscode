@@ -76,6 +76,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 - Bounds live in `PROMPT_BUDGETS.readAloud`: 1,500 words, or the model's own limit when lower.
 - One reading at a time in the sidebar. In a room it takes the room's one paid slot.
 - **One approval** (`readAloudApproval.ts`). Everything the writer was shown when they pressed is one object: the account, model, voice, format, routes with their rates and retention, the words, what is sent, the rhythm and report, the word-picking call, and the price. The plan key is its name. A reading, a sample, the word picking and the voice call after it are each sent from it, and compared with it with nothing awaited before the send. A sample may differ in its voice only, since one price is shown for the whole list.
+- **One account pays for both calls.** The helper takes up a new key a moment after it's saved. Until it has, there is no price to press: "Your API key just changed. Check again in a moment."
 - **The voice's price isn't read again after a pick.** Reading it takes seconds, the price shown was "about", and stopping there would waste the pick's charge. The account, routes and retention still hold, and the writer can press Stop between the two.
 - The plan names the account it was priced on, by a fingerprint of the key. Any key change before the call is sent sends nothing, even one changed back. After that, a different key stops the call.
 - **Ending early:** when the audio is under 60% of the expected length, the result says it may have stopped before the end.
