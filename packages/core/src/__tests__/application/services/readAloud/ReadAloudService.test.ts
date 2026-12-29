@@ -80,6 +80,7 @@ it('sends nothing on an old price, whether the provider’s or the text’s', as
 it.each([
   ['noKey', { }, (kit: ReturnType<typeof setup>) => kit.setKey(undefined)],
   ['noList', { }, (kit: ReturnType<typeof setup>) => kit.fetched.mockResolvedValue(new Response(null, { status: 500 }))],
+  ['noRoute', { }, (kit: ReturnType<typeof setup>) => { kit.lists.endpoints['elevenlabs/eleven-v4-turbo'].data.endpoints = []; }],
   ['modelGone', { model: 'gone/model' }, undefined],
   ['voiceGone', { voice: 'nobody' }, undefined],
   ['nothingToRead', { passage: '```\ncode\n```' }, undefined],

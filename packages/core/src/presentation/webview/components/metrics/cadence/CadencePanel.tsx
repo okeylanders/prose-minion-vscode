@@ -89,7 +89,8 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
   }
   const readingActive = !!modelsSettings && (cadence.listenRun === 'running' || cadence.listenRun === 'stopping');
   const { readAloud } = cadence;
-  const audioActive = !!modelsSettings && readAloud.run !== 'idle';
+  const sampling = readAloud.voices.sampling !== undefined;
+  const audioActive = !!modelsSettings && (readAloud.run !== 'idle' || sampling);
   /** Either paid call holds the measures it was priced from. */
   const waiting = readingActive || audioActive;
   const previousReading = React.useRef(reading);
@@ -210,7 +211,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
           onClick={() => { if (!waiting) { readAloud.setOpen(!readAloud.open); setEstimateOpen(false); } }}>Read aloud</button>}
       </div>
       {scansion && measurement && <p className="pm-cad-source-line" data-cadence-scansion-source>Scansion Report reads what was measured: <b>{measurement.source.fileName}</b>{measurement.source.label.slice(measurement.source.fileName.length)}</p>}
-      {waiting && <p id={hintId + '-reading'} className="pm-cad-hint">Wait for the {audioActive ? 'audio' : 'reading'}, or Stop.</p>}
+      {waiting && <p id={hintId + '-reading'} className="pm-cad-hint">{readAloud.run === 'idle' && sampling ? 'Wait for the voice sample.' : `Wait for the ${audioActive ? 'audio' : 'reading'}, or Stop.`}</p>}
       {initial && <p id={hintId} className="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>}
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}
       {refusal && <p className="pm-ps-refusal" role="alert">{refusal.message}</p>}

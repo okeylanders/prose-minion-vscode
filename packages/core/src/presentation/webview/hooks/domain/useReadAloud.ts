@@ -94,8 +94,10 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   const active = React.useRef<ReadAloudRunPayload>();
   const audioRequest = React.useRef<{ requestId: string; audioId: string; unplayable: boolean }>();
   const position = React.useRef(0);
-  /** The last call that settled, and the audio it brought, if any. */
-  const settled = React.useRef<{ runId: string; audioId?: string }>();
+  /** Calls that settled and may still be told their charge, up to about 40 seconds later, and the audio each brought. */
+  const settled = React.useRef(new Map<string, string | undefined>());
+  /** The call the ending on screen is about. */
+  const endedRun = React.useRef<string>();
   const held = React.useRef<ReadAloudAudioView>();
   held.current = audio;
 
@@ -151,6 +153,7 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
     const payload = { requestId: nextId(), ...priced, runId: nextId() };
     active.current = payload;
     offer.current = undefined;
+    endedRun.current = undefined;
     setEnding(undefined);
     setEndingCost(undefined);
     setTrouble(undefined);
@@ -169,7 +172,8 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   const handleResult = React.useCallback(({ payload }: ReadAloudResultMessage) => {
     if (active.current?.runId !== payload.runId) { return; }
     active.current = undefined;
-    settled.current = { runId: payload.runId, ...(payload.status === 'ready' && { audioId: payload.audio.audioId }) };
+    settled.current.set(payload.runId, payload.status === 'ready' ? payload.audio.audioId : undefined);
+    endedRun.current = payload.runId;
     setRun('idle');
     if (payload.status === 'ready') {
       show(payload.audio);
@@ -186,11 +190,11 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   }, []);
 
   const handleCost = React.useCallback(({ payload }: ReadAloudCostMessage) => {
-    if (settled.current?.runId !== payload.runId) { return; }
-    const { audioId } = settled.current;
+    if (!settled.current.has(payload.runId)) { return; }
+    const audioId = settled.current.get(payload.runId);
     const cost: ReadAloudCost = payload.cost;
     if (audioId) { setAudio(current => current?.audioId === audioId ? { ...current, cost } : current); }
-    else if (cost.status === 'known') { setEndingCost(cost.text); }
+    else if (cost.status === 'known' && endedRun.current === payload.runId) { setEndingCost(cost.text); }
   }, []);
 
   const askAudio = React.useCallback((action: 'check' | 'delete', unplayable = false) => {

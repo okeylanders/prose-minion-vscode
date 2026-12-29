@@ -57,8 +57,8 @@ function setup() {
     ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', choice: { modelId: 'm', modelName: 'Eleven v4 Turbo' }, ...refusal } }));
   const done = (outcome: { status: 'ready'; audio: ReadAloudAudioView } | { status: 'failed'; reason: ReadAloudFailure } | { status: 'stopped' | 'priceChanged' }) =>
     act(() => cadence.readAloud.handleResult({ ...host, type: MessageType.READ_ALOUD_RESULT, payload: { ...last(MessageType.READ_ALOUD_RUN), ...outcome } }));
-  const cost = (value: ReadAloudCost) => act(() => cadence.readAloud.handleCost({ ...host, type: MessageType.READ_ALOUD_COST,
-    payload: { runId: last(MessageType.READ_ALOUD_RUN).runId, cost: value } }));
+  const lateCost = (runId: string, value: ReadAloudCost) => cadence.readAloud.handleCost({ ...host, type: MessageType.READ_ALOUD_COST, payload: { runId, cost: value } });
+  const cost = (value: ReadAloudCost) => act(() => lateCost(last(MessageType.READ_ALOUD_RUN).runId, value));
   const audioState = (state: 'present' | 'missing' | 'deleted' | 'notDeleted') => act(() => cadence.readAloud.handleAudioState({ ...host,
     type: MessageType.READ_ALOUD_AUDIO_STATE, payload: { ...last(MessageType.READ_ALOUD_AUDIO_REQUEST), state } }));
   const found = (audio = kept) => act(() => cadence.readAloud.handleFound({ ...host, type: MessageType.READ_ALOUD_FOUND,
@@ -69,7 +69,7 @@ function setup() {
     modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: ['adam', 'george'], selected: 'george', favourites: [], recent: [], sampleUsd: 0.001, samples: [] } }));
   const open = () => fireEvent.click(button('Read aloud'));
   const press = () => { const generate = button(/^Generate audio/); generate.focus(); fireEvent.click(generate); };
-  return { sent, last, measure, answer, refuse, done, cost, audioState, found, chosen, progress, voices, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
+  return { sent, last, measure, answer, refuse, done, cost, lateCost, audioState, found, chosen, progress, voices, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
 }
 function ready() { const kit = setup(); kit.measure(); kit.open(); kit.answer(); return kit; }
 function listening() { const kit = ready(); kit.press(); kit.done({ status: 'ready', audio: kept }); return kit; }
@@ -191,6 +191,19 @@ it('says what a stopped or failed call cost in the end', () => {
   expect(panel().queryByText('It cost $0.0980.')).toBeNull();
   kit.cost({ status: 'known', text: 'cost unavailable, billed to your ElevenLabs key' });
   expect(panel().getByText('Cost unavailable, billed to your ElevenLabs key.')).toBeTruthy();
+});
+
+it('keeps each late charge with its own call', () => {
+  const kit = ready();
+  const charge = (runId: string, text: string) => act(() => kit.lateCost(runId, { status: 'known', text }));
+  kit.press(); kit.done({ status: 'stopped' }); kit.answer();
+  const stopped = kit.last(MessageType.READ_ALOUD_RUN).runId;
+  kit.press(); kit.done({ status: 'ready', audio: kept });
+  charge(stopped, 'cost $0.0980');
+  expect(panel().queryByText(/0\.0980/)).toBeNull();
+  const heard = kit.last(MessageType.READ_ALOUD_RUN).runId;
+  charge(heard, 'cost $0.0129');
+  expect(panel().getByRole('group', { name: 'Read-aloud audio' }).textContent).toContain('cost $0.0129');
 });
 
 it('says when the audio may have stopped early', () => {
@@ -317,6 +330,22 @@ it('counts a sample being made as a paid call', () => {
   fireEvent.click(button('Close'));
   kit.press();
   expect(kit.sent(MessageType.READ_ALOUD_RUN)).toEqual([]);
+  expect(described(button(/^Generate audio/))).toContain('Wait for the voice sample.');
+  const measures = kit.sent(MessageType.CADENCE_MEASURE).length;
+  fireEvent.click(button('Measure again'));
+  expect(kit.sent(MessageType.CADENCE_MEASURE)).toHaveLength(measures);
+  expect(described(button('Measure again'))).toContain('Wait for the voice sample.');
+});
+
+it('says when no route reads with the chosen model, and offers another model or another try', () => {
+  const kit = setup();
+  kit.measure(); kit.open();
+  kit.refuse({ reason: 'noRoute', modelName: 'Eleven v4 Turbo' });
+  expect(described(button(/^Generate audio/))).toContain('OpenRouter has no working route to Eleven v4 Turbo right now.');
+  expect(button('Choose another model')).toBeTruthy();
+  const plans = kit.sent(MessageType.READ_ALOUD_PLAN).length;
+  fireEvent.click(button('Check again'));
+  expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(plans + 1);
 });
 
 it('shows one voice as text, with nothing to choose', () => {

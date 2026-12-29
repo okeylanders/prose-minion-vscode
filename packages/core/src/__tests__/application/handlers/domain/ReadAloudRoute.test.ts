@@ -248,3 +248,13 @@ it('checks and deletes a kept file by its id', async () => {
   await ask('play');
   expect(sent).toHaveLength(count);
 });
+
+it('asks for a new price when an abandoned measure gives the last one back', () => {
+  const { route, sent } = setup();
+  route.setSnapshot(undefined);
+  expect(sent).toEqual([]);
+  route.restoreSnapshot('snap');
+  expect(sent.map(({ type }) => type)).toEqual([MessageType.READ_ALOUD_CHOSEN]);
+  route.restoreSnapshot(undefined);
+  expect(sent).toHaveLength(1);
+});
