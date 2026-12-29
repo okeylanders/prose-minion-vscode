@@ -79,7 +79,15 @@ Okey, 2026-12-29: build it, as a setting shown where Generate is.
   - **marks:** `[pause]` in the copy that is sent, for three ElevenLabs models: v4, v4 Turbo and v3. They take no instructions, but OpenRouter's listing says each acts on audio tags, and its pages for v4 and v3 each have a sample with `[pause]` in it. v4 Turbo's page shows other tags, not that one. **It works on v4 Turbo:** two test calls lengthened the silence at all seven marked places. **Okey chose pauses with weight** (2026-12-29), so the stressed words go out in capitals too, as in call 13. v3 Conversational stays under *none*: its listing doesn't mention tags. ElevenLabs' own guide says it takes them (reported from a search), so it can join after a test;
   - **none:** the switch is unavailable, with its reason.
 - Marks go in after the writer's own brackets are unwrapped, so only the host's marks can be acted on. They are counted in the price, and never written to the document, the session or the store's record.
-- **Which words get weight is still to be designed.** Cadence marks the stress inside every word; it doesn't say which words matter most in a sentence. In the test calls I picked them by hand: six in 112 words. Slice 4 needs a rule for that, kept to about that rate, and tried on *Alice* and a tense scene before it ships. A word already in capitals, or a single letter, is left alone.
+- **A model picks which words get weight** (Okey, 2026-12-29: "the model will have to determine the stresses from the scansion report and translate to the voice model in flight"). Cadence knows the stress inside every word, not which words matter most in a sentence. That is a judgment, so a small language model makes it, on the press, just before the voice call.
+  - **It reads** the passage and the measure behind the Scansion Report: each word's stress, the breaths, the flat and crowded stretches. It doesn't read the report itself, which is a separate paid run and is prose about the passage. The measure is always there and free.
+  - **It returns word numbers and nothing else,** at most one in eighteen, the rate of the call Okey liked. Code checks each number, then writes the notes or the marks. The model never writes text that is sent to the voice, so it can't change a word.
+  - **Breaths need no model.** Cadence has measured them; code places the pauses.
+  - **It is a new task of the helper agent** (`HELPER_TASK_POLICIES`), on the helper's model, with its own prompt, bounds and decoder. It proposes and writes nothing, as that agent's ADR asks.
+  - **With the rhythm on, a reading is two calls.** The price counts both and says "2 calls". Stop ends either. The picked words are kept with the plan, so generating again on the same text and voice doesn't pay for them twice.
+  - **If the pick fails,** the reading goes ahead with the pauses alone, and the player says "pauses only". The writer asked for a reading, and that part still works.
+  - A word already in capitals, or a single letter, is left alone.
+  - **To prove in slice 4:** that its picks sound as good as the hand-picked six, on *Alice* and on a tense scene. That takes test calls, which need Okey's yes.
 - Notes are bounded. Beyond about 40 places the rhythm keeps the longest breaths and says less, since a long list is not followed well. (To check in the slice: the test calls used 7 places in 112 words.)
 - The price for a token-priced model allows a third more audio with the rhythm on. Gemini's test ran 38% longer.
 - A card's passage has no measure of its own, so the host measures it first. Measuring is free and calls no model.
@@ -134,7 +142,7 @@ No sound, no path, no passage text. An older build will refuse a session that ho
 
 ### D12. Privacy and logs
 
-- Only the passage goes out, to one named model, on a press.
+- Only the passage goes out, on a press, to the voice model. With the rhythm on, it and its measure go to the helper's model first, and help says so.
 - The model browser says "zero retention", or "may keep the text" where OpenRouter lists no such route. That warning is text and holds 4.5:1 in every theme: it reads `--pm-warning`, which the sidebar must now define (today only the full tabs do, and the sidebar falls back to coral).
 - Logs carry the model, counts, bytes, times and closed outcomes. Never text, a quote, a path, a file id or an amount.
 

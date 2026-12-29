@@ -171,11 +171,15 @@ The model, voice and rhythm switch are locked while it runs.
 - **It is a setting,** `proseMinion.readAloud.rhythm`, off until the writer
   turns it on, then remembered everywhere. The switch and Settings change the
   same one.
-- **Turning it on prices again.** A slower reading costs more on Gemini, and
+- **Turning it on prices again,** and the line says "2 calls": a small model
+  first picks the words to weight, then the voice reads. A slower reading costs more on Gemini, and
   pause marks are charged as characters on ElevenLabs.
 - **The writer's text never changes.** Marks go only into the copy that is
   sent.
-- **The player says when it was used:** "measured rhythm".
+- **While it runs** the line reads "Finding the stresses…", then "Generating
+  audio…".
+- **The player says when it was used:** "measured rhythm", or "pauses only" if
+  the words couldn't be picked.
 - **Eleven v4 Turbo can carry it,** by pause marks in the copy that is sent
   ([figures](evidence/listening-calls.md)). Its effect is gentler than
   Gemini's.
