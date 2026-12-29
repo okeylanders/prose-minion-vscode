@@ -8,6 +8,7 @@ import {
   Platform,
   PRIMARY_WORKSHOP_ROOM_ID,
   WorkshopExcerptSource,
+  type WorkshopOpenTab,
   WorkshopSeedOutcome,
   type WorkshopPersistedSessionV2,
   type WorkshopRoomCloseDestination,
@@ -159,6 +160,19 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
   /** The tab that holds a named session now, if any (ADR 2026-12-04 D13). */
   public namedSessionTab(sessionId: string): WorkshopPanelTab | undefined {
     return [...this.tabs.values()].find(tab => tab.ownsNamedSession(sessionId));
+  }
+
+  /**
+   * The tabs attached now, as each one shows itself, for a persona that asks
+   * what is open (ADR 2026-10-05, amendment 2026-12-29 T1). `notLoaded`: restored
+   * tabs VS Code has not handed over, which it does when the writer shows one.
+   */
+  public openTabs(): { tabs: WorkshopOpenTab[]; notLoaded: number } {
+    const tabs = [...this.tabs.values()];
+    return {
+      tabs: tabs.map(({ roomId, panel, coreServices }) => ({ roomId, name: panel.title, room: coreServices })),
+      notLoaded: Math.max(0, nativeWorkshopEditors().length - tabs.length)
+    };
   }
 
   /** Reveal the actual owner, including a restored editor whose webview has not attached yet. */

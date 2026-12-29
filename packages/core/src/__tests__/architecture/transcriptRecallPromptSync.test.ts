@@ -63,6 +63,8 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/When the size of your context window is unknown, the reads in one user turn share ([\d,]+) instead\./, [budgets.readCharacters]],
     [/One read may name at most ([\d,]+) sessions/, [budgets.readSessions]],
     [/It takes at most ([\d,]+) ranges/, [budgets.turnRanges]],
+    // `<last>` (amendment 2026-12-29 T4).
+    [/`<last>` takes ([\d,]+) to ([\d,]+) and applies to every session/, [1, budgets.lastMessages]],
     [/Each page of the catalog, a saved-session search or the to-do list covers up to the next ([\d,]+) eligible saved sessions, newest first\./,
       [budgets.sessionWindow]],
     [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. Without it, each page can cover up to ([\d,]+) sessions\./,
@@ -130,6 +132,9 @@ describe('session-recall prompt examples, through the real codec', () => {
       kind: 'request',
       request: { capability: 'transcript.read', sessions: [{ sessionId: A, turns: [{ from: 1, to: 30 }] }, { sessionId: B }] }
     },
+    { kind: 'request', request: { capability: 'transcript.read', sessions: [{ sessionId: A }], last: 6 } },
+    { kind: 'request', request: { capability: 'transcript.tabs' } },
+    { kind: 'request', request: { capability: 'transcript.read', sessions: [{ sessionId: `tab@${A}` }], last: 6 } },
     { kind: 'request', request: { capability: 'transcript.todos', status: 'open', recent: 5, match: '6.7' } },
     {
       kind: 'request',

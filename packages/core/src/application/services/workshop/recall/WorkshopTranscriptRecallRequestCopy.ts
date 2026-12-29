@@ -6,6 +6,7 @@
  * after a read and are never here.
  */
 
+import { isWorkshopOpenTabId } from '@shared/utils/workshopOpenTabRef';
 import { workshopReaction } from '@shared/constants/workshopReactions';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
@@ -24,7 +25,7 @@ export function workshopTranscriptRecallStatusMessage(request: WorkshopTranscrip
       return `${speaker} is searching ${request.scope === 'all' ? 'this conversation and saved Workshop sessions' :
         request.scope === 'current' ? 'this conversation' : 'saved Workshop sessions'} for ${recallQuoted(request.query)}…`;
     case 'transcript.read':
-      return `${speaker} is reading ${request.sessions.length === 1 ? 'a saved session' : recallCount(request.sessions.length, 'saved session')}…`;
+      return `${speaker} is reading ${workshopRecallNamedSessions(request.sessions)}…`;
     case 'transcript.todos':
       return `${speaker} is checking to-dos in saved Workshop sessions…`;
     case 'transcript.bookmarks':
@@ -33,6 +34,8 @@ export function workshopTranscriptRecallStatusMessage(request: WorkshopTranscrip
         : `${speaker} is checking the writer's bookmarks…`;
     case 'transcript.reactions':
       return `${speaker} is checking reactions…`;
+    case 'transcript.tabs':
+      return `${speaker} is checking the open Workshop tabs…`;
     default:
       return assertNever(request);
   }
@@ -45,13 +48,15 @@ export function workshopTranscriptRecallStatusTicker(request: WorkshopTranscript
     case 'transcript.search':
       return 'Recall · search';
     case 'transcript.read':
-      return `Recall · ${recallCount(request.sessions.length, 'session')}`;
+      return `Recall · ${recallCount(request.sessions.length, request.sessions.every(isTab) ? 'open tab' : 'session')}`;
     case 'transcript.todos':
       return `Recall · ${request.status ?? 'open'} to-dos`;
     case 'transcript.bookmarks':
       return request.bookmark ? 'Recall · one bookmark' : `Recall · bookmarks (${request.scope ?? 'all'})`;
     case 'transcript.reactions':
       return `Recall · reactions (${request.scope ?? 'all'})`;
+    case 'transcript.tabs':
+      return 'Recall · open tabs';
     default:
       return assertNever(request);
   }
@@ -68,7 +73,7 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
       // Ids as the persona wrote them, so a live pass can tell a garbled id from a shortened one (U2).
       return `sessions=${request.sessions.length}; ids=${request.sessions.map(({ sessionId }) => sessionId).join(',')}; ` +
         `ranges=${request.sessions.reduce((total, session) => total + (session.turns?.length ?? 0), 0)}; ` +
-        `detail=${request.detail ?? 'default'}`;
+        `${request.last === undefined ? '' : `last=${request.last}; `}detail=${request.detail ?? 'default'}`;
     case 'transcript.todos':
       return `status=${request.status ?? 'open'}; recent=${request.recent ?? 'default'}; ` +
         `namedSessions=${request.sessionId ? 1 : 0}; source=${request.source ?? 'any'}; ` +
@@ -85,6 +90,8 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
       // Registry ids only: a model's words never reach the log.
       return `scope=${request.scope ?? 'all'}; reactions=${request.reactions?.join(',') ?? 'any'}; ` +
         `by=${request.by ?? 'anyone'}; start=${request.start ?? 1}`;
+    case 'transcript.tabs':
+      return 'tabs';
     default:
       return assertNever(request);
   }
@@ -109,8 +116,8 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
     case 'transcript.read': {
       const [first] = request.sessions;
       return request.sessions.length === 1
-        ? `a saved session${first.turns ? ` · turns ${formatWorkshopRecallTurnRanges(first.turns)}` : ''}`
-        : recallCount(request.sessions.length, 'saved session');
+        ? `${workshopRecallNamedSessions(request.sessions)}${workshopRecallAskedTurns(first.turns, request.last)}`
+        : `${workshopRecallNamedSessions(request.sessions)}${workshopRecallAskedTurns(undefined, request.last)}`;
     }
     case 'transcript.todos':
       return [
@@ -138,9 +145,32 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
         ...(request.by === 'writer' ? ['by the writer'] : request.by === 'persona' ? ['by personas'] : []),
         ...(request.start !== undefined && request.start > 1 ? [`· from message ${request.start}`] : [])
       ].join(' ');
+    case 'transcript.tabs':
+      return 'open Workshop tabs';
     default:
       return assertNever(request);
   }
+}
+
+const isTab = ({ sessionId }: { readonly sessionId: string }): boolean => isWorkshopOpenTabId(sessionId);
+
+/** "saved session", "open tab", or "conversation" for a mix. */
+export function workshopRecallReadUnit(sessions: readonly { readonly sessionId: string }[]): string {
+  const tabs = sessions.filter(isTab).length;
+  return tabs === 0 ? 'saved session' : tabs === sessions.length ? 'open tab' : 'conversation';
+}
+
+/** What a read names, before any title is known: "a saved session", "2 open tabs". */
+export function workshopRecallNamedSessions(sessions: readonly { readonly sessionId: string }[]): string {
+  const unit = workshopRecallReadUnit(sessions);
+  return sessions.length === 1 ? `${unit === 'open tab' ? 'an' : 'a'} ${unit}` : recallCount(sessions.length, unit);
+}
+
+/** " · turns 38-46", " · last 6 messages", or nothing for a whole session. */
+export function workshopRecallAskedTurns(
+  turns: readonly { readonly from: number; readonly to: number }[] | undefined, last: number | undefined
+): string {
+  return turns ? ` · turns ${formatWorkshopRecallTurnRanges(turns)}` : last === undefined ? '' : ` · last ${recallCount(last, 'message')}`;
 }
 
 /**

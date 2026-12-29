@@ -33,7 +33,8 @@ import type {
   WorkshopSessionScope,
   WorkshopTodoPriority,
   WorkshopTodoStatus,
-  WorkshopToolId
+  WorkshopToolId,
+  WorkshopTurn
 } from '@messages';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopStoredTodoItemV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
@@ -73,6 +74,17 @@ export interface WorkshopRecallHeader {
   /** Open to-dos, stale ones included (D7), unlike the sidebar's count. */
   readonly openTodos: number;
   readonly completedTodos: number;
+  /** Set when the record is an open tab's, read from its room and never its file (amendment 2026-12-29 T3). */
+  readonly openTab?: WorkshopRecallOpenTabFacts;
+}
+
+/** What only an open tab has to say. `sessionId` and `title` are then the tab's id and the name it shows. */
+export interface WorkshopRecallOpenTabFacts {
+  readonly saved: boolean;
+  /** A reply is still being written there; none of its text is in the record. */
+  readonly replying: boolean;
+  /** Epoch ms of the last message; absent before the first. */
+  readonly lastMessageAt?: number;
 }
 
 export interface WorkshopRecallEntry {
@@ -129,6 +141,9 @@ export interface WorkshopRecallTodo {
   readonly closedBy?: { readonly personaLabel: string; readonly sessionTitle: string };
 }
 
+/** What a read needs of a record: a saved session's document, or an open tab's. */
+export type WorkshopRecallReadable = Pick<WorkshopRecallDocument, 'header' | 'entries' | 'bookmarks'>;
+
 export interface WorkshopRecallDocument {
   readonly header: WorkshopRecallHeader;
   /** The session version this document was built from (cache validation). */
@@ -152,16 +167,8 @@ export function buildWorkshopRecallDocument(
   session: WorkshopPersistedSessionV2
 ): WorkshopRecallDocument {
   const header = buildHeader(session);
-  const entries: WorkshopRecallEntry[] = [];
-  const positions = new Map<string, number>();
-  session.workshop.turns.forEach((turn, index) => {
-    positions.set(turn.id, index + 1);
-    const entry = projectWorkshopTranscriptTurn(turn);
-    if (entry) {
-      const searchText = normalizeWorkshopRecallText(searchableText(entry));
-      entries.push({ position: index + 1, turnId: turn.id, entry, bookmarkable: isWorkshopBookmarkableTurn(turn), searchText });
-    }
-  });
+  const entries = workshopRecallEntries(session.workshop.turns);
+  const positions = new Map(session.workshop.turns.map((turn, index) => [turn.id, index + 1]));
   const todos = session.workshop.todos.map((todo) => recallTodo(todo, positions, header.excerptVersion));
   const bookmarks = workshopRecallBookmarks(session.workshop.turns, session.workshop.bookmarks ?? []);
   const reactions = workshopRecallReactedMessages(
@@ -171,6 +178,19 @@ export function buildWorkshopRecallDocument(
   // its quotes and keys only make the bound more conservative.
   const characters = JSON.stringify({ header, entries, todos, bookmarks, reactions }).length;
   return { header, updatedAt: session.updatedAt, entries, todos, bookmarks, reactions, characters };
+}
+
+/** A ledger's visible entries, each at its 1-based position: a saved session's and an open tab's alike. */
+export function workshopRecallEntries(turns: readonly WorkshopTurn[]): WorkshopRecallEntry[] {
+  return turns.flatMap((turn, index) => {
+    const entry = projectWorkshopTranscriptTurn(turn);
+    return entry
+      ? [{
+          position: index + 1, turnId: turn.id, entry, bookmarkable: isWorkshopBookmarkableTurn(turn),
+          searchText: normalizeWorkshopRecallText(searchableText(entry))
+        }]
+      : [];
+  });
 }
 
 /** Copies only what the writer sees in the sidebar, field by field (D5). */

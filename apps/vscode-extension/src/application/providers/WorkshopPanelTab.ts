@@ -84,7 +84,7 @@ export class WorkshopPanelTab {
     readonly roomId: string,
     readonly panel: vscode.WebviewPanel,
     private readonly extensionUri: vscode.Uri,
-    private readonly coreServices: CoreServices,
+    readonly coreServices: CoreServices,
     roomReady: Promise<void>,
     private readonly outputChannel: vscode.OutputChannel,
     private readonly platform: Platform,

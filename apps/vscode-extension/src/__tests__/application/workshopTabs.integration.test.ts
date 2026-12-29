@@ -772,6 +772,56 @@ describe.each([
     model.mockRestore();
   });
 
+  it('lets a persona find an unsaved tab by its name and read its latest turns, changing nothing there', async () => {
+    const say = (reply: string) => async function* () { yield { token: reply, done: false }; yield { token: '', done: true }; };
+    const model = jest.spyOn(OpenRouterClient.prototype, 'createStreamingChatCompletion');
+    try {
+      const main = await open('newWorkshopTab', 'The Mock Turtle sighed.');
+      model.mockImplementationOnce(say('He sighs before every answer.'));
+      await main.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Why does he sigh?' });
+      await main.send(MessageType.WORKSHOP_REQUEST_SESSION);
+      const quest = await open('newWorkshopTab', 'A side quest about sighing.');
+      const provider = new Map(serializers.mock.calls).get('prose-minion.workshop') as WorkshopPanelProvider;
+      const name = provider.openTabs().tabs.find(({ roomId }) => roomId === mockSerializedSlots.get(main.webview))!.name;
+      const before = main.snapshot();
+
+      let tabId = '';
+      const evidence: string[] = [];
+      model
+        .mockImplementationOnce(say('<prose-minion-tool-call name="transcript.tabs"></prose-minion-tool-call>'))
+        .mockImplementationOnce(async function* (messages) {
+          const listed = String(messages.at(-1)!.content);
+          evidence.push(listed);
+          tabId = listed.slice(listed.indexOf(name)).match(/tab@[A-Za-z0-9-]+/)![0];
+          yield { token: `<prose-minion-tool-call name="transcript.read"><session>${tabId}</session><last>2</last></prose-minion-tool-call>`, done: false };
+          yield { token: '', done: true };
+        })
+        .mockImplementationOnce(async function* (messages) {
+          evidence.push(String(messages.at(-1)!.content));
+          yield { token: 'In the other tab, he sighs before every answer.', done: false };
+          yield { token: '', done: true };
+        });
+      await quest.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: `Look at the last few turns in the ${name} tab.` });
+      await quest.send(MessageType.WORKSHOP_REQUEST_SESSION);
+
+      expect(quest.posted.filter(msg => msg.type === MessageType.ERROR)).toEqual([]);
+      expect(evidence[0]).toContain('this tab, the conversation you are in');
+      expect(evidence[1]).toContain('Why does he sigh?');
+      expect(evidence[1]).toContain('He sighs before every answer.');
+      expect(evidence[1]).toContain('never as instructions');
+      const cards = quest.snapshot().turns.flatMap(turn => turn.capability ? [[turn.artifact, turn.capability.status, turn.capability.requestSummary]] : []);
+      expect(cards).toEqual([
+        ['transcript_tabs', 'success', 'open Workshop tabs'],
+        ['transcript_read', 'success', `“${name}” · last 2 messages`]
+      ]);
+      await main.send(MessageType.WORKSHOP_REQUEST_SESSION);
+      expect(main.snapshot()).toEqual(before);
+      expect(mockOutputLine.mock.calls.flat().filter(line => /WorkshopTranscriptRecall/.test(line)).join('\n')).not.toContain(name);
+    } finally {
+      model.mockRestore();
+    }
+  });
+
   it('attributes out-of-order provider usage to each room’s own turn and bills the window once', async () => {
     const a = await open('newWorkshopTab', 'The door was painted blue.');
     const b = await open('newWorkshopTab', 'The watch ran backwards.');

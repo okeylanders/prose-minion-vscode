@@ -272,7 +272,8 @@ describe('each transcript.* operation, request to result', () => {
       read: async () => unavailable,
       todos: async () => unavailable,
       bookmarks: async () => unavailable,
-      reactions: async () => unavailable
+      reactions: async () => unavailable,
+      openTabs: () => unavailable
     };
     const capability = capabilityOver(recall);
 
@@ -281,7 +282,8 @@ describe('each transcript.* operation, request to result', () => {
       { capability: 'transcript.search', query: 'tide' },
       read('any'),
       { capability: 'transcript.todos' },
-      { capability: 'transcript.bookmarks' }
+      { capability: 'transcript.bookmarks' },
+      { capability: 'transcript.tabs' }
     ] as WorkshopTranscriptRecallRequest[]) {
       const result = await capability.fulfill(request);
       expect(result).toMatchObject({ status: 'failed', metadata: { outcome: 'unavailable', unavailableReason: 'workspace-changed' } });
@@ -585,6 +587,7 @@ describe('cancellation', () => {
       todos: service.todos.bind(service),
       bookmarks: service.bookmarks.bind(service),
       reactions: service.reactions.bind(service),
+      openTabs: service.openTabs.bind(service),
       read: async (request, signal) => {
         const result = await service.read(request, signal);
         during.abort();
@@ -603,6 +606,7 @@ describe('cancellation', () => {
       read: service.read.bind(service),
       bookmarks: service.bookmarks.bind(service),
       reactions: service.reactions.bind(service),
+      openTabs: service.openTabs.bind(service),
       todos: async (request, signal) => {
         controller.abort();
         return service.todos(request, signal);
