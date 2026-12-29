@@ -275,7 +275,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
     const sharedList = /When your reply commits, the evidence it drew on is shared with the room along with it: ([^.]+)\./
       .exec(guestBase)?.[1];
     expect(sharedList).toBeDefined();
-    expect(guestBase).toContain('Resource, saved-session and project-note catalogs and searches stay private, and so does the list of open tabs, and so does a bookmark or reaction list that ' +
+    expect(guestBase).toContain('Resource, saved-session and project-note catalogs and searches, and the list of open tabs, stay private, and so does a bookmark or reaction list that ' +
       'holds a row from a turn the whole room could not see.');
     expect(guestBase).toContain('Reading saved reports or dictionary history stays private to the requesting persona.');
     expect(guestBase).toContain('saved-session recall');

@@ -24,7 +24,7 @@ reads, saved-session reads, to-do lists, bookmark lists and reaction lists, proj
 reads, file-history diffs, and measure results (including word search).
 Sharing covers newly generated entries and reports. Reading saved reports
 or dictionary history stays private to the requesting persona.
-Resource, saved-session and project-note catalogs and searches stay private, and so does the list of open tabs, and so does a bookmark or reaction list that
+Resource, saved-session and project-note catalogs and searches, and the list of open tabs, stay private, and so does a bookmark or reaction list that
 holds a row from a turn the whole room could not see. What you read from
 the lens library and the Prose Minion reference stays private too, and so
 does a file's list of commits, and so does what you read of the project's
