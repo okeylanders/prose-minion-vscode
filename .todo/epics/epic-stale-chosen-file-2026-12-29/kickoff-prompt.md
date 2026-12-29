@@ -6,7 +6,7 @@
 ## Read first
 
 1. [Ground rules](../../releases/v2.22.0-bundle-ground-rules.md), including the money rule: no live model call without Okey's yes.
-2. **[The bug](../../tech-debt/2026-12-29-sidebar-chosen-file-goes-stale.md):** what happens, the fix, the choices and the completion criteria. It's your spec.
+2. **[The bug](../../archive/tech-debt/2026-12-29-sidebar-chosen-file-goes-stale.md):** what happens, the fix, the choices and the completion criteria. It's your spec.
 3. `AGENTS.md`: Assistant Excerpt Source, Saved reports.
 4. ADR 2026-12-15 (saved reports), D4a and D5a.
 

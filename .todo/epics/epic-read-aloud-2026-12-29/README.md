@@ -12,9 +12,10 @@
 | 6 | Listen becomes "Rhythm reading" | Merged into the epic, 2026-12-29 | [#527](https://github.com/okeylanders/prose-minion-vscode/pull/527) |
 | 1 | Sound out of Cadence | Merged into the epic, 2026-12-29, after an outside review and two re-reviews | [#528](https://github.com/okeylanders/prose-minion-vscode/pull/528) |
 | 2 | What it cost | Merged into the epic, 2026-12-29 | [#530](https://github.com/okeylanders/prose-minion-vscode/pull/530) |
-| 3 | Choosing a model and a voice | PR open | [#533](https://github.com/okeylanders/prose-minion-vscode/pull/533) |
-| 4 | The measured rhythm; then thoughts, the three rhythm choices and the length estimate | Two PRs open. The listening test waits for Okey's yes | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534), [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
-| 5 | A persona's card | Started | |
+| 3 | Choosing a model and a voice | Merged into the epic, 2026-12-29 | [#533](https://github.com/okeylanders/prose-minion-vscode/pull/533), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
+| 4 | The measured rhythm; then thoughts, the three rhythm choices and the length estimate | Merged into the epic, 2026-12-29. The listening test waits for Okey's yes | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
+| 4b | One approval, checked the same way before every paid send | PR open, changes asked for | [#538](https://github.com/okeylanders/prose-minion-vscode/pull/538) |
+| 5 | A persona's card | Written, tests being finished | |
 
 ## Defaults taken
 
@@ -36,6 +37,10 @@
 | With no report for the passage, the third rhythm choice reads by the measure alone, and the setting is kept. | The reading still works, and nothing is run or charged for it. |
 | For ElevenLabs the report only guides which words get weight. It adds no "[long pause]", which the trial had. | The measure already places the pauses. |
 | Length is 200 words a minute plus 0.65 seconds a sentence. | Within a tenth of the three pages heard. |
+| After a model picks the words to weight, the voice's price isn't read again (Ada). The account, provider and retention still hold. | The price is shown as approximate, the gap is seconds, and stopping there would waste the pick's charge. Stop works between the two. |
+| A price, a sample's too, is withdrawn as soon as any choice changes, here or in Settings. | The writer never pays for something other than what was shown. |
+| Kept audio is matched by its words and by which lines are thoughts. | The same words set in italics are another reading. |
+| With no helper model, the rhythm uses pauses only, in one call. | The pauses need no model. |
 
 ## Paid calls
 
@@ -43,3 +48,7 @@ Each needs Okey's yes first. Planning made 13, for $0.45.
 
 | Date | Calls | Okey's yes | Cost |
 |---|---|---|---|
+
+## When this reaches release
+
+- Archive [the model browser's filter color](../../tech-debt/2026-12-28-model-browser-active-filter-contrast.md): slice 3 fixes it.
