@@ -30,6 +30,7 @@ const number = (value: number): string => value.toLocaleString('en-US');
 function refusalWords(refusal: ReadAloudRefusal): string {
   switch (refusal.reason) {
     case 'noKey': return 'Add an OpenRouter key in Settings to use Read aloud.';
+    case 'keyChanging': return 'Your API key just changed, and not everything uses the new one yet. Check again in a moment.';
     case 'noList': return 'The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Rhythm reading and Scansion Report work as they did.';
     case 'modelGone': return 'The chosen voice model isn’t in OpenRouter’s list now. Choose another.';
     case 'voiceGone': return `${refusal.modelName} doesn’t list the chosen voice now. Choose another.`;
@@ -163,7 +164,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
           onClick={() => { if (run === 'running') { readAloud.stop(); } }}>Stop</button>}
         {estimate.status === 'refused' && (estimate.reason === 'modelLimit' || estimate.reason === 'modelGone') &&
           <button type="button" className="btn btn-secondary" onClick={() => { readAloud.voices.loadModels(); setChoosing('model'); }}>Choose another model</button>}
-        {estimate.status === 'refused' && estimate.reason === 'noList' &&
+        {estimate.status === 'refused' && (estimate.reason === 'noList' || estimate.reason === 'keyChanging') &&
           <button type="button" className="btn btn-secondary" onClick={readAloud.checkPrice}>Check again</button>}
       </div>
     </>}

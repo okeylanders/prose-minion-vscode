@@ -11,7 +11,7 @@ const NAMED_LANGUAGES = 2;
 
 const troubles = {
   unavailable: 'That sample couldn’t be made now. Nothing was sent.',
-  gone: 'That sample is no longer kept. Making it again is a new call, at the price on its button.',
+  gone: 'That sample couldn’t be played. If it’s still kept, the button plays it for free. If not, it’s a new call at the price shown.',
   priceChanged: 'The price or your API key changed. Check the price, then press again.',
   noKey: 'Add an OpenRouter key in Settings to hear a sample.',
   credit: 'Your OpenRouter account is out of credit, so nothing was read.',

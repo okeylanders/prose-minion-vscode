@@ -67,7 +67,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 - Characters are counted on the text sent. **Fish models are counted in UTF-8 bytes,** if they are offered.
 - A token price needs a known rate. A small table holds Google's 25 a second and nothing else. A model outside it reads "No price is listed for this model."
 - Audio length is reckoned at 200 words a minute plus 0.65 seconds a sentence, and always said as "about". Words alone don't do: narration ran 180 to 220 words a minute, and a page of clipped dialogue 123 to 145. The two together come within a tenth of the three pages heard (112 words, 2 sentences: 36 s; 273 and 58: 119 s; 1,445: about 450 s). The real length is read from the file by the host: an MP3 may not state it.
-- The plan key covers the model, voice, text, routes and prices. A press with an old key answers "the price changed" and sends nothing.
+- The plan key covers everything the writer was shown (D5, "One approval"). A press with an old key answers "the price changed" and sends nothing.
 
 ### D5. Plan and run
 
@@ -75,6 +75,9 @@ A model is offered when it can read a manuscript and the host can say what it is
 - **The text sent is what should be spoken.** One pure function takes out front matter, code, comments, link addresses and Markdown marks, and unwraps square brackets, which several models act out. It keeps a map back to the passage, for following the words later. Nothing is reworded.
 - Bounds live in `PROMPT_BUDGETS.readAloud`: 1,500 words, or the model's own limit when lower.
 - One reading at a time in the sidebar. In a room it takes the room's one paid slot.
+- **One approval** (`readAloudApproval.ts`). Everything the writer was shown when they pressed is one object: the account, model, voice, format, routes with their rates and retention, the words, what is sent, the rhythm and report, the word-picking call, and the price. The plan key is its name. A reading, a sample, the word picking and the voice call after it are each sent from it, and compared with it with nothing awaited before the send. A sample may differ in its voice only, since one price is shown for the whole list.
+- **One account pays for both calls.** The helper takes up a new key a moment after it's saved. Until it has, there is no price to press: "Your API key just changed. Check again in a moment."
+- **The voice's price isn't read again after a pick.** Reading it takes seconds, the price shown was "about", and stopping there would waste the pick's charge. The account, routes and retention still hold, and the writer can press Stop between the two.
 - The plan names the account it was priced on, by a fingerprint of the key. Any key change before the call is sent sends nothing, even one changed back. After that, a different key stops the call.
 - **Ending early:** when the audio is under 60% of the expected length, the result says it may have stopped before the end.
 

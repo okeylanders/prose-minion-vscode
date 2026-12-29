@@ -426,14 +426,28 @@ describe('HelperAgentService', () => {
     });
   });
 
-  it('sends nothing on a model or a key other than the approved ones', async () => {
-    const { runInitial, resources, promptLoader, log } = harness([]);
-    const service = new HelperAgentService({ ...resources, adoptedKeyFingerprint: () => 'account-b' } as never, promptLoader, HELPER_TASK_POLICIES, { facts: async () => undefined, alwaysReasons: async () => false }, log);
+  it('makes exactly the call that was priced, or none', async () => {
+    const { runInitial, resources, promptLoader, log } = harness([{ content: '{}', finishReason: 'stop' }]);
+    let account = 'account-b';
+    let reasons = false;
+    const service = new HelperAgentService({ ...resources, adoptedKeyFingerprint: () => account } as never, promptLoader, HELPER_TASK_POLICIES,
+      { facts: async () => undefined, alwaysReasons: async () => reasons }, log);
     const input = { text: 'Alice fell down the rabbit hole.', source: 'writer' as const };
-    for (const approved of [{ model: 'other/model', account: 'account-b' }, { model: MODEL, account: 'account-a' }]) {
-      expect(await service.run('memory-draft', input, { approved })).toEqual({ kind: 'failed', reason: 'not-approved' });
+    const { approval } = (await service.estimate('memory-draft', input, 100))!;
+    const refused = { kind: 'failed', reason: 'not-approved' };
+    for (const change of [{ model: 'other/model' }, { account: 'account-a' }, { systemMessage: 'Another prompt.' }, { userMessage: 'Another passage.' }]) {
+      expect(await service.run('memory-draft', input, { approved: { ...approval, ...change } })).toEqual(refused);
     }
+    account = 'account-c';
+    expect(await service.run('memory-draft', input, { approved: approval })).toEqual(refused);
+    account = 'account-b';
+    // The catalog says now that the model always thinks, so the call would be a bigger one.
+    reasons = true;
+    expect(await service.run('memory-draft', input, { approved: approval })).toEqual(refused);
     expect(runInitial).not.toHaveBeenCalled();
+    reasons = false;
+    await service.run('memory-draft', input, { approved: approval });
+    expect(runInitial).toHaveBeenCalledTimes(1);
   });
 
   it('prices a call without making it, and says only the model where the catalog has no price', async () => {
@@ -445,7 +459,9 @@ describe('HelperAgentService', () => {
     expect(short).toMatchObject({ model: MODEL, usd: expect.any(Number) });
     expect(long!.usd! - short!.usd!).toBeCloseTo(200 * 0.000005, 12);
     rates.mockResolvedValue(undefined);
-    expect(await service.estimate('memory-draft', input, 100)).toEqual({ model: MODEL });
+    const unpriced = await service.estimate('memory-draft', input, 100);
+    expect(unpriced).toMatchObject({ model: MODEL, approval: { model: MODEL } });
+    expect(unpriced).not.toHaveProperty('usd');
     expect(runInitial).not.toHaveBeenCalled();
   });
 });

@@ -35,6 +35,7 @@ import type { ReasoningCatalog } from '@orchestration/ReasoningCatalog';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { unknownInferenceCharges } from '@shared/utils/inferenceCharges';
 import type { PromptLoader } from '@/tools/shared/prompts';
+import type { ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { helperReasoningRequest } from '@services/helper/HelperReasoning';
 import { readHelperReply } from '@services/helper/HelperReply';
 import {
@@ -63,16 +64,31 @@ export type HelperRunResult<Output> =
 /** What a call would be sent on and roughly cost, for a caller that shows a price first. */
 export interface HelperEstimate {
   readonly model: string;
+  /** Hand it back to `run`, and exactly this call is made or none is. */
+  readonly approval: HelperApproval;
   /** Absent when the catalog has no live price for the model. */
   readonly usd?: number;
 }
+
+/** One call as it was priced: who pays, on what model, and every part of the request. */
+export interface HelperApproval {
+  readonly model: string;
+  readonly account: string;
+  readonly systemMessage: string;
+  readonly userMessage: string;
+  readonly ask: ReasoningRequest;
+}
+
+const sameCall = (a: HelperApproval, b: HelperApproval): boolean =>
+  a.model === b.model && a.account === b.account && a.systemMessage === b.systemMessage && a.userMessage === b.userMessage
+  && JSON.stringify(a.ask) === JSON.stringify(b.ask);
 
 export interface HelperRates { readonly promptUsdPerToken: number; readonly completionUsdPerToken: number }
 
 export interface HelperRunOptions {
   readonly signal?: AbortSignal;
-  /** What a shown price was for. On another model or account the call isn't sent (`not-approved`). */
-  readonly approved?: { readonly model: string; readonly account: string };
+  /** What a shown price was for. The call is sent as it was priced, or not at all (`not-approved`). */
+  readonly approved?: HelperApproval;
 }
 
 export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelperTaskPolicy>>> {
@@ -92,17 +108,18 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     const policy = this.policies[task];
     const prepared = await prepareHelperRun(this.resources, this.promptLoader, policy.promptSection, undefined);
     if (typeof prepared === 'string') { return undefined; }
-    const { model, systemMessage } = prepared;
+    const { model, account = '', systemMessage } = prepared;
     const [ask, rates] = await Promise.all([
       helperReasoningRequest(model, policy.call.outputTokens, this.reasoningCatalog, this.log, `[Helper] ${task}`).catch(() => undefined),
       this.rates(model).catch(() => undefined)
     ]);
-    if (!rates) { return { model }; }
-    const inputTokens = estimateRequestTokens([
-      { role: 'system', content: systemMessage }, { role: 'user', content: buildHelperUserMessage(task, policy.buildInput(input)) }
-    ]);
-    const outputTokens = replyTokens + typicalThinkingTokens(ask?.thinkingAllowance);
-    return { model, usd: inputTokens * rates.promptUsdPerToken + outputTokens * rates.completionUsdPerToken };
+    if (!ask) { return undefined; }
+    const userMessage = buildHelperUserMessage(task, policy.buildInput(input));
+    const approval = { model, account, systemMessage, userMessage, ask };
+    if (!rates) { return { model, approval }; }
+    const inputTokens = estimateRequestTokens([{ role: 'system', content: systemMessage }, { role: 'user', content: userMessage }]);
+    const outputTokens = replyTokens + typicalThinkingTokens(ask.thinkingAllowance);
+    return { model, approval, usd: inputTokens * rates.promptUsdPerToken + outputTokens * rates.completionUsdPerToken };
   }
 
   /** Preparation's outcome, logged here by kind; a prepared run, or the result the call ends with. */
@@ -140,10 +157,6 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
       return prepared;
     }
     const { engine, model, account, systemMessage } = prepared;
-    if (options.approved && (model !== options.approved.model || account !== options.approved.account)) {
-      this.log.appendLine(`[Helper] ${task}: not sent, its model or key changed${counts}`);
-      return { kind: 'failed', reason: 'not-approved' };
-    }
     const stop = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -172,13 +185,21 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
       options.signal?.removeEventListener('abort', forward);
       return failed(options.signal?.aborted ? 'cancelled' : timedOut ? 'timeout' : stop.signal.aborted ? 'cancelled' : 'error');
     }
+    const userMessage = buildHelperUserMessage(task, policy.buildInput(input));
+    // Nothing is awaited between this and the send.
+    if (options.approved && !sameCall(options.approved, { model, account: account ?? '', systemMessage, userMessage, ask })) {
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', forward);
+      this.log.appendLine(`[Helper] ${task}: not sent, it is no longer the call that was priced${counts}`);
+      return { kind: 'failed', reason: 'not-approved' };
+    }
 
     let result: ExecutionResult;
     try {
       result = await engine.runInitial({
         toolName: 'helper',
         systemMessage,
-        userMessage: buildHelperUserMessage(task, policy.buildInput(input)),
+        userMessage,
         policy: AGENT_RUN_POLICIES.helper,
         options: {
           ...(model ? { model } : {}),

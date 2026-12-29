@@ -1,5 +1,6 @@
 import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
 import { randomUUID } from 'node:crypto';
+import { sameForAnyVoice, type ReadAloudApproval } from '@/application/services/readAloud/readAloudApproval';
 import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
 import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
@@ -38,12 +39,9 @@ export function sampleSentence({ sentences }: Pick<CadenceSnapshotRecord, 'sente
   return cut.slice(0, cut.search(/\s\S*$/) + 1 || limit).trimEnd();
 }
 
-/** Everything a sample's price was shown for but the voice itself, which costs the same whichever it is. */
-const sampleTerms = (plan: ReadAloudPlan | undefined): string => JSON.stringify(plan ? [plan.account, plan.route, plan.usd ?? null, plan.text] : null);
-
 /** Choosing a voice model and a voice, and hearing one (ADR 2026-12-29 D8). Lists are free; a new sample is one paid call. */
 export class ReadAloudVoiceRoute {
-  private offer?: { readonly id: string; readonly snapshotId: string; readonly modelId: string; readonly terms: string; readonly usd?: number };
+  private offer?: { readonly id: string; readonly snapshotId: string; readonly modelId: string; readonly approval?: ReadAloudApproval; readonly usd?: number };
   private sampling = false;
 
   constructor(
@@ -59,7 +57,7 @@ export class ReadAloudVoiceRoute {
 
   private offered(snapshotId: string, modelId: string, plan: ReadAloudPlan | undefined) {
     const usd = plan?.usd;
-    return this.offer = { id: randomUUID(), snapshotId, modelId, terms: sampleTerms(plan), ...(usd !== undefined && { usd }) };
+    return this.offer = { id: randomUUID(), snapshotId, modelId, ...(plan && { approval: plan.approval }), ...(usd !== undefined && { usd }) };
   }
 
   registerRoutes(router: MessageRouter): void {
@@ -182,12 +180,11 @@ export class ReadAloudVoiceRoute {
       if (held) { answer({ status: 'ready', sample: held }); return; }
       const priced = await this.service.plan({ passage: sentence, model: modelId, voice, sample: true });
       if (priced.status === 'refused') { answer({ status: 'failed', reason: 'unavailable' }); return; }
-      // The press agreed to a price, an account and who may keep the text, not to a price alone.
       const renew = () => {
         const { id, usd } = this.offered(snapshotId, modelId, priced.plan);
         answer({ status: 'priceChanged', newOfferId: id, ...(usd !== undefined && { sampleUsd: usd }) });
       };
-      if (sampleTerms(priced.plan) !== offer.terms) { renew(); return; }
+      if (!offer.approval || !sameForAnyVoice(offer.approval, priced.plan.approval)) { renew(); return; }
       const outcome = await this.service.run(priced.plan, new AbortController().signal);
       if (outcome.status === 'ready') {
         const made = this.sampleView(outcome.audio);
