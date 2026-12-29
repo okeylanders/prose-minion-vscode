@@ -89,6 +89,8 @@ export interface HelperRunOptions {
   readonly signal?: AbortSignal;
   /** What a shown price was for. The call is sent as it was priced, or not at all (`not-approved`). */
   readonly approved?: HelperApproval;
+  /** Read last of all: does what the call is about still stand? If it doesn't, nothing is sent (`not-approved`). */
+  readonly stands?: () => Promise<boolean>;
 }
 
 export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelperTaskPolicy>>> {
@@ -179,6 +181,7 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
       helperReasoningRequest(model, policy.call.outputTokens, this.reasoningCatalog, this.log, `[Helper] ${task}`),
       stop.signal
     ).catch(() => 'error' as const);
+    const stands = !options.stands || ask === 'aborted' || ask === 'error' || await untilAborted(options.stands(), stop.signal).catch(() => false);
     // Immediately before dispatch: the caller's own signal is read again, so a stop is never sent (PR #228 F-01).
     if (ask === 'aborted' || ask === 'error' || stop.signal.aborted || options.signal?.aborted) {
       clearTimeout(timer);
@@ -187,10 +190,10 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     }
     const userMessage = buildHelperUserMessage(task, policy.buildInput(input));
     // Nothing is awaited between this and the send.
-    if (options.approved && !sameCall(options.approved, { model, account: account ?? '', systemMessage, userMessage, ask })) {
+    if (stands !== true || (options.approved && !sameCall(options.approved, { model, account: account ?? '', systemMessage, userMessage, ask }))) {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', forward);
-      this.log.appendLine(`[Helper] ${task}: not sent, it is no longer the call that was priced${counts}`);
+      this.log.appendLine(`[Helper] ${task}: not sent, it is no longer the call that was approved${counts}`);
       return { kind: 'failed', reason: 'not-approved' };
     }
 

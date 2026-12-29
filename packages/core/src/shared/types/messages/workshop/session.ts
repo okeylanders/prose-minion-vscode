@@ -23,6 +23,7 @@ import type { WorkshopDroppedTrailerFrame, WorkshopTrailerRetryAnswer, WorkshopT
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopReportBatchCard } from './reportBatch';
+import type { WorkshopReadAloudAudio, WorkshopReadAloudCard, WorkshopReadAloudRequest } from './readAloud';
 import type { WorkshopDraftEditCard } from './draftEditRun';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
 import type { WorkshopSessionChanges, WorkshopSessionDescription, WorkshopSessionDescriptionView } from './sessionDescription';
@@ -635,6 +636,11 @@ export interface WorkshopTurn {
   draftEditRun?: WorkshopDraftEditCard;
   /** Paid reports stay in the window store. Only counts and named gaps belong to the receipt. */
   reportBatch?: WorkshopReportBatchCard;
+  /** The persona asks for a passage to be read aloud, and the newest reading made from that card (ADR 2026-12-29 D10). */
+  readAloudRequest?: WorkshopReadAloudRequest;
+  readAloudAudio?: WorkshopReadAloudAudio;
+  /** Both of the above as the webview draws them: derived when a turn is sent, never stored. */
+  readAloudCard?: WorkshopReadAloudCard;
   categorySearchRequest?: WorkshopCategorySearchRequest;
   categorySearchResults?: { cardTurnId: string };
   categorySearchDelivery?: WorkshopCategorySearchDelivery;

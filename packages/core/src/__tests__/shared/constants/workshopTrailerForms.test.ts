@@ -12,6 +12,7 @@ import { WORKSHOP_PASSAGE_SEARCH_TAG } from '@/utils/workshopReplyPassageSearch'
 import { WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
 import { WORKSHOP_DRAFT_EDIT_RUN_TAG } from '@/utils/workshopReplyDraftEditRun';
 import { WORKSHOP_REPORT_BATCH_TAG } from '@/utils/workshopReplyReportBatch';
+import { WORKSHOP_READ_ALOUD_TAG } from '@/utils/workshopReplyReadAloud';
 import { WORKSHOP_FILE_EDIT_TAG } from '@/utils/workshopFileEditProtocol';
 import { WORKSHOP_MEMORY_PROPOSAL_TAG } from '@/utils/workshopMemoryProposalProtocol';
 import { WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsProposal';
@@ -25,6 +26,7 @@ const TAGS = {
   'category-search': WORKSHOP_CATEGORY_SEARCH_TAG,
   'draft-edit-run': WORKSHOP_DRAFT_EDIT_RUN_TAG,
   'report-batch': WORKSHOP_REPORT_BATCH_TAG,
+  'read-aloud': WORKSHOP_READ_ALOUD_TAG,
   'file-edit': WORKSHOP_FILE_EDIT_TAG,
   memory: WORKSHOP_MEMORY_PROPOSAL_TAG,
   locations: WORKSHOP_LOCATIONS_PROPOSAL_TAG,
@@ -53,6 +55,7 @@ describe('the trailer forms (D10)', () => {
       'category-search': () => [controls.categorySearch?.request, controls.categorySearch?.rejections],
       'draft-edit-run': () => [controls.draftEditRun?.request, controls.draftEditRun?.rejections],
       'report-batch': () => [controls.reportBatch?.request, controls.reportBatch?.rejections],
+      'read-aloud': () => [controls.readAloud?.request, controls.readAloud?.rejections],
       'file-edit': () => [controls.fileEdits?.kind === 'frames' ? controls.fileEdits.proposals[0] : undefined, controls.fileEdits?.rejections],
       memory: () => controls.memory.kind === 'frames' ? [controls.memory.proposals[0], controls.memory.rejections] : [undefined, []],
       locations: () => [controls.locations?.proposal, controls.locations?.rejections],

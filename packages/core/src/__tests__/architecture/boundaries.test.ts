@@ -246,6 +246,16 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_REPORT_BATCH_RUN', 'WORKSHOP_REPORT_BATCH_CANCEL']
   },
   {
+    owner: 'application/handlers/domain/workshop/WorkshopReadAloudHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_READ_ALOUD_ESTIMATE', 'WORKSHOP_READ_ALOUD_STOP', 'WORKSHOP_READ_ALOUD_CHECK']
+  },
+  {
+    owner: 'application/handlers/domain/workshop/WorkshopReadAloudHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_READ_ALOUD_RUN', 'WORKSHOP_READ_ALOUD_CANCEL', 'WORKSHOP_READ_ALOUD_DELETE']
+  },
+  {
     // A persona's passage-search card (ADR 2026-11-20 D20): the answers that lead to a room change wait behind the gate.
     owner: 'application/handlers/domain/workshop/WorkshopPassageSearchHandler.ts',
     registration: 'mutation',
@@ -641,6 +651,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopMemoryDraftHandler',
   'WorkshopDraftEditHandler',
   'WorkshopReportBatchHandler',
+  'WorkshopReadAloudHandler',
   'WorkshopPassageSearchHandler',
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
@@ -2809,11 +2820,12 @@ describe('architectural boundaries', () => {
     // Draft Edit adds Estimate and Stop directly, Run and Cancel behind the room mutation gate.
     // Report batches use the same gate policy as Draft Edit.
     // The Reports tab adds its one request route (direct; ADR 2026-12-15 addendum R2).
-    expect(expectedOwnerPairs).toHaveLength(147);
+    // A read-aloud card adds its price, Stop and file check (direct), and Generate, Cancel and Delete (mutation; ADR 2026-12-29 D9).
+    expect(expectedOwnerPairs).toHaveLength(153);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(71);
+      .toHaveLength(74);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(76);
+      .toHaveLength(79);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3576,6 +3588,7 @@ describe('architectural boundaries', () => {
       'projectMemoryManager.ts',
       'reactionBrowser.ts',
       'reactions.ts',
+      'readAloud.ts',
       'reportBatch.ts',
       'reportBrowser.ts',
       'savedSessionOpen.ts',

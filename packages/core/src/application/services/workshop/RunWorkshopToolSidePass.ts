@@ -6,6 +6,7 @@ import type { WorkshopReplyLocationsContext } from '@/application/services/works
 import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
 import type { WorkshopReplyReportBatchContext } from './reportBatch/WorkshopReplyReportBatch';
+import type { WorkshopReplyReadAloudContext } from './readAloud/WorkshopReplyReadAloud';
 import type { WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import {
   hasWorkshopMemoryProposalText
@@ -102,6 +103,7 @@ export interface WorkshopToolSidePassEvents {
   categorySearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyCategorySearchContext | undefined>;
   draftEditRun?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyDraftEditContext | undefined>;
   reportBatch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyReportBatchContext | undefined>;
+  readAloud?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyReadAloudContext | undefined>;
   passageSearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyPassageSearchContext | undefined>;
   settled: (requestId: string) => void;
 }
@@ -372,6 +374,7 @@ export class RunWorkshopToolSidePass {
       const categorySearch = events.categorySearch && await events.categorySearch(synthesis.content, controller.signal);
       const draftEditRun = events.draftEditRun && await events.draftEditRun(synthesis.content, controller.signal);
       const reportBatch = events.reportBatch && await events.reportBatch(synthesis.content, controller.signal);
+      const readAloud = events.readAloud && await events.readAloud(synthesis.content, controller.signal);
       const passageSearch = events.passageSearch && await events.passageSearch(synthesis.content, controller.signal);
       let memorySave: Promise<void> | undefined;
       const synthesisTurn = completeWorkshopRun({
@@ -380,7 +383,7 @@ export class RunWorkshopToolSidePass {
         fileEdits: replyFileEdits,
         todoStatus,
         locations,
-        passageSearch, categorySearch, draftEditRun, reportBatch,
+        passageSearch, categorySearch, draftEditRun, reportBatch, readAloud,
         reactionsOpen: events.reactionsOpen?.(),
         nextPromptOpen: events.nextPromptOpen?.(),
         memoryAutoSave: events.memoryAutoSave && ((turn, indexes) => {

@@ -19,6 +19,7 @@ import {
   OpenSettingsToggleMessage,
 } from '@prose-minion/core';
 import { getWebviewHtml } from './webviewHtml';
+import { webviewAudio, webviewAudioRoots } from './webviewAudio';
 
 export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'prose-minion.toolsView';
@@ -51,7 +52,7 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
 
     const webviewOptions: vscode.WebviewOptions = {
       enableScripts: true,
-      localResourceRoots: this.audioFolder ? [this.extensionUri, this.audioFolder] : [this.extensionUri]
+      localResourceRoots: webviewAudioRoots(this.extensionUri, this.audioFolder)
     };
     webviewView.webview.options = webviewOptions;
 
@@ -68,12 +69,7 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
       this.outputChannel,
       {
         ...this.uiActions,
-        ...(this.audioFolder && {
-          audio: {
-            audioUrl: (fileName: string) => webviewView.webview.asWebviewUri(vscode.Uri.joinPath(this.audioFolder!, fileName)).toString(),
-            remote: vscode.env.remoteName !== undefined
-          }
-        })
+        ...webviewAudio(webviewView.webview, this.audioFolder)
       }
     );
 

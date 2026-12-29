@@ -93,7 +93,8 @@ export class WorkshopPanelTab {
     onClose: () => void,
     private readonly onTitleChange: () => void,
     readonly scratchTitle: string,
-    private opening?: WorkshopPanelOpening
+    private opening?: WorkshopPanelOpening,
+    localResourceRoots: readonly vscode.Uri[] = [extensionUri]
   ) {
     this.title = opening?.purpose === 'branch' ? `Workshop · ${opening.checkpoint.title}, unsaved` : scratchTitle;
     panel.title = this.title;
@@ -140,7 +141,7 @@ export class WorkshopPanelTab {
       onClose();
       panel.dispose();
     });
-    panel.webview.options = { enableScripts: true, localResourceRoots: [this.extensionUri] };
+    panel.webview.options = { enableScripts: true, localResourceRoots };
     panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'assets', 'prose-minion-book.svg');
     this.subscriptions.push(panel.webview.onDidReceiveMessage(message => {
       if (this.messageHandler) {

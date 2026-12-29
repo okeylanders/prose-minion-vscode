@@ -171,6 +171,12 @@ export class CadenceSnapshots {
     return { uri: uriString, startLine, endLine, startUtf16, endUtf16, choice: held.record.source.choice };
   }
 
+  /** The sentences of a passage that isn't the editor's. Nothing of it is held. */
+  async measureText(text: string): Promise<readonly CadenceDrawingSentence[]> {
+    const scanned = await this.cadence.scanWithBasis(text, this.cadence.captureBasis());
+    return scanned.map(sentence => ({ ...sentence, text: text.slice(sentence.start, sentence.end), words: drawingWords(text, sentence.words) }));
+  }
+
   isCurrentPronunciation(id: string): boolean {
     const held = this.held.get(id);
     if (!held) { return false; }

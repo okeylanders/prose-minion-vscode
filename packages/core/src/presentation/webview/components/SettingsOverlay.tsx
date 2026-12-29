@@ -17,7 +17,7 @@ import { UseWordSearchSettingsReturn } from '../hooks/domain/useWordSearchSettin
 import { CATEGORY_MODELS } from '@providers/OpenRouterModels';
 import type { UseReadAloudVoicesReturn } from '../hooks/domain/useReadAloudVoices';
 import { READ_ALOUD_RHYTHMS, type ReadAloudRhythmChoice } from '@shared/constants/readAloud';
-import { RHYTHM_CHOICES } from '@components/metrics/cadence/ReadAloudDirectionControls';
+import { RHYTHM_CHOICES } from '@components/shared/readAloud/ReadAloudDirectionControls';
 import { VoiceModelPicker } from '@components/shared/voices/VoiceModelBrowser';
 import { VSCodeAPI } from '../types/vscode';
 

@@ -182,3 +182,17 @@ it('withdraws the older price before a choice is saved', () => {
   void send(MessageType.READ_ALOUD_CHOOSE, { kind: 'favourite', modelId: START, voice: 'adam', on: true });
   expect(onChoosing).toHaveBeenCalledTimes(1);
 });
+
+it('hears a voice chosen in another view, answers its own choice once, and nothing once closed', async () => {
+  const { choices, route, sent, send, onChoosing } = setup();
+  await choices.chooseVoice(START, 'adam');
+  expect(sent.map(({ payload }) => payload)).toEqual([{ requestId: null, kind: 'model', saved: true }]);
+  expect(onChoosing).toHaveBeenCalledTimes(1);
+  await choices.chooseVoice(START, 'adam');
+  expect(sent).toHaveLength(1);
+  await send(MessageType.READ_ALOUD_CHOOSE, { kind: 'voice', modelId: START, voice: 'george' });
+  expect(sent).toHaveLength(2);
+  route.dispose();
+  await choices.chooseVoice(START, 'adam');
+  expect(sent).toHaveLength(2);
+});

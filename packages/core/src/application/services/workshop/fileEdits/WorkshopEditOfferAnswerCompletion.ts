@@ -63,6 +63,7 @@ import { readWorkshopEditOfferAnswer, type WorkshopEditOfferAnswerDropped } from
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import { settleWorkshopReplyDraftEdit } from '../draftEdit/WorkshopReplyDraftEdit';
 import { settleWorkshopReplyReportBatch } from '../reportBatch/WorkshopReplyReportBatch';
+import { settleWorkshopReplyReadAloud } from '../readAloud/WorkshopReplyReadAloud';
 import { settleWorkshopMemoryProposals, WORKSHOP_REPLY_MEMORY_CLOSED } from '@/application/services/workshop/memory/WorkshopReplyMemory';
 import type { WorkshopFileEditProposalDrop } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
 import { buildWorkshopTrailerOutcomes, type WorkshopTrailerOutcomesInput } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesRecord';
@@ -273,11 +274,12 @@ function droppedLine(dropped: WorkshopEditOfferAnswerDropped): string {
 }
 
 /** A pressed offer's answer never keeps a suggestion: its frames, counted as dropped (N2). */
-function closedRequestDrops(content: string, open: boolean): Pick<WorkshopTrailerOutcomesInput, 'nextPrompt' | 'draftEditRun' | 'reportBatch'> {
-  const { nextPrompt, draftEditRun, reportBatch } = extractWorkshopReplyControls(content, { memoryOpen: false, nextPrompt: { open, allowedRun: false } });
+function closedRequestDrops(content: string, open: boolean): Pick<WorkshopTrailerOutcomesInput, 'nextPrompt' | 'draftEditRun' | 'reportBatch' | 'readAloud'> {
+  const { nextPrompt, draftEditRun, reportBatch, readAloud } = extractWorkshopReplyControls(content, { memoryOpen: false, nextPrompt: { open, allowedRun: false } });
   return {
     nextPrompt: nextPrompt && { kept: 0, drops: nextPrompt.rejections },
     reportBatch: reportBatch && { cards: 0, drops: settleWorkshopReplyReportBatch(reportBatch, undefined, false, undefined).drops },
+    readAloud: readAloud && { cards: 0, drops: settleWorkshopReplyReadAloud(readAloud, undefined, false).drops },
     draftEditRun: draftEditRun && { cards: 0, drops: settleWorkshopReplyDraftEdit(draftEditRun, undefined, false, undefined).drops }
   };
 }

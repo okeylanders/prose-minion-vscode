@@ -450,6 +450,19 @@ describe('HelperAgentService', () => {
     expect(runInitial).toHaveBeenCalledTimes(1);
   });
 
+  it('sends nothing once what it is about no longer stands, asked after every other wait', async () => {
+    const { runInitial, resources, promptLoader, log } = harness([{ content: '{}', finishReason: 'stop' }]);
+    let standing = true;
+    const service = new HelperAgentService(resources as never, promptLoader, HELPER_TASK_POLICIES,
+      { facts: async () => undefined, alwaysReasons: async () => { standing = false; return false; } }, log);
+    const input = { text: 'Alice fell down the rabbit hole.', source: 'writer' as const };
+    expect(await service.run('memory-draft', input, { stands: async () => standing })).toEqual({ kind: 'failed', reason: 'not-approved' });
+    expect(await service.run('memory-draft', input, { stands: async () => { throw new Error('gone'); } })).toEqual({ kind: 'failed', reason: 'not-approved' });
+    expect(runInitial).not.toHaveBeenCalled();
+    await service.run('memory-draft', input, { stands: async () => true });
+    expect(runInitial).toHaveBeenCalledTimes(1);
+  });
+
   it('prices a call without making it, and says only the model where the catalog has no price', async () => {
     const { runInitial, resources, promptLoader, log } = harness([]);
     const rates = jest.fn(async () => ({ promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000005 } as { promptUsdPerToken: number; completionUsdPerToken: number } | undefined));

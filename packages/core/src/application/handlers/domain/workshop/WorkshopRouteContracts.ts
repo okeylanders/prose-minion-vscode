@@ -192,6 +192,7 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopLocationsProposalHandler'
   | 'WorkshopDraftEditHandler'
   | 'WorkshopReportBatchHandler'
+  | 'WorkshopReadAloudHandler'
   | 'WorkshopPassageSearchHandler'
   | 'WorkshopBookmarkHandler'
   | 'WorkshopReactionHandler'
@@ -288,6 +289,7 @@ export interface WorkshopSliceCompositionDependencies {
   passageSearch?: WorkshopPassageSearchPorts;
   draftEditRunStarter?: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
   reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
+  readAloud?: import('./WorkshopReadAloudHandler').WorkshopReadAloudPorts;
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
   revealWorkshopRoom?: (roomId: string, turnId?: string) => boolean;

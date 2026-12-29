@@ -28,6 +28,7 @@ import { judgeWorkshopReplyPassageSearch, WORKSHOP_PASSAGE_SEARCH_TAG } from '@/
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
 import { judgeWorkshopReplyDraftEditRun, WORKSHOP_DRAFT_EDIT_RUN_TAG } from '@/utils/workshopReplyDraftEditRun';
 import { judgeWorkshopReplyReportBatch, WORKSHOP_REPORT_BATCH_TAG } from '@/utils/workshopReplyReportBatch';
+import { judgeWorkshopReplyReadAloud, WORKSHOP_READ_ALOUD_TAG } from '@/utils/workshopReplyReadAloud';
 import { judgeWorkshopReplyLocations, WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsProposal';
 import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG } from '@/utils/workshopReplyGoTo';
 import { judgeWorkshopReplyNextPrompt, WORKSHOP_NEXT_PROMPT_TAG } from '@/utils/workshopReplyNextPrompt';
@@ -73,6 +74,11 @@ const RULES: Readonly<Record<string, KindRule>> = Object.freeze({
     kind: 'report-batch',
     counts: (o) => o.reportBatch && { kept: o.reportBatch.cards, dropped: dropped(o.reportBatch) },
     keepsAlone: (placed) => judgeWorkshopReplyReportBatch([placed]).request !== undefined
+  },
+  [WORKSHOP_READ_ALOUD_TAG]: {
+    kind: 'read-aloud',
+    counts: (o) => o.readAloud && { kept: o.readAloud.cards, dropped: dropped(o.readAloud) },
+    keepsAlone: (placed) => judgeWorkshopReplyReadAloud([placed]).request !== undefined
   },
   [WORKSHOP_LOCATIONS_PROPOSAL_TAG]: {
     kind: 'locations',

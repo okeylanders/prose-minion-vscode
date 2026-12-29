@@ -7,6 +7,7 @@ import type { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
 import { ModelSelector } from '../../shared/ModelSelector';
 import { CadenceSectionOmissions } from './CadenceSectionOmissions';
 import { MODEL_FOLLOW_COPY, modelFollowLabel } from '../../shared/modelFollowing';
+import { useOpenedIntoView } from './useOpenedIntoView';
 
 const failures: Record<CadenceListenFailure, string> = {
   provider: 'The reading didn’t come back: the provider returned an error. Nothing is shown, and the call may still be charged.',
@@ -35,13 +36,15 @@ export function spokenPrice(usd: number) {
   return usd < 1 ? `About ${cents} ${cents === 1 ? 'cent' : 'cents'}` : `About ${usd.toFixed(2)} dollars`;
 }
 
-export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
-  cadence: UseCadenceReturn; models: UseModelsSettingsReturn; measuredSourceLabel: string | undefined;
+export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel, pressedOpen }: {
+  cadence: UseCadenceReturn; models: UseModelsSettingsReturn; measuredSourceLabel: string | undefined; pressedOpen: React.MutableRefObject<boolean>;
 }) => {
   const { measurement, listenPlan, listenRun } = cadence;
   // A failed, stopped or repriced request describes the measurement it was sent for, not a later one.
   const listenResult = cadence.listenResult?.snapshotId === measurement?.id ? cadence.listenResult : undefined;
   const priceChanged = listenResult?.status === 'priceChanged';
+  const panel = React.useRef<HTMLElement>(null);
+  useOpenedIntoView(panel, pressedOpen, !measurement || listenPlan.status === 'ready' || listenPlan.status === 'refused');
   const reasonId = React.useId();
   const sourceId = React.useId();
   const running = listenRun !== 'idle';
@@ -55,7 +58,7 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
       follow={{ label: modelFollowLabel('cadence', models.modelSelections.assistant, models.modelOptions),
         description: MODEL_FOLLOW_COPY.cadence.description, following: follows, onFollow: () => models.followModelSelection('cadence') }} />;
   if (!measurement || cadence.measuring) {
-    return <section className="pm-cad-listen pm-cad-estimate-panel" aria-label="Rhythm reading">
+    return <section ref={panel} className="pm-cad-listen pm-cad-estimate-panel" aria-label="Rhythm reading">
       {picker}
       <p className="pm-cad-hint">{cadence.measuring ? 'Measuring the passage…' : 'Measure a passage first to see the price.'}</p>
     </section>;
@@ -71,7 +74,7 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
   const label = 'Start reading';
   const namedPrice = estimate?.usd === undefined ? 'No listed price' : spokenPrice(estimate.usd);
   const spoken = estimate && !running ? `${label}. ${namedPrice}, one call to ${modelLabel}.` : label;
-  return <section className="pm-cad-listen pm-cad-estimate-panel" aria-label="Rhythm reading">
+  return <section ref={panel} className="pm-cad-listen pm-cad-estimate-panel" aria-label="Rhythm reading">
     <p className="pm-cad-hint">A model reads how the rhythm carries the story and links its findings to the measured sentences.</p>
     {picker}
     {running ? <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>

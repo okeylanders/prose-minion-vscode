@@ -20,6 +20,7 @@ export const WORKSHOP_TRAILER_WARNING_KINDS = [
   'category-search',
   'draft-edit-run',
   'report-batch',
+  'read-aloud',
   'file-edit',
   'memory',
   'locations',

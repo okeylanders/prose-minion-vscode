@@ -83,7 +83,8 @@ export type ReadAloudEstimate =
 export type ReadAloudOutcome = (
   | { readonly status: 'ready'; readonly audio: StoredAudio }
   | { readonly status: 'failed'; readonly reason: ReadAloudFailure }
-  | { readonly status: 'priceChanged' | 'stopped' }
+  /** `changed`: the passage no longer reads as it was priced, so it isn't said. */
+  | { readonly status: 'priceChanged' | 'stopped' | 'changed' }
 ) & { readonly cost?: Promise<InferenceCharges | undefined> };
 
 export interface ReadAloudKeys {
@@ -206,8 +207,8 @@ export class ReadAloudService {
   }
 
   /** One call to the helper. No answer leaves the pauses, which need none. */
-  private async pick(rhythm: PlannedRhythm, signal: AbortSignal): Promise<{ readonly refused?: true; readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
-    const answer = await this.ports.helper.run('reading-weight', rhythm.ask, { signal, approved: rhythm.pick }).catch(() => undefined);
+  private async pick(rhythm: PlannedRhythm, signal: AbortSignal, stands?: () => Promise<boolean>): Promise<{ readonly refused?: true; readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
+    const answer = await this.ports.helper.run('reading-weight', rhythm.ask, { signal, approved: rhythm.pick, ...(stands && { stands }) }).catch(() => undefined);
     if (answer?.kind === 'failed' && answer.reason === 'not-approved') { return { refused: true }; }
     const charges = answer && 'charges' in answer ? answer.charges : undefined;
     if (answer?.kind !== 'drafted') { return { ...(charges && { charges }) }; }
@@ -220,12 +221,26 @@ export class ReadAloudService {
 
   /**
    * The key to send on, while everything the writer approved still stands.
-   * The key is read last and compared itself: a change can be read before it
-   * is announced. The caller sends without awaiting anything else.
+   * The key itself is compared: a change can be read before it is announced.
    */
   private async cleared(approved: ReadAloudApproval, now: ReadAloudApproval): Promise<string | undefined> {
     const apiKey = await this.ports.keys.getApiKey();
     return apiKey && sameApproval(approved, { ...now, account: apiKeyFingerprint(apiKey) }) ? apiKey : undefined;
+  }
+
+  /**
+   * `cleared`, then the passage read again as the last thing awaited, however
+   * long the key took. A key changed during that read is read again too. The
+   * caller sends without awaiting anything else.
+   */
+  private async clearedLast(approved: ReadAloudApproval, now: ReadAloudApproval, stands: (() => Promise<boolean>) | undefined, keyChanges: () => number): Promise<string | undefined> {
+    for (;;) {
+      const seen = keyChanges();
+      const apiKey = await this.cleared(approved, now);
+      if (!apiKey || !stands) { return apiKey; }
+      if (!await stands()) { return undefined; }
+      if (keyChanges() === seen) { return apiKey; }
+    }
   }
 
   /**
@@ -237,26 +252,36 @@ export class ReadAloudService {
    * After a pick, the voice's price is not read again: the pick is already
    * paid for, and the price shown was "about". The key is read again. The
    * route and retention are the approved ones, since the request is built from them.
+   *
+   * `reread` is for a passage that can change under the press, such as a
+   * card's file: does it still say what was priced? It's asked right before
+   * each call, after every other wait. A frozen measurement has none.
    */
-  async run(plan: ReadAloudPlan, signal: AbortSignal, onPhase: (phase: ReadAloudPhase) => void = () => {}): Promise<ReadAloudOutcome> {
+  async run(plan: ReadAloudPlan, signal: AbortSignal, onPhase: (phase: ReadAloudPhase) => void = () => {},
+    reread?: () => Promise<boolean>): Promise<ReadAloudOutcome> {
     const started = Date.now();
     const controller = new AbortController();
     const stop = () => controller.abort();
     signal.addEventListener('abort', stop);
     let keyChanged = false;
+    let keyChanges = 0;
     let sentOn: string | undefined;
     const subscription = this.ports.keys.onDidChange(() => {
+      keyChanges++;
       if (sentOn === undefined) { keyChanged = true; return; }
       void this.ports.keys.getApiKey().then(key => {
         if (apiKeyFingerprint(key) !== sentOn) { keyChanged = true; stop(); }
       });
     });
+    let changed = false;
+    const stands = reread && (async () => !(changed = !await reread().catch(() => false)));
     let outcome: ReadAloudOutcome = { status: 'failed', reason: 'provider' };
     let bytes = 0;
     try {
       const again = await this.plan(plan.request);
-      let apiKey = again.status === 'ready' ? await this.cleared(plan.approval, again.plan.approval) : undefined;
+      let apiKey = again.status === 'ready' ? await this.clearedLast(plan.approval, again.plan.approval, stands, () => keyChanges) : undefined;
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
+      if (changed) { return outcome = { status: 'changed' }; }
       if (keyChanged || !apiKey) { return outcome = { status: 'priceChanged' }; }
       const { approval, direction } = plan;
       const rhythm = direction?.rhythm;
@@ -265,12 +290,13 @@ export class ReadAloudService {
       let spent: InferenceCharges | undefined;
       if (rhythm && !picks) {
         onPhase('stresses');
-        const picked = await this.pick(rhythm, controller.signal);
+        const picked = await this.pick(rhythm, controller.signal, stands);
         // Neither call was made, so the writer sees the new price before either is.
-        if (picked.refused) { return outcome = { status: keyChanged || !signal.aborted ? 'priceChanged' : 'stopped' }; }
+        if (picked.refused) { return outcome = { status: changed ? 'changed' : keyChanged || !signal.aborted ? 'priceChanged' : 'stopped' }; }
         ({ picks, charges: spent } = picked);
         const paid = spent ? { cost: Promise.resolve(spent) } : {};
-        apiKey = await this.cleared(approval, approval);
+        apiKey = await this.clearedLast(approval, approval, stands, () => keyChanges);
+        if (changed) { return outcome = { status: 'changed', ...paid }; }
         if (keyChanged || !apiKey) { return outcome = { status: 'failed', reason: 'keyChanged', ...paid }; }
         if (signal.aborted) { return outcome = { status: 'stopped', ...paid }; }
         onPhase('audio');
@@ -344,6 +370,9 @@ export class ReadAloudService {
     const words = countWords(text);
     return { text, words, seconds: readingSeconds(text, words) };
   }
+
+  /** A price refused for want of a key, or worked out on another account, can be asked for again. */
+  onKeyChanged(listener: () => void): PlatformDisposable { return this.ports.keys.onDidChange(listener); }
 
   has(audioId: string): Promise<boolean> { return this.ports.store.has(audioId); }
   delete(audioId: string): Promise<void> { return this.ports.store.delete(audioId); }

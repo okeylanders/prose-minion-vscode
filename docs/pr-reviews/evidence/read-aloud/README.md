@@ -23,6 +23,19 @@ Each picture holds one state at 300 and 440 px, in dark, light and both High Con
 | A voice sample while the reading plays | The reading pauses |
 | Seen without scrolling | The opened panel, the progress line, a failure, a stop and the player |
 
+### The card in the Workshop
+
+The same window, with the stand-in also answering as the persona. `vscode-card-narrow.png` is a 562 px tab: the reply, a failure, a stop, ready. `vscode-card-two-tabs.png` is two rooms side by side, playing one.
+
+| Checked | What happened |
+|---|---|
+| A reply asks for a file's lines | The card shows them with the price. One press, one call |
+| Narrow (562 px) and wide (1342 px) | Nothing overflows. Progress, a failure, a stop and the player are seen after the press. At 562 px they weren't, until those lines moved under the buttons |
+| Two tabs | Playing in one pauses the other |
+| The file changed after the price was shown | Nothing was sent, and the card says so |
+| Tab closed while its audio was made | The other tab played on |
+| Window reloaded | The card and its player are back, and it plays with no new call |
+
 The sound itself wasn't heard: the machine has no sound device.
 
 The High Contrast palettes are stand-ins for VS Code's, so buttons without a fill there show the stand-in, not the product.

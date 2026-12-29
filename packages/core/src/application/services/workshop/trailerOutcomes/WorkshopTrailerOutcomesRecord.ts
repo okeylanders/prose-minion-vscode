@@ -30,6 +30,8 @@ import {
   WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS,
   WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS,
   type WorkshopDraftEditRunTrailerDropReason,
+  WORKSHOP_READ_ALOUD_TRAILER_DROP_REASONS,
+  type WorkshopReadAloudTrailerDropReason,
   type WorkshopReportBatchTrailerDropReason,
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
   type WorkshopTrailerDrop,
@@ -78,6 +80,7 @@ export interface WorkshopTrailerOutcomesInput {
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
   readonly draftEditRun?: { readonly cards: number; readonly drops: readonly WorkshopDraftEditRunTrailerDropReason[] };
   readonly reportBatch?: { readonly cards: number; readonly drops: readonly WorkshopReportBatchTrailerDropReason[] };
+  readonly readAloud?: { readonly cards: number; readonly drops: readonly WorkshopReadAloudTrailerDropReason[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }
 
@@ -125,6 +128,11 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     dropped: tally(input.reportBatch.drops, WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS)
   };
   const hasReportBatch = reportBatch && (reportBatch.cards > 0 || reportBatch.dropped.length > 0);
+  const readAloud = input.readAloud && {
+    cards: input.readAloud.cards,
+    dropped: tally(input.readAloud.drops, WORKSHOP_READ_ALOUD_TRAILER_DROP_REASONS)
+  };
+  const hasReadAloud = readAloud && (readAloud.cards > 0 || readAloud.dropped.length > 0);
   const goTo = input.goTo && {
     kept: input.goTo.kept,
     dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS),
@@ -134,7 +142,7 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     kept: input.nextPrompt.kept,
     dropped: tally(input.nextPrompt.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_NEXT_PROMPT_DROP_REASONS)
   };
-  if (!goTo && !nextPrompt && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch && !hasDraftEditRun && !hasReportBatch) {
+  if (!goTo && !nextPrompt && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch && !hasDraftEditRun && !hasReportBatch && !hasReadAloud) {
     return undefined;
   }
   return {
@@ -147,6 +155,7 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     ...(hasPassageSearch ? { passageSearch } : {}),
     ...(hasDraftEditRun ? { draftEditRun } : {}),
     ...(hasReportBatch ? { reportBatch } : {}),
+    ...(hasReadAloud ? { readAloud } : {}),
     ...(hasCategorySearch ? { categorySearch } : {})
   };
 }

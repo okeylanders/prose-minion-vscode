@@ -173,8 +173,11 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     }
   }, [change]);
 
-  return {
+  // One object until something in it changes: a Workshop thread hands it to every bubble.
+  return React.useMemo(() => ({
     models, modelName, thoughts, rhythm, setThoughts, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample, loseSample,
     isSampling, handleModels, handleVoices, handleChosen, handleSample, persistedState: {}
-  };
+  }), [
+    models, modelName, thoughts, rhythm, setThoughts, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample, loseSample, isSampling, handleModels, handleVoices, handleChosen, handleSample
+  ]);
 }
