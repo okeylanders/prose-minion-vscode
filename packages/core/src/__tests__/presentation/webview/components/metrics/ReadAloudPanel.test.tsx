@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
-  MessageType, type CadenceDrawingView, type ReadAloudAudioView, type ReadAloudEstimatePayload, type ReadAloudFailure, type ReadAloudRefusal
+  MessageType, type CadenceDrawingView, type ReadAloudAudioView, type ReadAloudCost, type ReadAloudEstimatePayload, type ReadAloudFailure, type ReadAloudRefusal
 } from '@messages';
 import { useCadence, type UseCadenceReturn } from '@hooks/domain/useCadence';
 import { useModelsSettings } from '@hooks/domain/useModelsSettings';
@@ -20,7 +20,7 @@ const drawing = (id = 'first', textIdentity = 'text', words = 58): CadenceDrawin
 });
 const kept: ReadAloudAudioView = {
   audioId: 'audio-1', url: 'webview://audio-1.mp3', seconds: 18, modelName: 'Eleven v4 Turbo', voice: 'george', textIdentity: 'text',
-  sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected'
+  sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected', cost: { status: 'awaited' }
 };
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const panel = () => within(screen.getByRole('region', { name: 'Read aloud' }));
@@ -56,13 +56,15 @@ function setup() {
     ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', ...refusal } }));
   const done = (outcome: { status: 'ready'; audio: ReadAloudAudioView } | { status: 'failed'; reason: ReadAloudFailure } | { status: 'stopped' | 'priceChanged' }) =>
     act(() => cadence.readAloud.handleResult({ ...host, type: MessageType.READ_ALOUD_RESULT, payload: { ...last(MessageType.READ_ALOUD_RUN), ...outcome } }));
+  const cost = (value: ReadAloudCost) => act(() => cadence.readAloud.handleCost({ ...host, type: MessageType.READ_ALOUD_COST,
+    payload: { runId: last(MessageType.READ_ALOUD_RUN).runId, cost: value } }));
   const audioState = (state: 'present' | 'missing' | 'deleted' | 'notDeleted') => act(() => cadence.readAloud.handleAudioState({ ...host,
     type: MessageType.READ_ALOUD_AUDIO_STATE, payload: { ...last(MessageType.READ_ALOUD_AUDIO_REQUEST), state } }));
   const found = (audio = kept) => act(() => cadence.readAloud.handleFound({ ...host, type: MessageType.READ_ALOUD_FOUND,
     payload: { ...last(MessageType.READ_ALOUD_PLAN), audio } }));
   const open = () => fireEvent.click(button('Read aloud'));
   const press = () => { const generate = button(/^Generate audio/); generate.focus(); fireEvent.click(generate); };
-  return { sent, last, measure, answer, refuse, done, audioState, found, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
+  return { sent, last, measure, answer, refuse, done, cost, audioState, found, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
 }
 function ready() { const kit = setup(); kit.measure(); kit.open(); kit.answer(); return kit; }
 function listening() { const kit = ready(); kit.press(); kit.done({ status: 'ready', audio: kept }); return kit; }
@@ -162,6 +164,27 @@ it('swaps the form for the player and moves to Play without starting', () => {
   fireEvent.click(button('Generate again…'));
   expect(button(/^Generate audio\. About/)).toBeTruthy();
   expect(button('Play')).toBeTruthy();
+});
+
+it('adds what it cost when OpenRouter says, or that it didn’t', () => {
+  const kit = listening();
+  const facts = () => panel().getByRole('group', { name: 'Read-aloud audio' }).querySelector('.pm-audio-facts')?.textContent;
+  expect(facts()).toMatch(/George · Eleven v4 Turbo$/);
+  kit.cost({ status: 'known', text: 'cost $0.0129' });
+  expect(facts()).toMatch(/George · Eleven v4 Turbo · cost \$0\.0129$/);
+  kit.cost({ status: 'unreported' });
+  expect(facts()).toMatch(/ · cost not reported$/);
+});
+
+it('says what a stopped or failed call cost in the end', () => {
+  const kit = ready();
+  kit.press(); kit.done({ status: 'stopped' }); kit.answer();
+  kit.cost({ status: 'known', text: 'cost $0.0980' });
+  expect(panel().getByText('Stopped. No audio was kept. It cost $0.0980.')).toBeTruthy();
+  kit.press(); kit.done({ status: 'failed', reason: 'notAudio' }); kit.answer();
+  expect(panel().queryByText('It cost $0.0980.')).toBeNull();
+  kit.cost({ status: 'known', text: 'cost unavailable, billed to your ElevenLabs key' });
+  expect(panel().getByText('Cost unavailable, billed to your ElevenLabs key.')).toBeTruthy();
 });
 
 it('says when the audio may have stopped early', () => {

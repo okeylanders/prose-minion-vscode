@@ -82,3 +82,26 @@ it('gives up after a long silence, and past the largest reply it takes', async (
   fetched.mockImplementation(async (_url, init) => streaming(init.signal, over));
   expect(await client.speak(request, 'key', live())).toMatchObject({ status: 'failed', reason: 'notAudio' });
 });
+
+describe('what a call cost', () => {
+  const record = (data: object) => fetched.mockResolvedValue(json({ data: { id: 'gen-1', model: 'elevenlabs/eleven-v4-turbo', provider_name: 'ElevenLabs', ...data } }));
+
+  it('reads OpenRouter’s own charge', async () => {
+    record({ total_cost: 0.0237, is_byok: false, upstream_inference_cost: 0.0237 });
+    expect(await client.cost('gen-1', 'key')).toEqual({ purpose: 'reply', billedCostUsd: 0.0237, byok: false, servedModelId: 'elevenlabs/eleven-v4-turbo', servedProvider: 'ElevenLabs' });
+    expect(fetched.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/generation?id=gen-1');
+    expect(fetched.mock.calls[0][1].method).toBeUndefined();
+  });
+
+  it('keeps the provider’s charge on the writer’s own key, and takes 0 for no answer', async () => {
+    record({ total_cost: 0.001, is_byok: true, upstream_inference_cost: 0.0237 });
+    expect(await client.cost('gen-1', 'key')).toMatchObject({ byok: true, billedCostUsd: 0.001, upstreamCostUsd: 0.0237 });
+    record({ total_cost: 0, is_byok: true, upstream_inference_cost: 0 });
+    expect(await client.cost('gen-1', 'key')).not.toHaveProperty('upstreamCostUsd');
+  });
+
+  it('has no answer until the record is there', async () => {
+    fetched.mockResolvedValueOnce(json({ error: {} }, { status: 404 })).mockResolvedValueOnce(json({ data: {} })).mockRejectedValueOnce(new Error('offline'));
+    for (let i = 0; i < 3; i++) { expect(await client.cost('gen-1', 'key')).toBeUndefined(); }
+  });
+});

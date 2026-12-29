@@ -83,6 +83,7 @@ export enum MessageType {
   READ_ALOUD_ESTIMATE = 'read_aloud_estimate',
   READ_ALOUD_FOUND = 'read_aloud_found',
   READ_ALOUD_RESULT = 'read_aloud_result',
+  READ_ALOUD_COST = 'read_aloud_cost',
   READ_ALOUD_AUDIO_STATE = 'read_aloud_audio_state',
   SEARCH_RESULT = 'search_result',
   DICTIONARY_RESULT = 'dictionary_result',

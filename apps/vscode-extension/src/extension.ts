@@ -692,7 +692,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   audioStoreForShutdown = audioStore;
   const readAloud = new ReadAloudService({
     catalog: new SpeechCatalog(outputChannel), client: new OpenRouterSpeechClient(),
-    keys: secretsService, store: audioStore, log: outputChannel
+    keys: secretsService, store: audioStore, log: outputChannel,
+    charged: call => {
+      // Sound has no tokens to count. Its charge joins the window's total, and the balance is read again.
+      aiResourceManager.recordTokenUsage({ promptTokens: 0, completionTokens: 0, totalTokens: 0, costUsd: call.billedCostUsd }, call);
+      accountBalanceService.scheduleRefresh();
+    }
   });
   const workshopMeasures = new ProjectWorkshopMeasures(
     projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService, cadence

@@ -19,6 +19,8 @@ const failures: Record<ReadAloudFailure, string> = {
   notSaved: 'The audio came back but couldn’t be saved. Nothing was kept. The provider may charge for this call.'
 };
 const STOPPED = 'Stopped. No audio was kept. The call may still be charged in full.';
+/** "cost $0.0980" after a call that kept nothing. */
+const wasCharged = (cost: string): string => cost.startsWith('cost $') ? `It ${cost}.` : `${cost[0].toUpperCase()}${cost.slice(1)}.`;
 const number = (value: number): string => value.toLocaleString('en-US');
 
 function refusalWords(refusal: ReadAloudRefusal): string {
@@ -41,9 +43,9 @@ export function aboutLength(seconds: number): string {
 }
 
 /** What the tool's one live region says about audio, or nothing. Failures are alerts of their own. */
-export function readAloudAnnouncement({ run, arrivals, audio, ending }: ReadAloudState): string {
+export function readAloudAnnouncement({ run, arrivals, audio, ending, endingCost }: ReadAloudState): string {
   if (run !== 'idle') { return run === 'stopping' ? 'Stopping.' : 'Generating audio.'; }
-  if (ending?.status === 'stopped') { return STOPPED; }
+  if (ending?.status === 'stopped') { return endingCost ? `Stopped. ${wasCharged(endingCost)}` : STOPPED; }
   if (ending?.status === 'priceChanged') { return 'The price or your API key changed. Check the price, then generate the audio.'; }
   return arrivals && audio && !ending ? `Audio ready. ${aboutLength(audio.seconds).replace('about ', '')}.` : '';
 }
@@ -85,7 +87,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
     <ReadAloudPlayer ref={player} key={audio.audioId} label="Read-aloud audio" src={audio.url} seconds={audio.seconds}
       position={readAloud.position} onPosition={readAloud.setPosition} onUnplayable={() => checkAudio(true)}>
       <p className="pm-audio-facts"><b>{audio.sourceLabel.replace(/ · [\d,]+ words? selected$/, '')}</b><br />
-        {readAloudVoiceName(audio.voice)} · {audio.modelName}</p>
+        {readAloudVoiceName(audio.voice)} · {audio.modelName}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
     </ReadAloudPlayer>
     {audio.expectedSeconds !== undefined && <p className="pm-audio-note"><b>This may stop before the end.</b> The passage should take {aboutLength(audio.expectedSeconds)}, and this audio is {aboutLength(audio.seconds)}. The voice model may have stopped early.</p>}
     {readAloud.audioTrouble && <p className="pm-ps-refusal pm-cad-alert" role="alert">{readAloud.audioTrouble === 'notDeleted'
@@ -122,7 +124,9 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
       {running && <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>
         <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div>}
       {ending?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[ending.reason]}</p>}
-      {ending?.status === 'stopped' && <p className="pm-ps-refusal">{STOPPED}</p>}
+      {ending?.status === 'failed' && readAloud.endingCost && <p className="pm-audio-note" role="status">{wasCharged(readAloud.endingCost)}</p>}
+      {ending?.status === 'stopped' && <p className="pm-ps-refusal">{readAloud.endingCost
+        ? `Stopped. No audio was kept. ${wasCharged(readAloud.endingCost)}` : STOPPED}</p>}
       {ending?.status === 'priceChanged' && <p className="pm-ps-refusal">The price or your API key changed. Check the price, then generate the audio.</p>}
       {!running && reason && <p id={reasonId} role={estimate.status === 'refused' ? 'alert' : undefined}
         className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}

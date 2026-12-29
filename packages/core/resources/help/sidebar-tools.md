@@ -94,7 +94,9 @@ Read aloud takes up to 1,500 words, about eight minutes. It reads your words as 
 
 When the audio arrives, press **Play**. It never starts by itself. Drag the slider, or focus it and use Left and Right to move five seconds, Home for the start and End for the end. The audio pauses when you leave Cadence for another tool. It keeps playing when you hide the sidebar, so you can follow along in the editor. If the audio is much shorter than the passage should take, a note says the voice may have stopped before the end.
 
-**Stop** ends a call in progress and keeps no audio. The call may still be charged in full: some providers charge for the whole passage. A failed call is never sent again by itself.
+What the call really cost appears beside the voice a few seconds after the audio. OpenRouter reports it separately, so the player doesn't wait. If you use your own provider key, the line says who billed you. If no answer comes, it says **cost not reported**.
+
+**Stop** ends a call in progress and keeps no audio. The call may still be charged in full: some providers charge for the whole passage. The panel says what it cost once OpenRouter reports it. A failed call is never sent again by itself.
 
 The audio is kept on your computer, in Prose Minion's own storage. It is never in your project and never in Git. In a Remote or WSL window it is on the remote machine. The newest 20 readings are kept, up to 300 MB, and older ones are removed to make room. After you reload the window, measure the same passage again and open **Read aloud** to get its audio back. **Delete audio** removes it at once. **Generate again…** shows the price for another reading and keeps the current audio until the new one arrives.
 

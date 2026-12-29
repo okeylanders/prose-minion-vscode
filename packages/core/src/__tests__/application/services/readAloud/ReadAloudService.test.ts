@@ -3,7 +3,7 @@ import { OpenRouterSpeechClient } from '@/infrastructure/api/speech/OpenRouterSp
 import { SpeechCatalog } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { READ_ALOUD_START } from '@shared/constants/readAloud';
-import { listsOnly, memoryFolder, mp3, speechLists } from '../../../mocks/speech';
+import { json, listsOnly, memoryFolder, mp3, speechLists } from '../../../mocks/speech';
 
 const passage = 'Alice was beginning to get _very_ tired of sitting by her sister on the bank.';
 const SPEECH = 'https://openrouter.ai/api/v1/audio/speech';
@@ -12,8 +12,10 @@ const live = () => new AbortController().signal;
 function setup() {
   const lists = JSON.parse(JSON.stringify(speechLists)) as typeof speechLists;
   const speak = jest.fn(async (_init: RequestInit): Promise<Response> => new Response(mp3(200), { headers: { 'X-Generation-Id': 'gen-1' } }));
+  const cost = jest.fn(async (): Promise<Response> => new Response(null, { status: 404 }));
+  const charged = jest.fn();
   const fetched = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) =>
-    String(input) === SPEECH ? speak(init!) : listsOnly(String(input), lists) ?? new Response(null, { status: 404 }));
+    String(input).includes('/generation?id=gen-1') ? cost() : String(input) === SPEECH ? speak(init!) : listsOnly(String(input), lists) ?? new Response(null, { status: 404 }));
   let key: string | undefined = 'key-one';
   let changed = () => {};
   const keys = { getApiKey: async () => key, onDidChange: (listener: () => void) => { changed = listener; return { dispose: () => { changed = () => {}; } }; } };
@@ -21,14 +23,14 @@ function setup() {
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
   const { folder, files } = memoryFolder();
   const service = new ReadAloudService({ catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
-    store: new ReadAloudAudioStore(folder, log), log });
+    store: new ReadAloudAudioStore(folder, log), log, charged }, async () => {});
   const request = { passage, ...READ_ALOUD_START };
   const priced = async (over: Partial<typeof request> = {}) => {
     const estimate = await service.plan({ ...request, ...over });
     if (estimate.status !== 'ready') { throw new Error(estimate.refusal.reason); }
     return estimate.plan;
   };
-  return { service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
+  return { cost, charged, service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
 }
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -112,10 +114,37 @@ it('sends nothing when Stop came first, and keeps nothing when it came during', 
   expect(files.size).toBe(0);
 });
 
+it('puts the real charge in place of the unknown one, once, for audio it kept', async () => {
+  const { service, cost, charged, priced } = setup();
+  cost.mockResolvedValueOnce(new Response(null, { status: 404 })).mockResolvedValue(json({ data: { total_cost: 0.0237, is_byok: false } }));
+  const outcome = await service.run(await priced(), live());
+  // The player never waits: the sound is back before anyone asks what it cost.
+  expect(outcome.status).toBe('ready');
+  expect(await outcome.cost).toEqual({ calls: 1, openRouter: { usd: 0.0237, unknownCalls: 0 } });
+  expect(cost).toHaveBeenCalledTimes(2);
+  expect(charged).toHaveBeenCalledTimes(1);
+  expect((await service.find(passage))?.charges).toEqual({ calls: 1, openRouter: { usd: 0.0237, unknownCalls: 0 } });
+});
+
+it('asks about a stopped call too, and gives up after four looks without calling it free', async () => {
+  const { service, speak, cost, charged, priced } = setup();
+  const stop = new AbortController();
+  speak.mockImplementation(async init => {
+    setTimeout(() => stop.abort(), 1);
+    return new Response(new ReadableStream({ start: c => { init.signal!.addEventListener('abort', () => c.error(new DOMException('x', 'AbortError'))); } }),
+      { headers: { 'X-Generation-Id': 'gen-1' } });
+  });
+  const outcome = await service.run(await priced(), stop.signal);
+  expect(outcome.status).toBe('stopped');
+  expect(await outcome.cost).toBeUndefined();
+  expect(cost).toHaveBeenCalledTimes(4);
+  expect(charged).not.toHaveBeenCalled();
+});
+
 it('says when the sound came back but couldn’t be kept', async () => {
   const { service, folder, priced } = setup();
   folder.write.mockRejectedValue(new Error('disk full'));
-  expect(await service.run(await priced(), live())).toEqual({ status: 'failed', reason: 'notSaved' });
+  expect(await service.run(await priced(), live())).toMatchObject({ status: 'failed', reason: 'notSaved' });
 });
 
 it('calls audio under six tenths of the expected length possibly cut short', () => {

@@ -9,8 +9,10 @@ import type { OpenRouterSpeechClient } from '@/infrastructure/api/speech/OpenRou
 import type { SpeechCatalog, SpeechModel, SpeechRoute } from '@/infrastructure/api/speech/SpeechCatalog';
 import type { ReadAloudAudioStore, StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { apiKeyFingerprint } from '@orchestration/apiKeyFingerprint';
+import type { InferenceCallEvidence, InferenceCharges } from '@messages';
 import type { ReadAloudFailure, ReadAloudRefusal } from '@messages/readAloud';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
 import { countWords } from '@/utils/textUtils';
 import { spokenText } from './spokenText';
@@ -41,10 +43,12 @@ export type ReadAloudEstimate =
   | { readonly status: 'ready'; readonly plan: ReadAloudPlan }
   | { readonly status: 'refused'; readonly refusal: ReadAloudRefusal };
 
-export type ReadAloudOutcome =
+/** `cost` settles later, for every call that reached a model: a stopped one may be charged in full (D11). */
+export type ReadAloudOutcome = (
   | { readonly status: 'ready'; readonly audio: StoredAudio }
   | { readonly status: 'failed'; readonly reason: ReadAloudFailure }
-  | { readonly status: 'priceChanged' | 'stopped' };
+  | { readonly status: 'priceChanged' | 'stopped' }
+) & { readonly cost?: Promise<InferenceCharges | undefined> };
 
 export interface ReadAloudKeys {
   getApiKey(): Promise<string | undefined>;
@@ -53,18 +57,26 @@ export interface ReadAloudKeys {
 
 interface Ports {
   readonly catalog: Pick<SpeechCatalog, 'models' | 'route'>;
-  readonly client: Pick<OpenRouterSpeechClient, 'speak'>;
+  readonly client: Pick<OpenRouterSpeechClient, 'speak' | 'cost'>;
   readonly keys: ReadAloudKeys;
-  readonly store: Pick<ReadAloudAudioStore, 'save' | 'find' | 'has' | 'delete'>;
+  readonly store: Pick<ReadAloudAudioStore, 'save' | 'find' | 'has' | 'delete' | 'recordCost'>;
+  /** Told once of each call whose charge OpenRouter reported: the window's count, and the balance. */
+  readonly charged: (call: InferenceCallEvidence) => void;
   readonly log: LogSink;
 }
+
+/** OpenRouter had the record 7 to 20 seconds after the test calls. Four looks, about 40 seconds. */
+const COST_WAITS_MS = [6_000, 7_000, 12_000, 15_000];
 
 const bounds = PROMPT_BUDGETS.readAloud;
 const refused = (refusal: ReadAloudRefusal): ReadAloudEstimate => ({ status: 'refused', refusal });
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 
 export class ReadAloudService {
-  constructor(private readonly ports: Ports) {}
+  constructor(
+    private readonly ports: Ports,
+    private readonly wait: (ms: number) => Promise<void> = ms => new Promise(done => { setTimeout(done, ms); })
+  ) {}
 
   /** Reads public lists only. Nothing is sent to a model. */
   async plan(request: ReadAloudRequest): Promise<ReadAloudEstimate> {
@@ -124,18 +136,20 @@ export class ReadAloudService {
       sentOn = plan.account;
       const reply = await this.ports.client.speak(
         { model: model.id, voice: request.voice, text, format: model.format, route }, apiKey, controller.signal);
-      if (keyChanged) { return outcome = { status: 'failed', reason: 'keyChanged' }; }
+      const asked = reply.generationId;
+      const cost = (audioId?: string) => asked ? { cost: this.settleCost(asked, apiKey, audioId) } : {};
+      if (keyChanged) { return outcome = { status: 'failed', reason: 'keyChanged', ...cost() }; }
       // Sound that arrived whole is kept, even when Stop crossed it: it's paid for.
-      if (reply.status !== 'audio') { return outcome = reply.status === 'stopped' ? { status: 'stopped' } : { status: 'failed', reason: reply.reason }; }
+      if (reply.status !== 'audio') { return outcome = reply.status === 'stopped' ? { status: 'stopped', ...cost() } : { status: 'failed', reason: reply.reason, ...cost() }; }
       bytes = reply.bytes.length;
       try {
         const audio = await this.ports.store.save(reply.bytes, model.format, {
           textSha256: sha256(text), model: model.id, modelName: model.name, voice: request.voice,
           words: plan.words, seconds: reply.seconds, expectedSeconds: plan.seconds
         });
-        return outcome = { status: 'ready', audio };
+        return outcome = { status: 'ready', audio, ...cost(audio.id) };
       } catch {
-        return outcome = { status: 'failed', reason: 'notSaved' };
+        return outcome = { status: 'failed', reason: 'notSaved', ...cost() };
       }
     } finally {
       subscription.dispose();
@@ -143,6 +157,21 @@ export class ReadAloudService {
       this.ports.log.appendLine(`[ReadAloud] ${plan.model.id}: ${outcome.status}${outcome.status === 'failed' ? ` (${outcome.reason})` : ''}; ` +
         `${plan.words} words, ${plan.text.length} characters, ${bytes} bytes, ${Date.now() - started} ms`);
     }
+  }
+
+  /** The real charge takes the place of the unknown one, once. Without an answer it stays unknown, never zero. */
+  private async settleCost(generationId: string, apiKey: string, audioId: string | undefined): Promise<InferenceCharges | undefined> {
+    for (const ms of COST_WAITS_MS) {
+      await this.wait(ms);
+      const call = await this.ports.client.cost(generationId, apiKey);
+      if (!call) { continue; }
+      const charges = summarizeInferenceCharges([call]);
+      this.ports.charged(call);
+      if (audioId) { await this.ports.store.recordCost(audioId, charges).catch(() => undefined); }
+      return charges;
+    }
+    this.ports.log.appendLine('[ReadAloud] cost not reported');
+    return undefined;
   }
 
   /** The newest audio made from exactly this passage. */

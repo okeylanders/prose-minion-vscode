@@ -9,6 +9,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { FolderFile, FolderStorage, LogSink } from '@/platform';
+import type { InferenceCharges } from '@messages';
+import { inferenceChargesFault } from '@shared/utils/inferenceCharges';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 export type StoredAudioFormat = 'mp3' | 'wav';
@@ -28,6 +30,8 @@ export interface StoredAudio extends StoredAudioDetails {
   readonly id: string;
   readonly format: StoredAudioFormat;
   readonly createdAt: number;
+  /** What it cost, once OpenRouter said. */
+  readonly charges?: InferenceCharges;
 }
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -43,10 +47,11 @@ const isAmount = (value: unknown): value is number => typeof value === 'number' 
 function readRecord(id: string, bytes: Uint8Array): StoredAudio | undefined {
   try {
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Record<string, unknown>;
-    const { textSha256, model, modelName, voice, words, seconds, expectedSeconds, createdAt, format } = value;
+    const { textSha256, model, modelName, voice, words, seconds, expectedSeconds, createdAt, format, charges } = value;
     return value.id === id && isText(textSha256) && isText(model) && isText(modelName) && isText(voice) &&
       isAmount(words) && isAmount(seconds) && isAmount(expectedSeconds) && isAmount(createdAt) && (format === 'mp3' || format === 'wav')
-      ? { id, format, createdAt, textSha256, model, modelName, voice, words, seconds, expectedSeconds } : undefined;
+      ? { id, format, createdAt, textSha256, model, modelName, voice, words, seconds, expectedSeconds,
+        ...(charges !== undefined && !inferenceChargesFault(charges) && { charges: charges as InferenceCharges }) } : undefined;
   } catch {
     return undefined;
   }
@@ -79,6 +84,14 @@ export class ReadAloudAudioStore {
       }
       await this.makeRoom(audio.id).catch(() => this.log.appendLine('[AudioStore] older audio could not be cleared'));
       return audio;
+    });
+  }
+
+  /** Adds what a kept sound cost. One deleted meanwhile stays deleted. */
+  recordCost(id: string, charges: InferenceCharges): Promise<void> {
+    return this.enqueue(async () => {
+      const held = (await this.held()).find(({ audio }) => audio.id === id);
+      if (held) { await this.place(`${id}.json`, new TextEncoder().encode(JSON.stringify({ ...held.audio, charges }))); }
     });
   }
 
