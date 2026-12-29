@@ -245,6 +245,23 @@ it('offers Stop on a slow reload, and sends nothing after it', async () => {
   expect(box().value).toBe(before);
 });
 
+it('stops only the run whose Stop was pressed', async () => {
+  const { write, run, brief, deliver, press } = setup();
+  await deliver();
+  write(after);
+  press('Prose');
+  press('Generate context with assistant');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+  expect(screen.getAllByText('Reloading the file…')).toHaveLength(2);
+  const tools = document.querySelector('.analysis-buttons-section')!;
+  fireEvent.click(tools.querySelector('[aria-label="Stop reloading the file"]')!);
+  expect(tools.textContent).toContain('Stopped. Nothing was sent.');
+  expect(screen.getAllByText('Reloading the file…')).toHaveLength(1);
+  await deliver();
+  expect(run).not.toHaveBeenCalled();
+  expect(brief.mock.calls.map(([input]) => input.excerpt)).toEqual([after]);
+});
+
 it('sends one run for a second press while the reload is out', async () => {
   const { write, run, deliver, press, vscode } = setup();
   await deliver();

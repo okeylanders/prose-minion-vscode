@@ -13,7 +13,7 @@ export type ExcerptRun = (text: string, source?: AssistantExcerptSource) => void
 
 /**
  * A run on a chosen file waits here for the file's text as it's saved now (ADR 2026-12-15 D4b).
- * The run is sent only from the answer it waits for. Whatever moves the excerpt on, or Stop, drops it unsent.
+ * The run is sent only from the answer it waits for. Whatever moves the excerpt on drops it unsent, and so does its own Stop.
  * A line belongs beside the button that was pressed: in a narrow sidebar the excerpt box is scrolled out of view there.
  */
 export function useAssistantExcerptReload(heldText: string, adopt: (text: string, source: AssistantExcerptSource) => void) {
@@ -45,14 +45,20 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
   };
 
   /** Ends every waiting run unsent. One edit or paste can call this more than once, so its own note outlasts the next call. */
-  const drop = React.useCallback((said = EXCERPT_MOVED_ON, kind?: ExcerptRunKind) => {
+  const drop = React.useCallback(() => {
     const waited = !!pending.current.analysis || !!pending.current.context;
     pending.current = {};
-    setNotice(earlier => waited ? said : earlier === EXCERPT_MOVED_ON ? earlier : '');
-    if (waited) { setNoticeFor(kind); sync(); }
+    setNotice(earlier => waited ? EXCERPT_MOVED_ON : earlier === EXCERPT_MOVED_ON ? earlier : '');
+    if (waited) { setNoticeFor(undefined); sync(); }
   }, [sync]);
   const clearNotice = React.useCallback(() => setNotice(''), []);
-  const stop = React.useCallback((kind: ExcerptRunKind) => drop('Stopped. Nothing was sent.', kind), [drop]);
+  /** Ends the one run whose Stop was pressed. The other keeps waiting for its own answer. */
+  const stop = React.useCallback((kind: ExcerptRunKind) => {
+    delete pending.current[kind];
+    setNotice('Stopped. Nothing was sent.');
+    setNoticeFor(kind);
+    sync();
+  }, [sync]);
 
   /** False when the answer isn't one a run waits for. */
   const handleReply = ({ payload }: AssistantExcerptFileReplyMessage): boolean => {
