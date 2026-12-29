@@ -30,9 +30,9 @@ const tab = (name: 'Measured' | 'Analysis') => results().getByRole('tab', { name
 const selectTab = (name: 'Measured' | 'Analysis') => fireEvent.click(tab(name));
 
 function openEstimate() {
-  const listen = button('Listen');
+  const listen = button('Rhythm reading');
   if (listen.getAttribute('aria-expanded') !== 'true') { fireEvent.click(listen); }
-  return within(screen.getByRole('region', { name: 'Listen' }));
+  return within(screen.getByRole('region', { name: 'Rhythm reading' }));
 }
 
 function setup(words = 2, entries: { entryId: string; word: string; stress: string }[] = [], startMeasured = true) {
@@ -90,18 +90,18 @@ function setup(words = 2, entries: { entryId: string; word: string; stress: stri
 it('names the effective Workshop model on the inline trigger and keeps the following choice selected in its browser', () => {
   setup();
   openEstimate();
-  const trigger = button('Browse cadence model (listen) options. Current model: Claude Sonnet 5');
+  const trigger = button('Browse cadence model (rhythm reading) options. Current model: Claude Sonnet 5');
   expect(trigger.textContent).toBe('Claude Sonnet 5');
   expect(screen.getByText('Following the Workshop model.')).toBeTruthy();
   fireEvent.click(trigger);
-  const dialog = screen.getByRole('dialog', { name: 'Cadence model (Listen) browser' });
+  const dialog = screen.getByRole('dialog', { name: 'Cadence model (Rhythm reading) browser' });
   expect(within(dialog).getByRole('button', { name: /Same as Workshop \(Claude Sonnet 5\)/ }).getAttribute('aria-pressed')).toBe('true');
 });
 
-it('opens Listen beside Measure before measuring without sending or scanning the passage', () => {
+it('opens Rhythm reading beside Measure before measuring without sending or scanning the passage', () => {
   const ui = setup(2, [], false);
   const measure = button('Measure');
-  const listen = button('Listen');
+  const listen = button('Rhythm reading');
   expect(measure.parentElement).toBe(listen.parentElement);
   expect(measure.nextElementSibling).toBe(listen);
   expect(listen.getAttribute('aria-expanded')).toBe('false');
@@ -110,7 +110,7 @@ it('opens Listen beside Measure before measuring without sending or scanning the
   expect(estimate.queryByRole('button', { name: /^Start reading/ })).toBeNull();
   expect(listen.getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(listen);
-  expect(screen.queryByRole('region', { name: 'Listen' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Rhythm reading' })).toBeNull();
   expect(ui.sent(MessageType.CADENCE_MEASURE)).toHaveLength(0);
   expect(ui.sent(MessageType.CADENCE_LISTEN_PLAN)).toHaveLength(0);
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
@@ -152,7 +152,7 @@ it('can inspect and dismiss a ready price repeatedly and switch results before a
   openEstimate();
   expect(button('Start reading. About 2 cents, one call to Claude Sonnet 5.')).toBeTruthy();
   selectTab('Analysis');
-  fireEvent.click(button('Listen'));
+  fireEvent.click(button('Rhythm reading'));
   selectTab('Measured');
   openEstimate();
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
@@ -163,18 +163,18 @@ it('can inspect and dismiss a ready price repeatedly and switch results before a
 
 it('keeps the model available when choosing a reading and separates its controls from the completed analysis', () => {
   const ui = setup();
-  const picker = () => button(/Browse cadence model \(listen\) options/);
-  expect(screen.queryByRole('button', { name: /Browse cadence model \(listen\) options/ })).toBeNull();
+  const picker = () => button(/Browse cadence model \(rhythm reading\) options/);
+  expect(screen.queryByRole('button', { name: /Browse cadence model \(rhythm reading\) options/ })).toBeNull();
   openEstimate();
   expect(picker()).toBeTruthy();
   ui.start();
   expect(picker().hasAttribute('disabled')).toBe(true);
   ui.done({ status: 'read', reading: reading() });
   expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
-  expect(button('Listen').getAttribute('aria-expanded')).toBe('false');
-  expect(screen.queryByRole('region', { name: 'Listen' })).toBeNull();
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('region', { name: 'Rhythm reading' })).toBeNull();
   openEstimate();
-  expect(button(/Browse cadence model \(listen\) options/).hasAttribute('disabled')).toBe(false);
+  expect(button(/Browse cadence model \(rhythm reading\) options/).hasAttribute('disabled')).toBe(false);
   ui.price(0.02);
   expect(button('Start reading. About 2 cents, one call to Claude Sonnet 5.')).toBeTruthy();
   ui.measure(drawing('new', 'new passage'));
@@ -200,7 +200,7 @@ it('keeps Stop reachable when a writer leaves Cadence and returns during the sam
   ui.start();
   ui.showPanel(false);
   ui.showPanel(true);
-  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(button('Stop'));
   expect(ui.sent(MessageType.CADENCE_LISTEN_STOP)).toHaveLength(1);
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
@@ -214,7 +214,7 @@ it('opens Analysis when returning to a reading completed offscreen, and Measured
   ui.showPanel(true);
   expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
   expect(button('Serves the moment, claim 1')).toBeTruthy();
-  expect(button('Listen').getAttribute('aria-expanded')).toBe('false');
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('false');
   ui.measure(drawing('new-passage', 'edited'));
   ui.showPanel(false);
   ui.showPanel(true);
@@ -234,8 +234,8 @@ it.each([
   ui.showPanel(false);
   ui.done(outcome);
   ui.showPanel(true);
-  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
-  expect(within(screen.getByRole('region', { name: 'Listen' })).getByText(words)).toBeTruthy();
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('true');
+  expect(within(screen.getByRole('region', { name: 'Rhythm reading' })).getByText(words)).toBeTruthy();
   expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
 });
@@ -258,7 +258,7 @@ it.each([
   fireEvent.click(button(`Start reading. ${spoken}, one call to Claude Sonnet 5.`));
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
   expect(button('Measure again').getAttribute('aria-disabled')).toBe('true');
-  expect(screen.getByRole('status').textContent).toBe('Listening.');
+  expect(screen.getByRole('status').textContent).toBe('Reading the rhythm.');
   selectTab('Analysis');
   expect(button('Stop')).toBeTruthy();
   selectTab('Measured');
@@ -269,14 +269,14 @@ it.each([
   ui.done({ status: 'stopped' });
   expect(screen.getByRole('status').textContent).toBe('Stopped. Nothing was read. The call may still be charged.');
   expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
-  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
-  expect(button(/Browse cadence model \(listen\) options/).hasAttribute('disabled')).toBe(false);
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('true');
+  expect(button(/Browse cadence model \(rhythm reading\) options/).hasAttribute('disabled')).toBe(false);
   ui.price(0.02);
   expect(button(/^Start reading\./)).toBeTruthy();
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
 });
 
-it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLong', 'This one is about 4,300.']] as const)('leaves the measures usable on %s', (reason, copy) => {
+it.each([['noKey', 'Add an OpenRouter key in Settings to use Rhythm reading.'], ['tooLong', 'This one is about 4,300.']] as const)('leaves the measures usable on %s', (reason, copy) => {
   const ui = setup(4300);
   openEstimate();
   ui.refuse(reason);
@@ -286,14 +286,14 @@ it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLon
   const refusal = screen.getByRole('alert');
   expect(document.getElementById(listen.getAttribute('aria-describedby')!)).toBe(refusal);
   expect(refusal.textContent).toContain(copy);
-  expect(button(/Browse cadence model \(listen\) options/).hasAttribute('disabled')).toBe(false);
+  expect(button(/Browse cadence model \(rhythm reading\) options/).hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('status').textContent).toBe('');
   fireEvent.click(listen);
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
   expect(button('Copy the measures as text')).toBeTruthy();
 });
 
-it.each([['provider', 'provider returned an error'], ['tierFallback', 'Listen stopped before sending a second request at the Standard rate. The first request may still be charged.'], ['unreadable', 'a form Cadence couldn’t read'], ['allInvalid', 'couldn’t verify any report sections or findings'],
+it.each([['provider', 'provider returned an error'], ['tierFallback', 'Rhythm reading stopped before sending a second request at the Standard rate. The first request may still be charged.'], ['unreadable', 'a form Cadence couldn’t read'], ['allInvalid', 'couldn’t verify any report sections or findings'],
   ['keyChanged', 'The API key changed'], ['cutoffEmpty', 'before a complete section or finding was returned'], ['reasoningCutoff', 'reached its output limit while reasoning']] as const)('announces a %s error once and prices the retry', (reason, text) => {
   const ui = setup(); ui.start(); ui.done({ status: 'failed', reason });
   expect(screen.getByRole('alert').textContent).toContain(text);
@@ -301,8 +301,8 @@ it.each([['provider', 'provider returned an error'], ['tierFallback', 'Listen st
     expect(screen.getByRole('alert').textContent).toContain('The provider may charge for this call.');
   }
   expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
-  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
-  expect(button(/Browse cadence model \(listen\) options/).hasAttribute('disabled')).toBe(false);
+  expect(button('Rhythm reading').getAttribute('aria-expanded')).toBe('true');
+  expect(button(/Browse cadence model \(rhythm reading\) options/).hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('status').textContent).toBe('');
   ui.price(0.02);
   expect(button('Start reading. About 2 cents, one call to Claude Sonnet 5.').classList.contains('btn-primary')).toBe(true);
@@ -322,7 +322,7 @@ it('shows a normal empty reading and the model, without a charge amount', () => 
   const analysis = screen.getByRole('tabpanel', { name: 'Analysis' });
   const result = within(analysis).getByRole('region', { name: 'Cadence reading' });
   expect(within(result).getByRole('heading', { name: 'No claims' })).toBeTruthy();
-  expect(within(analysis).queryByRole('button', { name: /Browse cadence model \(listen\) options/ })).toBeNull();
+  expect(within(analysis).queryByRole('button', { name: /Browse cadence model \(rhythm reading\) options/ })).toBeNull();
   expect(result.textContent).toContain('That is a common answer');
   expect(result.textContent).toContain('Claude Sonnet 5');
   expect(result.textContent).not.toContain('$');
@@ -549,14 +549,14 @@ it.each(['success', 'failure', 'stopped', 'priceChanged'] as const)('changes the
   const quote = openEstimate();
   if (outcome === 'failure') {
     expect(screen.getByText('The last request returned no reading.')).toBeTruthy();
-    expect(screen.queryByText('Open Listen to price and start a reading.')).toBeNull();
+    expect(screen.queryByText('Open Rhythm reading to price and start a reading.')).toBeNull();
   }
   if (outcome === 'priceChanged') {
     expect(quote.getByText('The price changed. Check it, then start the reading.')).toBeTruthy();
   }
-  const picker = quote.getByRole('button', { name: 'Browse cadence model (listen) options. Current model: Claude Sonnet 5' });
+  const picker = quote.getByRole('button', { name: 'Browse cadence model (rhythm reading) options. Current model: Claude Sonnet 5' });
   fireEvent.click(picker);
-  const dialog = within(screen.getByRole('dialog', { name: 'Cadence model (Listen) browser' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Cadence model (Rhythm reading) browser' }));
   const plansBefore = ui.sent(MessageType.CADENCE_LISTEN_PLAN).length;
   fireEvent.click(dialog.getByRole('button', { name: /^Reader B/ }));
   fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
@@ -587,7 +587,7 @@ it('shows the price without telling the writer to open an already expanded quote
   selectTab('Analysis');
   ui.price(0.03);
   const quote = openEstimate();
-  expect(screen.queryByText('Open Listen to price and start a reading.')).toBeNull();
+  expect(screen.queryByText('Open Rhythm reading to price and start a reading.')).toBeNull();
   expect(screen.getByText('The analysis will appear here after a reading.')).toBeTruthy();
   ui.measure(drawing('shorter'));
   ui.refuse('modelLimit');
@@ -672,7 +672,7 @@ it('drops a failed reading’s alert and omission reasons once another passage i
     sectionOmissions: [{ kind: 'verdict', reason: 'unmatchedQuote' }] });
   expect(openEstimate().getByText('Why sections were left out', { selector: 'summary' })).toBeTruthy();
   ui.measure(drawing('another-file', 'other text'));
-  const quote = within(screen.getByRole('region', { name: 'Listen' }));
+  const quote = within(screen.getByRole('region', { name: 'Rhythm reading' }));
   expect(quote.queryByText(/couldn’t verify any report sections/)).toBeNull();
   expect(quote.queryByText('1 report section was left out.')).toBeNull();
   expect(quote.queryByText('Why sections were left out')).toBeNull();

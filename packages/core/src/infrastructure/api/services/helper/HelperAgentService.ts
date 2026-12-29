@@ -23,14 +23,19 @@
  * - **Logs** carry the task, the model, the outcome and counts, never text.
  */
 
-import type { TokenUsage } from '@messages';
+import type { InferenceCharges, TokenUsage } from '@messages';
 import { untilAborted } from '@/utils/untilAborted';
 import type { LogSink } from '@/platform';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import type { ExecutionResult } from '@orchestration/AgentRunContracts';
+import { executionCharges } from '@orchestration/ExecutionCharges';
+import { typicalThinkingTokens } from '@orchestration/ReasoningRequest';
 import type { ReasoningCatalog } from '@orchestration/ReasoningCatalog';
+import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import { unknownInferenceCharges } from '@shared/utils/inferenceCharges';
 import type { PromptLoader } from '@/tools/shared/prompts';
+import type { ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { helperReasoningRequest } from '@services/helper/HelperReasoning';
 import { readHelperReply } from '@services/helper/HelperReply';
 import {
@@ -44,19 +49,46 @@ import {
 /** The manager's surface the helper reads: its own scope's engine, nothing else. */
 export type HelperEngineSource = Pick<AIResourceManager, 'ensureInitialized'> & {
   getEngine(scope: 'helper'): ReturnType<AIResourceManager['getEngine']>;
+  adoptedKeyFingerprint?(): string | undefined;
 };
 
 export type HelperRunResult<Output> =
-  | { readonly kind: 'drafted'; readonly value: Output; readonly usage?: TokenUsage }
+  | { readonly kind: 'drafted'; readonly value: Output; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   /** No engine for the scope: no API key. Nothing was sent. */
   | { readonly kind: 'unconfigured' }
   /** Sent, and the answer dropped for a fault of its own. */
-  | { readonly kind: 'rejected'; readonly fault: HelperReplyFault; readonly usage?: TokenUsage }
+  | { readonly kind: 'rejected'; readonly fault: HelperReplyFault; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   /** The call did not answer: it failed, timed out, or the caller stopped it. */
-  | { readonly kind: 'failed'; readonly reason: 'error' | 'timeout' | 'cancelled'; readonly usage?: TokenUsage };
+  | { readonly kind: 'failed'; readonly reason: 'error' | 'timeout' | 'cancelled' | 'not-approved'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges };
+
+/** What a call would be sent on and roughly cost, for a caller that shows a price first. */
+export interface HelperEstimate {
+  readonly model: string;
+  /** Hand it back to `run`, and exactly this call is made or none is. */
+  readonly approval: HelperApproval;
+  /** Absent when the catalog has no live price for the model. */
+  readonly usd?: number;
+}
+
+/** One call as it was priced: who pays, on what model, and every part of the request. */
+export interface HelperApproval {
+  readonly model: string;
+  readonly account: string;
+  readonly systemMessage: string;
+  readonly userMessage: string;
+  readonly ask: ReasoningRequest;
+}
+
+const sameCall = (a: HelperApproval, b: HelperApproval): boolean =>
+  a.model === b.model && a.account === b.account && a.systemMessage === b.systemMessage && a.userMessage === b.userMessage
+  && JSON.stringify(a.ask) === JSON.stringify(b.ask);
+
+export interface HelperRates { readonly promptUsdPerToken: number; readonly completionUsdPerToken: number }
 
 export interface HelperRunOptions {
   readonly signal?: AbortSignal;
+  /** What a shown price was for. The call is sent as it was priced, or not at all (`not-approved`). */
+  readonly approved?: HelperApproval;
 }
 
 export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelperTaskPolicy>>> {
@@ -65,8 +97,30 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     private readonly promptLoader: Pick<PromptLoader, 'loadPrompts'>,
     private readonly policies: Policies,
     private readonly reasoningCatalog: ReasoningCatalog,
-    private readonly log: Pick<LogSink, 'appendLine'>
+    private readonly log: Pick<LogSink, 'appendLine'>,
+    private readonly rates: (model: string) => Promise<HelperRates | undefined> = async () => undefined
   ) {}
+
+  /** Free: nothing is sent to a model. Undefined when the scope has no engine or its prompt can't be read. */
+  async estimate<Task extends keyof Policies & string>(
+    task: Task, input: HelperTaskInput<Policies[Task]>, replyTokens: number
+  ): Promise<HelperEstimate | undefined> {
+    const policy = this.policies[task];
+    const prepared = await prepareHelperRun(this.resources, this.promptLoader, policy.promptSection, undefined);
+    if (typeof prepared === 'string') { return undefined; }
+    const { model, account = '', systemMessage } = prepared;
+    const [ask, rates] = await Promise.all([
+      helperReasoningRequest(model, policy.call.outputTokens, this.reasoningCatalog, this.log, `[Helper] ${task}`).catch(() => undefined),
+      this.rates(model).catch(() => undefined)
+    ]);
+    if (!ask) { return undefined; }
+    const userMessage = buildHelperUserMessage(task, policy.buildInput(input));
+    const approval = { model, account, systemMessage, userMessage, ask };
+    if (!rates) { return { model, approval }; }
+    const inputTokens = estimateRequestTokens([{ role: 'system', content: systemMessage }, { role: 'user', content: userMessage }]);
+    const outputTokens = replyTokens + typicalThinkingTokens(ask.thinkingAllowance);
+    return { model, approval, usd: inputTokens * rates.promptUsdPerToken + outputTokens * rates.completionUsdPerToken };
+  }
 
   /** Preparation's outcome, logged here by kind; a prepared run, or the result the call ends with. */
   private async prepare(
@@ -102,7 +156,7 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     if ('kind' in prepared) {
       return prepared;
     }
-    const { engine, model, systemMessage } = prepared;
+    const { engine, model, account, systemMessage } = prepared;
     const stop = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -116,9 +170,9 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     if (options.signal?.aborted) {
       forward();
     }
-    const failed = (reason: 'error' | 'timeout' | 'cancelled', usage?: TokenUsage): HelperRunResult<never> => {
+    const failed = (reason: 'error' | 'timeout' | 'cancelled', usage?: TokenUsage, charges?: InferenceCharges): HelperRunResult<never> => {
       this.log.appendLine(`[Helper] ${task} on ${model || 'no model'}: ${reason}${counts}`);
-      return { kind: 'failed', reason, ...(usage ? { usage } : {}) };
+      return { kind: 'failed', reason, ...(usage ? { usage } : {}), ...(charges ? { charges } : {}) };
     };
     // Inside the call's time: an unanswered catalog read is a timeout or a stop like any other.
     const ask = await untilAborted(
@@ -131,13 +185,21 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
       options.signal?.removeEventListener('abort', forward);
       return failed(options.signal?.aborted ? 'cancelled' : timedOut ? 'timeout' : stop.signal.aborted ? 'cancelled' : 'error');
     }
+    const userMessage = buildHelperUserMessage(task, policy.buildInput(input));
+    // Nothing is awaited between this and the send.
+    if (options.approved && !sameCall(options.approved, { model, account: account ?? '', systemMessage, userMessage, ask })) {
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', forward);
+      this.log.appendLine(`[Helper] ${task}: not sent, it is no longer the call that was priced${counts}`);
+      return { kind: 'failed', reason: 'not-approved' };
+    }
 
     let result: ExecutionResult;
     try {
       result = await engine.runInitial({
         toolName: 'helper',
         systemMessage,
-        userMessage: buildHelperUserMessage(task, policy.buildInput(input)),
+        userMessage,
         policy: AGENT_RUN_POLICIES.helper,
         options: {
           ...(model ? { model } : {}),
@@ -148,14 +210,17 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
           signal: stop.signal
         }
       });
-    } catch {
-      return failed(timedOut ? 'timeout' : options.signal?.aborted ? 'cancelled' : 'error');
+    } catch (error) {
+      // It was dispatched, so without evidence its charge is unknown, never nothing.
+      return failed(timedOut ? 'timeout' : options.signal?.aborted ? 'cancelled' : 'error', undefined,
+        executionCharges([], [error]) ?? unknownInferenceCharges());
     } finally {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', forward);
     }
+    const charges = executionCharges([result]);
     if (result.cancelled || stop.signal.aborted) {
-      return failed(timedOut ? 'timeout' : 'cancelled', result.usage);
+      return failed(timedOut ? 'timeout' : 'cancelled', result.usage, charges);
     }
     const answeredBy = result.modelId ?? model ?? 'no model';
     const usageWords = (result.usage ? `, ${result.usage.totalTokens.toLocaleString('en-US')} tokens` : '')
@@ -163,11 +228,11 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     const read = readHelperReply(policy, result.rawContent ?? result.content, result.finishReason);
     if (!read.ok) {
       this.log.appendLine(`[Helper] ${task} on ${answeredBy}: rejected, ${read.fault}${counts}${usageWords}`);
-      return { kind: 'rejected', fault: read.fault, ...(result.usage ? { usage: result.usage } : {}) };
+      return { kind: 'rejected', fault: read.fault, ...(result.usage ? { usage: result.usage } : {}), ...(charges ? { charges } : {}) };
     }
     const repaired = read.repairs.length > 0 ? `, repaired ${read.repairs.join(', ')}` : '';
     this.log.appendLine(`[Helper] ${task} on ${answeredBy}: drafted${repaired}${counts}${usageWords}`);
-    return { kind: 'drafted', value: read.value, ...(result.usage ? { usage: result.usage } : {}) };
+    return { kind: 'drafted', value: read.value, ...(result.usage ? { usage: result.usage } : {}), ...(charges ? { charges } : {}) };
   }
 }
 
@@ -198,8 +263,9 @@ async function prepareHelperRun(
     }
     // Read once, before anything else is awaited: the call names this model.
     const model = engine.getModel();
+    const account = resources.adoptedKeyFingerprint?.();
     const systemMessage = await promptLoader.loadPrompts([HELPER_BASE_PROMPT, promptSection]);
-    return signal?.aborted ? 'cancelled' : { engine, model, systemMessage };
+    return signal?.aborted ? 'cancelled' : { engine, model, account, systemMessage };
   } catch {
     return signal?.aborted ? 'cancelled' : 'error';
   }
@@ -208,6 +274,8 @@ async function prepareHelperRun(
 interface PreparedHelperRun {
   readonly engine: NonNullable<ReturnType<HelperEngineSource['getEngine']>>;
   readonly model: string;
+  /** The key this engine was built with, by its fingerprint. */
+  readonly account: string | undefined;
   readonly systemMessage: string;
 }
 

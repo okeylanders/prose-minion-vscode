@@ -601,16 +601,16 @@ All offline, no key, no cost — from a single chapter to the whole draft, with 
   <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/main/screenshots/readme/metrics-triptych.png" alt="Prose Statistics, Style Flags, and Word Frequency reports side by side" width="100%"/>
 </p>
 
-**Cadence** is the fourth Metrics tool. It counts syllables and maps stress for a selection or the active file, also offline and free. Its **Listen** reading and **Scansion Report** each make one model call. [See Cadence](#hear-how-a-passage-moves).
+**Cadence** is the fourth Metrics tool. It counts syllables and maps stress for a selection or the active file, also offline and free. Its **Rhythm reading** and **Scansion Report** each make one model call. [See Cadence](#hear-how-a-passage-moves).
 
 ### Hear how a passage moves
 
 Open **Metrics → Cadence**, choose **Selection** or **Active File**, and press **Measure**. Prose Minion counts syllables and maps stress on your machine, for free. Each sentence shows its beats, how it ends, and where it pauses. Switch on overlays for sags, consonant pileups, breaths, and twin sentences. Jump from a sentence to the editor, and correct a word's stress once for the whole project.
 
-**Listen** shows an estimated price, then asks a model whether the rhythm serves the moment. Cadence checks each claim against the measured sentences before it shows it. **Scansion Report** measures the passage before any model call, opens with a **Quick Diagnostic**, and ends with a measured table. It is also under **Craft & Voice → Scansion** in Writing Tools and in the Workshop's **Tools** picker. Listen and the report each make one model call.
+**Rhythm reading** shows an estimated price, then asks a model whether the rhythm serves the moment. Cadence checks each claim against the measured sentences before it shows it. **Scansion Report** measures the passage before any model call, opens with a **Quick Diagnostic**, and ends with a measured table. It is also under **Craft & Voice → Scansion** in Writing Tools and in the Workshop's **Tools** picker. A rhythm reading and the report each make one model call.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/cadence-measure-listen.png" alt="Left: the Cadence tab after measuring seven lines of tea-party.md, with Measure again, Listen, and Scansion Report, a key of overlays, and three sentences with stress marks under each word. Right: a Listen reading of four claims. One works against the moment and offers one way the sentence could go, with its measured beats. The passage and the reading are demo content." width="100%"/>
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/cadence-measure-listen.png" alt="Left: the Cadence tab after measuring seven lines of tea-party.md, with Measure again, Listen (now Rhythm reading), and Scansion Report, a key of overlays, and three sentences with stress marks under each word. Right: a rhythm reading of four claims. One works against the moment and offers one way the sentence could go, with its measured beats. The passage and the reading are demo content." width="100%"/>
 </p>
 
 ---

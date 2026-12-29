@@ -93,7 +93,7 @@ describe('bundled product help', () => {
       expect(section.content).toContain(text);
     }
 
-    expect(section.content).toMatch(/\*\*Measure\*\* and \*\*Listen\*\* sit side by side/);
+    expect(section.content).toMatch(/\*\*Measure\*\* and \*\*Rhythm reading\*\* sit side by side/);
     expect(section.content).toContain('Opening the quote is free.');
     expect(section.content).toMatch(/Press \*\*Start reading\*\*[^.]+one paid call/);
     expect(section.content).toContain('A completed reading opens **Analysis**.');

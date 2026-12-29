@@ -66,9 +66,9 @@ In Metrics choose **Word Frequency** to see the most common words. The Word Freq
 
 ## Cadence
 
-Open **Metrics → Cadence** and choose **Selection** or **Active File**. **Measure** and **Listen** sit side by side beneath the source. Press **Measure** to count syllables and map stress locally for free. Cadence accepts up to 64 KiB of UTF-8 text, including unsaved edits. For a longer file, select a chapter or shorter passage. The source line follows the editor. **Measured** shows the sentences and IDs from your last measurement.
+Open **Metrics → Cadence** and choose **Selection** or **Active File**. **Measure** and **Rhythm reading** sit side by side beneath the source, with **Read aloud** near them. Press **Measure** to count syllables and map stress locally for free. Cadence accepts up to 64 KiB of UTF-8 text, including unsaved edits. For a longer file, select a chapter or shorter passage. The source line follows the editor. **Measured** shows the sentences and IDs from your last measurement.
 
-To request a model reading, expand **Listen** in the source box. If you open it before measuring, it prompts you to measure first. For passages up to 1,500 words, check the **Cadence model (Listen)**, estimated price and the sentence and word counts for the passage you will send. Opening the quote is free. The estimate includes the passage, its measures, the expected visible reply and any expected reasoning tokens. Listen uses both the word count and the sentence count to estimate how much room the reading will need. The final charge depends on the tokens the model uses. The model follows the Workshop model by default. Choose a different model here or in Settings, including after a completed, stopped or failed reading. The price updates before the next **Start reading** press. Choose **Same as Workshop** to follow the Workshop model again.
+To request a model reading, expand **Rhythm reading** in the source box. It was called Listen before 2.22. If you open it before measuring, it prompts you to measure first. For passages up to 1,500 words, check the **Cadence model (Rhythm reading)**, estimated price and the sentence and word counts for the passage you will send. Opening the quote is free. The estimate includes the passage, its measures, the expected visible reply and any expected reasoning tokens. The final charge depends on the tokens the model uses. The model follows the Workshop model by default. Choose a different model here or in Settings. The price updates before the next **Start reading** press. Choose **Same as Workshop** to follow the Workshop model again.
 
 Check the **Measured source** filename and line range or whole-file scope beside the confirmation. This stays tied to the last measurement when you change the editor selection or active file. Press **Start reading** to send the measured passage and its measures in one paid call using your OpenRouter key. You can proceed when the model has no listed price. If the price changes, review the new estimate before pressing again. **Stop** interrupts a reading in progress. A call already sent may still be charged.
 
@@ -86,7 +86,31 @@ Under **Detailed findings**, each claim connects a measured feature to a moment 
 
 After a measurement, **Scansion Report** runs [Scansion](#scansion) on that passage.
 
-Reloading the window clears the measurement and reading. Cadence remembers your source choice and four overlay switches. Saved pronunciations and the Cadence model (Listen) setting stay in Settings.
+Reloading the window clears the measurement and reading. Cadence remembers your source choice and four overlay switches. Saved pronunciations and the Cadence model (Rhythm reading) setting stay in Settings.
+
+## Read aloud
+
+A voice model reads a measured passage to you. Open **Metrics → Cadence**, press **Measure**, then open **Read aloud**. It starts on ElevenLabs' Eleven v4 Turbo, with the voice George, and you can choose others. The panel shows an estimated price, how long the audio should be and the measured source. Nothing is sent until you press **Generate audio**, and each press is one paid call on your OpenRouter key. If the price has changed since you saw it, nothing is sent and the new price is shown.
+
+**Voice model (Read aloud)** opens a list of voice models. Each one shows its price for your passage, how many voices it has, the longest passage it takes and whether the provider may keep your text. **Zero retention** shows only models with a route that keeps nothing. A star after those words means the provider may still keep text its safety checks flag. The same choice is in Prose Minion's Settings and as `proseMinion.readAloud.model`. **Voice** opens that model's voices. Search them, star your favourites, or press **Sample** to hear one read your passage's first sentence. Each new sample is one paid call at the price on its button. When it's ready, press **Play sample**; playing it again is free. Each model remembers the voice you last chose, your favourites and your recent voices.
+
+Two choices sit right above **Generate audio**, and in Settings. They work with voice models that can be directed: Eleven v4, v4 Turbo and v3, Gemini and a few others. **Read italics as thoughts** (`proseMinion.readAloud.thoughts`) is on from the start. A whole sentence in italics is read quietly, as a character's thought. A title, one stressed word or a line someone says aloud is not. Turn it off if your italics are letters or songs. It costs no extra call.
+
+**Rhythm** (`proseMinion.readAloud.rhythm`) is off from the start. **Measured rhythm** adds pauses where Cadence measured a long breath, and weight to a few words. The **Helper model** picks those words first, so the price says **2 calls**. **Measured rhythm and Scansion Report** also uses the comments of a saved Scansion Report on exactly this passage, never its rewrites, and never runs a report for you. The player says which was used, or **pauses only** if the words couldn't be picked. The picks are kept until you reload the window. All of this goes only into the copy that is sent. Your text never changes.
+
+Read aloud takes up to 1,500 words, about eight minutes. It reads your words as you wrote them. Markdown marks, hidden link addresses, comments, code blocks and front matter are left out, and square brackets are unwrapped, because some voice models act out what is inside them. If some of the measured words won't be read, the line under the price says how many will. Your file never changes.
+
+When the audio arrives, press **Play**. It never starts by itself. Drag the slider, or focus it and use Left and Right to move five seconds, Home for the start and End for the end. The audio pauses when you leave Cadence for another tool. It keeps playing when you hide the sidebar, so you can follow along in the editor. If the audio is much shorter than the passage should take, a note says the voice may have stopped before the end.
+
+What the call really cost appears beside the voice a few seconds after the audio. OpenRouter reports it separately, so the player doesn't wait. If you use your own provider key, the line says who billed you. If no answer comes, it says **cost not reported**.
+
+**Stop** ends a call in progress and keeps no audio. The call may still be charged in full: some providers charge for the whole passage. The panel says what it cost once OpenRouter reports it. A failed call is never sent again by itself.
+
+The audio is kept on your computer, in Prose Minion's own storage. It is never in your project and never in Git. In a Remote or WSL window it is on the remote machine. The newest 20 readings and 40 voice samples are kept, up to 300 MB, and older ones are removed to make room. After you reload the window, measure the same passage again and open **Read aloud** to get its audio back. **Delete audio** removes it at once. **Generate again…** shows the price for another reading and keeps the current audio until the new one arrives.
+
+Only the passage is sent, through OpenRouter, to the voice model. With a rhythm on, it also goes to the helper model. Where OpenRouter lists a voice route that keeps nothing, that route is the only one used. Where it lists none, the panel says the provider may keep the text.
+
+For a written analysis of the rhythm instead of sound, use **Rhythm reading** in [Cadence](#cadence).
 
 ## Craft Steering
 
@@ -106,7 +130,7 @@ After the model’s prose, Prose Minion adds a note if the reading appears to st
 
 A Scansion report reads up to 2,000 words. For a longer passage, select one scene. If the passage is too long, has no sentences, or cannot be measured, Scansion explains why before making a model call.
 
-For a short, linked reading of a measured passage, use **Listen** in [Cadence](#cadence). For sound and sentence-to-sentence movement without measurements, use [Craft Steering](#craft-steering).
+For a short, linked reading of a measured passage, use **Rhythm reading** in [Cadence](#cadence). For sound and sentence-to-sentence movement without measurements, use [Craft Steering](#craft-steering).
 
 ## Restraint & Resonance
 

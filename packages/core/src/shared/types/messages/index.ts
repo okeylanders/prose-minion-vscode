@@ -25,6 +25,7 @@ export * from './context';
 export * from './metrics';
 export * from './cadence';
 export * from './cadenceListen';
+export * from './readAloud';
 export * from './search';
 export * from './passageSearch';
 export * from './configuration';
@@ -384,6 +385,7 @@ import {
 } from './workshop';
 import { LightboxExtensionToWebviewMessage, LightboxWebviewToExtensionMessage } from './lightboxBarrel';
 import type { CadenceListenExtensionToWebviewMessage, CadenceListenWebviewToExtensionMessage } from './cadenceListen';
+import type { ReadAloudExtensionToWebviewMessage, ReadAloudWebviewToExtensionMessage } from './readAloud';
 import type { CadenceExtensionToWebviewMessage, CadenceWebviewToExtensionMessage } from './cadence';
 import { PassageSearchExtensionToWebviewMessage, PassageSearchWebviewToExtensionMessage } from './passageSearch';
 
@@ -590,7 +592,8 @@ export type WebviewToExtensionMessage =
   | LightboxWebviewToExtensionMessage
   | PassageSearchWebviewToExtensionMessage
   | CadenceWebviewToExtensionMessage
-  | CadenceListenWebviewToExtensionMessage;
+  | CadenceListenWebviewToExtensionMessage
+  | ReadAloudWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
   | SavedReportsReplyMessage
@@ -718,4 +721,5 @@ export type ExtensionToWebviewMessage =
   | LightboxExtensionToWebviewMessage
   | PassageSearchExtensionToWebviewMessage
   | CadenceExtensionToWebviewMessage
-  | CadenceListenExtensionToWebviewMessage;
+  | CadenceListenExtensionToWebviewMessage
+  | ReadAloudExtensionToWebviewMessage;

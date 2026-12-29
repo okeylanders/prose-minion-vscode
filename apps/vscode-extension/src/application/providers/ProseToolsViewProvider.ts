@@ -35,7 +35,9 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
     private readonly coreServices: WindowServices,
     private readonly outputChannel: vscode.OutputChannel,
     private readonly platform: Platform,
-    private readonly uiActions: WorkshopUiActions = {}
+    private readonly uiActions: WorkshopUiActions = {},
+    /** Kept audio the Cadence player loads (ADR 2026-12-29 D7). */
+    private readonly audioFolder?: vscode.Uri
   ) {}
 
   public resolveWebviewView(
@@ -49,7 +51,7 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
 
     const webviewOptions: vscode.WebviewOptions = {
       enableScripts: true,
-      localResourceRoots: [this.extensionUri]
+      localResourceRoots: this.audioFolder ? [this.extensionUri, this.audioFolder] : [this.extensionUri]
     };
     webviewView.webview.options = webviewOptions;
 
@@ -64,7 +66,15 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
       (message) => webviewView.webview.postMessage(this.coreServices.savedReports?.sources.forSidebar(message) ?? message),
       this.platform,
       this.outputChannel,
-      this.uiActions
+      {
+        ...this.uiActions,
+        ...(this.audioFolder && {
+          audio: {
+            audioUrl: (fileName: string) => webviewView.webview.asWebviewUri(vscode.Uri.joinPath(this.audioFolder!, fileName)).toString(),
+            remote: vscode.env.remoteName !== undefined
+          }
+        })
+      }
     );
 
     // Config-change watcher lives in the shell (keeps MessageHandler vscode-free).

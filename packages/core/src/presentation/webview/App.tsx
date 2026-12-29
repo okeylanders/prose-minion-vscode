@@ -289,7 +289,8 @@ export const App: React.FC = () => {
           onClose={settings.close}
           vscode={vscode}
           modelsSettings={modelsSettings}
-          cadenceRunning={cadence.listenRun !== 'idle'}
+          cadenceRunning={cadence.listenRun !== 'idle' || cadence.readAloud.run !== 'idle' || cadence.readAloud.voices.sampling !== undefined}
+          voices={cadence.readAloud.voices}
           tokensSettings={tokensSettings}
           tokenTracking={tokenTracking}
           contextPathsSettings={contextPathsSettings}

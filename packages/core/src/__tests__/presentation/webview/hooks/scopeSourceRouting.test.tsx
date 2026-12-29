@@ -33,7 +33,7 @@ import { usePersistedState } from '@hooks/usePersistence';
 
 /** Every other hook the routes name: members are spies made on first use. */
 const spies = (): Record<string, any> => new Proxy({} as Record<string, any>, {
-  get: (target, key: string) => (target[key] ??= key === 'loadingRef' ? { current: false } : jest.fn())
+  get: (target, key: string) => (target[key] ??= key === 'loadingRef' ? { current: false } : key === 'readAloud' || key === 'voices' ? spies() : jest.fn())
 });
 
 describe('scope fills, routed to the scope box that asked', () => {

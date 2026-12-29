@@ -136,6 +136,11 @@ import {
   toInclusiveLineRange,
   WorkshopPinnedContextStore,
   WorkshopImageAssetStore,
+  OpenRouterSpeechClient,
+  ReadAloudAudioStore,
+  ReadAloudChoices,
+  ReadAloudService,
+  SpeechCatalog,
   WorkshopImageStagedFiles,
   WorkshopPinnedContextLibrary,
   WorkshopPinnedContextRoomSeed,
@@ -145,6 +150,7 @@ import {
 import { VsCodeSettingsStore } from './platform/vscode/VsCodeSettingsStore';
 import { VsCodeFileSystem } from './platform/vscode/VsCodeFileSystem';
 import { VsCodeFileWatcher } from './platform/vscode/VsCodeFileWatcher';
+import { VsCodeFolderStorage } from './platform/vscode/VsCodeFolderStorage';
 import { VsCodeWorkspace } from './platform/vscode/VsCodeWorkspace';
 import { VsCodeShellService } from './platform/vscode/VsCodeShellService';
 import { VsCodeFileHistory } from './platform/vscode/VsCodeFileHistory';
@@ -197,6 +203,7 @@ let lightboxPanelProvider: LightboxPanelProvider | undefined;
 let workshopRoomsForShutdown: WorkshopRoomRegistry | undefined;
 let lightboxBoardLibrary: LightboxBoardLibrary | undefined;
 let savedReportsForShutdown: SavedReports | undefined;
+let audioStoreForShutdown: ReadAloudAudioStore | undefined;
 let workshopPinnedContextStoreForShutdown: WorkshopPinnedContextStore | undefined;
 let sessionIndexBackfillForShutdown: WorkshopSessionIndexBackfill | undefined;
 
@@ -651,7 +658,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     resourceLoader.getPromptLoader(),
     HELPER_TASK_POLICIES,
     reasoningCatalog,
-    outputChannel
+    outputChannel,
+    // For a task whose price is shown before its press. The helper sends no tier of its own.
+    model => liveCatalogFacts(outputChannel, async () => ({})).facts(model).then(({ pricing }) => pricing)
   );
 
   // The project's context paths from Settings (ADR 2026-11-19 D18): the scan, checker and writer built
@@ -681,6 +690,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     cadenceSnapshots, aiResourceManager, resourceLoader.getPromptLoader(),
     liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('cadence', model))
   );
+  // A voice model reads a passage (ADR 2026-12-29). The sound stays in the extension's own storage, never the project.
+  const audioFolder = vscode.Uri.joinPath(context.storageUri ?? context.globalStorageUri, 'read-aloud');
+  const audioStore = new ReadAloudAudioStore(new VsCodeFolderStorage(audioFolder), outputChannel);
+  audioStoreForShutdown = audioStore;
+  const readAloud = new ReadAloudService({
+    catalog: new SpeechCatalog(outputChannel), client: new OpenRouterSpeechClient(),
+    keys: secretsService, helper: helperAgentService, store: audioStore, log: outputChannel,
+    charged: call => {
+      // Sound has no tokens to count. Its charge joins the window's total, and the balance is read again.
+      aiResourceManager.recordTokenUsage({ promptTokens: 0, completionTokens: 0, totalTokens: 0, costUsd: call.billedCostUsd }, call);
+      accountBalanceService.scheduleRefresh();
+    }
+  });
   const workshopMeasures = new ProjectWorkshopMeasures(
     projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService, cadence
   );
@@ -720,6 +742,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     cadenceSnapshots,
     cadencePronunciations,
     cadenceListen,
+    readAloud,
+    readAloudChoices: new ReadAloudChoices(platform.settings, platform.globalState),
     styleFlagsService,
     wordFrequencyService,
     wordSearchService,
@@ -1024,7 +1048,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       openWorkshop: () => workshopPanelProvider?.openOrReveal(),
       newWorkshopTab: () => workshopPanelProvider?.newWorkshopTab(),
       openLightbox: () => lightboxPanelProvider?.openOrReveal()
-    }
+    },
+    audioFolder
   );
 
   // Register webview provider
@@ -1285,6 +1310,7 @@ export async function deactivate(): Promise<void> {
     workshopSessions: workshopRoomsForShutdown,
     lightboxBoards: lightboxBoardLibrary,
     savedReports: savedReportsForShutdown,
+    audio: audioStoreForShutdown,
     projectMemory: undefined, // Each room drains its pending memory writes together with its checkpoint.
     pinnedContext: workshopPinnedContextStoreForShutdown,
     sessionIndexBackfill: sessionIndexBackfillForShutdown
@@ -1294,6 +1320,7 @@ export async function deactivate(): Promise<void> {
   workshopRoomsForShutdown = undefined;
   lightboxBoardLibrary = undefined;
   savedReportsForShutdown = undefined;
+  audioStoreForShutdown = undefined;
   workshopPinnedContextStoreForShutdown = undefined;
   sessionIndexBackfillForShutdown = undefined;
   await shutDownExtension(parts);

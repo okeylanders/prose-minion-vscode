@@ -13,6 +13,7 @@ export * from './CadenceEditor';
 export * from './EditorContext';
 export * from './FileSystem';
 export * from './FileWatcher';
+export * from './FolderStorage';
 export * from './GlobalStateStore';
 export * from './IssueAnnotator';
 export * from './LogSink';

@@ -131,7 +131,7 @@ const WORKSHOP_MODEL_SLICE_SCOPE_LABELS: Readonly<Record<ModelScope, string>> = 
   lightbox: 'Lightbox model',
   proofread: 'Proofread model',
   craft: 'Craft model',
-  cadence: 'Cadence model (Listen)',
+  cadence: 'Cadence model (Rhythm reading)',
   helper: 'Helper model',
   passageSearch: 'Passage Search model'
 };

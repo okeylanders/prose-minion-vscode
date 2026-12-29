@@ -278,6 +278,7 @@ summary.pm-context-budget-row:hover .pm-context-budget-chev {
   --pm-blue:  #5aa4f5;
   --pm-amber: #d7a948;
   --pm-red:   #ef7d66;
+  --pm-warning: #d7a84a;
 
   /* Links (pinned; a friendly blue still reads on warm-dark) */
   --pm-link:       #79b8f2;
@@ -358,6 +359,10 @@ body {
   --pm-primary-text:  var(--vscode-button-foreground, #fff);
   --pm-primary-hover: var(--vscode-button-hoverBackground, var(--pm-primary));
 }
+
+/* A warning is text, so a light theme needs the full tabs' darker shade of it. */
+body.vscode-light .app-container[data-pm-theme="follow"],
+body.vscode-high-contrast-light .app-container[data-pm-theme="follow"] { --pm-warning: #7f5c00; }
 
 /* Header sidebar-theme toggle (pin warm-dark vs. follow VS Code) — sits just
    below the balance pill. The thumb slider goes coral when following. */
@@ -3215,11 +3220,18 @@ body.vscode-high-contrast-light .assistant-excerpt-file-pill {
 
 .mb-chip span {
   margin-left: 4px;
-  color: var(--pm-dim);
+  color: var(--pm-text-2);
 }
 
+/* The theme's own ink, since coral on pale coral is hard to read. A tick says which one is on without colour. */
+.mb-chip.active,
+.mb-chip.active span {
+  color: var(--pm-text);
+}
+.mb-chip.active::before {
+  content: "✓ ";
+}
 .mb-chip.active {
-  color: var(--pm-accent-hi);
   background: var(--pm-accent-soft);
   border-color: var(--pm-accent-ring);
 }
@@ -3349,7 +3361,7 @@ body.vscode-high-contrast-light .assistant-excerpt-file-pill {
 }
 
 .mb-badge.warn {
-  color: var(--pm-warning, var(--pm-accent-hi));
+  color: var(--pm-warning);
   border-style: dashed;
 }
 

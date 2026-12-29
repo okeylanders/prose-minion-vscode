@@ -241,3 +241,11 @@ One call returns both halves the Save session sheet drafts: the name's middle (#
 - **Until the copy lands, the old key can still decide** (PR #399 review, P2). Every reader goes through `workshopHelperDraftsEnabled` (`application/services/workshop/WorkshopHelperDraftsSetting.ts`): when the old key sits at a more specific level than the new one (`SettingsStore.levelOf`), its value is read, so a failed copy of `false` never reads as the new key's default and starts an automatic draft. The config watcher pushes the setting when either key changes.
 - **The old key stays declared** in the manifest, deprecated with a pointer to the new one, so VS Code can still read and remove it at every level. Only the migration and that one reader read it.
 - **`helper.project-locations`** stays outside the setting: it only ever runs on a press.
+
+## Amendment, 2026-12-29: the `reading-weight` task, and what a call costs
+
+For [ADR 2026-12-29](2026-12-29-read-aloud.md) D5a.
+
+- **The task** picks the words a voice should lean on. It reads a passage whose choosable words are numbered, and returns numbers and nothing else. It writes no word that anyone hears or reads.
+- **It runs only on a press** whose price included it, so no automatic-draft setting covers it.
+- **`estimate`** says the model and the likely price of a task's call, free, from the live catalog. **`charges`** on a result says what the call cost, in #88's shape. A call that was sent and failed without evidence has one unknown charge, never none. Callers that ignore both are unchanged.

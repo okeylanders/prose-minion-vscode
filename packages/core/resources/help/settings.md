@@ -52,7 +52,25 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.cadenceModel | string | "" | **Cadence model (Listen)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen. |
+| proseMinion.cadenceModel | string | "" | **Cadence model (Rhythm reading)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Rhythm reading. |
+
+## Setting read aloud model
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.readAloud.model | string | "elevenlabs/eleven-v4-turbo" | **Voice model (Read aloud)** reads a measured passage in **Metrics → Cadence**. Choose it there or in Prose Minion's Settings, where each voice model shows its price and whether it may keep your text. Enter an OpenRouter speech model ID. |
+
+## Setting read aloud thoughts
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.readAloud.thoughts | boolean | true | **Read italics as thoughts (Read aloud)** reads a whole sentence in italics quietly, as a character's thought. A title or one stressed word isn't one. Turn it off if your italics are letters or songs. Only voice models that can be directed use it. |
+
+## Setting read aloud rhythm
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.readAloud.rhythm | string | "off" | **Rhythm (Read aloud)** shapes a reading in **Metrics → Cadence** by what Cadence measured. Only voice models that can be directed use it. |
 
 ## Setting helper model
 

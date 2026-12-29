@@ -53,6 +53,11 @@ export class MetricsHandler {
     this.cadence?.registerRoutes(router);
   }
 
+  /** Read aloud's settings changed (ADR 2026-12-29 D8). */
+  readAloudSettingsChanged(): void {
+    this.cadence?.settingsChanged();
+  }
+
   dispose(): void {
     this.cadence?.dispose();
   }

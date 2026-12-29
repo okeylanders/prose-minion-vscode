@@ -262,7 +262,8 @@ export class MessageHandler {
       outputChannel,
       textSourceResolver,
       { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, listen: services.cadenceListen,
-        shell: platform.shell, editor: platform.editor }
+        shell: platform.shell, editor: platform.editor,
+        readAloud: uiActions.audio && { service: services.readAloud, choices: services.readAloudChoices, reports: services.savedReports, host: uiActions.audio } }
     );
 
     this.disposeSearchStatusListener = categorySearchService.addStatusListener(
@@ -802,6 +803,7 @@ export class MessageHandler {
 
     // Send SETTINGS_DATA when any settings change (from VS Code settings panel)
     // This ensures Settings Overlay reflects changes made outside the webview
+    if (affects('proseMinion.readAloud')) { this.metricsHandler.readAloudSettingsChanged(); }
     const shouldBroadcastGeneral = this.shouldBroadcastGeneralSettings(affects);
     const shouldBroadcastWordSearch = this.shouldBroadcastWordSearchSettings(affects);
     const shouldBroadcastWordFreq = this.shouldBroadcastWordFrequencySettings(affects);

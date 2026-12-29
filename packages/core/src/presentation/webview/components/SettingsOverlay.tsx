@@ -15,6 +15,10 @@ import { ContextPathsSuggestionSheet } from '@components/settings/ContextPathsSu
 import { UseWordFrequencySettingsReturn } from '../hooks/domain/useWordFrequencySettings';
 import { UseWordSearchSettingsReturn } from '../hooks/domain/useWordSearchSettings';
 import { CATEGORY_MODELS } from '@providers/OpenRouterModels';
+import type { UseReadAloudVoicesReturn } from '../hooks/domain/useReadAloudVoices';
+import { READ_ALOUD_RHYTHMS, type ReadAloudRhythmChoice } from '@shared/constants/readAloud';
+import { RHYTHM_CHOICES } from '@components/metrics/cadence/ReadAloudDirectionControls';
+import { VoiceModelPicker } from '@components/shared/voices/VoiceModelBrowser';
 import { VSCodeAPI } from '../types/vscode';
 
 type SettingsOverlayProps = {
@@ -28,6 +32,8 @@ type SettingsOverlayProps = {
   // Specialized hook objects (replaces generic settings + onUpdate)
   modelsSettings: UseModelsSettingsReturn;
   cadenceRunning?: boolean;
+  /** Read aloud's voice model (ADR 2026-12-29 D8), which is no chat scope. */
+  voices?: UseReadAloudVoicesReturn;
   tokensSettings: UseTokensSettingsReturn;
   tokenTracking: UseTokenTrackingReturn;
   contextPathsSettings: UseContextPathsSettingsReturn;
@@ -67,6 +73,7 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
   focusUnsavedSessions,
   onClose,
   cadenceRunning,
+  voices,
   vscode,
   modelsSettings,
   tokensSettings,
@@ -83,6 +90,9 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
   publishing,
   apiKey
 }) => {
+  const [choosingVoiceModel, setChoosingVoiceModel] = React.useState(false);
+  const loadVoiceModels = voices?.loadModels;
+  React.useEffect(() => { if (visible) { loadVoiceModels?.(); } }, [visible, loadVoiceModels]);
   if (!visible) return null;
 
   // Helper functions for accessing typed settings from hooks
@@ -211,7 +221,23 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
         {renderModelSelect('lightbox', 'Lightbox Model', 'Runs the Lightbox’s analyses. “Same as Workshop” uses the Assistant Model above and follows it when it changes; pick a model to give the Lightbox its own.')}
         {renderModelSelect('proofread', 'Proofread Model', 'Runs Proofread from the editor’s right-click menu. Precision matters more than flair, so a fast, inexpensive model is the default.')}
         {renderModelSelect('craft', 'Craft Flags Model', 'Runs Craft Flags from the editor’s right-click menu: line notes on a whole chapter. Left on “Same as Workshop”, it reads with the Assistant Model above; pick a model to give Craft Flags its own.')}
-        {renderModelSelect('cadence', 'Cadence model (Listen)', 'Reads the rhythm of a measured passage in Cadence. Choose “Same as Workshop” to follow the Assistant Model above, or pick a model for Listen.')}
+        {renderModelSelect('cadence', 'Cadence model (Rhythm reading)', 'Reads the rhythm of a measured passage in Cadence. Choose “Same as Workshop” to follow the Assistant Model above, or pick a model for Rhythm reading.')}
+        {voices && <div className="settings-label">
+          <VoiceModelPicker voices={voices} name={voices.modelName} disabled={cadenceRunning} open={choosingVoiceModel} onOpen={setChoosingVoiceModel} />
+          <div className="settings-description">Reads a measured passage aloud in Cadence. Each voice model remembers the voice you last used.</div>
+        </div>}
+        {voices && <label className="settings-checkbox-label">
+          <input type="checkbox" checked={voices.thoughts ?? true} disabled={cadenceRunning || voices.thoughts === undefined}
+            onChange={(e) => voices.setThoughts(e.target.checked)} /> Read italics as thoughts (Read aloud)
+          <div className="settings-description">Whole sentences in italics are read quietly, as a character’s thoughts. Titles and single words aren’t. Used only by voice models that can be directed.</div>
+        </label>}
+        {voices && <label className="settings-label">
+          <div className="settings-label-title">Rhythm (Read aloud)</div>
+          <select value={voices.rhythm ?? 'off'} disabled={cadenceRunning || voices.rhythm === undefined}
+            onChange={(e) => voices.setRhythm(e.target.value as ReadAloudRhythmChoice)}>
+            {READ_ALOUD_RHYTHMS.map(value => <option key={value} value={value}>{RHYTHM_CHOICES[value].label}</option>)}</select>
+          <div className="settings-description">Measured rhythm adds pauses at the measured breaths and weight on the stressed words. The helper model picks those words first, so a reading is two calls. The third choice also uses a saved Scansion Report of the same passage.</div>
+        </label>}
         {renderModelSelect('helper', 'Helper Model', 'Runs the helper’s small automatic tasks, such as drafting a memory’s title and summary. Left on “Same as Proofread”, it uses the Proofread Model above; pick a model to give the helper its own.')}
         {renderModelSelect('passageSearch', 'Passage Search', 'Reads your files to find passages that answer a question. Left on “Same as Category Search”, it uses the Category Search Model above; pick a model to give Passage Search its own.')}
       </section>

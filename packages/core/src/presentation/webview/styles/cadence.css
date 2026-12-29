@@ -36,10 +36,9 @@
 .pm-cad-source-rest { color: var(--pm-muted); }
 .pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
 
-/* The free measure and the Listen disclosure share the source they act on.
-   Scansion Report joins them on one row when the panel is wide enough;
-   otherwise Measure and Listen share the first row and Scansion Report spans
-   the second, never a half-width orphan (2.19 design patches, item 2B). */
+/* The free measure and the paid disclosures share the source they act on.
+   All four sit two by two at every width. Before a measure there is no
+   Scansion Report: Measure and Rhythm reading share a row over Read aloud. */
 .pm-cad-panel .pm-cad-source {
   container: pm-cad-source / inline-size;
 }
@@ -60,15 +59,7 @@
 .pm-cad-source-actions > .btn-secondary[aria-expanded="true"] {
   border-color: var(--pm-primary);
 }
-.pm-cad-source-actions > [data-cadence-scansion] { flex-basis: 100%; }
-/* 312px holds the three labels on one line each (111 + 56 + 121 px and two
-   8px gaps, measured by the 2.19 evidence harness, plus room for rounding);
-   past it each button keeps its own width and the row's spare room is shared.
-   A 376px sidebar is the first that fits. */
-@container pm-cad-source (min-width: 312px) {
-  .pm-cad-source-actions > .btn,
-  .pm-cad-source-actions > [data-cadence-scansion] { flex: 1 1 auto; }
-}
+.pm-cad-source-actions.has-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pm-cad-panel .pm-cad-estimate-panel {
   margin-top: 14px;
   padding-top: 12px;
@@ -253,7 +244,7 @@
 .pm-cad-s.is-lit { border-left: 3px solid var(--pm-primary); background: color-mix(in srgb, var(--pm-primary) 11%, transparent); }
 .pm-cad-s.is-lit .pm-cad-id, .pm-cad-claim.is-lit .pm-cad-id { background: var(--pm-primary); border-color: var(--pm-primary); color: var(--pm-primary-text); }
 
-/* Listen. */
+/* Rhythm reading (called Listen until 2.22). */
 .pm-cad-listen .model-selector { margin: 10px 0 0; }
 .pm-cad-omissions { margin: 4px 0 10px; font: 12px/1.45 var(--pm-sans); color: var(--pm-muted); overflow-wrap: anywhere; }
 .pm-cad-omissions summary { cursor: pointer; color: var(--pm-text); }
@@ -304,3 +295,80 @@
 .pm-cad-chips { flex-wrap: wrap; }
 .pm-cad-panel .pm-cad-live { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pm-cad-suggest .pm-cad-w { max-width: 100%; }
+
+/* Kept audio's player (ADR 2026-12-29 D7). Tokens every surface defines, so a Workshop card can hold it. */
+.pm-audio { margin: 10px 0 0; padding: 9px 10px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-inset); }
+/* In a narrow sidebar the time goes under the slider, which keeps room to be dragged. */
+.pm-audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.pm-audio-play {
+  display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--vscode-contrastBorder, var(--pm-border-2)); border-radius: 50%;
+  background: var(--pm-primary); color: var(--pm-primary-text); cursor: pointer;
+}
+.pm-audio-play:hover { background: var(--pm-primary-hover); }
+.pm-audio-play:focus-visible, .pm-audio-seek:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-primary)); outline-offset: 2px; }
+.pm-audio-seek { -webkit-appearance: none; appearance: none; flex: 1 1 110px; width: 0; min-width: 0; height: 16px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.pm-audio-seek::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--pm-audio-played, var(--pm-primary)) var(--pm-audio-at, 0%), var(--pm-border-2) var(--pm-audio-at, 0%));
+}
+.pm-audio-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--pm-text); }
+/* A High Contrast button can be as black as the page. The part already played can't be. */
+body.vscode-high-contrast .pm-audio-seek, body.vscode-high-contrast-light .pm-audio-seek { --pm-audio-played: var(--pm-text); }
+.pm-audio-time { margin-left: auto; font: 11.5px var(--pm-mono); color: var(--pm-text-2); white-space: nowrap; }
+.pm-audio-facts { margin: 7px 0 0; font: 11px/1.5 var(--pm-mono); color: var(--pm-muted); overflow-wrap: anywhere; }
+.pm-audio-facts b { color: var(--pm-text-2); font-weight: 600; }
+.pm-audio-note { margin: 7px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-audio-gone { margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-audio-gone b { display: block; color: var(--pm-text); }
+
+/* How it is read: the last thing seen before the press. */
+.pm-audio-direct { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 10px; margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text); cursor: pointer; }
+.pm-audio-direct input { margin: 2px 0 0; accent-color: var(--pm-primary); }
+.pm-audio-direct small { display: block; font-size: 11.5px; color: var(--pm-muted); }
+.pm-audio-direct.is-off { padding: 8px 10px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); }
+.pm-audio-direct.is-off, .pm-audio-direct.is-missing { cursor: default; }
+.pm-audio-direct.is-off b, .pm-audio-direct.is-missing b { color: var(--pm-muted); }
+.pm-audio-direct.is-off small, .pm-audio-direct.is-missing small { color: var(--pm-text); }
+.pm-audio-rhythm { min-width: 0; margin: 10px 0 0; padding: 4px 10px 9px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); }
+.pm-audio-rhythm legend { padding: 0 6px; font-size: 12px; color: var(--pm-text-2); }
+.pm-audio-rhythm .pm-audio-direct { margin-top: 5px; }
+
+/* The voice: a button that opens the list. A select can't hold 500. */
+.pm-voice-field { display: grid; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--pm-text-2); }
+.pm-voice-pick {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; width: 100%; min-height: 32px; padding: 4px 10px;
+  border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input);
+  background: var(--pm-inset); color: var(--pm-text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.pm-voice-pick:disabled { opacity: 0.55; cursor: not-allowed; }
+.pm-voice-pick small { color: var(--pm-muted); font-size: 11.5px; }
+.pm-voice-only { margin: 0; color: var(--pm-text); }
+
+/* The voice browsers, in the model browser's frame. One row a voice. */
+.pm-voice-model-field .model-selector-label,
+.pm-voice-browser .pm-eyebrow { color: var(--pm-text-2); }
+.mb-chips.pm-voice-filters { flex-wrap: wrap; overflow: visible; }
+.mb-foot a { color: var(--pm-text); text-decoration: underline; }
+.mb-list.pm-voice-scroll { padding-top: 12px; container: pm-voice-scroll / inline-size; }
+.mb-card.pm-voice-model { min-height: 0; }
+.pm-voice-model .mb-price { display: block; text-align: right; }
+.pm-voice-model .mb-price em { display: block; color: var(--pm-muted); }
+.pm-voice-said { font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-voice-said:not(:empty) { margin-bottom: 8px; }
+.pm-voice-list { display: grid; gap: 6px; }
+.pm-voice-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 8px; border: 1px solid var(--pm-border); border-radius: 8px; background: var(--pm-surface-2); }
+.pm-voice-row.selected { border-color: var(--pm-accent); background: var(--pm-inset); }
+.pm-voice-star { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--pm-muted); font-size: 15px; cursor: pointer; }
+.pm-voice-star[aria-pressed="true"] { color: var(--pm-warning); }
+.pm-voice-name { min-width: 0; min-height: 28px; padding: 0; border: 0; background: none; color: var(--pm-text); font: 600 13px var(--pm-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pm-voice-name small { display: block; color: var(--pm-muted); font: 11px var(--pm-mono); }
+.pm-voice-hear { min-height: 26px; padding: 3px 9px; border: 1px solid var(--pm-border-2); border-radius: 999px; background: var(--pm-surface); color: var(--pm-text); font: 11.5px var(--pm-sans); white-space: nowrap; cursor: pointer; }
+.pm-voice-hear[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.pm-voice-row :focus-visible, .pm-voice-pick:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-accent)); outline-offset: 2px; }
+.pm-voice-more { justify-self: start; margin-top: 4px; }
+@container pm-voice-scroll (max-width: 300px) {
+  .pm-voice-row.has-id .pm-voice-hear { grid-column: 2; justify-self: start; }
+  .pm-voice-model .mb-card-head { grid-template-columns: 1fr; }
+  .pm-voice-model .mb-price { justify-self: start; }
+}
