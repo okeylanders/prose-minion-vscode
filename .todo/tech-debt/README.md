@@ -50,7 +50,6 @@ elsewhere.
 
 | Priority | Item | Status |
 |---|---|---|
-| High | [Sidebar tools run on an old copy of a chosen file, and the report quietly isn't saved](2026-12-29-sidebar-chosen-file-goes-stale.md) (Okey) | In progress, 2.22 lane C |
 | Medium | [Settings integration tests](2025-11-06-settings-integration-tests.md) | Deferred |
 | Low | [Cadence sidebar focus and blocked-start status (G-1–G-4)](2026-12-02-cadence-sidebar-focus-and-status.md) | Deferred |
 | Low | [Cadence Listen: straight single quotes in report sections fail closed](2026-12-03-cadence-report-straight-single-quotes.md) | Open |
@@ -178,6 +177,7 @@ elsewhere.
 | Low | [In a narrow tab, a saved item's buttons sit in a wide empty box](2026-12-25-narrow-saved-rows-stretch-button-box.md) (#521's evidence) | Identified |
 | Low–Medium | [Lists in rendered Markdown have no bullets or numbers](../archive/tech-debt/2026-12-28-markdown-lists-have-no-markers.md) (#523's evidence) | Resolved in 2.21.1 (#524) |
 | Low | [Checklists in rendered Markdown lose their checkboxes](2026-12-28-markdown-checklists-lose-their-boxes.md) (#524's release review) | Identified |
+| Low | [Stopping one waiting run stops the other, without saying so](2026-12-29-one-stop-ends-both-waiting-reloads.md) (#532 review) | Open |
 | Low | [In a narrow sidebar, the title overlaps the OpenRouter balance](2026-12-28-narrow-sidebar-title-overlaps-balance.md) (2.21.1 installed smoke) | Identified |
 | Low | [The model browser's selected filter is hard to read in a light sidebar](2026-12-28-model-browser-active-filter-contrast.md) (#61's design work) | Identified |
 | Medium | [Writing tools: one registry, and the Workshop's four wrong descriptions](../archive/tech-debt/2026-12-19-writing-tool-registry.md) (Okey's extensibility question, 2026-12-19) | Resolved in 2.21 by #514; archived |

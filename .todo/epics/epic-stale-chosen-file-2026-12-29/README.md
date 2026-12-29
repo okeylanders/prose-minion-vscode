@@ -1,8 +1,8 @@
 # Fix: Reload a Chosen File Before Each Run
 
 **Date:** 2026-12-29 · **Release:** 2.22.0, lane C · **Branch:** `fix/stale-chosen-file`
-**Status:** Release PR open: [#532](https://github.com/okeylanders/prose-minion-vscode/pull/532). **Builder:** `session_01UrwceuJej6H3nZUPqAeprr`
-**Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) · **Spec:** [the bug](../../tech-debt/2026-12-29-sidebar-chosen-file-goes-stale.md)
+**Status:** Done. [#532](https://github.com/okeylanders/prose-minion-vscode/pull/532) merged into `release/v2.22.0` on 2026-12-29 as `fa7a702cf`. Okey's [live pass](live-pass.md) is open. **Builder:** `session_01UrwceuJej6H3nZUPqAeprr`
+**Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) · **Spec:** [the bug](../../archive/tech-debt/2026-12-29-sidebar-chosen-file-goes-stale.md)
 
 ## Defaults taken
 
