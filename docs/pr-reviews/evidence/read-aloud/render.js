@@ -1,0 +1,177 @@
+// Draws Read aloud in the built sidebar: node docs/pr-reviews/evidence/read-aloud/render.js [state …]
+// Run `npm run build` first. The page is the shipped webview.js; the host below
+// answers its messages with fixed replies, so no list is read and no model is called.
+// Each PNG holds one state at 300 and 440 px, in dark, light and both High Contrast themes.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const root = path.resolve(__dirname, '../../../..');
+const bundle = path.join(root, 'apps/vscode-extension/dist/webview.js');
+const AUDIO = 'https://kept.test/audio.wav';
+
+const THEMES = {
+  'vscode-dark': {
+    'editor-background': '#1f1f1f', foreground: '#cccccc', descriptionForeground: '#9d9d9d', disabledForeground: '#7d7d7d',
+    'button-background': '#0078d4', 'button-foreground': '#ffffff', 'button-hoverBackground': '#026ec1',
+    'button-secondaryBackground': '#313131', 'button-secondaryForeground': '#cccccc', 'textLink-foreground': '#4daafc', focusBorder: '#0078d4'
+  },
+  'vscode-light': {
+    'editor-background': '#ffffff', foreground: '#3b3b3b', descriptionForeground: '#616161', disabledForeground: '#8a8a8a',
+    'button-background': '#005fb8', 'button-foreground': '#ffffff', 'button-hoverBackground': '#0258a8',
+    'button-secondaryBackground': '#e5e5e5', 'button-secondaryForeground': '#3b3b3b', 'textLink-foreground': '#005fb8', focusBorder: '#005fb8'
+  },
+  'vscode-high-contrast': {
+    'editor-background': '#000000', foreground: '#ffffff', descriptionForeground: '#ffffff', 'button-foreground': '#ffffff', 'button-background': '#000000',
+    'button-secondaryForeground': '#ffffff', 'button-secondaryBackground': '#000000', contrastBorder: '#6fc3df', 'textLink-foreground': '#21a6ff', focusBorder: '#f38518'
+  },
+  'vscode-high-contrast-light': {
+    'editor-background': '#ffffff', foreground: '#292929', descriptionForeground: '#292929', 'button-background': '#0f4a85', 'button-foreground': '#ffffff',
+    'button-secondaryBackground': '#ffffff', 'button-secondaryForeground': '#0f4a85', contrastBorder: '#0f4a85', 'textLink-foreground': '#0f4a85', focusBorder: '#006bbd'
+  }
+};
+
+const LINES = ['The Rabbit set the saucer down.', 'The Hatter pushed the letter back.', 'Nobody spoke.', 'She opened it.'];
+function drawing(words = 58) {
+  let at = 0;
+  const sentences = LINES.map((text, index) => {
+    const start = at;
+    at += text.length + 1;
+    const spoken = [...text.matchAll(/\w+/g)].map(match => ({ start: start + match.index, end: start + match.index + match[0].length, spelling: match[0], stress: '1', origin: 'dictionary' }));
+    return { id: `F1:S${index + 1}`, text, start, end: start + text.length, syllables: spoken.length, stress: '1'.repeat(spoken.length), words: spoken,
+      twin: null, sags: [], terminal: 'stressed', breaths: [], pileups: [] };
+  });
+  return { id: 'snap', textIdentity: 'text', measurementIdentity: 'text', sentences,
+    source: { choice: 'selection', fileName: 'alice-ch3.md', startLine: 12, endLine: 18, words, bytes: 300, label: `alice-ch3.md · lines 12–18 · ${words} words selected` } };
+}
+const priced = { status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george', seconds: 18.3, characters: 312, byLength: false, usd: 0.0125 };
+const kept = { audioId: 'a', url: AUDIO, seconds: 18, modelName: 'Eleven v4 Turbo', voice: 'george', textIdentity: 'text', sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected' };
+
+const STATES = {
+  '01-priced': {},
+  '02-generating': { press: true },
+  '03-player': { press: true, result: { status: 'ready', audio: kept }, then: async page => {
+    const slider = page.getByRole('slider', { name: 'Position' });
+    await slider.press('ArrowRight');
+    await page.waitForFunction(() => Math.abs(document.querySelector('audio').currentTime - 5) < 0.1);
+    await page.getByRole('button', { name: 'Play', exact: true }).focus();
+  } },
+  '05-over-the-limit': { estimate: { status: 'refused', reason: 'tooLong', words: 4812 }, words: 4812 },
+  '06-no-model-list': { estimate: { status: 'refused', reason: 'noList' } },
+  '07-audio-gone': { found: kept, gone: true },
+  '08-failed': { press: true, result: { status: 'failed', reason: 'provider' } },
+  '19-ended-early': { press: true, result: { status: 'ready', audio: { ...kept, seconds: 252, expectedSeconds: 480 } } }
+};
+
+/** A silent WAV long enough to seek in. */
+function silence(seconds) {
+  const rate = 8000;
+  const wav = Buffer.alloc(44 + rate * seconds, 128);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + rate * seconds, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34);
+  wav.write('data', 36); wav.writeUInt32LE(rate * seconds, 40);
+  return wav;
+}
+
+async function openSidebar(browser, theme, width, state) {
+  const page = await browser.newPage({ viewport: { width, height: 1400 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route(AUDIO, route => route.fulfill({ contentType: 'audio/wav', body: silence(252), headers: { 'Accept-Ranges': 'bytes' } }));
+  const requests = [];
+  const post = (type, payload) => page.evaluate(message => window.postMessage(message, '*'), { type, payload, source: 'extension.metrics', timestamp: 1 });
+  await page.exposeFunction('sendToHost', async message => {
+    requests.push(message.type);
+    const { payload } = message;
+    switch (message.type) {
+      case 'request_model_data': await post('model_data', { options: [{ id: 'm', label: 'Claude Sonnet 5' }], selections: { assistant: 'm', cadence: 'm' }, following: ['cadence'] }); break;
+      case 'cadence_source_request': if (payload.watch !== false) { await post('cadence_source', { ...payload, status: 'ready', preview: drawing(state.words).source }); } break;
+      case 'cadence_measure': await post('cadence_measure_result', { requestId: payload.requestId, status: 'measured', snapshot: drawing(state.words), project: { available: true, entries: [], storedCount: 0 } }); break;
+      case 'read_aloud_plan':
+        if (state.found) { await post('read_aloud_found', { ...payload, audio: state.found }); }
+        await post('read_aloud_estimate', { ...payload, remote: false, ...(state.estimate ?? priced) });
+        break;
+      case 'read_aloud_run': if (state.result) { await post('read_aloud_result', { ...payload, ...state.result }); } break;
+      case 'read_aloud_audio_request': await post('read_aloud_audio_state', { requestId: payload.requestId, audioId: payload.audioId, state: state.gone ? 'missing' : 'present' }); break;
+    }
+  });
+  // A real address: the bundle reads its own to find its chunks.
+  await page.route('https://sidebar.test/', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html lang="en"><head><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div></body></html>' }));
+  await page.route('https://sidebar.test/webview.js', route => route.fulfill({ contentType: 'text/javascript; charset=utf-8', path: bundle }));
+  await page.goto('https://sidebar.test/');
+  await page.evaluate(({ theme, palette }) => {
+    document.body.className = theme.startsWith('vscode-high-contrast') ? `${theme} vscode-high-contrast` : theme;
+    document.body.dataset.vscodeThemeKind = theme;
+    document.body.style.fontFamily = 'system-ui, sans-serif';
+    for (const [name, value] of Object.entries(palette)) { document.documentElement.style.setProperty(`--vscode-${name}`, value); }
+    let saved;
+    window.__pmVsCodeApi = { postMessage: message => { void window.sendToHost(message); }, getState: () => saved, setState: value => { saved = value; } };
+    window.acquireVsCodeApi = () => window.__pmVsCodeApi;
+    window.proseMinionAssets = { loadingGifs: [], loadingGifList: [], loadingGifCredits: {}, noticeShots: {}, vhsLoadingGif: '' };
+  }, { theme, palette: THEMES[theme] });
+  await page.addScriptTag({ url: 'https://sidebar.test/webview.js' });
+  await page.getByRole('tab', { name: 'Metrics', exact: true }).click({ timeout: 8000 });
+  await page.getByRole('tab', { name: 'Cadence', exact: true }).click();
+  return { page, errors, requests };
+}
+
+/** Every line of text in the panel against what is painted behind it. */
+function contrastFaults() {
+  const parse = color => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    return [...canvas.getImageData(0, 0, 1, 1).data];
+  };
+  const luminance = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const faults = [];
+  for (const node of document.querySelectorAll('section[aria-label="Read aloud"] *')) {
+    const words = [...node.childNodes].filter(child => child.nodeType === 3).map(child => child.data.trim()).join('');
+    if (!words || !node.getClientRects().length || node.closest('[aria-disabled="true"], .btn-primary')) { continue; }
+    let behind = node;
+    while (behind.parentElement && parse(getComputedStyle(behind).backgroundColor)[3] < 255) { behind = behind.parentElement; }
+    const [a, b] = [luminance(parse(getComputedStyle(node).color)), luminance(parse(getComputedStyle(behind).backgroundColor))].sort((x, y) => y - x);
+    const ratio = (a + 0.05) / (b + 0.05);
+    if (ratio < 4.5) { faults.push(`${words.slice(0, 40)}: ${ratio.toFixed(2)}`); }
+  }
+  return faults;
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const only = process.argv.slice(2);
+  for (const [name, state] of Object.entries(STATES)) {
+    if (only.length && !only.includes(name)) { continue; }
+    const frames = await Promise.all([300, 440].flatMap(width => Object.keys(THEMES).map(async theme => {
+      const { page, errors, requests } = await openSidebar(browser, theme, width, state);
+      await page.getByRole('button', { name: 'Measure', exact: true }).click();
+      await page.getByRole('button', { name: 'Measure again', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Read aloud', exact: true }).click();
+      await page.getByRole('region', { name: 'Read aloud' }).waitFor();
+      if (state.press) { await page.getByRole('button', { name: /^Generate audio\. / }).click(); }
+      if (state.result?.status === 'ready') {
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Play');
+      }
+      await page.mouse.move(0, 0);
+      if (state.then) { await state.then(page); }
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const box = page.locator('.pm-cad-source');
+      const overflow = await box.evaluate(el => [el, ...el.querySelectorAll('*')].filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflow !== 'hidden').map(node => node.className || node.tagName));
+      assert.deepEqual(overflow, [], `${name} ${theme} ${width}: overflow`);
+      assert.deepEqual(await page.evaluate(contrastFaults), [], `${name} ${theme} ${width}: contrast`);
+      assert.deepEqual(errors, []);
+      assert.equal(requests.filter(type => type === 'read_aloud_run').length, state.press ? 1 : 0);
+      const png = await box.screenshot();
+      const background = THEMES[theme]['editor-background'];
+      await page.close();
+      return { png: png.toString('base64'), width, theme, background };
+    })));
+    const sheet = await browser.newPage({ viewport: { width: 1640, height: 900 }, deviceScaleFactor: 2 });
+    await sheet.setContent(`<style>body{margin:0;padding:12px;background:#6b6b6b;font:600 11px ui-monospace,monospace;color:#fff}div{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}figure{margin:0}img{display:block;margin-top:4px;padding:8px}</style>${
+      [300, 440].map(width => `<div>${frames.filter(frame => frame.width === width).map(({ png, theme, background }) => `<figure>${width}px · ${theme.replace('vscode-', '')}<img style="background:${background};width:${width - 32}px" src="data:image/png;base64,${png}"></figure>`).join('')}</div>`).join('')}`);
+    await sheet.screenshot({ path: path.join(__dirname, `${name}.png`), fullPage: true });
+    await sheet.close();
+    console.log(name);
+  }
+  await browser.close();
+})().catch(error => { console.error(error); process.exit(1); });

@@ -29,7 +29,7 @@ function planReason(reason: CadenceListenEstimateRefusal, words: number): string
     case 'unavailable': return 'Cadence could not price this reading. Measure again to try again.';
   }
 }
-function spokenPrice(usd: number) {
+export function spokenPrice(usd: number) {
   const cents = Math.round(usd * 100);
   if (usd < 0.005) { return 'Less than one cent'; }
   return usd < 1 ? `About ${cents} ${cents === 1 ? 'cent' : 'cents'}` : `About ${usd.toFixed(2)} dollars`;

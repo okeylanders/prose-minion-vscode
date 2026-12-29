@@ -500,7 +500,8 @@ useMessageRouter({
 | useDictionaryHistorySearch | DictionaryHistorySearchRoute (in DictionaryHandler; + `DictionaryHistoryStore.searchDefinitions`) | The history's definitions search |
 | useCadence | CadenceRoute (in MetricsHandler) | Source preview, measured sentences, copy, reveal and project pronunciations |
 | useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab’s Scansion Report, using the frozen passage and its recorded first file line |
-| useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Price and run a reading of a measured passage, stop it and link claims to sentences |
+| useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Rhythm reading ("Listen" until 2.22): price and run a reading of a measured passage, stop it and link claims to sentences |
+| useReadAloud | ReadAloudRoute (in CadenceRoute; + `ReadAloudService`, `ReadAloudAudioStore`) | Read aloud: price and generate a measured passage's audio, stop, check and delete it |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
 | useSearch | SearchHandler | Word search |
@@ -2900,6 +2901,22 @@ Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D9–D13.
 A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.
 
 The Cadence tab sends `CADENCE_SCANSION_REPORT` with a measurement id and context brief. `AnalysisHandler` reads the frozen passage and its first line from `CadenceSnapshots`. A persona’s Scansion `analysis.run` can select one configured file with `<path group="…">…</path>` in place of the excerpt fields. That file starts on line 1. An inherited selection uses its recorded first line. A sentence takes the file line at its starting offset. Revision rows and passages without known file lines omit the line field and column. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
+
+### Read aloud
+
+Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice model, its price, kept audio or a player. `boundaries.test.ts` holds that only `extension.ts` builds the four window-owned pieces (`SpeechCatalog`, `OpenRouterSpeechClient`, `ReadAloudService`, `ReadAloudAudioStore`).
+
+- **One press, one call, no retry.** A second try could be a second charge. `run` prices again first, from a fresh read of the model's routes. A different `planKey` sends nothing. A new entry point goes through `plan` and `run`.
+- **The plain endpoint only.** Never `output_delivery` or a job: both keep the audio at OpenRouter for a day. `provider.only` names routes at the price shown, and `zdr` is sent wherever such a route is listed. If none of those is up, refuse; never fall back to a route that may keep the text.
+- **One key, one account** (PR #528). The plan holds the fingerprint of the key it was priced on. The key that is sent is compared with it, never trusted from a change event, which can come late. The service hands the client that key, and `speak` sends before it awaits.
+- **A damaged zero-retention list is no list.** Never read a missing or malformed answer as "no such route". An empty `provider.only` is never sent.
+- **`speechPriceUnit` infers the unit** the catalog doesn't name. An unknown shape has no price, never a wrong one. Its test writes out every model of `openrouter-speech-2026-12-28.json`. No price is built in.
+- **`spokenText` says what is sent.** It drops syntax and unwraps brackets, and never rewords. Each stretch maps back to the passage.
+- **Audio lives in the extension's storage** (`FolderStorage`, which names files and never paths), never in the project. Its record holds a fingerprint of the text, never the text. MP3 or WAV: desktop VS Code can't play Opus. The host reads the length from the file.
+- **`media-src` is the webview's own source and nothing more,** and only a surface with a player gets the audio folder in `localResourceRoots` and `uiActions.audio`. Tests pin both.
+- **`ReadAloudPlayer` never starts by itself** and names nothing about reading aloud. VS Code refuses a `play()` no press asked for.
+- **Rhythm reading and Read aloud hold each other off,** and both hold off Measure and pronunciation edits. A closed view lets its paid call finish: the audio is found again by its text when the passage is measured.
+- **Logs** carry the model, counts, bytes, times and closed outcomes. Never text, a path, a file id or an amount.
 
 ### Workshop Lens Reads
 

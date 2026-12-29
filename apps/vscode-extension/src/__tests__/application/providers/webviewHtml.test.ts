@@ -218,4 +218,13 @@ describe('getWebviewHtml', () => {
       expect(fs.statSync(file).size).toBeGreaterThan(1024);
     }
   });
+
+  it('lets a page play only its own files, never a blob, a data address or the network (ADR 2026-12-29 D7)', () => {
+    for (const surface of ['sidebar', SURFACE_WORKSHOP, SURFACE_LIGHTBOX] as const) {
+      const policy = /Content-Security-Policy" content="([^"]+)"/.exec(getWebviewHtml(fakeWebview, extensionUri, surface))![1];
+      expect(policy.split(';').map((rule) => rule.trim()).filter((rule) => rule.startsWith('media-src'))).toEqual(['media-src https://test.csp-source']);
+      expect(policy).toMatch(/^default-src 'none';/);
+      expect(policy).not.toContain('blob:');
+    }
+  });
 });

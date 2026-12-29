@@ -1,0 +1,136 @@
+import type { ReadAloudOutcome, ReadAloudPlan } from '@/application/services/readAloud/ReadAloudService';
+import { ReadAloudRoute, type ReadAloudPort } from '@/application/handlers/domain/ReadAloudRoute';
+import { MessageRouter } from '@/application/handlers/MessageRouter';
+import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
+import type { StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import { READ_ALOUD_START } from '@shared/constants/readAloud';
+import { MessageType, type ExtensionToWebviewMessage, type WebviewToExtensionMessage } from '@messages';
+
+const audio: StoredAudio = { id: '0f0e0d0c-0000-4000-8000-000000000000', format: 'mp3', createdAt: 1, textSha256: 'a', model: 'm', modelName: 'Eleven v4 Turbo',
+  voice: 'george', words: 58, seconds: 18, expectedSeconds: 18 };
+const plan = { planKey: 'plan-1', request: { passage: 'Alice sat.', ...READ_ALOUD_START }, text: 'Alice sat.', words: 2, seconds: 1, usd: 0.01,
+  route: { only: ['elevenlabs'], zeroRetention: true }, model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan;
+
+function setup() {
+  let finish!: (outcome: ReadAloudOutcome) => void;
+  const service = {
+    plan: jest.fn(async () => ({ status: 'ready' as const, plan })),
+    run: jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal) => new Promise<ReadAloudOutcome>(done => { finish = done; })),
+    find: jest.fn(async (): Promise<StoredAudio | undefined> => undefined),
+    has: jest.fn(async (): Promise<boolean> => true),
+    delete: jest.fn(async () => {})
+  } satisfies ReadAloudPort;
+  const record = { text: 'Alice sat.', textIdentity: 'text-1', source: { label: 'alice-ch3.md · lines 12–18 · 58 words selected' } } as unknown as CadenceSnapshotRecord;
+  const sent: ExtensionToWebviewMessage[] = [];
+  const router = new MessageRouter();
+  let idle = true;
+  const route = new ReadAloudRoute(service, { lookup: id => id === 'snap' ? record : undefined },
+    { audioUrl: name => `webview://${name}`, remote: false }, async message => { sent.push(message); }, () => idle);
+  route.registerRoutes(router);
+  route.setSnapshot('snap');
+  const send = (type: MessageType, payload: object) => router.route({ type, payload, source: 'webview.metrics.cadence', timestamp: 1 } as WebviewToExtensionMessage);
+  const price = () => send(MessageType.READ_ALOUD_PLAN, { requestId: 'p1', snapshotId: 'snap' });
+  const press = (over: object = {}) => send(MessageType.READ_ALOUD_RUN, { requestId: 'r1', snapshotId: 'snap', planKey: 'plan-1', runId: 'run-1', ...over });
+  return { service, route, sent, send, price, press, finish: (outcome: ReadAloudOutcome) => finish(outcome), busy: () => { idle = false; } };
+}
+const last = (sent: ExtensionToWebviewMessage[]) => sent.at(-1)?.payload;
+
+it('prices the frozen passage on the starting voice, and says so without its text', async () => {
+  const { service, sent, price } = setup();
+  await price();
+  expect(service.plan).toHaveBeenCalledWith({ passage: 'Alice sat.', model: 'elevenlabs/eleven-v4-turbo', voice: 'george' });
+  expect(sent).toHaveLength(1);
+  expect(last(sent)).toEqual({ requestId: 'p1', snapshotId: 'snap', status: 'ready', planKey: 'plan-1', modelName: 'Eleven v4 Turbo', voice: 'george',
+    seconds: 1, characters: 10, byLength: false, usd: 0.01, remote: false });
+  expect(service.run).not.toHaveBeenCalled();
+});
+
+it('says when no route keeps nothing', async () => {
+  const { service, sent, price } = setup();
+  service.plan.mockResolvedValue({ status: 'ready', plan: { ...plan, route: { ...plan.route, zeroRetention: false } } });
+  await price();
+  expect(last(sent)).toMatchObject({ mayKeepText: true });
+});
+
+it('finds a reading of the same passage before pricing another', async () => {
+  const { service, sent, price } = setup();
+  service.find.mockResolvedValue({ ...audio, seconds: 9 });
+  await price();
+  expect(sent.map(({ type }) => type)).toEqual([MessageType.READ_ALOUD_FOUND, MessageType.READ_ALOUD_ESTIMATE]);
+  expect(sent[0].payload).toMatchObject({ audio: { audioId: audio.id, url: `webview://${audio.id}.mp3`, textIdentity: 'text-1', expectedSeconds: 18 } });
+});
+
+it('buys one call with one press', async () => {
+  const { service, route, sent, price, press, finish } = setup();
+  await press();
+  expect(last(sent)).toMatchObject({ status: 'priceChanged' });
+  await price();
+  const run = press();
+  void press({ runId: 'run-2', requestId: 'r2' });
+  expect(route.running).toBe(true);
+  expect(service.run).toHaveBeenCalledTimes(1);
+  finish({ status: 'ready', audio });
+  await run;
+  expect(route.running).toBe(false);
+  expect(last(sent)).toMatchObject({ runId: 'run-1', status: 'ready', audio: { audioId: audio.id, sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected' } });
+  await press({ runId: 'run-3' });
+  expect(last(sent)).toMatchObject({ runId: 'run-3', status: 'priceChanged' });
+  expect(service.run).toHaveBeenCalledTimes(1);
+});
+
+it.each([[{ planKey: 'old' }], [{ snapshotId: 'other' }]])('refuses a press naming %p', async over => {
+  const { service, sent, price, press } = setup();
+  await price();
+  await press(over);
+  expect(last(sent)).toMatchObject({ status: 'priceChanged' });
+  expect(service.run).not.toHaveBeenCalled();
+});
+
+it('refuses a press while the other paid call is out', async () => {
+  const { service, price, press, busy } = setup();
+  await price();
+  busy();
+  await press();
+  expect(service.run).not.toHaveBeenCalled();
+});
+
+it('answers Stop when the call ends, so sound that had already arrived is still kept', async () => {
+  const { service, sent, send, price, press, finish } = setup();
+  await price();
+  const run = press();
+  await send(MessageType.READ_ALOUD_STOP, { requestId: 's', snapshotId: 'snap', runId: 'run-1' });
+  expect(service.run.mock.calls[0][1].aborted).toBe(true);
+  expect(sent).toHaveLength(1);
+  finish({ status: 'stopped' });
+  await run;
+  expect(last(sent)).toMatchObject({ status: 'stopped' });
+});
+
+it('lets a paid call finish when its view closes, and says nothing to it', async () => {
+  const { service, route, sent, price, press, finish } = setup();
+  await price();
+  const run = press();
+  route.dispose();
+  expect(service.run.mock.calls[0][1].aborted).toBe(false);
+  finish({ status: 'ready', audio });
+  await run;
+  expect(sent).toHaveLength(1);
+});
+
+it('checks and deletes a kept file by its id', async () => {
+  const { service, sent, send } = setup();
+  const ask = (action: string) => send(MessageType.READ_ALOUD_AUDIO_REQUEST, { requestId: action, audioId: audio.id, action });
+  await ask('check');
+  expect(last(sent)).toEqual({ requestId: 'check', audioId: audio.id, state: 'present' });
+  service.has.mockResolvedValue(false);
+  await ask('check');
+  expect(last(sent)).toMatchObject({ state: 'missing' });
+  await ask('delete');
+  expect(last(sent)).toMatchObject({ state: 'deleted' });
+  service.delete.mockRejectedValue(new Error('locked'));
+  await ask('delete');
+  expect(last(sent)).toMatchObject({ state: 'notDeleted' });
+  const count = sent.length;
+  await ask('play');
+  expect(sent).toHaveLength(count);
+});

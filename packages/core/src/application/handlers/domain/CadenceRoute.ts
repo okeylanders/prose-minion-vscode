@@ -7,6 +7,7 @@ import { workshopCadenceRows } from '@services/measurement/WorkshopMeasureCadenc
 import type { MessageTransport } from '../MessageHandlerContracts';
 import type { MessageRouter } from '../MessageRouter';
 import { CadenceListenRoute, type CadenceListenPort } from './CadenceListenRoute';
+import { ReadAloudRoute, type ReadAloudHost, type ReadAloudPort } from './ReadAloudRoute';
 import {
   MessageType, type CadenceSourceRequestMessage, type CadenceSourceMessage, type CadenceMeasureMessage,
   type CadenceMeasureResultMessage, type CadenceActionResultMessage, type CadenceEditPronunciationMessage,
@@ -17,6 +18,8 @@ export interface CadenceRouteDeps {
   readonly snapshots: CadenceSnapshots;
   readonly writer: CadencePronunciationWriter;
   readonly listen: CadenceListenPort;
+  /** Absent on a surface with no player. */
+  readonly readAloud?: { readonly service: ReadAloudPort; readonly host: ReadAloudHost };
   readonly shell: Pick<ShellService, 'copyToClipboard'>;
   readonly editor: Pick<EditorContext, 'onDidChangeSelection'>;
 }
@@ -51,6 +54,7 @@ interface Sheet {
  * The window snapshot service alone holds editor locations and measured text. */
 export class CadenceRoute {
   private readonly listen: CadenceListenRoute;
+  private readonly readAloud?: ReadAloudRoute;
   private readonly projects = new Map<string, HeldProject>();
   private source?: SourceRequest;
   private lastFileRevision?: string;
@@ -63,11 +67,14 @@ export class CadenceRoute {
   private disposed = false;
 
   constructor(private readonly deps: CadenceRouteDeps, private readonly postMessage: MessageTransport) {
-    this.listen = new CadenceListenRoute(deps.listen, postMessage, () => this.pendingWrites === 0);
+    this.listen = new CadenceListenRoute(deps.listen, postMessage, () => this.pendingWrites === 0 && !this.readAloud?.running);
+    this.readAloud = deps.readAloud && new ReadAloudRoute(deps.readAloud.service, deps.snapshots, deps.readAloud.host, postMessage,
+      () => this.pendingWrites === 0 && !this.listen.running);
   }
 
   registerRoutes(router: MessageRouter): void {
     this.listen.registerRoutes(router);
+    this.readAloud?.registerRoutes(router);
     router.register(MessageType.CADENCE_SOURCE_REQUEST, this.sourceRequested.bind(this));
     router.register(MessageType.CADENCE_MEASURE, this.measure.bind(this));
     router.register(MessageType.CADENCE_COPY, this.copy.bind(this));
@@ -78,10 +85,21 @@ export class CadenceRoute {
   dispose(): void {
     this.disposed = true;
     this.listen.dispose();
+    this.readAloud?.dispose();
     this.generation++;
     this.sheet = undefined;
     this.projects.clear();
     this.releaseSource();
+  }
+
+  /** What the writer is paying for now. The measures it was priced from stay put until it settles. */
+  private paidRun(): 'reading' | 'audio' | undefined {
+    return this.listen.running ? 'reading' : this.readAloud?.running ? 'audio' : undefined;
+  }
+
+  private setSnapshot(id: string | undefined): void {
+    this.listen.setSnapshot(id);
+    this.readAloud?.setSnapshot(id);
   }
 
   private releaseSource(): void {
@@ -116,7 +134,7 @@ export class CadenceRoute {
     if (this.pendingMeasure && payload.source !== this.pendingMeasure.source) {
       // The view discards the pending Measure when the writer changes its source tab.
       this.generation++;
-      this.listen.setSnapshot(this.pendingMeasure.previous);
+      this.setSnapshot(this.pendingMeasure.previous);
       this.pendingMeasure = undefined;
     }
     this.source = { requestId: payload.requestId, source: payload.source };
@@ -160,14 +178,14 @@ export class CadenceRoute {
   private async measure({ payload }: CadenceMeasureMessage): Promise<void> {
     if (this.disposed || !isId(payload?.requestId) || !['selection', 'file'].includes(payload.source)) { return; }
     const { requestId, source } = payload;
-    if (this.listen.running) {
+    if (this.paidRun()) {
       this.send({ type: MessageType.CADENCE_MEASURE_RESULT, source: 'extension.metrics', timestamp: Date.now(),
         payload: { requestId, status: 'superseded' } });
       return;
     }
     const pending = { source, previous: this.pendingMeasure?.previous ?? this.listen.measurement };
     this.pendingMeasure = pending;
-    this.listen.setSnapshot(undefined);
+    this.setSnapshot(undefined);
     const generation = ++this.generation;
     this.sheet = undefined;
     let reply: CadenceMeasureResultMessage['payload'];
@@ -186,7 +204,7 @@ export class CadenceRoute {
         : { requestId, status: 'superseded' };
     }
     if (this.pendingMeasure === pending) { this.pendingMeasure = undefined; }
-    if (reply.status === 'refused') { this.listen.setSnapshot(undefined); }
+    if (reply.status === 'refused') { this.setSnapshot(undefined); }
     this.send({ type: MessageType.CADENCE_MEASURE_RESULT, source: 'extension.metrics', timestamp: Date.now(), payload: reply });
   }
 
@@ -199,7 +217,7 @@ export class CadenceRoute {
     const project = { available, storedCount, entries: entries.map(entry => ({
       ...entry, entryId: previousIds.get(normalizeCadenceWord(entry.word)) ?? randomUUID()
     })) };
-    this.listen.setSnapshot(snapshot.id);
+    this.setSnapshot(snapshot.id);
     this.projects.set(snapshot.id, { view: project, revisions });
     return project;
   }
@@ -231,8 +249,9 @@ export class CadenceRoute {
     const project = this.projects.get(snapshotId);
     if (!project || !this.deps.snapshots.lookup(snapshotId)) { this.action({ requestId, ...expired }); return; }
     const writing = payload.intent === 'save' || payload.intent === 'remove';
-    if (writing && this.listen.running) {
-      this.action({ requestId, status: 'refused', reason: 'listenRunning', message: 'Wait for the reading, or Stop.' });
+    const paid = writing ? this.paidRun() : undefined;
+    if (paid) {
+      this.action({ requestId, status: 'refused', reason: 'listenRunning', message: `Wait for the ${paid}, or Stop.` });
       return;
     }
     if (writing) { this.pendingWrites++; }
@@ -299,7 +318,7 @@ export class CadenceRoute {
     this.projects.delete(snapshotId);
     if (this.sheet?.snapshotId === snapshotId) { this.sheet = undefined; }
     if (this.pendingMeasure?.previous === snapshotId) { this.pendingMeasure.previous = undefined; }
-    if (this.listen.measurement === snapshotId) { this.listen.setSnapshot(undefined); }
+    if (this.listen.measurement === snapshotId) { this.setSnapshot(undefined); }
     this.action({ requestId, status: 'refreshRequired', outcome, snapshotId });
   }
 

@@ -1,0 +1,177 @@
+import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
+import { mayHaveEndedEarly } from '@/application/services/readAloud/ReadAloudService';
+import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import { READ_ALOUD_START } from '@shared/constants/readAloud';
+import {
+  MessageType, type ReadAloudAudioRequestMessage, type ReadAloudAudioView, type ReadAloudEstimatePayload,
+  type ReadAloudExtensionToWebviewMessage, type ReadAloudPlanMessage, type ReadAloudResultPayload, type ReadAloudRunMessage,
+  type ReadAloudRunPayload, type ReadAloudStopMessage
+} from '@messages';
+import type { MessageTransport } from '../MessageHandlerContracts';
+import type { MessageRouter } from '../MessageRouter';
+
+export type ReadAloudPort = Pick<ReadAloudService, 'plan' | 'run' | 'find' | 'has' | 'delete'>;
+
+export interface ReadAloudHost {
+  /** A kept file's address in this view. */
+  audioUrl(fileName: string): string | undefined;
+  /** The extension's storage is on another machine, so the audio is too. */
+  readonly remote: boolean;
+}
+
+type Estimate = ReadAloudEstimatePayload extends infer P ? P extends unknown ? Omit<P, 'remote'> : never : never;
+
+const validId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 128;
+
+/**
+ * Read aloud in the Cadence tool (ADR 2026-12-29 D8). The webview names a
+ * measurement and a plan, never text or a path, and one press buys one call.
+ *
+ * Closing the view doesn't stop a call: it may be charged in full either
+ * way, and the audio is found again when the same passage is measured.
+ */
+export class ReadAloudRoute {
+  private snapshotId?: string;
+  private offer?: { readonly snapshotId: string; readonly plan: ReadAloudPlan };
+  private planning = 0;
+  private active?: { readonly ids: ReadAloudRunPayload; readonly controller: AbortController };
+  private disposed = false;
+
+  constructor(
+    private readonly service: ReadAloudPort,
+    private readonly snapshots: Pick<CadenceSnapshots, 'lookup'>,
+    private readonly host: ReadAloudHost,
+    private readonly post: MessageTransport,
+    private readonly canStart: () => boolean
+  ) {}
+
+  registerRoutes(router: MessageRouter): void {
+    router.register(MessageType.READ_ALOUD_PLAN, this.plan.bind(this));
+    router.register(MessageType.READ_ALOUD_RUN, this.run.bind(this));
+    router.register(MessageType.READ_ALOUD_STOP, this.stop.bind(this));
+    router.register(MessageType.READ_ALOUD_AUDIO_REQUEST, this.audio.bind(this));
+  }
+
+  get running(): boolean { return this.active !== undefined; }
+
+  /** A new measurement ends the old price. Nothing is measured while audio is being made. */
+  setSnapshot(id: string | undefined): void {
+    this.snapshotId = id;
+    this.planning++;
+    this.offer = undefined;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.setSnapshot(undefined);
+  }
+
+  private send(message: ReadAloudExtensionToWebviewMessage): void {
+    if (!this.disposed) { void this.post(message); }
+  }
+
+  private estimate(estimate: Estimate): void {
+    const payload = { ...estimate, remote: this.host.remote } as ReadAloudEstimatePayload;
+    this.send({ type: MessageType.READ_ALOUD_ESTIMATE, source: 'extension.metrics', timestamp: Date.now(), payload });
+  }
+
+  private result(payload: ReadAloudResultPayload): void {
+    this.send({ type: MessageType.READ_ALOUD_RESULT, source: 'extension.metrics', timestamp: Date.now(), payload });
+  }
+
+  private view(audio: StoredAudio, snapshotId: string): ReadAloudAudioView | undefined {
+    const record = this.snapshots.lookup(snapshotId);
+    const name = ReadAloudAudioStore.fileName(audio);
+    const url = name && this.host.audioUrl(name);
+    return record && url ? {
+      audioId: audio.id, url, seconds: audio.seconds, modelName: audio.modelName, voice: audio.voice,
+      textIdentity: record.textIdentity, sourceLabel: record.source.label,
+      ...(mayHaveEndedEarly(audio) && { expectedSeconds: audio.expectedSeconds })
+    } : undefined;
+  }
+
+  private async plan({ payload }: ReadAloudPlanMessage): Promise<void> {
+    if (this.disposed || !validId(payload?.requestId) || !validId(payload.snapshotId) || this.active) { return; }
+    const { requestId, snapshotId } = payload;
+    const record = this.snapshots.lookup(snapshotId);
+    if (snapshotId !== this.snapshotId || !record) {
+      this.estimate({ requestId, snapshotId, status: 'refused', reason: 'expired' });
+      return;
+    }
+    const generation = ++this.planning;
+    const current = () => this.planning === generation;
+    this.offer = undefined;
+    const found = await this.service.find(record.text).catch(() => undefined);
+    const audio = found && current() ? this.view(found, snapshotId) : undefined;
+    if (audio) {
+      this.send({ type: MessageType.READ_ALOUD_FOUND, source: 'extension.metrics', timestamp: Date.now(), payload: { requestId, snapshotId, audio } });
+    }
+    try {
+      const priced = await this.service.plan({ passage: record.text, ...READ_ALOUD_START });
+      if (!current()) { return; }
+      if (priced.status === 'refused') {
+        this.estimate({ requestId, snapshotId, status: 'refused', ...priced.refusal });
+        return;
+      }
+      const { plan } = priced;
+      this.offer = { snapshotId, plan };
+      this.estimate({
+        requestId, snapshotId, status: 'ready', planKey: plan.planKey, modelName: plan.model.name, voice: plan.request.voice,
+        seconds: plan.seconds, characters: plan.text.length, byLength: plan.model.unit === 'token', ...(!plan.route.zeroRetention && { mayKeepText: true as const }),
+        ...(plan.usd !== undefined && { usd: plan.usd })
+      });
+    } catch {
+      if (current()) { this.estimate({ requestId, snapshotId, status: 'refused', reason: 'noList' }); }
+    }
+  }
+
+  private async run({ payload }: ReadAloudRunMessage): Promise<void> {
+    if (this.disposed || !validId(payload?.requestId) || !validId(payload.snapshotId) ||
+        !validId(payload.planKey) || !validId(payload.runId)) { return; }
+    const { requestId, snapshotId, planKey, runId } = payload;
+    const ids = { requestId, snapshotId, planKey, runId };
+    if (this.active?.ids.runId === runId) { return; }
+    const offer = this.offer;
+    if (this.active || !this.canStart() || !offer || offer.plan.planKey !== planKey || offer.snapshotId !== snapshotId) {
+      this.result({ ...ids, status: 'priceChanged' });
+      return;
+    }
+    // Consumed before anything is awaited, so a second press can't share or repeat the call.
+    const active = { ids, controller: new AbortController() };
+    this.offer = undefined;
+    this.active = active;
+    let settled: ReadAloudResultPayload = { ...ids, status: 'failed', reason: 'provider' };
+    try {
+      const outcome = await this.service.run(offer.plan, active.controller.signal);
+      if (outcome.status !== 'ready') {
+        settled = { ...ids, ...outcome };
+      } else {
+        const audio = this.view(outcome.audio, snapshotId);
+        settled = audio ? { ...ids, status: 'ready', audio } : { ...ids, status: 'failed', reason: 'notSaved' };
+      }
+    } catch {
+      // The service answers every outcome it knows. Anything else may still have been charged.
+    } finally {
+      this.active = undefined;
+      this.result(settled);
+    }
+  }
+
+  /** The answer waits for the call to end: only then is it known whether the audio had already arrived. */
+  private async stop({ payload }: ReadAloudStopMessage): Promise<void> {
+    if (validId(payload?.runId) && this.active?.ids.runId === payload.runId) { this.active.controller.abort(); }
+  }
+
+  private async audio({ payload }: ReadAloudAudioRequestMessage): Promise<void> {
+    if (this.disposed || !validId(payload?.requestId) || !validId(payload.audioId) || !['check', 'delete'].includes(payload.action)) { return; }
+    const { requestId, audioId, action } = payload;
+    let state: 'present' | 'missing' | 'deleted' | 'notDeleted';
+    if (action === 'delete') {
+      state = await this.service.delete(audioId).then(() => 'deleted' as const, () => 'notDeleted' as const);
+    } else {
+      state = await this.service.has(audioId).then(present => present ? 'present' as const : 'missing' as const, () => 'missing' as const);
+    }
+    this.send({ type: MessageType.READ_ALOUD_AUDIO_STATE, source: 'extension.metrics', timestamp: Date.now(), payload: { requestId, audioId, state } });
+  }
+}

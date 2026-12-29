@@ -3,6 +3,7 @@ import type { CadencePronunciationTarget, CadenceSourceMode } from '@messages';
 import type { UseCadenceReturn } from '@hooks/domain/useCadence';
 import type { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
 import { CadenceListenPanel, stoppedMessage } from './CadenceListenPanel';
+import { ReadAloudPanel, readAloudAnnouncement } from './ReadAloudPanel';
 import { CadenceReading } from './CadenceReading';
 import { sectionTitles } from './CadenceReadingReport';
 import type { CadenceListenReading, CadenceListenSectionKind } from '@messages/cadenceListen';
@@ -54,6 +55,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
   const [destination, setDestination] = React.useState<{ sentence: string } | { claim: number } | { citation: string }>();
   const [sectionCitation, setSectionCitation] = React.useState<{ reading: CadenceListenReading; kind: CadenceListenSectionKind; sentence: string }>();
   const estimateId = hintId + '-estimate';
+  const readAloudId = hintId + '-read-aloud';
   React.useEffect(() => {
     requestSource();
     window.addEventListener('focus', requestSource);
@@ -86,6 +88,10 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
       ? 'Read from an earlier version of this text' : 'Read from an earlier measurement of this text';
   }
   const readingActive = !!modelsSettings && (cadence.listenRun === 'running' || cadence.listenRun === 'stopping');
+  const { readAloud } = cadence;
+  const audioActive = !!modelsSettings && readAloud.run !== 'idle';
+  /** Either paid call holds the measures it was priced from. */
+  const waiting = readingActive || audioActive;
   const previousReading = React.useRef(reading);
   const lastResultControl = React.useRef<HTMLElement>();
   React.useLayoutEffect(() => {
@@ -125,6 +131,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
     setDestination(undefined);
   }, [destination]);
   const lit = cadence.litClaim;
+  const spokenAudio = readAloudAnnouncement(readAloud);
   const [announcement, setAnnouncement] = React.useState('');
   const previousLit = React.useRef<number>();
   React.useEffect(() => {
@@ -146,6 +153,8 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
     }
     setAnnouncement(message);
   }, [lit, reading, readingActive, cadence.listenRun, cadence.earlierReading, earlierNotice, cadence.listenResult, cadence.priceChanged]);
+  // Whichever paid tool moved last is the one spoken of.
+  React.useEffect(() => { if (spokenAudio) { setAnnouncement(spokenAudio); } }, [spokenAudio]);
   const openWord = (sentenceId: string, wordOrdinal: number) => cadence.openSheet({ kind: 'word', sentenceId, wordOrdinal });
   const source = refusal ? refusal.source : cadence.preview?.preview;
   const measuredSourceLabel = measurement?.source.label.replace(/ · [\d,]+ words? selected$/, '');
@@ -163,7 +172,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
     return { syllables, unknown: [...unknown.entries()] };
   }, [measurement]);
   const editSheet = sheet && <CadencePronunciationSheet key={sheet.editId} sheet={sheet} storedCount={project?.storedCount ?? 0}
-    busy={cadence.editing} reading={readingActive} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
+    busy={cadence.editing} reading={waiting} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
   const skippedEntries = project ? project.storedCount - project.entries.length : 0;
   const refreshRequired = actionNotice?.status === 'refreshRequired';
   let analysisHint = estimateOpen ? 'The analysis will appear here after a reading.' : 'Open Rhythm reading to price and start a reading.';
@@ -184,26 +193,32 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
       <TabBar<CadenceSourceMode> tabs={choices} activeTab={cadence.choice} onTabChange={cadence.setChoice} ariaLabel="What Cadence reads" />
       {source && <p className="pm-cad-source-line pm-cad-source-file-line"><b className="pm-cad-file-pill" title={source.fileName}>{source.fileName}</b>
         <span className="pm-cad-source-rest">{source.label.slice(source.fileName.length)}</span></p>}
-      <div className="pm-ps-actions pm-cad-source-actions"><button type="button" data-cadence-measure className="btn btn-primary" aria-disabled={cadence.measuring || cadence.writingPronunciation || readingActive}
-        aria-describedby={readingActive ? hintId + '-reading' : cadence.writingPronunciation ? hintId + '-writing' : initial || cadence.measuring ? hintId : undefined}
-        onClick={() => { if (!cadence.measuring && !cadence.writingPronunciation && !readingActive) { setResultTab('measured'); cadence.measure(); } }}>
+      <div className={'pm-ps-actions pm-cad-source-actions' + (scansion && measurement ? ' has-four' : '')}><button type="button" data-cadence-measure className="btn btn-primary" aria-disabled={cadence.measuring || cadence.writingPronunciation || waiting}
+        aria-describedby={waiting ? hintId + '-reading' : cadence.writingPronunciation ? hintId + '-writing' : initial || cadence.measuring ? hintId : undefined}
+        onClick={() => { if (!cadence.measuring && !cadence.writingPronunciation && !waiting) { setResultTab('measured'); cadence.measure(); } }}>
         {cadence.measuring ? 'Measuring…' : measurement || refreshRequired ? 'Measure again' : 'Measure'}</button>
         {modelsSettings && <button type="button" className="btn btn-secondary" aria-expanded={estimateOpen} aria-controls={estimateId}
-          aria-disabled={readingActive} aria-describedby={readingActive ? hintId + '-reading' : undefined}
-          onClick={() => { if (!readingActive) { setEstimateOpen(open => !open); } }}>Rhythm reading</button>}
+          aria-disabled={waiting} aria-describedby={waiting ? hintId + '-reading' : undefined}
+          onClick={() => { if (!waiting) { setEstimateOpen(!estimateOpen); readAloud.setOpen(false); } }}>Rhythm reading</button>}
         {scansion && measurement && <button type="button" data-cadence-scansion className="btn btn-secondary" aria-disabled={!scansion.canRun}
           aria-describedby={hintId + '-scansion'} onClick={() => { if (scansion.canRun) { scansion.run(); } }}>Scansion Report</button>}
         {scansion && measurement && <span id={hintId + '-scansion'} hidden>{scansion.busy
           ? 'An analysis is already running in the Assistant tab.'
           : `Reads the measured passage: ${measurement.source.label}. A full read-aloud report with your context and craft guides. It opens in the Assistant tab and is sent to your Assistant model.`}</span>}
+        {modelsSettings && <button type="button" className="btn btn-secondary" aria-expanded={readAloud.open} aria-controls={readAloudId}
+          aria-disabled={waiting} aria-describedby={waiting ? hintId + '-reading' : undefined}
+          onClick={() => { if (!waiting) { readAloud.setOpen(!readAloud.open); setEstimateOpen(false); } }}>Read aloud</button>}
       </div>
       {scansion && measurement && <p className="pm-cad-source-line" data-cadence-scansion-source>Scansion Report reads what was measured: <b>{measurement.source.fileName}</b>{measurement.source.label.slice(measurement.source.fileName.length)}</p>}
-      {readingActive && <p id={hintId + '-reading'} className="pm-cad-hint">Wait for the reading, or Stop.</p>}
+      {waiting && <p id={hintId + '-reading'} className="pm-cad-hint">Wait for the {audioActive ? 'audio' : 'reading'}, or Stop.</p>}
       {initial && <p id={hintId} className="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>}
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}
       {refusal && <p className="pm-ps-refusal" role="alert">{refusal.message}</p>}
       {modelsSettings && <div id={estimateId} hidden={!estimateOpen}>
         {estimateOpen && <CadenceListenPanel cadence={cadence} models={modelsSettings} measuredSourceLabel={measuredSourceLabel} />}
+      </div>}
+      {modelsSettings && <div id={readAloudId} hidden={!readAloud.open}>
+        {readAloud.open && <ReadAloudPanel cadence={cadence} measuredSourceLabel={measuredSourceLabel} />}
       </div>}
     </div>
     <CadenceResultTabs prefix={hintId} selected={resultTab} onSelect={setResultTab} />
@@ -239,9 +254,9 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
               {[...entry.stress].map((beat, index) => <CadenceBeat key={index} value={beat} />)}</span>
               <button type="button" className="pm-cad-link" data-cadence-entry={entry.entryId} data-word={entry.word} aria-label={`Edit ${entry.word}`}
                 onClick={() => { returnEntry.current = entry.word; cadence.openSheet(target); }}>Edit</button>
-              <button type="button" className="pm-cad-link" aria-label={`Remove ${entry.word}`} aria-disabled={readingActive}
-                aria-describedby={readingActive ? hintId + '-reading' : undefined} onClick={() => {
-                if (readingActive) { return; }
+              <button type="button" className="pm-cad-link" aria-label={`Remove ${entry.word}`} aria-disabled={waiting}
+                aria-describedby={waiting ? hintId + '-reading' : undefined} onClick={() => {
+                if (waiting) { return; }
                 returnEntry.current = entry.word; cadence.removePronunciation(target);
               }}>Remove</button>
               {sheet?.target.kind === 'entry' && sheet.target.entryId === entry.entryId && editSheet}

@@ -7,6 +7,7 @@ import {
 } from '@messages';
 import type { AppMessagePort } from '../../ports/AppMessagePort';
 import { useCadenceListen, type CadenceListenActions, type CadenceListenState } from './useCadenceListen';
+import { useReadAloud, type UseReadAloudReturn } from './useReadAloud';
 
 export type CadenceOverlay = 'twins' | 'sags' | 'breaths' | 'pileups';
 export type CadenceOverlays = Record<CadenceOverlay, boolean>;
@@ -24,6 +25,7 @@ export interface CadenceState extends CadenceListenState {
   editing: boolean;
   writingPronunciation: boolean;
   sheet: CadencePronunciationSheetView | undefined;
+  readAloud: UseReadAloudReturn;
   focusRequest: { target: CadencePronunciationTarget | { kind: 'measure' }; sequence: number } | undefined;
 }
 
@@ -121,7 +123,14 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   const nextId = React.useCallback(() => prefix + '-' + ++sequence.current, [prefix]);
   const canStart = React.useCallback((id: string) => live.current && id === heldId.current
     && !measureId.current && !isWriting(edit.current?.intent), []);
-  const { isListenRunning, ...listen } = useCadenceListen({ vscode, nextId, canStart, measurement, model, confirmedModel, credentialRevision });
+  const audioRunning = React.useRef<() => boolean>(() => false);
+  const canListen = React.useCallback((id: string) => canStart(id) && !audioRunning.current(), [canStart]);
+  const { isListenRunning, ...listen } = useCadenceListen({ vscode, nextId, canStart: canListen, measurement, model, confirmedModel, credentialRevision });
+  const canReadAloud = React.useCallback((id: string) => canStart(id) && !isListenRunning(), [canStart, isListenRunning]);
+  const readAloud = useReadAloud({ vscode, nextId, canStart: canReadAloud, measurement, credentialRevision });
+  audioRunning.current = readAloud.isRunning;
+  /** One of the two paid calls is out. The measures it was priced from stay put. */
+  const isPaying = React.useCallback(() => isListenRunning() || audioRunning.current(), [isListenRunning]);
   const post = React.useCallback(<T extends CadenceWebviewToExtensionMessage['type']>(
     type: T, payload: Extract<CadenceWebviewToExtensionMessage, { type: T }>['payload']
   ) => {
@@ -171,7 +180,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   }, []);
 
   const measure = React.useCallback(() => {
-    if (!live.current || isWriting(edit.current?.intent) || isListenRunning()) { return; }
+    if (!live.current || isWriting(edit.current?.intent) || isPaying()) { return; }
     edit.current = undefined;
     utility.current = undefined;
     setEditIntent(undefined);
@@ -183,7 +192,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     previewAtMeasure.current = currentPreview.current;
     measureId.current = nextId();
     post(MessageType.CADENCE_MEASURE, { requestId: measureId.current, source: choiceNow.current });
-  }, [nextId, post, isListenRunning]);
+  }, [nextId, post, isPaying]);
 
   const install = React.useCallback((drawing: CadenceDrawingView, list: CadenceProjectView) => {
     heldId.current = drawing.id;
@@ -225,7 +234,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
 
   const requestEdit = React.useCallback((target: CadencePronunciationTarget, command: EditCommand, removeAfterOpen = false) => {
     if (!live.current || !heldId.current || measureId.current) { return; }
-    if ((removeAfterOpen || command.intent !== 'open') && isListenRunning()) { return; }
+    if ((removeAfterOpen || command.intent !== 'open') && isPaying()) { return; }
     const requestId = nextId();
     const snapshotId = heldId.current;
     edit.current = { requestId, target, intent: removeAfterOpen ? 'openForRemove' : command.intent };
@@ -235,7 +244,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     setFocusRequest(undefined);
     if (command.intent === 'open') { setSheet(undefined); }
     post(MessageType.CADENCE_EDIT_PRONUNCIATION, { requestId, snapshotId, ...command });
-  }, [nextId, post, isListenRunning]);
+  }, [nextId, post, isPaying]);
 
   const openSheet = React.useCallback((target: CadencePronunciationTarget) => {
     if (!isWriting(edit.current?.intent)) { requestEdit(target, { intent: 'open', target }); }
@@ -317,6 +326,6 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     copy: () => requestUtility(), showSentence: (id: string) => requestUtility(id),
     editing: editIntent !== undefined, writingPronunciation: isWriting(editIntent),
     sheet, openSheet, closeSheet, savePronunciation, removePronunciation, focusRequest,
-    handleActionResult, ...listen, persistedState
+    handleActionResult, ...listen, readAloud, persistedState
   };
 }
