@@ -9,11 +9,15 @@ import { READING_WEIGHT_POLICY, decodeReadingWeight } from '@services/helper/tas
 import { CadenceService } from '@services/measurement/CadenceService';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { countWords } from '@/utils/textUtils';
+import { buildCadenceTestAsset } from '../../../tools/measure/cadence/cadenceTestAsset';
 import { speechLists } from '../../../mocks/speech';
 
 const root = path.resolve(__dirname, '../../../../../../..');
-const dictionary = readFileSync(path.join(root, 'apps/vscode-extension/resources/cadence/pronunciations.v2.tsv.gz'));
-const cadence = new CadenceService(async () => dictionary, () => ({}));
+let cadence: CadenceService;
+beforeAll(async () => {
+  const dictionary = await buildCadenceTestAsset();
+  cadence = new CadenceService(async () => dictionary, () => ({}));
+});
 const ALICE = `Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversations?”
 
 So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.`;
