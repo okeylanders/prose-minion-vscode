@@ -2909,7 +2909,7 @@ Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice
 
 - **One press, one call, no retry.** A second try could be a second charge. `run` prices again first, from a fresh read of the model's routes. A different `planKey` sends nothing. A new entry point goes through `plan` and `run`.
 - **The plain endpoint only.** Never `output_delivery` or a job: both keep the audio at OpenRouter for a day. `provider.only` names routes at the price shown, and `zdr` is sent wherever such a route is listed. If none of those is up, refuse; never fall back to a route that may keep the text.
-- **One key, one account** (PR #528). The plan's key holds the key's fingerprint, the service hands the client the key it checked, and `speak` sends before it awaits. Any key change before that sends nothing.
+- **One key, one account** (PR #528). The plan holds the fingerprint of the key it was priced on. The key that is sent is compared with it, never trusted from a change event, which can come late. The service hands the client that key, and `speak` sends before it awaits.
 - **A damaged zero-retention list is no list.** Never read a missing or malformed answer as "no such route". An empty `provider.only` is never sent.
 - **`speechPriceUnit` infers the unit** the catalog doesn't name. An unknown shape has no price, never a wrong one. Its test writes out every model of `openrouter-speech-2026-12-28.json`. No price is built in.
 - **`spokenText` says what is sent.** It drops syntax and unwraps brackets, and never rewords. Each stretch maps back to the passage.

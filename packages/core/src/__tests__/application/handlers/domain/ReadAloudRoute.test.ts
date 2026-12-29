@@ -11,7 +11,7 @@ import { MessageType, type ExtensionToWebviewMessage, type WebviewToExtensionMes
 const audio: StoredAudio = { id: '0f0e0d0c-0000-4000-8000-000000000000', format: 'mp3', createdAt: 1, textSha256: 'a', model: 'm', modelName: 'Eleven v4 Turbo',
   voice: 'george', words: 58, seconds: 18, expectedSeconds: 18 };
 const plan = { planKey: 'plan-1', voice: 'george', request: { passage: 'Alice sat.', ...READ_ALOUD_START }, text: 'Alice sat.', words: 2, seconds: 1, usd: 0.01,
-  model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan;
+  route: { only: ['elevenlabs'], zeroRetention: true }, model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan;
 
 function setup() {
   let finish!: (outcome: ReadAloudOutcome) => void;
@@ -49,6 +49,13 @@ it('prices the frozen passage on the starting voice, and says so without its tex
     seconds: 1, characters: 10, byLength: false, usd: 0.01, remote: false,
     choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'elevenlabs/eleven-v4-turbo', voice: 'george' } });
   expect(service.run).not.toHaveBeenCalled();
+});
+
+it('says when no route keeps nothing', async () => {
+  const { service, sent, price } = setup();
+  service.plan.mockResolvedValue({ status: 'ready', plan: { ...plan, route: { ...plan.route, zeroRetention: false } } });
+  await price();
+  expect(last(sent)).toMatchObject({ mayKeepText: true });
 });
 
 it('finds a reading of the same passage before pricing another', async () => {
