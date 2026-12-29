@@ -4,6 +4,7 @@
  * A chosen file is read again at each run (ADR 2026-12-15 D4b): the real App, routes, file reader and saved reports.
  * Only the model and the disk are fakes.
  */
+import { URL as NodeURL } from 'node:url';
 import { TextDecoder, TextEncoder } from 'node:util';
 import { deserialize, serialize } from 'node:v8';
 import * as React from 'react';
@@ -23,9 +24,10 @@ import { SavedReportFileSystem } from '@/__tests__/mocks/SavedReportFileSystem';
 import { createFakeEditorContext, createFakeGlobalState, createFakeSettings, createFakeShellService, createFakeWorkspace } from '@/__tests__/mocks/platform';
 
 jest.mock('@hooks/useVSCodeApi');
-// jsdom leaves these out. The host side of this test runs on Node's.
+// The host side of this test runs on Node's own. jsdom leaves some out, and Node 18's fileURLToPath refuses jsdom's URL.
 Object.assign(globalThis, {
-  TextDecoder, TextEncoder, structuredClone: (value: unknown) => deserialize(serialize(value)), Uint8Array: Object.getPrototypeOf(Buffer)
+  TextDecoder, TextEncoder, structuredClone: (value: unknown) => deserialize(serialize(value)), Uint8Array: Object.getPrototypeOf(Buffer),
+  URL: NodeURL
 });
 // eslint-disable-next-line @typescript-eslint/naming-convention -- the module exports a React component.
 jest.mock('@components/shared/PmLogo', () => ({ PmLogo: () => null }));
