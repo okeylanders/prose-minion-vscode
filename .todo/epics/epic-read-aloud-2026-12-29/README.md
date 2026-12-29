@@ -1,7 +1,7 @@
 # Epic: Read Aloud (#61)
 
 **Date:** 2026-12-29 · **Release:** 2.22.0, lane A · **Branch:** `epic/read-aloud`
-**Status:** Ready to start
+**Status:** Started on 2026-12-29, on Okey's go-ahead
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) · **Spec:** [plan](../../features/feature-read-aloud-voice/plan.md), [draft ADR](../../features/feature-read-aloud-voice/adr-draft.md), [design](../../features/feature-read-aloud-voice/design.md)
 
 ## Slices
