@@ -1,7 +1,7 @@
 # Sidebar tools run on an old copy of a chosen file, and the report quietly isn't saved
 
 **Date:** 2026-12-29
-**Status:** In progress, 2.22 lane C
+**Status:** Resolved in 2.22.0 by [#532](https://github.com/okeylanders/prose-minion-vscode/pull/532), merged on 2026-12-29 as `fa7a702cf`
 **Priority:** High
 **Found by:** Okey, 2026-12-29:
 
@@ -38,12 +38,12 @@ So there are two faults: **the tool analyzes an old version,** and **not saving 
 
 ## Completion criteria
 
-- [ ] Choose a file, change it on disk, run each kind of tool: the request holds the new text, the box shows it, and the report is saved (tests).
-- [ ] The same after a restart (test).
-- [ ] An unreadable file sends nothing (test).
-- [ ] Text edited in the box is never replaced (test).
-- [ ] A Stop during the reload sends nothing (test).
-- [ ] A finished analysis that isn't saved says so, with its reason, in the sidebar and the Workshop (tests).
-- [ ] Help says a chosen file is reloaded at each run.
+- [x] Choose a file, change it on disk, run each kind of tool: the request holds the new text, the box shows it, and the report is saved (tests).
+- [x] The same after a restart (test).
+- [x] An unreadable file sends nothing (test).
+- [x] Text edited in the box is never replaced (test).
+- [x] A Stop during the reload sends nothing (test).
+- [x] A finished analysis that isn't saved says so, with its reason, in the sidebar and the Workshop (tests).
+- [x] Help says a chosen file is reloaded at each run.
 
 Related: `packages/core/src/presentation/webview/hooks/domain/useSelection.ts` and `useAssistantExcerptFile.ts`, `components/tabs/AnalysisTab.tsx`, `application/handlers/domain/AnalysisHandler.ts`, `ContextHandler.ts` and `UIHandler.ts` (`chooseExcerptFile`), `application/services/savedReports/SavedReports.ts` (`capture`, `notSaved`), ADR 2026-12-15 (saved reports)

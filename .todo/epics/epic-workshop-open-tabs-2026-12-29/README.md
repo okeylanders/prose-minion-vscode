@@ -10,7 +10,8 @@
 |---|---|---|---|
 | 00 | ADR addendum | Merged into the epic, 2026-12-29 | [#529](https://github.com/okeylanders/prose-minion-vscode/pull/529) |
 | 01 | List the open tabs, read one's latest turns | Merged into the epic, 2026-12-29 | [#531](https://github.com/okeylanders/prose-minion-vscode/pull/531) |
-| 02 | The link, help and instructions | PR open | [#535](https://github.com/okeylanders/prose-minion-vscode/pull/535) |
+| 02 | The link, help and instructions | Merged into the epic, 2026-12-29 | [#535](https://github.com/okeylanders/prose-minion-vscode/pull/535) |
+| Release | The epic into `release/v2.22.0` | PR open | [#537](https://github.com/okeylanders/prose-minion-vscode/pull/537) |
 
 ## Defaults taken
 

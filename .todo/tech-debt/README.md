@@ -50,7 +50,6 @@ elsewhere.
 
 | Priority | Item | Status |
 |---|---|---|
-| High | [Sidebar tools run on an old copy of a chosen file, and the report quietly isn't saved](2026-12-29-sidebar-chosen-file-goes-stale.md) (Okey) | In progress, 2.22 lane C |
 | Medium | [Settings integration tests](2025-11-06-settings-integration-tests.md) | Deferred |
 | Low | [Cadence sidebar focus and blocked-start status (G-1–G-4)](2026-12-02-cadence-sidebar-focus-and-status.md) | Deferred |
 | Low | [Cadence Listen: straight single quotes in report sections fail closed](2026-12-03-cadence-report-straight-single-quotes.md) | Open |
