@@ -335,6 +335,7 @@ describe('with the measured rhythm', () => {
       return await (asked[2] as { stands: () => Promise<boolean> }).stands() ? { kind: 'drafted', value: { words: [2] } } : { kind: 'failed', reason: 'not-approved' };
     });
     expect(await kit.service.run(await kit.priced({ direction: { measure } }), live(), undefined, async () => standing)).toEqual({ status: 'changed' });
+    expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ stands: expect.any(Function) });
     expect(kit.speak).not.toHaveBeenCalled();
   });
 

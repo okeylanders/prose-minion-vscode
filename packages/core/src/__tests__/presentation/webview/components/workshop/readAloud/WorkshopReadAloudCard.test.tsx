@@ -220,7 +220,7 @@ it('shows a changed price and waits for another press', () => {
 });
 
 it.each([
-  ['The file this would read has changed since Jill asked.', { action: 'estimate', outcome: 'changed' }, false],
+  ['The passage this would read has changed since Jill asked.', { action: 'estimate', outcome: 'changed' }, false],
   ['couldn’t be loaded from OpenRouter, so this can’t be read aloud yet.', { action: 'estimate', outcome: 'priced', estimate: { ...priced, status: 'refused', reason: 'noList' } }, true],
   ['Add an OpenRouter key in Settings', { action: 'estimate', outcome: 'priced', estimate: { ...priced, status: 'refused', reason: 'noKey' } }, true],
   ['Your API key just changed', { action: 'estimate', outcome: 'priced', estimate: { ...priced, status: 'refused', reason: 'keyChanging' } }, true],

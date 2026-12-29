@@ -82,7 +82,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
   const refused = estimate?.status === 'refused' ? estimate : undefined;
   const priced = estimate?.status === 'ready' ? estimate : undefined;
   const pricing = showForm && !estimate && !state.changed && message === undefined;
-  const reason = state.changed ? `The file this would read has changed since ${persona} asked. Ask again to hear it as it stands.`
+  const reason = state.changed ? `The passage this would read has changed since ${persona} asked. Ask again to hear it as it stands.`
     : refused ? refusalWords(refused) : message ?? (pricing ? 'Working out the price…' : controls.voices.sampling !== undefined ? 'Wait for the voice sample.'
       : controls.locked ? 'Wait for the room to be ready.' : '');
   const runId = card.running?.requestId ?? (state.action === 'run' ? state.requestId : undefined);

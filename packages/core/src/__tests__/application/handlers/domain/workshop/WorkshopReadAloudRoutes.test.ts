@@ -222,6 +222,37 @@ it('keeps the late charge with the audio it paid for', async () => {
   expect(card().audio.cost).toEqual({ status: 'known', text: 'cost $0.0129' });
 });
 
+it('never puts a late charge on newer audio, nor in another room', async () => {
+  const { h, route, turn, press, price, finish } = await setup();
+  const bills: (() => void)[] = [];
+  const read = async (id: string) => {
+    const running = press(T.run, await price());
+    await settle();
+    finish({ status: 'ready', audio: { ...stored, id }, cost: new Promise(done => { bills.push(() => done({ calls: 1, openRouter: { usd: 0.0129, unknownCalls: 0 } })); }) });
+    await running;
+  };
+  const newer = '1f0e0d0c-0000-4000-8000-000000000000';
+  await read(stored.id);
+  await read(newer);
+  bills[0]();
+  await settle();
+  expect(turn().readAloudAudio).toMatchObject({ audioId: newer });
+  expect(turn().readAloudAudio?.charges).toBeUndefined();
+  await route(MessageType.WORKSHOP_RESET_SESSION, { start: 'empty' });
+  const posted = h.posted(MessageType.WORKSHOP_SESSION_STATE).length;
+  bills[1]();
+  await settle();
+  expect(h.posted(MessageType.WORKSHOP_SESSION_STATE)).toHaveLength(posted);
+});
+
+it('shows the view a card, and never the record it is drawn from', async () => {
+  const { h, turn } = await withAudio();
+  const shown = h.posted(MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.session.turns.find((t: { id: string }) => t.id === turn().id);
+  expect(shown).toHaveProperty('readAloudCard');
+  expect(shown).not.toHaveProperty('readAloudAudio');
+  expect(shown).not.toHaveProperty('readAloudRequest');
+});
+
 async function withAudio() {
   const s = await setup();
   const running = s.press(T.run, await s.price());
