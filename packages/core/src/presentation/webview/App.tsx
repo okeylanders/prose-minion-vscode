@@ -100,7 +100,7 @@ export const App: React.FC = () => {
     vscode,
     measurement: cadence.measurement,
     contextText: context.contextText,
-    analysisBusy: analysis.loading || analysis.isStreaming,
+    analysisBusy: analysis.loading || analysis.isStreaming || selection.reload.waiting.analysis,
     onStarted: showScansionReport
   });
   const [error, setError] = React.useState('');

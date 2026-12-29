@@ -13,6 +13,7 @@
  * cross the extension/webview boundary.
  */
 
+import type { ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
 import { workshopSearchedRows } from '@/application/services/workshop/session/WorkshopSearchedRows';
 import {
@@ -2192,6 +2193,13 @@ export class WorkshopSessionService {
       stored.trailerWarningDismissed = true;
     });
     return 'dismissed';
+  }
+
+  /** Why a tool report has no saved copy (ADR 2026-12-15 D4b). A save can settle late, so it names the room it began in. */
+  recordReportNotSaved(roomRevision: number, turnId: string, reason: ReportNotSavedReason): boolean {
+    if (roomRevision !== this.roomRevision || this.turnLedger.find(turnId)?.artifact !== 'tool_report') { return false; }
+    this.turnLedger.update(turnId, (turn) => { turn.reportNotSaved = reason; });
+    return true;
   }
 
   /** The run returned no usable reply, so the host wrote this turn's words (ADR 2026-07-10, addendum 2026-12-22b T9), in the turn's own commit. */

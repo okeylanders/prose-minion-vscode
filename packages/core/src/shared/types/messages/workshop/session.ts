@@ -1,3 +1,4 @@
+import type { ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import type { WorkshopDrawingRefusal } from '@shared/utils/workshopDrawingPolicy';
 import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
@@ -451,6 +452,8 @@ export interface WorkshopTurn {
     excerpt: WorkshopAnalysisInputProvenance;
     context: WorkshopAnalysisInputProvenance;
   };
+  /** Why this tool report has no saved copy (ADR 2026-12-15 D4b). Absent when it has one, or had no file to save against. */
+  reportNotSaved?: ReportNotSavedReason;
   /** Excerpt version this turn observed or announced. */
   excerptVersion: number;
   /** Strictly parsed actionable findings proposed by a tool report or host turn. */

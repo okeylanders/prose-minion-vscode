@@ -909,7 +909,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopPersonaCapabilityFactory,
       outputChannel,
       workshopWriterProfileService,
-      () => workshopConversationSettingsService.getWebResearch().enabled
+      () => workshopConversationSettingsService.getWebResearch().enabled,
+      windowServices.savedReports
     );
     // Transcript export reads the live room's full ledger and writes write-once
     // documents under prose-minion/exports.

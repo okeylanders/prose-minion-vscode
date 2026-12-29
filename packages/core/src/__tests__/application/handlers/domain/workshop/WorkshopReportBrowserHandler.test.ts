@@ -34,6 +34,7 @@ function setup(roots: string[] = [ROOT]) {
   const fileSystem = new SavedReportFileSystem();
   fileSystem.listsFolders = true;
   const workspace = createFakeWorkspace({ workspaceFolders: () => roots.map(root => ({ name: 'novel', path: root })) });
+  const settings = createFakeSettings();
   const shell = createFakeShellService({
     showInformationMessage: jest.fn().mockResolvedValue(undefined),
     showWarningMessage: jest.fn().mockResolvedValue(undefined),
@@ -42,7 +43,7 @@ function setup(roots: string[] = [ROOT]) {
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   const store = new SavedReportStore(fileSystem, workspace, log);
   const reports = new SavedReports(store, {
-    editor: createFakeEditorContext({}), fileSystem, shell, settings: createFakeSettings(), workspace,
+    editor: createFakeEditorContext({}), fileSystem, shell, settings, workspace,
     log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
   }, () => undefined);
   const posts: WorkshopReportBrowserReply[] = [];
@@ -67,7 +68,7 @@ function setup(roots: string[] = [ROOT]) {
     return posts.slice(before).find((reply) => 'requestId' in reply && reply.requestId === requestId);
   };
   const page = async (walkKey: string | null) => (await request({ action: 'page', walkKey })) as Page;
-  return { fileSystem, store, reports, handler, posts, log, shell, write, save, request, page };
+  return { fileSystem, store, reports, handler, posts, log, shell, write, save, request, page, settings };
 }
 
 async function walkAll(page: (walkKey: string | null) => Promise<Page>) {
@@ -87,6 +88,20 @@ function rowsOf(pages: Page[]) {
 }
 
 describe('WorkshopReportBrowserHandler', () => {
+  it('says when automatic saving is off, keeps an open list told, and opens the setting without an answer', async () => {
+    const { page, posts, handler, settings, request, shell } = setup();
+    handler.savingChanged();
+    expect(posts).toEqual([]);
+    expect(await page(null)).not.toHaveProperty('savingOff');
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+    handler.savingChanged();
+    expect(posts.at(-1)).toEqual({ kind: 'saving', off: true });
+    expect((await page(null)).savingOff).toBe(true);
+    const open = jest.spyOn(shell, 'openSetting').mockResolvedValue(undefined);
+    expect(await request({ action: 'open-setting' })).toBeUndefined();
+    expect(open).toHaveBeenCalledWith('proseMinion.reports.saveAutomatically');
+  });
+
   it('lists every file with reports, newest first, with standing and no Markdown, path or digest leaving the host', async () => {
     const { write, save, page, posts, log } = setup();
     write('chapters/07-tea.md', 'Alice at tea.');

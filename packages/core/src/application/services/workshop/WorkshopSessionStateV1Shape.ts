@@ -6,6 +6,7 @@ import { isWorkshopReplyPartStarts, parseWorkshopReplyParts } from '@/utils/work
  * Cross-reference and counter invariants live in the sibling integrity module.
  */
 
+import { isReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import { assertWorkshopDroppedTrailerFramesShape, assertWorkshopTrailerRetryAnswerShape, assertWorkshopTrailerRetryRequestShape } from '@/application/services/workshop/session/WorkshopTrailerRetryRecords';
 import { MODEL_SERVICE_TIERS } from '@shared/types/messages/modelRunPreferences';
 import {
@@ -681,6 +682,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'goToOpenTab',
       // A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09, N4; additive).
       'nextPrompt',
+      // Why a tool report has no saved copy (ADR 2026-12-15 D4b; additive).
+      'reportNotSaved',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'draftEditRun',
@@ -835,6 +838,10 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   // One link a reply. Only pairs with the new field are refused: no released session can hold one.
   if (turn.goToOpenTab !== undefined && (turn.goToTurn !== undefined || turn.goToSavedSession !== undefined)) {
     shapeError(`${path}.goToOpenTab`, 'the only link on its reply');
+  }
+  if (turn.reportNotSaved !== undefined
+    && (turn.artifact !== 'tool_report' || turn.role !== 'assistant' || !isReportNotSavedReason(turn.reportNotSaved))) {
+    shapeError(`${path}.reportNotSaved`, 'a known reason, on a tool report');
   }
   if (turn.nextPrompt !== undefined) {
     const at = `${path}.nextPrompt`;

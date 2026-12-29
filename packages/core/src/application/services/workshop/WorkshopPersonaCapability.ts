@@ -1,10 +1,11 @@
 import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
+import { saveWorkshopReport } from '@/application/services/workshop/WorkshopReportSave';
 import { WorkshopSavedCapability } from './saved/WorkshopSavedCapability';
 import { savedSummary } from './saved/WorkshopSavedEvidence';
 import type { ReportReads } from './saved/WorkshopSavedRecords';
 import { readWorkshopAnalysisPath, type WorkshopAnalysisFiles } from './WorkshopAnalysisPath';
 import type { DictionaryHistoryStore, DictionaryHistoryRecordInput } from '@/infrastructure/storage/DictionaryHistoryStore';
-import type { SavedReports, ReportCapture } from '@/application/services/savedReports/SavedReports';
+import type { SavedReports, ReportAttempt } from '@/application/services/savedReports/SavedReports';
 import { sameParticipantPrincipal } from '@/application/services/workshop/WorkshopRoomAudience';
 import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
 import type { StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
@@ -434,7 +435,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     const startedAt = Date.now();
     const unrunNativeCalls = this.nativeTranslation?.unrun ?? 0;
     this.nativeTranslation = undefined;
-    let recordDelivery: (() => void) | undefined;
+    let recordDelivery: ((turnId?: string) => void) | undefined;
     let result: WorkshopCapabilityResult;
     // Only a provider run's turn is stamped (ADR 2026-11-03 D7): a persona's
     // analysis or dictionary lookup. The stamp rides beside the result,
@@ -488,7 +489,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
             || request.capability === 'dictionary.full-entry';
           if (!storesResult) { commitDelivery?.(); }
           const fulfilled = this.recordFulfillment(request, result, model, evidence, startedAt);
-          if (storesResult && fulfilled.artifacts.length) { commitDelivery?.(); }
+          if (storesResult && fulfilled.artifacts.length) { commitDelivery?.(fulfilled.artifacts[0].id); }
           return fulfilled;
         }
         const replacement = withUnrunNativeCalls(notice, unrunNativeCalls);
@@ -1183,7 +1184,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     request: Extract<WorkshopCapabilityRequest, { capability: 'analysis.run' }>,
     inputs: WorkshopPersonaAnalysisRunInputs,
     onModel: (model: WorkshopTurnModel | undefined) => void,
-    capture: ReportCapture | undefined,
+    capture: ReportAttempt | undefined,
     stageReport: StageWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
     const toolLabel = workshopToolLabel(request.toolId);
@@ -1227,9 +1228,12 @@ export class WorkshopPersonaCapability implements AgentCapability<
       this.analysisSidePass.discardConversation(analysis.conversationId);
     }
     if (!failed) {
-      if (capture && !isAgentRunIncomplete(analysis.finishReason)) {
-        stageReport(() => {
-          if (!this.turn.signal.aborted) { void this.reports?.completed(capture, analysis); }
+      const { reports } = this;
+      if (reports && capture) {
+        stageReport(turnId => {
+          if (this.turn.signal.aborted || !turnId) { return; }
+          void saveWorkshopReport({ reports, capture, analysis, session: this.session, roomRevision: this.roomRevision, turnId,
+            sessionChanged: this.turn.events.sessionChanged });
         });
       }
       onModel(workshopTurnModelOf(analysis));

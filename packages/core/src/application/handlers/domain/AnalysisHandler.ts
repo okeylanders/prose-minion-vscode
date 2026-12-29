@@ -7,7 +7,7 @@
  */
 
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
-import type { ReportCapture, SavedReports } from '@/application/services/savedReports/SavedReports';
+import { reportNotSavedReason, type ReportAttempt, type SavedReports } from '@/application/services/savedReports/SavedReports';
 import { SettingsStore } from '@/platform';
 import { AssistantToolService } from '@services/analysis/AssistantToolService';
 import {
@@ -18,6 +18,7 @@ import {
   CadenceScansionReportMessage,
   WritingToolsFocus,
   AnalysisResultMessage,
+  AnalysisReportNotSavedMessage,
   StreamStartedMessage,
   CancelAnalysisRequestMessage,
   StatusMessage,
@@ -220,12 +221,22 @@ export class AnalysisHandler {
   }
 
   /** The stream and compatibility message describe one completed analysis. Save one copy. */
-  private finish(requestId: string, result: AnalysisResult, cancelled: boolean, capture?: ReportCapture): void {
+  private finish(requestId: string, result: AnalysisResult, cancelled: boolean, capture?: ReportAttempt): void {
     this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length',
       cancelled ? result.finalizedScansion : undefined);
     if (cancelled) { return; }
     this.sendAnalysisResult(result.content, result.toolName, result.usedGuides);
-    if (capture) { void this.reports?.completed(capture, result); }
+    if (capture) { void this.saveReport(requestId, result, capture); }
+  }
+
+  /** The save outlives the run. The writer hears only that a report isn't saved, and why (ADR 2026-12-15 D4b). */
+  private async saveReport(requestId: string, result: AnalysisResult, capture: ReportAttempt): Promise<void> {
+    const reason = reportNotSavedReason(await this.reports?.completed(capture, result));
+    if (!reason) { return; }
+    const message: AnalysisReportNotSavedMessage = {
+      type: MessageType.ANALYSIS_REPORT_NOT_SAVED, source: 'extension.analysis', payload: { requestId, reason }, timestamp: Date.now()
+    };
+    void this.postMessage(message);
   }
 
   // Message handlers

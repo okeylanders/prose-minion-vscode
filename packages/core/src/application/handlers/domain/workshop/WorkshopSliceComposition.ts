@@ -707,6 +707,9 @@ export class WorkshopSliceComposition {
 
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);
 
+  /** Automatic report saving changed: an open Reports tab says so (ADR 2026-12-15 D4b). */
+  reportSavingChanged(): void { this.reportBrowserHandler.savingChanged(); }
+
   /** The room's automatic saves, landed and in flight, for Save and tell me's cap (PR #201 F-04). */
   memoryAutoSavesInRoom(): number {
     return this.projectMemoryHandler.autoSavesInRoom();

@@ -67,6 +67,8 @@ import { draftEditEvent } from '@/application/services/workshop/draftEdit/Worksh
  * - A persona reply's suggested next message (`nextPrompt`; ADR 2026-12-04,
  *   addendum 2026-12-09, N11) is omitted, by decision: a composer aid, not
  *   part of the conversation. No entry carries its text; a test pins it.
+ * - A tool report's `reportNotSaved` (ADR 2026-12-15 D4b) is omitted, by
+ *   decision: it's about a file on this computer, never thread content.
  * - Neither slices, `model` nor `fileEdits` come from
  *   `projectWorkshopTranscriptTurn`, so session recall and the turn
  *   preview, which read turns only through it, never see them.

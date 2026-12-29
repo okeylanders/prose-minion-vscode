@@ -115,6 +115,11 @@ export class VsCodeDocumentEditor implements DocumentEditor, vscode.Disposable {
     return { uri: document.uri.toString(), version: document.version, text, languageId: document.languageId };
   }
 
+  hasUnsavedChanges(uri: string): boolean {
+    const document = this.find(uri);
+    return !!document && !document.isClosed && document.isDirty;
+  }
+
   async reveal(uri: string): Promise<boolean> {
     const document = this.find(uri);
     if (!document || document.isClosed) {
