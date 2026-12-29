@@ -135,6 +135,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
         <p className="pm-ps-meta" id={sourceId}>
           <span>{priced.byLength ? `By the length of the audio, on ${priced.modelName}. A slower reading costs more.` : `By the character: ${number(priced.characters)} characters on ${priced.modelName}.`}</span><br />
           <span>Reads the passage as measured: {number(sentences)} {sentences === 1 ? 'sentence' : 'sentences'}, {number(words)} {words === 1 ? 'word' : 'words'}, {aboutLength(priced.seconds)} of audio.</span><br />
+          {priced.mayKeepText && <><span>The provider may keep the text it is sent.</span><br /></>}
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
       <div className="pm-ps-actions pm-cad-confirm-actions">
         <button ref={generate} type="button" className="btn btn-primary" aria-label={spoken} aria-disabled={!!reason} aria-describedby={describedBy}

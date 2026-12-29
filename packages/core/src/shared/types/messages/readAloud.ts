@@ -40,6 +40,8 @@ export type ReadAloudEstimatePayload = ReadAloudPlanPayload & { remote: boolean 
     usd?: number;
     /** The price follows the length of the audio, so a slower reading costs more. */
     byLength: boolean;
+    /** Set when no route to this model is listed as keeping nothing. */
+    mayKeepText?: true;
   }
   | ({ status: 'refused' } & ReadAloudRefusal)
 );
