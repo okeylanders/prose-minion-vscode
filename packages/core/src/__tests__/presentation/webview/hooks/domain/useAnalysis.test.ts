@@ -93,6 +93,7 @@ describe('useAnalysis - Type Contracts', () => {
       const actions: AnalysisActions = {
         setSubmission: jest.fn(),
         handleAnalysisResult: jest.fn(),
+        handleReportNotSaved: jest.fn(),
         handleStatusMessage: jest.fn(),
         setLoading: jest.fn(),
         clearResult: jest.fn(),

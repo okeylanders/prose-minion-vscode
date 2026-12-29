@@ -58,6 +58,7 @@ export enum MessageType {
 
   // Results messages
   ANALYSIS_RESULT = 'analysis_result',
+  ANALYSIS_REPORT_NOT_SAVED = 'analysis_report_not_saved',
   SAVED_REPORTS_REQUEST = 'saved_reports_request',
   SAVED_REPORTS_REPLY = 'saved_reports_reply',
   METRICS_RESULT = 'metrics_result',

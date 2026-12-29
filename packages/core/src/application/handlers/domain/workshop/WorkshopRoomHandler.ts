@@ -2121,6 +2121,9 @@ export class WorkshopRoomHandler {
     void this.postMessage(message);
   }
 
+  /** Automatic report saving changed: an open Reports tab says so. */
+  reportSavingChanged(): void { this.sliceComposition.reportSavingChanged(); }
+
   refreshModelState(): void {
     if (!this.disposed) {
       this.postSessionState();

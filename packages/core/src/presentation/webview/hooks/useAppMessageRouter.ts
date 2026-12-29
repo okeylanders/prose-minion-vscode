@@ -92,6 +92,7 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
     [MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT]: msg => selection.handleFoundSource(msg),
     [MessageType.SELECTION_UPDATED]: (msg) => selection.handleSelectionUpdated(msg, setActiveTab),
     [MessageType.SELECTION_DATA]: (msg) => selection.handleSelectionData(msg, setActiveTab, context.setContextText),
+    [MessageType.ANALYSIS_REPORT_NOT_SAVED]: analysis.handleReportNotSaved,
     [MessageType.ANALYSIS_RESULT]: (msg) => {
       analysis.handleAnalysisResult(msg);
       setError(''); // Clear error on success
