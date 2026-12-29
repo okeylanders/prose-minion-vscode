@@ -3,7 +3,7 @@
     "lines": [
       {
         "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
-        "contrast": 5.25
+        "contrast": 4.57
       },
       {
         "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
@@ -16,7 +16,7 @@
     "lines": [
       {
         "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
-        "contrast": 5.25
+        "contrast": 4.57
       },
       {
         "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
@@ -29,7 +29,7 @@
     "lines": [
       {
         "text": "Reloading the file…",
-        "contrast": 5.25
+        "contrast": 4.57
       }
     ],
     "sideways": false
@@ -38,7 +38,7 @@
     "lines": [
       {
         "text": "Reloading the file…",
-        "contrast": 5.25
+        "contrast": 4.57
       }
     ],
     "sideways": false
@@ -47,7 +47,7 @@
     "lines": [
       {
         "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
-        "contrast": 5.25
+        "contrast": 4.57
       }
     ],
     "sideways": false
@@ -56,7 +56,7 @@
     "lines": [
       {
         "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
-        "contrast": 5.25
+        "contrast": 4.57
       }
     ],
     "sideways": false
@@ -91,7 +91,7 @@
     "lines": [
       {
         "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
-        "contrast": 10.35
+        "contrast": 9.68
       },
       {
         "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
@@ -104,7 +104,7 @@
     "lines": [
       {
         "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
-        "contrast": 10.35
+        "contrast": 9.68
       },
       {
         "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
@@ -117,7 +117,7 @@
     "lines": [
       {
         "text": "Reloading the file…",
-        "contrast": 10.35
+        "contrast": 9.68
       }
     ],
     "sideways": false
@@ -126,7 +126,7 @@
     "lines": [
       {
         "text": "Reloading the file…",
-        "contrast": 10.35
+        "contrast": 9.68
       }
     ],
     "sideways": false
@@ -135,7 +135,7 @@
     "lines": [
       {
         "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
-        "contrast": 10.35
+        "contrast": 9.68
       }
     ],
     "sideways": false
@@ -144,7 +144,7 @@
     "lines": [
       {
         "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
-        "contrast": 10.35
+        "contrast": 9.68
       }
     ],
     "sideways": false
@@ -179,7 +179,7 @@
     "lines": [
       {
         "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
-        "contrast": 20.86
+        "contrast": 20.14
       },
       {
         "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
@@ -192,7 +192,7 @@
     "lines": [
       {
         "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
-        "contrast": 20.86
+        "contrast": 20.14
       },
       {
         "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
@@ -205,7 +205,7 @@
     "lines": [
       {
         "text": "Reloading the file…",
-        "contrast": 20.86
+        "contrast": 20.14
       }
     ],
     "sideways": false
@@ -214,7 +214,7 @@
     "lines": [
       {
         "text": "Reloading the file…",
-        "contrast": 20.86
+        "contrast": 20.14
       }
     ],
     "sideways": false
@@ -223,7 +223,7 @@
     "lines": [
       {
         "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
-        "contrast": 20.86
+        "contrast": 20.14
       }
     ],
     "sideways": false
@@ -232,7 +232,7 @@
     "lines": [
       {
         "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
-        "contrast": 20.86
+        "contrast": 20.14
       }
     ],
     "sideways": false

@@ -294,6 +294,11 @@ why automatic saving had stopped.
   and keeps the text, and × still lets the writer run on it.
 - A changed file is said in one line. So are unsaved editor changes, which a
   run leaves out because it reads the saved file, as Choose file does.
+- Each of these lines sits beside the button it answers: under the tool
+  buttons, or in the context brief's box. In a narrow sidebar the excerpt is
+  scrolled out of view there, and a refusal nobody sees is the quiet failure
+  this section is about. What the writer did to the excerpt is said at the
+  excerpt.
 
 **The words**
 

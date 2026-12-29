@@ -30,7 +30,7 @@ export interface SelectionPersistence {
 export interface SelectionState extends SelectionPersistence {
   filePicker: ReturnType<typeof useAssistantExcerptFile>;
   /** The runs waiting for the chosen file's current text, and what became of the last reload. */
-  reload: Pick<ReturnType<typeof useAssistantExcerptReload>, 'waiting' | 'slow' | 'notice' | 'stop'>;
+  reload: Pick<ReturnType<typeof useAssistantExcerptReload>, 'waiting' | 'slow' | 'notice' | 'noticeFor' | 'stop'>;
   dictionaryInjection: DictionaryInjection | null;
   findingSource: boolean;
   /** The excerpt is a whole file chosen through Choose file, unedited. Read from its source, so it survives a restart. */

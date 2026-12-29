@@ -14,6 +14,7 @@ export type ExcerptRun = (text: string, source?: AssistantExcerptSource) => void
 /**
  * A run on a chosen file waits here for the file's text as it's saved now (ADR 2026-12-15 D4b).
  * The run is sent only from the answer it waits for. Whatever moves the excerpt on, or Stop, drops it unsent.
+ * A line belongs beside the button that was pressed: in a narrow sidebar the excerpt box is scrolled out of view there.
  */
 export function useAssistantExcerptReload(heldText: string, adopt: (text: string, source: AssistantExcerptSource) => void) {
   const vscode = useVSCodeApi();
@@ -22,6 +23,8 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
   const [waiting, setWaiting] = React.useState({ analysis: false, context: false });
   const [slow, setSlow] = React.useState(false);
   const [notice, setNotice] = React.useState('');
+  /** Whose button the notice answers. None: what the writer did to the excerpt. */
+  const [noticeFor, setNoticeFor] = React.useState<ExcerptRunKind>();
   const sync = React.useCallback(() => {
     setWaiting({ analysis: !!pending.current.analysis, context: !!pending.current.context });
   }, []);
@@ -42,14 +45,14 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
   };
 
   /** Ends every waiting run unsent. One edit or paste can call this more than once, so its own note outlasts the next call. */
-  const drop = React.useCallback((said = EXCERPT_MOVED_ON) => {
+  const drop = React.useCallback((said = EXCERPT_MOVED_ON, kind?: ExcerptRunKind) => {
     const waited = !!pending.current.analysis || !!pending.current.context;
     pending.current = {};
     setNotice(earlier => waited ? said : earlier === EXCERPT_MOVED_ON ? earlier : '');
-    if (waited) { sync(); }
+    if (waited) { setNoticeFor(kind); sync(); }
   }, [sync]);
   const clearNotice = React.useCallback(() => setNotice(''), []);
-  const stop = React.useCallback(() => drop('Stopped. Nothing was sent.'), [drop]);
+  const stop = React.useCallback((kind: ExcerptRunKind) => drop('Stopped. Nothing was sent.', kind), [drop]);
 
   /** False when the answer isn't one a run waits for. */
   const handleReply = ({ payload }: AssistantExcerptFileReplyMessage): boolean => {
@@ -58,7 +61,8 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
     if (!held) { return false; }
     delete pending.current[kind];
     sync();
-    if (payload.kind === 'refused') { setNotice(payload.message); }
+    const say = (said: string) => { setNotice(said); setNoticeFor(kind); };
+    if (payload.kind === 'refused') { say(payload.message); }
     if (payload.kind !== 'file') { return true; }
     const { text, source, unsaved } = payload;
     adopt(text, source);
@@ -66,11 +70,11 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
       ...(text === heldText ? [] : [`${source.displayPath.slice(source.displayPath.lastIndexOf('/') + 1)} changed, so it was reloaded.`]),
       ...(unsaved ? [EXCERPT_UNSAVED_CHANGES] : [])
     ];
-    if (notes.length) { setNotice(notes.join(' ')); }
+    if (notes.length) { say(notes.join(' ')); }
     const { reportSourceRef: _, ...forRun } = source;
     held.run(text, forRun);
     return true;
   };
 
-  return { waiting, slow: active && slow, notice, start, drop, clearNotice, stop, handleReply };
+  return { waiting, slow: active && slow, notice, noticeFor, start, drop, clearNotice, stop, handleReply };
 }

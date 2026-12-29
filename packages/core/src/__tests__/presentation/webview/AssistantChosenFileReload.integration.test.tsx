@@ -84,7 +84,7 @@ function setup(state: Record<string, unknown> | undefined = chosen) {
   return { fileSystem, write, vscode, run, brief, reports, settings, log, unsaved, picked, deliver, press, box, ui };
 }
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; });
 
 it.each([
   ['Dialogue & Beats', 'dialogue'], ['Prose', 'prose'], ['Gestures', 'gestures']
@@ -202,6 +202,32 @@ it.each([
   expect(vscode.postMessage.mock.calls.map(([message]) => message.type)).not.toContain(MessageType.ANALYZE_PROSE);
 });
 
+it('says it beside the button that was pressed, and at the excerpt when the writer changed that', async () => {
+  const { fileSystem, deliver, press, box, write } = setup();
+  await deliver();
+  const beside = (button: string) => screen.getByRole('button', { name: button }).closest('.analysis-buttons-section, .input-container')!;
+  const shown = jest.fn();
+  Object.assign(Element.prototype, { scrollIntoView(this: Element) { shown(this.textContent); } });
+  fileSystem.files.delete(path);
+  press('Prose');
+  await deliver();
+  expect(beside('Prose').textContent).toMatch(/Couldn’t reload/);
+  expect(shown.mock.calls).toEqual([[expect.stringMatching(/Couldn’t reload/)]]);
+  press('Generate context with assistant');
+  await deliver();
+  expect(beside('Generate context with assistant').textContent).toMatch(/Couldn’t reload/);
+  expect(screen.getAllByText(/Couldn’t reload/)).toHaveLength(1);
+  // One run's quiet answer leaves the other's line where it is.
+  write(after);
+  press('Prose');
+  press('Generate context with assistant');
+  await deliver();
+  expect(beside('Prose').textContent).toContain(CHANGED);
+  press('Prose');
+  fireEvent.change(box(), { target: { value: 'Alice sat down.' } });
+  expect(box().closest('.input-container')!.textContent).toMatch(/nothing was sent/);
+});
+
 it('offers Stop on a slow reload, and sends nothing after it', async () => {
   const { write, run, deliver, press, box } = setup();
   await deliver();
@@ -212,6 +238,7 @@ it('offers Stop on a slow reload, and sends nothing after it', async () => {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
   press('Stop reloading the file');
   expect(screen.queryByText('Reloading the file…')).toBeNull();
+  expect(document.querySelector('.analysis-buttons-section')!.textContent).toContain('Stopped. Nothing was sent.');
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Prose' }).disabled).toBe(false);
   await deliver();
   expect(run).not.toHaveBeenCalled();

@@ -25,6 +25,7 @@ import { VSCodeAPI } from '../../types/vscode';
 import { UseAnalysisReturn } from '../../hooks/domain/useAnalysis';
 import { UseContextReturn } from '../../hooks/domain/useContext';
 import { UseSelectionReturn } from '../../hooks/domain/useSelection';
+import type { ExcerptRunKind } from '../../hooks/domain/useAssistantExcerptReload';
 import { UseModelsSettingsReturn } from '../../hooks/domain/useModelsSettings';
 import { UseSettingsReturn } from '../../hooks/domain/useSettings';
 import { createCancelRequestMessage } from '@shared/streamingCancelMessages';
@@ -308,6 +309,22 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     return formatAnalysisAsMarkdown(analysis.result);
   }, [analysis.result]);
 
+  // A new line can land just past the edge, so it's brought into view. One already there when the tab opens is left alone.
+  const reloadLineRef = React.useRef<HTMLParagraphElement>(null);
+  const reloadLineSeen = React.useRef(reload.notice);
+  React.useEffect(() => {
+    if (reload.notice && reload.notice !== reloadLineSeen.current) { reloadLineRef.current?.scrollIntoView?.({ block: 'nearest' }); }
+    reloadLineSeen.current = reload.notice;
+  }, [reload.notice]);
+  /** What a reload has to say, beside the button it answers. With no kind: at the excerpt. */
+  const reloadLine = (kind?: ExcerptRunKind) => <>
+    {reload.notice && reload.noticeFor === kind && <p ref={reloadLineRef} role="status" className="excerpt-meta reload-line">{reload.notice}</p>}
+    {kind && reload.slow && reload.waiting[kind] && <div className="excerpt-meta assistant-excerpt-source reload-line">
+      <span role="status">Reloading the file…</span>
+      <button type="button" className="icon-button" aria-label="Stop reloading the file" title="Stop" onClick={() => reload.stop(kind)}>×</button>
+    </div>}
+  </>;
+
   return (
     <div className="tab-content">
       {savedReports?.open && <SavedReportsBrowser reports={savedReports} />}
@@ -352,11 +369,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             onPick={picker.pick} onExplore={picker.explore} onClose={picker.close} />
         </div>}
         {picker?.notice && <p role="status" className="excerpt-meta">{picker.notice}</p>}
-        {reload.notice && <p role="status" className="excerpt-meta">{reload.notice}</p>}
-        {reload.slow && <div className="excerpt-meta assistant-excerpt-source">
-          <span role="status">Reloading the file…</span>
-          <button type="button" className="icon-button" aria-label="Stop reloading the file" title="Stop" onClick={reload.stop}>×</button>
-        </div>}
+        {reloadLine()}
         {savedReports && !excerptSource && <ActiveFileReports reports={savedReports} />}
         {savedReports?.notice && !savedReports.open && <p role="status" className="excerpt-meta">{savedReports.notice}</p>}
         {excerptSource && !wholeFileSource && (
@@ -431,6 +444,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             </button>
           </div>
         </div>
+        {reloadLine('context')}
         <textarea
           className={`w-full h-28 resize-none${contextFlash ? ' context-flash' : ''}`}
           value={context.contextText}
@@ -576,6 +590,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             <Icon name="grid" size={15} /> More Tools
           </button>
         </div>
+        {reloadLine('analysis')}
       </div>
 
       <AllToolsModal
