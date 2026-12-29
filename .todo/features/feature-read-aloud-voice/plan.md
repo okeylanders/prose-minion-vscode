@@ -7,7 +7,8 @@
 **What you'd get in 2.22**
 
 - **Read aloud in Cadence.** Measure a passage, see the price, press **Generate audio**, and listen: Play, a slider, the time.
-- **The measured rhythm,** a switch right above Generate. Cadence's breaths and stresses shape the reading.
+- **Your italic thoughts, read as thoughts.** On from the start, free, and it needs no report.
+- **A rhythm choice right above Generate,** off from the start: Cadence's breaths and stresses, with or without your Scansion Report's comments.
 - **A choice of 41 voice models and all their voices,** with search, favourites, and a short sample that reads your own first sentence.
 - **A persona can offer to have a passage read.** The card shows what, which voice and how much. Nothing is spent until you press Generate.
 - **What it really cost,** shown on the player afterwards.
@@ -38,7 +39,8 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 - **On Eleven, pauses with weight** on the stressed words (recording 13). **A model picks those words** from the measure as you press Generate.
 - **Rename "Listen" to "Rhythm reading".** "Yes to both."
 - **List the 11 voice models that may keep your text,** marked "may keep the text". "Yes to both."
-- **An advanced option: use the Scansion Report's commentary too.** "That could help but it'll also slow down the processing and request a lot, that report is thick. Let's make that an advanced option." [What's settled about it](#the-advanced-option-the-reports-commentary).
+- **Read italics as thoughts, on from the start.** Okey's favourite of the eight readings: "Thoughts only is best."
+- **Rhythm is a choice of three, and starts off:** Off, Measured rhythm, or Measured rhythm and Scansion Report. [More](#the-advanced-option-the-reports-commentary)
 
 Nothing is left to decide before slices 1 to 3.
 
@@ -100,13 +102,13 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ![Choosing a voice](assets/16-choose-voice.png)
 
-### Slice 4: The measured rhythm (large)
+### Slice 4: Thoughts and rhythm (large)
 
-**Scope:** a small model that picks the words to weight from Cadence's measure, on the press (Okey, 2026-12-29); the switch above Generate, its setting and Settings row, notes for the models that take instructions, pause marks for ElevenLabs, and the reason line for the rest.
+**Scope:** first, italics read as thoughts (a pure rule, no model; it could ship with slice 1 or 3 on its own). Then a small model that picks the words to weight from Cadence's measure, on the press (Okey, 2026-12-29); the three-way rhythm choice above Generate, both settings and their Settings rows, the report's commentary as the third choice, notes for the models that take instructions, pause marks for ElevenLabs, and the reason line for the rest.
 
 **Files:** new `readAloud/readAloudRhythm.ts` (measure to rhythm) and its table; a new helper-agent task with its prompt and sync test; `ReadAloudService`; `ReadAloudPanel`; `package.json`; `help/`.
 
-**Done when** the switch off sends exactly what slice 1 sends; on, the document is untouched; the price moves with it; every offered model says yes or gives its reason; the price says "2 calls"; a failed pick still gives a reading with the pauses.
+**Done when** with both off, exactly what slice 1 sends goes out; with either on, the document is untouched; the price moves with it; every offered model says yes or gives its reason; the price says "2 calls"; a failed pick still gives a reading with the pauses.
 
 **You check:** a page of your own, with and without, on Eleven and on Gemini. Listen for whether the weight falls on the words you'd lean on.
 
@@ -130,17 +132,12 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ### The advanced option: the report's commentary
 
-Asked for by Okey on 2026-12-29, in or after slice 4. **Don't design it yet:** Okey and the planning session are trying it first.
+**Settled by Okey on 2026-12-29,** after eight readings of a page of their own: "Thoughts only is best. But, I still want the option to send measurements or measurements+scansion. Though default those to off." [Figures](evidence/direction-trial.md).
 
-**Settled**
-- The default doesn't change: the small model picks the words from Cadence's measure.
-- The option is off until the writer turns it on, and the screen says it's slower and sends more.
-- It uses a report that already exists for that exact passage. It never runs a paid report by itself.
-
-**Open, until the trial**
-- Whether the commentary goes to the small model, straight to a voice model that takes instructions (11 of the 41, Eleven not among them), or either.
-
-**If 2.22 has to be smaller,** ship slices 1 to 4. The card is the natural cut.
+- **Rhythm** is one choice of three, above Generate: **Off** (the start), **Measured rhythm**, **Measured rhythm and Scansion Report**.
+- **Which way the commentary goes:** straight to the voice for the 11 models that take instructions. The whole of it went to Gemini with no added wait. ElevenLabs takes none, so there the small model reads the report and picks the marks.
+- The third choice needs a report that already exists for that exact passage. Without one it is unavailable and says so. It never runs a paid report by itself.
+- Only the report's sections on the passage as written go out. Its suggested rewrites and its tables stay behind, so a voice can't read lines the writer didn't write.
 
 ## Risks
 

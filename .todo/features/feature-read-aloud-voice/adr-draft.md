@@ -57,7 +57,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 - `speechPriceUnit(prompt, completion)` is pure: character, token, free or unknown, by investigation §2's rule. Any other shape is **unknown**.
 - Characters are counted on the text sent. **Fish models are counted in UTF-8 bytes,** if they are offered.
 - A token price needs a known rate. A small table holds Google's 25 a second and nothing else. A model outside it reads "No price is listed for this model."
-- Audio length is reckoned at 190 words a minute (the test calls ran 180 to 220) and always said as "about". The real length is read from the file by the host: an MP3 may not state it.
+- Audio length is reckoned at 190 words a minute (narration ran 180 to 220 in the test calls) and always said as "about". **Clipped dialogue is much slower:** 123 to 145 in the trial. The slice should reckon from sentence count as well as words, or the length and Gemini's price come out about a third low. The real length is read from the file by the host: an MP3 may not state it.
 - The plan key covers the model, voice, text, routes and prices. A press with an old key answers "the price changed" and sends nothing.
 
 ### D5. Plan and run
@@ -69,11 +69,21 @@ A model is offered when it can read a manuscript and the host can say what it is
 - A key change stops the run, by a fingerprint taken at the start.
 - **Ending early:** when the audio is under 60% of the expected length, the result says it may have stopped before the end.
 
+### D5b. Italics read as thoughts
+
+Okey, 2026-12-29: "Thoughts only is best." Many writers set a character's thoughts in italics with no "she thought". A voice sees only the words, so the host tells it.
+
+- `proseMinion.readAloud.thoughts`, on by default. It works with the rhythm off, needs no report, and calls no model.
+- **The rule, pure:** a Markdown italic run that ends like a sentence (`.`, `?`, `!`, `…` or a dash) is a thought. `*Curiouser and curiouser!*` is one. An italic run inside a sentence, such as a book title or one stressed word, isn't. On a real chapter it got ten of ten right. A letter or a song set in italics would be misread, which is why the writer can turn it off.
+- **Carriers, as in D5a:** a mark before each thought for ElevenLabs (`[quietly, a private thought]`), or a note that quotes the thoughts for the models that take instructions. A thought whose words also appear in dialogue is told apart by its place.
+- A long passage names each thought up to a bound, then says "every line set apart as a thought". To be checked in the slice.
+
 ### D5a. The measured rhythm
 
 Okey, 2026-12-29: build it, as a setting shown where Generate is.
 
-- `proseMinion.readAloud.rhythm`, a boolean, off by default. The switch by Generate and the Settings row write the same key. It is read at the press and is part of the plan key.
+- `proseMinion.readAloud.rhythm`: `off` (the default), `measured`, or `measured-and-report` (Okey, 2026-12-29). The choice by Generate and the Settings row write the same key.
+- **`measured-and-report`** also uses an existing Scansion Report's commentary, sections 1 to 7 only. Its rewrites and tables are left out: a voice might read them. Models that take instructions get it whole; for ElevenLabs the small model reads it and picks the marks. A report must match the passage by its text's hash. In the trial it made a request 12 times bigger, cost 16% more, and added no wait. It is read at the press and is part of the plan key.
 - **One source, two carriers.** A pure function turns the frozen measure into a rhythm: where breaths fall, which words carry stress. A closed table says how a model family takes it:
   - **notes:** a sentence or two in `instructions`, for the 11 offered models that list it (Gemini, Inworld TTS-2, Seed TTS, Qwen);
   - **marks:** `[pause]` in the copy that is sent, for three ElevenLabs models: v4, v4 Turbo and v3. They take no instructions, but OpenRouter's listing says each acts on audio tags, and its pages for v4 and v3 each have a sample with `[pause]` in it. v4 Turbo's page shows other tags, not that one. **It works on v4 Turbo:** two test calls lengthened the silence at all seven marked places. **Okey chose pauses with weight** (2026-12-29), so the stressed words go out in capitals too, as in call 13. v3 Conversational stays under *none*: its listing doesn't mention tags. ElevenLabs' own guide says it takes them (reported from a search), so it can join after a test;
