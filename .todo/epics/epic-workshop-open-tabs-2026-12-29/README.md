@@ -1,7 +1,7 @@
 # Epic: A Persona Knows Which Workshop Tabs Are Open (#90)
 
 **Date:** 2026-12-29 · **Release:** 2.22.0, lane B · **Branch:** `epic/workshop-open-tabs`
-**Status:** Started on 2026-12-29 (Okey: "put #90 in 2.22 with your leans"). **Builder:** `session_01Urwcetv7PqZT3TwrqFaFpv`
+**Status:** Done. [#537](https://github.com/okeylanders/prose-minion-vscode/pull/537) merged into `release/v2.22.0` on 2026-12-29 as `01025dea4`. Okey's [live pass](live-pass.md) is open. Started the same day (Okey: "put #90 in 2.22 with your leans"). **Builder:** `session_01Urwcetv7PqZT3TwrqFaFpv`
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) · **Spec:** [note](../../features/feature-workshop-persona-sees-open-tabs/README.md)
 
 ## Slices
@@ -11,7 +11,7 @@
 | 00 | ADR addendum | Merged into the epic, 2026-12-29 | [#529](https://github.com/okeylanders/prose-minion-vscode/pull/529) |
 | 01 | List the open tabs, read one's latest turns | Merged into the epic, 2026-12-29 | [#531](https://github.com/okeylanders/prose-minion-vscode/pull/531) |
 | 02 | The link, help and instructions | Merged into the epic, 2026-12-29 | [#535](https://github.com/okeylanders/prose-minion-vscode/pull/535) |
-| Release | The epic into `release/v2.22.0` | PR open | [#537](https://github.com/okeylanders/prose-minion-vscode/pull/537) |
+| Release | The epic into `release/v2.22.0` | Merged, 2026-12-29 | [#537](https://github.com/okeylanders/prose-minion-vscode/pull/537) |
 
 ## Defaults taken
 
