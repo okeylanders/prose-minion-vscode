@@ -14,8 +14,9 @@
 | 2 | What it cost | Merged into the epic, 2026-12-29 | [#530](https://github.com/okeylanders/prose-minion-vscode/pull/530) |
 | 3 | Choosing a model and a voice | Merged into the epic, 2026-12-29 | [#533](https://github.com/okeylanders/prose-minion-vscode/pull/533), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
 | 4 | The measured rhythm; then thoughts, the three rhythm choices and the length estimate | Merged into the epic, 2026-12-29. The [listening test](#the-listening-test) waits for Okey's verdict | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
-| 4b | One approval, checked the same way before every paid send | Cleared at `d46ee1c19`; merges when CI passes | [#538](https://github.com/okeylanders/prose-minion-vscode/pull/538) |
-| 5 | A persona's card | Written, in full checks. It stays out of the epic until the release PR for slices 1 to 4 is merged | |
+| 4b | One approval, checked the same way before every paid send | Merged into the epic, 2026-12-29 | [#538](https://github.com/okeylanders/prose-minion-vscode/pull/538) |
+| 4c | Seven fixes from the builder's own review of slices 1 to 4 | Cleared at `38e4148fc`; merges when CI passes | [#540](https://github.com/okeylanders/prose-minion-vscode/pull/540) |
+| 5 | A persona's card | Written, in full checks. It stays out of the epic until the release PR for slices 1 to 4 is merged | [#539](https://github.com/okeylanders/prose-minion-vscode/pull/539) |
 
 ## Defaults taken
 
@@ -42,6 +43,8 @@
 | Kept audio is matched by its words and by which lines are thoughts. | The same words set in italics are another reading. |
 | With no helper model, the rhythm uses pauses only, in one call. | The pauses need no model. |
 | Right after an API key changes, a reading with the rhythm has no price to press until the word pick and the voice would be paid by the same account. | One press never charges two accounts. |
+| An italic run is a thought only if it also begins where a sentence can. | "The key was *hers.*" isn't whispered. |
+| If the model list loads but the chosen model has no working route, the panel names the model and offers "Choose another model" and "Check again". | The writer can see what's wrong and fix it there. |
 
 ## Paid calls
 
