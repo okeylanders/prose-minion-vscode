@@ -13,9 +13,9 @@
 | 1 | Sound out of Cadence | Merged into the epic, 2026-12-29, after an outside review and two re-reviews | [#528](https://github.com/okeylanders/prose-minion-vscode/pull/528) |
 | 2 | What it cost | Merged into the epic, 2026-12-29 | [#530](https://github.com/okeylanders/prose-minion-vscode/pull/530) |
 | 3 | Choosing a model and a voice | Merged into the epic, 2026-12-29 | [#533](https://github.com/okeylanders/prose-minion-vscode/pull/533), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
-| 4 | The measured rhythm; then thoughts, the three rhythm choices and the length estimate | Merged into the epic, 2026-12-29. The [listening test](#the-listening-test) waits for Okey's verdict | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
+| 4 | The measured rhythm; then thoughts, the three rhythm choices and the length estimate | Merged into the epic, 2026-12-29. It passed the [listening test](#the-listening-test) | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
 | 4b | One approval, checked the same way before every paid send | Merged into the epic, 2026-12-29 | [#538](https://github.com/okeylanders/prose-minion-vscode/pull/538) |
-| 4c | Seven fixes from the builder's own review of slices 1 to 4 | Cleared at `38e4148fc`; merges when CI passes | [#540](https://github.com/okeylanders/prose-minion-vscode/pull/540) |
+| 4c | Seven fixes from the builder's own review of slices 1 to 4 | Merged into the epic, 2026-12-29 | [#540](https://github.com/okeylanders/prose-minion-vscode/pull/540) |
 | 5 | A persona's card | Written, in full checks. It stays out of the epic until the release PR for slices 1 to 4 is merged | [#539](https://github.com/okeylanders/prose-minion-vscode/pull/539) |
 
 ## Defaults taken
@@ -56,11 +56,11 @@ Each needs Okey's yes first. Planning made 13, for $0.45.
 
 ## The listening test
 
-The recordings are with Okey in the builder's session, not in the repo. **Waiting for Okey's verdict.**
+The recordings are with Okey in the builder's session, not in the repo. **Okey's verdict,** 2026-12-29: "read aloud sounded great last night when I tried it." The word-picking prompt stays as it is.
 
 - **Words picked in *Alice*:** tired, twice, thought, mind, trouble, White.
 - **Words picked in the scene:** lamp, Alice, there, hand, let. The model named 7, and the product's code kept the allowed 5.
-- "thought" and "let" look like weak picks on the page. If they sound wrong too, the picking prompt needs work before the release PR.
+- "thought" and "let" looked like weak picks on the page. Okey heard no problem.
 - **Measured:** in both scene recordings the mid-paragraph thought is much quieter, and the volume comes back straight after it.
 
 ## When this reaches release
