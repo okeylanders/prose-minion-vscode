@@ -24,3 +24,27 @@ The rhythm notes in calls 7 and 8, written by hand to match what Cadence could s
 > Take a full breath after each of these words: "bank", "do", "reading", "it", "mind", "stupid", "daisies". Give extra weight to these words: "tired", "nothing", "pictures", "use", "suddenly", "White Rabbit". Read from "when suddenly" to "close by her" quickly, in one breath.
 
 The recordings went to Okey in the planning session. They aren't in the repository.
+
+## Two more, 2026-12-29: can Eleven follow the rhythm?
+
+Okey said yes again ("Make the 2 calls"). Eleven v4 Turbo, `george`, the same 112 words, compared with call 1. They cost $0.0518, so the 13 calls came to $0.45.
+
+| # | What was sent | Length | Pauses | Of half a second or more | All pauses | Charged |
+|---|---|---|---|---|---|---|
+| 1 | the text as it is | 35.7 s | 13 | 3 | 5.0 s | $0.0237 |
+| 12 | `[pause]` at the seven breath places | 38.2 s | 11 | 8 | 6.2 s | $0.0259 |
+| 13 | the same, and six stressed words in capitals | 38.6 s | 12 | 8 | 7.0 s | $0.0259 |
+
+**Seconds of silence at each marked place,** matched to the text by order and time:
+
+| After | Plain | 12 | 13 |
+|---|---|---|---|
+| bank | 0.27 | 0.73 | 0.94 |
+| to do | 0.72 | 0.93 | 0.96 |
+| reading | 0.39 | 0.57 | 0.76 |
+| in it | 0.43 | 0.61 | 0.70 |
+| mind | 0.32 | 0.50 | 0.63 |
+| stupid | 0.52 | 0.56 | 0.61 |
+| daisies | 0.40 | 0.54 | 0.57 |
+
+All seven grew, both times. The two unmarked commas around "thought Alice" barely moved. The change is gentler than Gemini's or Inworld's. The words' weight can't be measured this way.
