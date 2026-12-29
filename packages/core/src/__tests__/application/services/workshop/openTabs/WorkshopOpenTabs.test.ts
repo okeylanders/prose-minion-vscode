@@ -242,6 +242,34 @@ describe('transcript.read of an open tab', () => {
     expect(mixed.content).toContain('The saved session saved-1 was not read. Session recall needs an open workspace folder.');
   });
 
+  it('keeps a tab of the former project from the new one: not listed, read, linked or shown, and nothing asked from it', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const id = main.tabId();
+    const { sessionId } = main.coordinator.openRoomIdentity();
+    const turnId = main.session.readRoomLedger().at(-1)!.id;
+    // Known here by its id before the folder changed, so only the workspace rule stands in the way.
+    expect((await list(quest)).content).toContain(id);
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'open' });
+
+    jest.spyOn(main.workspace, 'workspaceFolders').mockReturnValue([{ name: 'croquet', path: '/workspace/croquet' }]);
+    expect(main.coordinator.recallScope()).toEqual({ available: false, reason: 'workspace-changed' });
+
+    const listed = await list(quest);
+    expect(listed.status).toBe('success');
+    expect(listed.content).toContain('No other Workshop tab is open in this window.');
+    expect(listed.content).not.toContain(id);
+    const refused = await read(quest, id);
+    expect(refused.status).toBe('failed');
+    expect(refused.content).not.toMatch(/Hatter|Dormouse/);
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'dropped', reason: 'tab-not-open' });
+    expect(quest.recall.openTabDestination(sessionId)).toBeUndefined();
+
+    for (const asked of [await list(main), await read(main, quest.tabId())]) {
+      expect(asked).toMatchObject({ status: 'failed', metadata: { unavailableReason: 'workspace-changed' } });
+      expect(asked.content ?? '').not.toMatch(/midnight/i);
+    }
+  });
+
   it('reads tabs and saved sessions in one call, each with its own place', async () => {
     const { main, quest } = await mainAndSideQuest();
     const { sessionId } = await main.coordinator.saveNamed('Tea party');
