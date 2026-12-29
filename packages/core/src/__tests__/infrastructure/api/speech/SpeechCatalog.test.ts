@@ -3,7 +3,7 @@ import { estimateSpeechUsd, type SpeechRates } from '@shared/utils/speechPrice';
 import { json, listsOnly, speechLists } from '../../../mocks/speech';
 
 const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
-const listing = readSpeechListing(speechLists.speech, speechLists.models, speechLists.zdr);
+const listing = readSpeechListing(speechLists.speech, speechLists.models, speechLists.zdr)!;
 const priceOf = (modelId: string) => (rates: SpeechRates) => estimateSpeechUsd({ modelId, text: 'a'.repeat(1000), seconds: 60, rates });
 let fetched: jest.SpyInstance;
 beforeEach(() => { fetched = jest.spyOn(globalThis, 'fetch'); });
@@ -59,4 +59,38 @@ it('has no route when none that keeps nothing is running, rather than falling ba
   const catalog = new SpeechCatalog(log);
   const gemini = (await catalog.models())!.find(({ id }) => id === 'google/gemini-3.8-flash-tts')!;
   expect(await catalog.route(gemini, priceOf(gemini.id))).toBeUndefined();
+});
+
+it.each([
+  ['{}', {}], ['null data', { data: null }], ['an object for data', { data: {} }], ['a row naming no model', { data: [{ tag: 'elevenlabs' }] }], ['a row that is text', { data: ['elevenlabs'] }]
+])('offers nothing while the zero-retention list reads %s, and asks again', async (_name, zdr) => {
+  fetched.mockImplementation(async (url: string) => url.endsWith('/endpoints/zdr') ? json(zdr) : listsOnly(url));
+  const catalog = new SpeechCatalog(log);
+  expect(await catalog.models()).toBeUndefined();
+  expect(await catalog.route(listing.models[0], () => 1)).toBeUndefined();
+  fetched.mockImplementation(async (url: string) => listsOnly(url));
+  expect(await catalog.models()).toHaveLength(41);
+});
+
+it('has no route for a model the list names without one', async () => {
+  fetched.mockImplementation(async (url: string) => url.endsWith('/endpoints/zdr') ? json({ data: [{ model_id: 'elevenlabs/eleven-v4-turbo' }] }) : listsOnly(url));
+  const catalog = new SpeechCatalog(log);
+  const eleven = (await catalog.models())!.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
+  expect(await catalog.route(eleven, priceOf(eleven.id))).toBeUndefined();
+});
+
+it('takes an empty list at its word: no route keeps nothing', async () => {
+  fetched.mockImplementation(async (url: string) => url.endsWith('/endpoints/zdr') ? json({ data: [] }) : listsOnly(url));
+  const catalog = new SpeechCatalog(log);
+  const eleven = (await catalog.models())!.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
+  expect(await catalog.route(eleven, priceOf(eleven.id))).toMatchObject({ only: ['elevenlabs'], zeroRetention: false });
+});
+
+it.each([['prompt'], ['completion']] as const)('names the one route whose %s rate is missing, and no other', async missing => {
+  const lists = JSON.parse(JSON.stringify(speechLists)) as typeof speechLists;
+  for (const endpoint of lists.endpoints['elevenlabs/eleven-v4-turbo'].data.endpoints) { delete (endpoint.pricing as Partial<typeof endpoint.pricing>)[missing]; }
+  fetched.mockImplementation(async (url: string) => listsOnly(url, lists));
+  const catalog = new SpeechCatalog(log);
+  const eleven = (await catalog.models())!.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
+  expect((await catalog.route(eleven, priceOf(eleven.id)))?.only).toEqual(['elevenlabs']);
 });

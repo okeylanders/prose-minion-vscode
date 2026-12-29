@@ -76,19 +76,36 @@ const formatOf = (formats: readonly string[]): SpeechAudioFormat | undefined =>
 /** "ElevenLabs: Eleven v4 Turbo" is shown as "Eleven v4 Turbo". */
 const shortName = (name: string): string => name.replace(/^[^:]{1,40}:\s+/, '');
 
-/** Three lists as one. A model is offered only when it can read a manuscript and say what it's doing (D3). */
-export function readSpeechListing(speech: unknown, priced: unknown, keepNothing: unknown): Listing {
-  const prices = new Map(list(record(priced).data).map(record).map(row => [row.id, ratesOf(row.pricing)]));
+/**
+ * Each model's routes that keep nothing, or undefined when the list can't be
+ * trusted. An empty list says no route does; a missing or damaged one says
+ * nothing, and must never read as that. A row that names a model and no
+ * route leaves that model with none to use.
+ */
+function routesThatKeepNothing(answer: unknown): { zero: Map<string, Set<string>>; flagged: Set<string> } | undefined {
+  const { data } = record(answer);
+  if (!Array.isArray(data)) { return undefined; }
   const zero = new Map<string, Set<string>>();
-  const clean = new Set<string>();
-  for (const row of list(record(keepNothing).data).map(record)) {
+  const flagged = new Set<string>();
+  for (const row of data.map(record)) {
     const id = text(row.model_id);
     const tag = text(row.tag);
-    if (id && tag) {
-      zero.set(id, (zero.get(id) ?? new Set()).add(tag));
-      if (row.safety_retention !== true) { clean.add(id); }
-    }
+    if (!id) { return undefined; }
+    const tags = zero.get(id) ?? new Set<string>();
+    if (tag) { tags.add(tag); }
+    zero.set(id, tags);
+    // One route that keeps what a safety check flags is enough to say so: any of them may be used.
+    if (row.safety_retention !== undefined && row.safety_retention !== false) { flagged.add(id); }
   }
+  return { zero, flagged };
+}
+
+/** Three lists as one. A model is offered only when it can read a manuscript and say what it's doing (D3). */
+export function readSpeechListing(speech: unknown, priced: unknown, keepNothing: unknown): Listing | undefined {
+  const kept = routesThatKeepNothing(keepNothing);
+  if (!kept) { return undefined; }
+  const { zero, flagged } = kept;
+  const prices = new Map(list(record(priced).data).map(record).map(row => [row.id, ratesOf(row.pricing)]));
   const models: SpeechModel[] = [];
   const routes = new Map<string, Array<{ tag: string; maxCharacters?: number; formats: readonly string[] }>>();
   for (const row of list(record(speech).data).map(record)) {
@@ -103,7 +120,7 @@ export function readSpeechListing(speech: unknown, priced: unknown, keepNothing:
       id, name: shortName(text(row.name) ?? id), fullName: text(row.name) ?? id, voices: facts.voices, format,
       ...(facts.maxCharacters && { maxCharacters: facts.maxCharacters }),
       instructions: facts.instructions, timings: facts.timings, unit, rates,
-      retention: clean.has(id) ? 'none' : zero.has(id) ? 'flagged' : 'may'
+      retention: flagged.has(id) ? 'flagged' : zero.has(id) ? 'none' : 'may'
     });
     routes.set(id, list(row.endpoints).map(record).flatMap(endpoint => {
       const tag = text(endpoint.provider_slug);
@@ -148,7 +165,8 @@ export class SpeechCatalog {
     if (!pool.length) { return undefined; }
     const cost = (rates: SpeechRates): number => expectedUsd(rates) ?? Infinity;
     const best = pool.reduce((least, entry) => cost(entry.rates) < cost(least.rates) ? entry : least);
-    const same = pool.filter(({ rates }) => rates.prompt === best.rates.prompt && rates.completion === best.rates.completion);
+    // The chosen route is always named. One with a missing rate equals no other, so it stands alone.
+    const same = pool.filter(entry => entry === best || (entry.rates.prompt === best.rates.prompt && entry.rates.completion === best.rates.completion));
     const limits = [model.maxCharacters, ...same.map(entry => entry.maxCharacters)].filter((limit): limit is number => limit !== undefined);
     return {
       only: same.map(({ tag }) => tag).sort(), zeroRetention: keep !== undefined, rates: best.rates,

@@ -11,7 +11,7 @@ const NAMED_LANGUAGES = 2;
 
 const troubles = {
   unavailable: 'That sample couldn’t be made now. Nothing was sent.',
-  priceChanged: 'The price changed. Check it, then press again.',
+  priceChanged: 'The price or your API key changed. Check the price, then press again.',
   noKey: 'Add an OpenRouter key in Settings to hear a sample.',
   credit: 'Your OpenRouter account is out of credit, so nothing was read.',
   budget: 'OpenRouter refused the call: the key’s spending limit or a budget is used up.',

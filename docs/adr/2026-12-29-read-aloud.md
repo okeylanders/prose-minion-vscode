@@ -35,6 +35,7 @@ Okey, 2026-12-29. The paid written analysis was called Listen; "Read aloud" besi
 ### D1. The catalog
 
 - Three public reads, no key: speech models, `models?output_modalities=speech` for prices, and the zero-retention list. Eight-second limit, kept for the window, shared while in flight. Only success is kept; **Check again** reads anew.
+- A zero-retention list that can't be read whole makes the models unavailable. It never counts as "no route keeps nothing"; only a real empty list says that.
 - There is no built-in fallback list. A stale price is worse than none.
 - A model's own endpoint list is read when it is chosen, for its routes' prices.
 
@@ -43,7 +44,7 @@ Okey, 2026-12-29. The paid written analysis was called Listen; "Read aloud" besi
 - `POST /api/v1/audio/speech` with `model`, `input`, `voice`, `response_format` and `provider`. The plain form only. Never `output_delivery: "url"` and never a job: both store the audio at OpenRouter.
 - **Format:** `mp3` where listed, else `wav`. Never `opus`: desktop VS Code can't play it. The host checks the first bytes are what it asked for.
 - **Route:** `provider.only` names the routes at the price shown, so a fallback can't cost more. Where OpenRouter lists a zero-retention route, `provider.zdr` is true.
-- It reads the key per call, from the secret store, as the account client does. A stop aborts it. It gives up after 120 seconds with nothing arriving, or past 64 MB.
+- It is handed the key and sends before anything is awaited, so no other key can take its place. With no route named it sends nothing. A stop aborts it. It gives up after 120 seconds with nothing arriving, or past 64 MB.
 - It never retries. A second try could be a second charge.
 - `AgentRunEngine` and `OpenRouterClient` don't change. The architecture test that says who may build an OpenRouter client gains this one by name.
 
@@ -72,7 +73,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 - **The text sent is what should be spoken.** One pure function takes out front matter, code, comments, link addresses and Markdown marks, and unwraps square brackets, which several models act out. It keeps a map back to the passage, for following the words later. Nothing is reworded.
 - Bounds live in `PROMPT_BUDGETS.readAloud`: 1,500 words, or the model's own limit when lower.
 - One reading at a time in the sidebar. In a room it takes the room's one paid slot.
-- A key change stops the run, by a fingerprint taken at the start.
+- The plan names the account it was priced on, by a fingerprint of the key. Any key change before the call is sent sends nothing, even one changed back. After that, a different key stops the call.
 - **Ending early:** when the audio is under 60% of the expected length, the result says it may have stopped before the end.
 
 ### D5a. The measured rhythm

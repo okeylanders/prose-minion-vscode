@@ -154,7 +154,7 @@ describe('the voice picker', () => {
     kit.list();
     fireEvent.click(button(/^Hear Adam/));
     kit.answer({ status: 'priceChanged', sampleUsd: 0.02 });
-    expect(screen.getByRole('status').textContent).toBe('Adam: The price changed. Check it, then press again.');
+    expect(screen.getByRole('status').textContent).toBe('Adam: The price or your API key changed. Check the price, then press again.');
     expect(button('Hear Adam. About 2 cents.')).toBeTruthy();
     expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toHaveLength(1);
   });
