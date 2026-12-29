@@ -139,6 +139,8 @@ In order. Each can ship alone. Sizes are small, medium or large.
 - The third choice needs a report that already exists for that exact passage. Without one it is unavailable and says so. It never runs a paid report by itself.
 - Only the report's sections on the passage as written go out. Its suggested rewrites and its tables stay behind, so a voice can't read lines the writer didn't write.
 
+**If 2.22 has to be smaller,** ship slices 1 to 4. The card is the natural cut.
+
 ## Risks
 
 | Risk | What would settle it |
