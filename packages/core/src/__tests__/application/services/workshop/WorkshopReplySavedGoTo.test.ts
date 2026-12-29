@@ -297,6 +297,12 @@ describe('a link to an open tab (ADR 2026-10-05, amendment 2026-12-29 T6)', () =
       expect(() => parseWorkshopPersistedSession(saved)).toThrow();
     }
     reply.goToOpenTab = { sessionId: SESSION };
+    expect(parseWorkshopPersistedSession(saved)).toEqual(saved);
+    for (const other of [{ goToSavedSession: { sessionId: SESSION } }, { goToTurn: { ref: `current@${SESSION}/turn-7` } }]) {
+      Object.assign(reply, other);
+      expect(() => parseWorkshopPersistedSession(saved)).toThrow('the only link on its reply');
+      Object.keys(other).forEach((field) => { delete reply[field as keyof WorkshopTurn]; });
+    }
     reply.trailerOutcomes.goTo = { kept: 1, dropped: [], tab: true, saved: true };
     expect(() => parseWorkshopPersistedSession(saved)).toThrow();
   });

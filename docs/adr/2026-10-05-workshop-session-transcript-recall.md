@@ -1456,7 +1456,7 @@ In this release, for saved and unsaved tabs alike (O8).
 - **A tab read prints each message's ref:** `message tab@{session id}/{turn id}`. A saved read prints none, as before. The persona copies one, or the tab's id alone, into the go-to trailer it already has.
 - **Kept only when a result delivered it to that participant,** and only while the tab is open and still shows that message. The check needs no file, so settlement makes it in the reply's own commit.
 - **A saved tab's link is a saved-session link** (`goToSavedSession`). D13's path already shows the tab that has it, and it still works after the tab closes.
-- **An unsaved tab's link is `goToOpenTab: { sessionId, turnId? }`** on the reply: optional, exact, forward-only, ids only.
+- **An unsaved tab's link is `goToOpenTab: { sessionId, turnId? }`** on the reply: optional, exact, forward-only, ids only. A stored reply holding it beside `goToTurn` or `goToSavedSession` is refused: one link a reply.
 - **The press** is D13's route, by the reply's turn id. The host resolves the id by T2 and shows that tab at the message. If the tab is gone it answers `tab-closed`, and nothing opens.
 - **Stated limit:** what ties an unsaved tab's id to its later save is in memory. After VS Code restarts, a link to a tab that was saved since the link was made answers `tab-closed`, whose words point to Sessions.
 - **New drop reason:** `tab-not-open`. The go-to side gains `tab?: true` beside `saved`, so the warning names the right kind of link.

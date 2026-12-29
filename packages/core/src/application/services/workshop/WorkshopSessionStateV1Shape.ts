@@ -832,6 +832,10 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       shapeError(at, 'a session id, and a turn id when present, on a persona reply');
     }
   }
+  // One link a reply. Only pairs with the new field are refused: no released session can hold one.
+  if (turn.goToOpenTab !== undefined && (turn.goToTurn !== undefined || turn.goToSavedSession !== undefined)) {
+    shapeError(`${path}.goToOpenTab`, 'the only link on its reply');
+  }
   if (turn.nextPrompt !== undefined) {
     const at = `${path}.nextPrompt`;
     const suggestion = exactObject(turn.nextPrompt, at, ['text']);
