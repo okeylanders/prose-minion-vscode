@@ -25,5 +25,5 @@
 
 ## Known limits
 
-- After a VS Code restart, a tab nobody has clicked isn't loaded. The list counts these, and the persona asks for a click.
+- After a VS Code restart, a tab nobody has clicked isn't loaded. The list names these by the labels VS Code keeps when it can, and otherwise counts them. The persona asks for a click, or reads the saved session from its file.
 - After a restart, a link made while a tab was unsaved can't find that tab if it has been saved since. The line under the reply points to Sessions.
