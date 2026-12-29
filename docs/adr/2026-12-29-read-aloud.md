@@ -140,7 +140,7 @@ Okey, 2026-12-29, after eight readings of a page: "Thoughts only is best." Many 
 
 ### D9. The persona's card
 
-- One `<prose-minion-read-aloud>` a reply: `<excerpt/>`, optionally with a `<quote>`, or a group, path and lines. It can't name a voice, a model or a price (Q9).
+- One `<prose-minion-read-aloud>` a reply: `<excerpt/>`, optionally with a `<quote>` that stands in it once, or a configured file's group and path, whole or by its first and last lines. It can't name a voice, a model or a price (Q9).
 - It settles before the reply commits, through the group's own listing (`resolveConfiguredResource`). A bad one is dropped with a typed reason and joins trailer outcomes, the writer's warning and Try again.
 - Generate always waits for the writer (V5). Generate, Cancel and Delete go behind the room's gate. Price and Stop don't.
 - The text's fingerprint is checked again at the press: "The file this would read has changed."
@@ -153,7 +153,7 @@ Two optional, exact, forward-only fields on the reply, with no `schemaVersion` b
 - `readAloudRequest`: where, how many words and sentences, the text's fingerprint, whether cancelled;
 - `readAloudAudio`: the file's id, length, format, model, voice, whether the rhythm was on, and charge.
 
-No sound, no path, no passage text. An older build will refuse a session that holds them, as with earlier fields. Fixtures from before the fields, named and rolling, must keep reading. Rewind drops them with the turn. A Branch may name the same file, so deleting it shows "no longer available" in both.
+No sound, no path on disk, no passage text. An excerpt's passage is kept as offsets, and a configured file by its group and project path, as every card names one. An older build will refuse a session that holds them, as with earlier fields. Fixtures from before the fields, named and rolling, must keep reading. Rewind drops them with the turn. A Branch may name the same file, so deleting it shows "no longer available" in both.
 
 ### D11. What it cost
 

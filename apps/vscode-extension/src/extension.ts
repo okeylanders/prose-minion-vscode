@@ -138,6 +138,7 @@ import {
   OpenRouterSpeechClient,
   ReadAloudAudioStore,
   ReadAloudChoices,
+  ReadAloudPlayback,
   ReadAloudService,
   SpeechCatalog,
   WorkshopImageStagedFiles,
@@ -742,6 +743,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     cadencePronunciations,
     cadenceListen,
     readAloud,
+    readAloudPlayback: new ReadAloudPlayback(),
     readAloudChoices: new ReadAloudChoices(platform.settings, platform.globalState),
     styleFlagsService,
     wordFrequencyService,
@@ -971,6 +973,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const coreServices: CoreServices = {
       ...windowServices,
       draftEditRunStarter,
+      readAloudFiles: projectScopeFiles,
       reportBatch: { files: projectScopeFiles, reports: windowServices.savedReports, assistant: assistantToolService },
       assistantToolService,
       workshopSessionService,
@@ -1078,7 +1081,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       openAssistantSettings: () => {
         void vscode.commands.executeCommand('prose-minion.openSettingsOverlay');
       }
-    }
+    },
+    audioFolder
   );
   context.subscriptions.push(
     workshopPanelProvider,

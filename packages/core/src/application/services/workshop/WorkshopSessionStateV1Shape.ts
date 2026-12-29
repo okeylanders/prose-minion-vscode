@@ -78,6 +78,7 @@ import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRe
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
 import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertReportBatchShape } from './reportBatch/WorkshopReportBatchRecords';
+import { assertWorkshopReadAloudShapes } from './readAloud/WorkshopReadAloudRecords';
 import { assertWorkshopDraftEditShape } from './draftEdit/WorkshopDraftEditRecords';
 import { assertWorkshopPassageSearchShapes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import { assertWorkshopTrailerOutcomesShape, assertWorkshopTrailerWarningDismissedShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
@@ -683,6 +684,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'draftEditRun',
       'reportBatch',
+      'readAloudRequest', 'readAloudAudio',
       'passageSearchRequest',
       'passageSearchResults',
       'passageSearchDelivery',
@@ -844,6 +846,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   assertWorkshopCategorySearchShapes(turn, path);
   assertWorkshopDraftEditShape(turn, path);
   assertReportBatchShape(turn, path);
+  assertWorkshopReadAloudShapes(turn, path);
   if (turn.todoStatusChanges !== undefined) {
     assertWorkshopTodoStatusChangesShape(turn.todoStatusChanges, `${path}.todoStatusChanges`, turn);
   }

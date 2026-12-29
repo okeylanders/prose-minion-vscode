@@ -1,4 +1,5 @@
 import { reportBatchEvent } from '../reportBatch/WorkshopReportBatchRecords';
+import { readAloudEvent } from '../readAloud/WorkshopReadAloudRecords';
 import { draftEditEvent } from '@/application/services/workshop/draftEdit/WorkshopDraftEditReport';
 /**
  * The Workshop transcript: what a reader sees in the thread, as data.
@@ -219,6 +220,9 @@ export function projectWorkshopTranscript(
       ...paidSearchCard(entry, turn), ...highlightSet(entry, turn),
       ...(entry.kind === 'reply' && turn.reportBatch
         ? [{ kind: 'event' as const, turnId: turn.id, timestamp: turn.timestamp, text: reportBatchEvent(turn.reportBatch) }]
+        : []),
+      ...(entry.kind === 'reply' && turn.readAloudRequest
+        ? [{ kind: 'event' as const, turnId: turn.id, timestamp: turn.timestamp, text: readAloudEvent(turn.readAloudRequest, turn.readAloudAudio) }]
         : []),
       ...(entry.kind === 'reply' && turn.draftEditRun
         ? [{ kind: 'event' as const, turnId: turn.id, timestamp: turn.timestamp, text: draftEditEvent(turn.draftEditRun) }]

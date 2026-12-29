@@ -52,6 +52,7 @@ export * from './passageSearch';
 export * from './categorySearch';
 export * from './draftEditRun';
 export * from './reportBatch';
+export * from './readAloud';
 export * from './highlights';
 export * from './sessionRecovery';
 export * from './sessionDescription';

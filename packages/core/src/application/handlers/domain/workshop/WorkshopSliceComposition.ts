@@ -23,11 +23,13 @@ import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
 import { WorkshopDraftEditHandler } from '@handlers/domain/workshop/WorkshopDraftEditHandler';
 import { WorkshopReportBatchHandler } from '@handlers/domain/workshop/WorkshopReportBatchHandler';
+import { WorkshopReadAloudHandler } from '@handlers/domain/workshop/WorkshopReadAloudHandler';
 import { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { resolveWorkshopReplyDraftEdit } from '@/application/services/workshop/draftEdit/WorkshopReplyDraftEdit';
 import { resolveWorkshopReplyReportBatch } from '@/application/services/workshop/reportBatch/WorkshopReplyReportBatch';
+import { resolveWorkshopReplyReadAloud } from '@/application/services/workshop/readAloud/WorkshopReplyReadAloud';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
@@ -107,6 +109,7 @@ export class WorkshopSliceComposition {
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
   private readonly draftEdit: WorkshopDraftEditHandler;
   private readonly reportBatch: WorkshopReportBatchHandler;
+  private readonly readAloud: WorkshopReadAloudHandler;
   private readonly paidRuns: WorkshopPaidRunSlot;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
@@ -370,6 +373,10 @@ export class WorkshopSliceComposition {
       paid: this.paidRuns, session, persistence: sessionPersistence, ports: dependencies.reportBatch,
       postMessage, postSessionState: host.postSessionState, settled: () => this.afterRoomRunSettled()
     });
+    this.readAloud = new WorkshopReadAloudHandler({
+      paid: this.paidRuns, session, persistence: sessionPersistence, ports: dependencies.readAloud,
+      postMessage, postSessionState: host.postSessionState, settled: () => this.afterRoomRunSettled()
+    });
     this.bookmarkHandler = new WorkshopBookmarkHandler(
       session,
       outputChannel,
@@ -625,6 +632,7 @@ export class WorkshopSliceComposition {
     this.locationsProposalHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopLocationsProposalHandler'));
     this.draftEdit.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopDraftEditHandler'));
     this.reportBatch.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopReportBatchHandler'));
+    this.readAloud.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopReadAloudHandler'));
     this.passageSearchHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopPassageSearchHandler'));
     this.bookmarkHandler.registerRoutes(
       router,
@@ -683,6 +691,12 @@ export class WorkshopSliceComposition {
   replyReportBatch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyReportBatch(reply, {
     hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
   }, this.dependencies.session.getExcerpt());
+
+  replyReadAloud = (reply: string, signal: AbortSignal) => resolveWorkshopReplyReadAloud(reply, {
+    files: this.dependencies.readAloud?.files, excerpt: () => this.dependencies.session.getExcerpt(), signal
+  });
+  readAloudCard = (turn: WorkshopTurn) => this.readAloud.card(turn);
+  readAloudSettingsChanged(): void { this.readAloud.settingsChanged(); }
 
   replyDraftEditRun = (reply: string, signal: AbortSignal) => resolveWorkshopReplyDraftEdit(reply, {
     intake: this.dependencies.contextIntakeService, getExcerpt: () => this.dependencies.session.getExcerpt()
@@ -768,6 +782,7 @@ export class WorkshopSliceComposition {
     this.sessionDraftHandler.dispose();
     this.draftEdit.dispose();
     this.reportBatch.dispose();
+    this.readAloud.dispose();
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();

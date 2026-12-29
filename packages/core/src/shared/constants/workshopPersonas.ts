@@ -164,6 +164,10 @@ export const WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH =
 export const WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH =
   'workshop-personas/draft-edit-run-capability.md';
 
+/** The read-aloud request trailer's grammar (ADR 2026-12-29 D9): every persona, host and guest, with no setting. */
+export const WORKSHOP_READ_ALOUD_REQUEST_PROMPT_PATH =
+  'workshop-personas/read-aloud-request.md';
+
 /** The ask-only highlights trailer for an excerpt’s source or a configured project file. */
 export const WORKSHOP_HIGHLIGHTS_PROMPT_PATH =
   'workshop-personas/highlights.md';
@@ -320,7 +324,7 @@ export function workshopPersonaSystemPromptPaths(
     // And may ask for a passage search, which only the writer runs (ADR 2026-11-20 D16).
     ...(participant
       ? [WORKSHOP_TODO_STATUS_PROMPT_PATH, WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
-        WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
+        WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_DRAFT_EDIT_RUN_PROMPT_PATH, WORKSHOP_READ_ALOUD_REQUEST_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
       : []),
     // Unconditional capability grammars for host and guest alike (ADR 2026-11-17 D16).
     ...(participant

@@ -43,6 +43,7 @@ import {
   WorkshopEarlierTurnsPage,
   WorkshopTurn,
   WorkshopReportBatchReceipt,
+  WorkshopReadAloudAudio,
   type WorkshopDroppedTrailerFrame,
   type WorkshopTrailerRetryAnswer,
   WorkshopTurnModel,
@@ -1978,7 +1979,8 @@ export class WorkshopSessionService {
     goToTurn?: WorkshopTurn['goToTurn'],
     goToSavedSession?: WorkshopTurn['goToSavedSession'],
     draftEditRun?: WorkshopTurn['draftEditRun'],
-    reportBatch?: WorkshopTurn['reportBatch']
+    reportBatch?: WorkshopTurn['reportBatch'],
+    readAloudRequest?: WorkshopTurn['readAloudRequest']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2115,6 +2117,7 @@ export class WorkshopSessionService {
     }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     if ((isHost || isGuest) && reportBatch) { turn.reportBatch = reportBatch; }
+    if ((isHost || isGuest) && readAloudRequest) { turn.readAloudRequest = readAloudRequest; }
     if ((isHost || isGuest) && draftEditRun) {
       turn.draftEditRun = draftEditRun;
     }
@@ -2349,6 +2352,30 @@ export class WorkshopSessionService {
       if (card && !card.receipt && !card.cancelled) {
         accepted = true;
         turn.reportBatch = result === 'cancelled' ? { ...card, cancelled: true } : { ...card, receipt: result };
+      }
+    });
+    return accepted;
+  }
+
+  /** The writer cancels a request that made no audio. */
+  cancelReadAloud(turnId: string): boolean {
+    let accepted = false;
+    this.turnLedger.update(turnId, turn => {
+      if (turn.readAloudRequest && !turn.readAloudRequest.cancelled && !turn.readAloudAudio) {
+        accepted = true;
+        turn.readAloudRequest = { ...turn.readAloudRequest, cancelled: true };
+      }
+    });
+    return accepted;
+  }
+
+  /** The newest reading replaces the last, or with none the card asks again. */
+  settleReadAloudAudio(turnId: string, audio: WorkshopReadAloudAudio | undefined): boolean {
+    let accepted = false;
+    this.turnLedger.update(turnId, turn => {
+      if (turn.readAloudRequest && !turn.readAloudRequest.cancelled) {
+        accepted = true;
+        if (audio) { turn.readAloudAudio = audio; } else { delete turn.readAloudAudio; }
       }
     });
     return accepted;

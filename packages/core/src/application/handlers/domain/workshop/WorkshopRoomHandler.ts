@@ -405,7 +405,9 @@ export class WorkshopRoomHandler {
     reportBatch?: WorkshopSliceCompositionDependencies['reportBatch'],
     private readonly creation?: WorkshopSliceCompositionDependencies['creation'],
     /** The Reports tab (ADR 2026-12-15 addendum R1): the window's one `SavedReports`, built in `extension.ts`. */
-    savedReports?: WorkshopSliceCompositionDependencies['savedReports']
+    savedReports?: WorkshopSliceCompositionDependencies['savedReports'],
+    /** A persona's card that reads a passage aloud (ADR 2026-12-29 D9): the window's services and this view's audio addresses. */
+    readAloud?: WorkshopSliceCompositionDependencies['readAloud']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -449,6 +451,7 @@ export class WorkshopRoomHandler {
         workshopHighlights: this.workshopHighlights,
         ...(this.images && { images: this.images }),
         ...(savedReports && { savedReports }),
+        ...(readAloud && { readAloud }),
         outputChannel: this.outputChannel
       },
       {
@@ -604,6 +607,7 @@ export class WorkshopRoomHandler {
       categorySearch: (reply, signal) => this.sliceComposition.replyCategorySearch(reply, signal),
       draftEditRun: (reply, signal) => this.sliceComposition.replyDraftEditRun(reply, signal),
       reportBatch: (reply, signal) => this.sliceComposition.replyReportBatch(reply, signal),
+      readAloud: (reply, signal) => this.sliceComposition.replyReadAloud(reply, signal),
       reactionsOpen: () => this.conversationSettingsService.personaReactionsOpen(),
       nextPromptOpen: () => this.conversationSettingsService.optionalInstructions().nextPrompt,
       settled: (requestId) => this.settleActiveRun(requestId)
@@ -1039,6 +1043,7 @@ export class WorkshopRoomHandler {
           categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
           draftEditRun: await this.sliceComposition.replyDraftEditRun(result.content, controller.signal),
           reportBatch: await this.sliceComposition.replyReportBatch(result.content, controller.signal),
+          readAloud: await this.sliceComposition.replyReadAloud(result.content, controller.signal),
           highlights: await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
@@ -1719,6 +1724,7 @@ export class WorkshopRoomHandler {
         categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
         draftEditRun: await this.sliceComposition.replyDraftEditRun(result.content, controller.signal),
         reportBatch: await this.sliceComposition.replyReportBatch(result.content, controller.signal),
+        readAloud: await this.sliceComposition.replyReadAloud(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
           ? await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,
@@ -2106,6 +2112,7 @@ export class WorkshopRoomHandler {
       authorPresent: (turn) => workshopEditOfferAuthorTarget(this.session, turn) !== undefined,
       liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
       runningReportBatch: (turnId) => this.sliceComposition.runningReportBatch(turnId),
+      readAloud: (turn) => this.sliceComposition.readAloudCard(turn),
       runningDraftEdit: (turnId) => this.sliceComposition.runningDraftEdit(turnId),
       passageSearch: (turnId) => this.sliceComposition.passageSearchWindowCard(turnId)
     };
@@ -2120,6 +2127,9 @@ export class WorkshopRoomHandler {
     };
     void this.postMessage(message);
   }
+
+  /** The voice model or how a passage is read changed in Settings. */
+  readAloudSettingsChanged(): void { this.sliceComposition.readAloudSettingsChanged(); }
 
   refreshModelState(): void {
     if (!this.disposed) {

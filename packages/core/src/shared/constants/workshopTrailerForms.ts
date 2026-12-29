@@ -35,6 +35,11 @@ export const WORKSHOP_TRAILER_FORMS: Readonly<Record<WorkshopTrailerWarningKind,
     noun: 'report batch request',
     form: '<prose-minion-report-batch>\n<toolId>fresh</toolId>\n<group>chapters</group>\n</prose-minion-report-batch>'
   },
+  'read-aloud': {
+    tag: 'prose-minion-read-aloud',
+    noun: 'read aloud request',
+    form: '<prose-minion-read-aloud>\n<path group="chapters">alice/03.md</path>\n<startLine>12</startLine>\n<endLine>18</endLine>\n</prose-minion-read-aloud>'
+  },
   'draft-edit-run': {
     tag: 'prose-minion-draft-edit-run',
     noun: 'Draft Edit request',

@@ -1,6 +1,7 @@
 /** VS Code's Workshop editors. Each attachment has one durable slot, one handler and one set of seed receivers. */
 import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
+import { webviewAudio, webviewAudioRoots } from './webviewAudio';
 import {
   CoreServices,
   isWorkshopRoomId,
@@ -46,7 +47,9 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     private readonly rooms: WorkshopPanelRooms,
     private readonly outputChannel: vscode.OutputChannel,
     private readonly platform: Platform,
-    private readonly uiActions: WorkshopUiActions = {}
+    private readonly uiActions: WorkshopUiActions = {},
+    /** Kept audio a persona's card plays (ADR 2026-12-29 D7). */
+    private readonly audioFolder?: vscode.Uri
   ) {
     this.unsavedSessions = new WorkshopUnsavedSessions(rooms, workspaceIdentity,
       () => !this.disposed && this.unresolvedNativeEditors().length === 0,
@@ -347,7 +350,7 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     if (roomId !== PRIMARY_WORKSHOP_ROOM_ID) { ++this.navigation; }
     const panel = vscode.window.createWebviewPanel(
       roomId === PRIMARY_WORKSHOP_ROOM_ID ? WORKSHOP_EDITOR.primary : WORKSHOP_EDITOR.secondary, 'Workshop', column,
-      { enableScripts: true, localResourceRoots: [this.extensionUri], retainContextWhenHidden: true }
+      { enableScripts: true, localResourceRoots: webviewAudioRoots(this.extensionUri, this.audioFolder), retainContextWhenHidden: true }
     );
     try {
       return this.attachPanel(panel, roomId, true, opening);
@@ -385,6 +388,7 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     const tab: WorkshopPanelTab = new WorkshopPanelTab(
       roomId, panel, this.extensionUri, services, ready, this.outputChannel, this.platform, {
         ...this.uiActions,
+        ...webviewAudio(panel.webview, this.audioFolder),
         reserveWorkshopBranch: () => {
           const destinationId = randomUUID();
           const column = tab.panel.viewColumn ?? vscode.window.tabGroups?.activeTabGroup?.viewColumn ?? vscode.ViewColumn.Active;
@@ -406,7 +410,7 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
         if (this.nativeProbe === undefined && this.focusOrder[0] !== tab && roomId !== PRIMARY_WORKSHOP_ROOM_ID) { ++this.navigation; }
         this.focus(tab);
       }, () => this.detach(tab), () => this.refreshTitles(),
-      roomId === PRIMARY_WORKSHOP_ROOM_ID ? 'Workshop' : `Workshop · Room ${number}`, opening
+      roomId === PRIMARY_WORKSHOP_ROOM_ID ? 'Workshop' : `Workshop · Room ${number}`, opening, webviewAudioRoots(this.extensionUri, this.audioFolder)
     );
     this.tabs.set(roomId, tab);
     this.refreshTitles();

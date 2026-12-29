@@ -2,7 +2,7 @@ import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAlou
 import { randomUUID } from 'node:crypto';
 import { sameForAnyVoice, type ReadAloudApproval } from '@/application/services/readAloud/readAloudApproval';
 import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
-import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -10,10 +10,13 @@ import { isReadAloudRhythm } from '@shared/constants/readAloud';
 import { formatUsd } from '@shared/utils/inferenceCost';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
 import {
-  MessageType, type ReadAloudChooseMessage, type ReadAloudExtensionToWebviewMessage, type ReadAloudModelView, type ReadAloudModelsRequestMessage,
+  MessageType, type ReadAloudChooseMessage, type ReadAloudChosenPayload, type ReadAloudExtensionToWebviewMessage, type ReadAloudModelView, type ReadAloudModelsRequestMessage,
   type ReadAloudSampleMessage, type ReadAloudSampleResultPayload, type ReadAloudSampleView, type ReadAloudVoicesRequestMessage
 } from '@messages';
 import type { MessageRouter } from '../MessageRouter';
+
+/** A passage a voice is chosen for: its first sentence is what a sample says. */
+export type ReadAloudVoicePassages = { lookup(id: string): Pick<CadenceSnapshotRecord, 'text' | 'sentences'> | undefined };
 
 export type ReadAloudVoicePort = Pick<ReadAloudService, 'plan' | 'run' | 'models' | 'measure' | 'samples'>;
 
@@ -43,17 +46,40 @@ export function sampleSentence({ sentences }: Pick<CadenceSnapshotRecord, 'sente
 export class ReadAloudVoiceRoute {
   private offer?: { readonly id: string; readonly snapshotId: string; readonly modelId: string; readonly approval?: ReadAloudApproval; readonly usd?: number };
   private sampling = false;
+  private announced: string;
 
   constructor(
     private readonly service: ReadAloudVoicePort,
     private readonly choices: ReadAloudChoices,
-    private readonly snapshots: Pick<CadenceSnapshots, 'lookup'>,
+    private readonly snapshots: ReadAloudVoicePassages,
     private readonly audioUrl: (fileName: string) => string | undefined,
     private readonly send: (message: ReadAloudExtensionToWebviewMessage) => void,
     private readonly canStart: () => boolean,
     /** Heard before anything is awaited, so no older price outlives the choice. */
     private readonly onChoosing: () => void
-  ) {}
+  ) {
+    this.announced = this.settings();
+  }
+
+  private settings(): string { return JSON.stringify([this.choices.model(), this.choices.rhythm(), this.choices.thoughts()]); }
+
+  /** Settings changed the model or the direction somewhere else. The view prices again. */
+  settingsChanged(): void {
+    if (this.settings() === this.announced) { return; }
+    this.onChoosing();
+    this.chosen({ requestId: null, kind: 'model', saved: true });
+  }
+
+  /** What a passage can be read with changed, though no choice did. */
+  directionChanged(): void {
+    this.onChoosing();
+    this.chosen({ requestId: null, kind: 'rhythm', saved: true });
+  }
+
+  private chosen(payload: ReadAloudChosenPayload): void {
+    this.announced = this.settings();
+    this.reply(MessageType.READ_ALOUD_CHOSEN, payload);
+  }
 
   private offered(snapshotId: string, modelId: string, plan: ReadAloudPlan | undefined) {
     const usd = plan?.usd;
@@ -134,7 +160,7 @@ export class ReadAloudVoiceRoute {
       if (payload.kind === 'rhythm' && !isReadAloudRhythm(payload.rhythm)) { return; }
       const choice = payload.kind === 'rhythm' ? this.choices.chooseRhythm(payload.rhythm) : this.choices.chooseThoughts(payload.on === true);
       const kept = await choice.then(() => true, () => false);
-      this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId: payload.requestId, kind: payload.kind, saved: kept });
+      this.chosen({ requestId: payload.requestId, kind: payload.kind, saved: kept });
       return;
     }
     if (!validId(payload.modelId) || !['model', 'voice', 'favourite'].includes(payload.kind) ||
@@ -153,7 +179,7 @@ export class ReadAloudVoiceRoute {
         // Settings can refuse a write. The view is told nothing changed.
       }
     }
-    this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId, kind, saved });
+    this.chosen({ requestId, kind, saved });
   }
 
   private async sample({ payload }: ReadAloudSampleMessage): Promise<void> {

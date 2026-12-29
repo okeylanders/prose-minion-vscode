@@ -135,6 +135,13 @@ export const WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS = [
 ] as const;
 export type WorkshopReportBatchTrailerDropReason = typeof WORKSHOP_REPORT_BATCH_TRAILER_DROP_REASONS[number];
 
+/** A read-aloud request's drops (ADR 2026-12-29 D9). A passage over the limit is shown, with why it can't be read. */
+export const WORKSHOP_READ_ALOUD_TRAILER_DROP_REASONS = [
+  'malformed', 'cut-off', 'misplaced', 'extra-reading', 'no-excerpt', 'quote-not-found', 'quote-ambiguous', 'unknown-group', 'unknown-file',
+  'ambiguous-file', 'lines-not-found', 'nothing-to-read', 'file-unreadable', 'catalog-unreadable', 'wrong-run'
+] as const;
+export type WorkshopReadAloudTrailerDropReason = typeof WORKSHOP_READ_ALOUD_TRAILER_DROP_REASONS[number];
+
 export const WORKSHOP_DRAFT_EDIT_RUN_TRAILER_DROP_REASONS = [
   'malformed', 'cut-off', 'misplaced', 'extra-run', 'unknown-group', 'unknown-file', 'ambiguous-file',
   'no-excerpt', 'pasted-excerpt', 'excerpt-unreadable', 'catalog-unreadable', 'wrong-run'
@@ -170,6 +177,7 @@ export type WorkshopTrailerDropReason =
   | WorkshopLocationsTrailerDropReason
   | WorkshopDraftEditRunTrailerDropReason
   | WorkshopReportBatchTrailerDropReason
+  | WorkshopReadAloudTrailerDropReason
   | WorkshopPassageSearchTrailerDropReason;
 
 /** How many frames were dropped for one reason; `count` is at least 1. */
@@ -262,4 +270,5 @@ export interface WorkshopTrailerOutcomes {
   categorySearch?: WorkshopPassageSearchTrailerOutcomes;
   draftEditRun?: { cards: number; dropped: WorkshopTrailerDrop<WorkshopDraftEditRunTrailerDropReason>[] };
   reportBatch?: { cards: number; dropped: WorkshopTrailerDrop<WorkshopReportBatchTrailerDropReason>[] };
+  readAloud?: { cards: number; dropped: WorkshopTrailerDrop<WorkshopReadAloudTrailerDropReason>[] };
 }

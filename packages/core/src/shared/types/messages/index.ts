@@ -218,8 +218,10 @@ import {
   WorkshopPassageSearchExtensionMessage,
   WorkshopDraftEditWebviewMessage,
   WorkshopReportBatchWebviewMessage,
+  WorkshopReadAloudWebviewMessage,
   WorkshopDraftEditExtensionMessage,
   WorkshopReportBatchExtensionMessage,
+  WorkshopReadAloudExtensionMessage,
   WorkshopRecoverNamedSessionMessage,
   WorkshopNamedSessionRecoveryResultMessage,
   WorkshopSetTurnBookmarkMessage,
@@ -493,6 +495,7 @@ export type WebviewToExtensionMessage =
   | WorkshopPassageSearchWebviewMessage
   | WorkshopDraftEditWebviewMessage
   | WorkshopReportBatchWebviewMessage
+  | WorkshopReadAloudWebviewMessage
   | WorkshopRecoverNamedSessionMessage
   | WorkshopSetTurnBookmarkMessage
   | WorkshopSetTurnReactionMessage
@@ -679,6 +682,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopPassageSearchExtensionMessage
   | WorkshopDraftEditExtensionMessage
   | WorkshopReportBatchExtensionMessage
+  | WorkshopReadAloudExtensionMessage
   | WorkshopNamedSessionRecoveryResultMessage
   | WorkshopMemoryEditDataMessage
   | WorkshopMemoryEstimateResultMessage

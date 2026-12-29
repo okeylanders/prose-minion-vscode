@@ -2,6 +2,7 @@ import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG, type WorkshopReplyGoToContr
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_REDACTION, WORKSHOP_CATEGORY_SEARCH_TAG, type WorkshopReplyCategorySearchControl } from '@/utils/workshopReplyCategorySearch';
 import { judgeWorkshopReplyDraftEditRun, WORKSHOP_DRAFT_EDIT_RUN_ONLY_REPLY_LINE, WORKSHOP_DRAFT_EDIT_RUN_REDACTION, WORKSHOP_DRAFT_EDIT_RUN_TAG, type WorkshopReplyDraftEditRunControl } from '@/utils/workshopReplyDraftEditRun';
 import { judgeWorkshopReplyReportBatch, WORKSHOP_REPORT_BATCH_ONLY_REPLY_LINE, WORKSHOP_REPORT_BATCH_REDACTION, WORKSHOP_REPORT_BATCH_TAG, type WorkshopReplyReportBatchControl } from '@/utils/workshopReplyReportBatch';
+import { judgeWorkshopReplyReadAloud, WORKSHOP_READ_ALOUD_ONLY_REPLY_LINE, WORKSHOP_READ_ALOUD_REDACTION, WORKSHOP_READ_ALOUD_TAG, type WorkshopReplyReadAloudControl } from '@/utils/workshopReplyReadAloud';
 import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 import {
   judgeWorkshopReplyNextPrompt,
@@ -192,6 +193,7 @@ export interface WorkshopTrailerKinds {
   readonly categorySearch?: boolean;
   readonly draftEditRun?: boolean;
   readonly reportBatch?: boolean;
+  readonly readAloud?: boolean;
   readonly highlights?: boolean;
   readonly goTo?: boolean;
   /** The go-to link that landed names a saved session (ADR 2026-12-04 D12). */
@@ -237,6 +239,12 @@ export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): stri
     return others === WORKSHOP_NO_MESSAGE_REPLY_LINE
       ? WORKSHOP_REPORT_BATCH_ONLY_REPLY_LINE
       : `${others.slice(0, -1)}, and asked for a batch of reports.`;
+  }
+  if (kinds.readAloud) {
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, readAloud: false });
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE
+      ? WORKSHOP_READ_ALOUD_ONLY_REPLY_LINE
+      : `${others.slice(0, -1)}, and asked to have a passage read aloud.`;
   }
   if (kinds.categorySearch) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, categorySearch: false });
@@ -317,6 +325,7 @@ export interface WorkshopReplyControls {
   readonly categorySearch?: WorkshopReplyCategorySearchControl;
   readonly draftEditRun?: WorkshopReplyDraftEditRunControl;
   readonly reportBatch?: WorkshopReplyReportBatchControl;
+  readonly readAloud?: WorkshopReplyReadAloudControl;
   readonly goTo?: WorkshopReplyGoToControl;
   readonly highlights?: WorkshopReplyHighlightsControl;
   /** The reply's next-prompt frames, judged (addendum 2026-12-09, N1); absent when it held none. */
@@ -365,6 +374,7 @@ const TRAILER_TAGS = [
   WORKSHOP_CATEGORY_SEARCH_TAG,
   WORKSHOP_DRAFT_EDIT_RUN_TAG,
   WORKSHOP_REPORT_BATCH_TAG,
+  WORKSHOP_READ_ALOUD_TAG,
   WORKSHOP_HIGHLIGHTS_TAG,
   WORKSHOP_GO_TO_TAG,
   WORKSHOP_NEXT_PROMPT_TAG
@@ -383,6 +393,7 @@ const REDACTIONS: Readonly<Record<string, string>> = {
   [WORKSHOP_CATEGORY_SEARCH_TAG]: WORKSHOP_CATEGORY_SEARCH_REDACTION,
   [WORKSHOP_DRAFT_EDIT_RUN_TAG]: WORKSHOP_DRAFT_EDIT_RUN_REDACTION,
   [WORKSHOP_REPORT_BATCH_TAG]: WORKSHOP_REPORT_BATCH_REDACTION,
+  [WORKSHOP_READ_ALOUD_TAG]: WORKSHOP_READ_ALOUD_REDACTION,
   [WORKSHOP_PASSAGE_SEARCH_TAG]: WORKSHOP_PASSAGE_SEARCH_REDACTION,
   [WORKSHOP_GO_TO_TAG]: '[go-to message removed]',
   [WORKSHOP_HIGHLIGHTS_TAG]: WORKSHOP_HIGHLIGHTS_REDACTION,
@@ -420,6 +431,7 @@ export function extractWorkshopReplyControls(
   const categorySearchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_CATEGORY_SEARCH_TAG);
   const draftEditRunFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_DRAFT_EDIT_RUN_TAG);
   const reportBatchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_REPORT_BATCH_TAG);
+  const readAloudFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_READ_ALOUD_TAG);
   // A reply can ask for one priced search. Keep Passage precedence for a mixed trailer.
   const categorySearch = judgeWorkshopReplyCategorySearch(categorySearchFrames);
   if (passageSearchFrames.length && categorySearch.request) {
@@ -462,6 +474,7 @@ export function extractWorkshopReplyControls(
     ...(locationsFrames.length > 0 ? { locations: judgeWorkshopReplyLocations(locationsFrames) } : {}),
     ...(categorySearchFrames.length && { categorySearch }),
     ...(draftEditRunFrames.length && { draftEditRun: judgeWorkshopReplyDraftEditRun(draftEditRunFrames) }),
+    ...(readAloudFrames.length && { readAloud: judgeWorkshopReplyReadAloud(readAloudFrames) }),
     ...(reportBatchFrames.length && { reportBatch: judgeWorkshopReplyReportBatch(reportBatchFrames) }),
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
     ...(goToFrames.length > 0 ? { goTo: judgeWorkshopReplyGoTo(goToFrames) } : {}),
@@ -481,6 +494,7 @@ export function extractWorkshopReplyControls(
       ...(categorySearchFrames.length && { categorySearch: true }),
       ...(draftEditRunFrames.length && { draftEditRun: true }),
       ...(reportBatchFrames.length && { reportBatch: true }),
+      ...(readAloudFrames.length && { readAloud: true }),
       ...(goToFrames.length > 0 ? { goTo: true } : {}),
       ...(highlightsFrames.length > 0 ? { highlights: true } : {}),
       ...(nextPromptFrames.length > 0 ? { nextPrompt: true } : {})
@@ -585,7 +599,7 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   const { trailers } = controls;
   // An offer-only reply names nothing, so its line is "Replied without a message." (ADR 2026-11-10 addendum).
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
-    || trailers.locations || trailers.passageSearch || trailers.categorySearch || trailers.draftEditRun || trailers.reportBatch || controls.goTo || controls.highlights || controls.nextPrompt)
+    || trailers.locations || trailers.passageSearch || trailers.categorySearch || trailers.draftEditRun || trailers.reportBatch || trailers.readAloud || controls.goTo || controls.highlights || controls.nextPrompt)
     && controls.rest.trim().length === 0) {
     return { text: withWorkshopTruncationNotice(workshopTrailersOnlyReplyLine(trailers), controls.truncationNotice), hostLine: true };
   }

@@ -63,6 +63,9 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   if (outcomes.reportBatch) {
     add('report-batch', outcomes.reportBatch.cards, { dropped: outcomes.reportBatch.dropped.filter(({ reason }) => reason !== 'wrong-run') });
   }
+  if (outcomes.readAloud) {
+    add('read-aloud', outcomes.readAloud.cards, { dropped: outcomes.readAloud.dropped.filter(({ reason }) => reason !== 'wrong-run') });
+  }
   const draftEdit = outcomes.draftEditRun;
   if (draftEdit) {
     add('draft-edit-run', draftEdit.cards, { dropped: draftEdit.dropped.filter(({ reason }) => reason !== 'wrong-run') });

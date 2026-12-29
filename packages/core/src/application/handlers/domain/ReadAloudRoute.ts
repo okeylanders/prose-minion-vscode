@@ -1,17 +1,12 @@
 import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
 import { mayHaveEndedEarly } from '@/application/services/readAloud/ReadAloudService';
-import { directionCarrier } from '@/application/services/readAloud/readAloudRhythm';
-import { scansionCommentary } from '@/application/services/readAloud/scansionCommentary';
+import { passageReport, priceReadAloud, readAloudChoice, readAloudCost, type MeasuredPassage, type ReadAloudEstimateView, type ReadAloudPricingPorts } from '@/application/services/readAloud/readAloudPricing';
 import type { SavedReports } from '@/application/services/savedReports/SavedReports';
 import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
-import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
-import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
-import type { ReadAloudRhythmChoice } from '@shared/constants/readAloud';
-import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
-import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import {
-  MessageType, type InferenceCharges, type ReadAloudAudioRequestMessage, type ReadAloudAudioView, type ReadAloudChoice, type ReadAloudCost, type ReadAloudEstimatePayload,
+  MessageType, type ReadAloudAudioRequestMessage, type ReadAloudAudioView, type ReadAloudEstimatePayload,
   type ReadAloudExtensionToWebviewMessage, type ReadAloudPlanMessage, type ReadAloudResultPayload, type ReadAloudRunMessage,
   type ReadAloudRunPayload, type ReadAloudStopMessage
 } from '@messages';
@@ -30,17 +25,6 @@ export interface ReadAloudHost {
   readonly remote: boolean;
 }
 
-type Estimate = ReadAloudEstimatePayload extends infer P ? P extends unknown ? Omit<P, 'remote' | 'choice'> : never : never;
-
-/** #88's words for who billed what, as they stand after the voice and the model. */
-export function readAloudCost(charges: InferenceCharges | undefined): ReadAloudCost {
-  if (!charges) { return { status: 'unreported' }; }
-  // Only a call with tokens can be priced from chat rates, so a voice model's never is. The pick before it may be.
-  const { text } = describeInferenceCharges(charges, catalogInferenceRates);
-  const { costUnavailable } = INFERENCE_COST_WORDS;
-  return { status: 'known', text: text.startsWith(costUnavailable) ? costUnavailable.toLowerCase() + text.slice(costUnavailable.length) : `cost ${text}` };
-}
-
 const validId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 128;
 
 /**
@@ -57,7 +41,7 @@ export class ReadAloudRoute {
   private active?: { readonly ids: ReadAloudRunPayload; readonly controller: AbortController };
   private disposed = false;
   private readonly voices: ReadAloudVoiceRoute;
-  private announced: string;
+  private readonly pricing: ReadAloudPricingPorts;
   private readonly unsubscribe: () => void;
 
   constructor(
@@ -69,15 +53,12 @@ export class ReadAloudRoute {
     private readonly post: MessageTransport,
     private readonly canStart: () => boolean
   ) {
-    this.voices = new ReadAloudVoiceRoute(service, choices, snapshots, name => host.audioUrl(name), message => {
-      if (message.type === MessageType.READ_ALOUD_CHOSEN) { this.announced = this.settings(); }
-      this.send(message);
-    }, () => !this.active && canStart(), () => this.revoke());
-    this.announced = this.settings();
+    this.pricing = { service, choices, reports };
+    this.voices = new ReadAloudVoiceRoute(service, choices, snapshots, name => host.audioUrl(name), message => this.send(message),
+      () => !this.active && canStart(), () => this.revoke());
     // A report saved or deleted meanwhile may be the one this passage can use.
     this.unsubscribe = reports.onChanged(() => {
-      this.revoke();
-      if (this.snapshotId && !this.active) { this.chosen('rhythm'); }
+      if (this.snapshotId && !this.active) { this.voices.directionChanged(); } else { this.revoke(); }
     });
   }
 
@@ -91,24 +72,12 @@ export class ReadAloudRoute {
 
   get running(): boolean { return this.active !== undefined || this.voices.running; }
 
-  private settings(): string { return JSON.stringify([this.choices.model(), this.choices.rhythm(), this.choices.thoughts()]); }
-
-  /** Settings changed the model or the direction somewhere else. The view prices again. */
-  settingsChanged(): void {
-    if (this.settings() === this.announced) { return; }
-    this.announced = this.settings();
-    this.revoke();
-    this.chosen('model');
-  }
+  settingsChanged(): void { this.voices.settingsChanged(); }
 
   /** The price on screen, and any being worked out, was for a choice that no longer stands. */
   private revoke(): void {
     this.planning++;
     this.offer = undefined;
-  }
-
-  private chosen(kind: 'model' | 'rhythm'): void {
-    this.send({ type: MessageType.READ_ALOUD_CHOSEN, source: 'extension.metrics', timestamp: Date.now(), payload: { requestId: null, kind, saved: true } });
   }
 
   /** A new measurement ends the old price. Nothing is measured while audio is being made. */
@@ -127,30 +96,13 @@ export class ReadAloudRoute {
     if (!this.disposed) { void this.post(message); }
   }
 
-  private async estimate(estimate: Estimate, report?: string): Promise<void> {
-    const payload = { ...estimate, remote: this.host.remote, choice: await this.choice(report !== undefined) } as ReadAloudEstimatePayload;
+  private estimate(ids: Pick<ReadAloudEstimatePayload, 'requestId' | 'snapshotId'>, view: ReadAloudEstimateView): void {
+    const payload = { ...ids, ...view, remote: this.host.remote } as ReadAloudEstimatePayload;
     this.send({ type: MessageType.READ_ALOUD_ESTIMATE, source: 'extension.metrics', timestamp: Date.now(), payload });
   }
 
-  /** Without a report the writer's third choice reads as the second. The setting is kept for a passage that has one. */
-  private rhythm(report: boolean): ReadAloudRhythmChoice {
-    const chosen = this.choices.rhythm();
-    return chosen === 'measured-and-report' && !report ? 'measured' : chosen;
-  }
-
-  /** A saved Scansion Report of exactly this text. None is ever run for it. */
-  private async report(snapshotId: string, text: string): Promise<string | undefined> {
-    const source = this.snapshots.reportSource(snapshotId);
-    const markdown = source && await this.reports.newestOn(source.uri, 'scansion', text).catch(() => undefined);
-    return markdown && scansionCommentary(markdown);
-  }
-
-  private async choice(report: boolean): Promise<ReadAloudChoice> {
-    const modelId = this.choices.model();
-    const model = (await this.service.models().catch(() => undefined))?.find(({ id }) => id === modelId);
-    const voice = this.choices.voice(modelId) ?? model?.voices[0];
-    return { modelId, modelName: model?.name ?? modelId, ...(model && { voices: model.voices.length }), ...(voice && { voice }),
-      ...(model && directionCarrier(model) && { direction: { thoughts: this.choices.thoughts(), rhythm: this.rhythm(report), report } }) };
+  private passage({ id, text, sentences }: CadenceSnapshotRecord): MeasuredPassage {
+    return { text, sentences, uri: this.snapshots.reportSource(id)?.uri };
   }
 
   private result(payload: ReadAloudResultPayload): void {
@@ -173,7 +125,7 @@ export class ReadAloudRoute {
     const { requestId, snapshotId } = payload;
     const record = this.snapshots.lookup(snapshotId);
     if (snapshotId !== this.snapshotId || !record) {
-      await this.estimate({ requestId, snapshotId, status: 'refused', reason: 'expired' });
+      this.estimate({ requestId, snapshotId }, { status: 'refused', reason: 'expired', choice: await readAloudChoice(this.pricing, false) });
       return;
     }
     const generation = ++this.planning;
@@ -184,29 +136,10 @@ export class ReadAloudRoute {
     if (audio) {
       this.send({ type: MessageType.READ_ALOUD_FOUND, source: 'extension.metrics', timestamp: Date.now(), payload: { requestId, snapshotId, audio } });
     }
-    let report: string | undefined;
-    try {
-      report = await this.report(snapshotId, record.text);
-      const model = this.choices.model();
-      const rhythm = this.rhythm(report !== undefined);
-      const priced = await this.service.plan({ passage: record.text, model, voice: this.choices.voice(model), direction: {
-        thoughts: this.choices.thoughts(), ...(rhythm !== 'off' && { measure: record.sentences }), ...(rhythm === 'measured-and-report' && { report })
-      } });
-      if (!current()) { return; }
-      if (priced.status === 'refused') {
-        await this.estimate({ requestId, snapshotId, status: 'refused', ...priced.refusal }, report);
-        return;
-      }
-      const { plan } = priced;
-      this.offer = { snapshotId, plan, ...(plan.direction?.withReport && report !== undefined && { report }) };
-      await this.estimate({
-        requestId, snapshotId, status: 'ready', planKey: plan.planKey, modelName: plan.model.name, voice: plan.voice,
-        seconds: plan.seconds, characters: plan.characters, calls: plan.calls, byLength: plan.model.unit === 'token', ...(!plan.route.zeroRetention && { mayKeepText: true as const }),
-        ...(plan.usd !== undefined && { usd: plan.usd }), ...(plan.unpriced && { unpriced: plan.unpriced })
-      }, report);
-    } catch {
-      if (current()) { await this.estimate({ requestId, snapshotId, status: 'refused', reason: 'noList' }); }
-    }
+    const { view, plan, report } = await priceReadAloud(this.pricing, this.passage(record));
+    if (!current()) { return; }
+    this.offer = plan && { snapshotId, plan, ...(report !== undefined && { report }) };
+    this.estimate({ requestId, snapshotId }, view);
   }
 
   private async run({ payload }: ReadAloudRunMessage): Promise<void> {
@@ -227,7 +160,7 @@ export class ReadAloudRoute {
     let settled: ReadAloudResultPayload = { ...ids, status: 'failed', reason: 'provider' };
     try {
       // A report deleted since the price was shown is not sent.
-      if (offer.report !== undefined && await this.report(snapshotId, offer.plan.request.passage) !== offer.report) {
+      if (offer.report !== undefined && await this.stillReported(snapshotId) !== offer.report) {
         settled = { ...ids, status: 'priceChanged' };
         return;
       }
@@ -247,6 +180,11 @@ export class ReadAloudRoute {
       this.active = undefined;
       this.result(settled);
     }
+  }
+
+  private async stillReported(snapshotId: string): Promise<string | undefined> {
+    const record = this.snapshots.lookup(snapshotId);
+    return record && passageReport(this.pricing, this.passage(record));
   }
 
   /** The answer waits for the call to end: only then is it known whether the audio had already arrived. */

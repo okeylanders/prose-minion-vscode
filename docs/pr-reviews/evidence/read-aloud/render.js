@@ -157,7 +157,7 @@ async function openSidebar(browser, theme, width, state) {
 }
 
 /** Every line of text in the panel against what is painted behind it. */
-function contrastFaults() {
+function contrastFaults(within) {
   const parse = color => {
     const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     canvas.fillStyle = color;
@@ -166,9 +166,9 @@ function contrastFaults() {
   };
   const luminance = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const faults = [];
-  for (const node of document.querySelectorAll(document.querySelector('[role="dialog"]') ? '[role="dialog"] *' : 'section[aria-label="Read aloud"] *')) {
+  for (const node of document.querySelectorAll(document.querySelector('[role="dialog"]') ? '[role="dialog"] *' : `${within} *`)) {
     const words = [...node.childNodes].filter(child => child.nodeType === 3).map(child => child.data.trim()).join('');
-    if (!words || !node.getClientRects().length || node.closest('[aria-disabled="true"], .btn-primary')) { continue; }
+    if (!words || !node.getClientRects().length || node.closest('[aria-disabled="true"], .btn-primary, .pm-ra-generate')) { continue; }
     let behind = node;
     while (behind.parentElement && parse(getComputedStyle(behind).backgroundColor)[3] < 255) { behind = behind.parentElement; }
     const [a, b] = [luminance(parse(getComputedStyle(node).color)), luminance(parse(getComputedStyle(behind).backgroundColor))].sort((x, y) => y - x);
@@ -178,7 +178,9 @@ function contrastFaults() {
   return faults;
 }
 
-(async () => {
+module.exports = { THEMES, VOICES, AUDIO, silence, contrastFaults, bundle };
+
+if (require.main === module) { (async () => {
   const browser = await chromium.launch();
   const only = process.argv.slice(2);
   for (const [name, state] of Object.entries(STATES)) {
@@ -199,7 +201,7 @@ function contrastFaults() {
       const box = page.locator(state.dialog ? '.mb' : '.pm-cad-source');
       const overflow = await box.evaluate(el => [el, ...el.querySelectorAll('*')].filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline' && getComputedStyle(node).overflow !== 'hidden').map(node => node.className || node.tagName));
       assert.deepEqual(overflow, [], `${name} ${theme} ${width}: overflow`);
-      assert.deepEqual(await page.evaluate(contrastFaults), [], `${name} ${theme} ${width}: contrast`);
+      assert.deepEqual(await page.evaluate(contrastFaults, 'section[aria-label="Read aloud"]'), [], `${name} ${theme} ${width}: contrast`);
       assert.deepEqual(errors, []);
       assert.equal(requests.filter(type => type === 'read_aloud_run').length, state.press ? 1 : 0);
       const png = await box.screenshot();
@@ -215,4 +217,4 @@ function contrastFaults() {
     console.log(name);
   }
   await browser.close();
-})().catch(error => { console.error(error); process.exit(1); });
+})().catch(error => { console.error(error); process.exit(1); }); }

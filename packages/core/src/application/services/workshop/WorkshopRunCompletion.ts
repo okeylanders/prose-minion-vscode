@@ -73,6 +73,7 @@ import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import { settleWorkshopReplyDraftEdit, type WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
 import { settleWorkshopReplyReportBatch, type WorkshopReplyReportBatchContext } from './reportBatch/WorkshopReplyReportBatch';
+import { settleWorkshopReplyReadAloud, type WorkshopReplyReadAloudContext } from './readAloud/WorkshopReplyReadAloud';
 import { settleWorkshopReplyPassageSearch, type WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { displayCommittedWorkshopHighlights, type WorkshopHighlightChoice } from './highlights/WorkshopReplyHighlights';
 import { isAgentRunIncomplete } from '@orchestration/AgentRunContracts';
@@ -207,6 +208,7 @@ export interface WorkshopRunCompletionInput {
   categorySearch?: WorkshopReplyCategorySearchContext;
   draftEditRun?: WorkshopReplyDraftEditContext;
   reportBatch?: WorkshopReplyReportBatchContext;
+  readAloud?: WorkshopReplyReadAloudContext;
   /**
    * What a run that is not adopted does with its writer turn (ADR 2026-11-20 D19a): `abandon` (the default) keeps
    * it; `rollback` removes it, where the run is given up and while it is still the active run. Names no feature.
@@ -315,6 +317,9 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     controls.reportBatch, input.reportBatch?.reply === result.content ? input.reportBatch : undefined,
     session.isPersonaReplyRun(requestId), session.draftEditExcerptVersion(requestId)
   );
+  const readAloud = controls.readAloud && settleWorkshopReplyReadAloud(
+    controls.readAloud, input.readAloud?.reply === result.content ? input.readAloud : undefined, session.isPersonaReplyRun(requestId)
+  );
   const draftEditRun = controls.draftEditRun && settleWorkshopReplyDraftEdit(
     controls.draftEditRun, input.draftEditRun?.reply === result.content ? input.draftEditRun : undefined,
     session.isPersonaReplyRun(requestId), session.draftEditExcerptVersion(requestId)
@@ -380,7 +385,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
   const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
-    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || trailers.draftEditRun === true || trailers.reportBatch === true || controls.highlights !== undefined || controls.goTo !== undefined
+    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || trailers.draftEditRun === true || trailers.reportBatch === true || trailers.readAloud === true || controls.highlights !== undefined || controls.goTo !== undefined
     || controls.nextPrompt !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
@@ -402,10 +407,11 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     categorySearch: categorySearch.card !== undefined,
     draftEditRun: draftEditRun?.card !== undefined,
     reportBatch: reportBatch?.card !== undefined,
+    readAloud: readAloud?.card !== undefined,
     nextPrompt: controls.nextPrompt?.text !== undefined
   };
   const landedAny = kinds.goTo || kinds.highlights || kinds.memory || kinds.fileEdits || kinds.todos || kinds.locations
-    || kinds.passageSearch || kinds.categorySearch || kinds.draftEditRun || kinds.reportBatch || kinds.nextPrompt;
+    || kinds.passageSearch || kinds.categorySearch || kinds.draftEditRun || kinds.reportBatch || kinds.readAloud || kinds.nextPrompt;
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
@@ -457,6 +463,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       draftEditRun: draftEditRun && { cards: draftEditRun.card ? 1 : 0, drops: draftEditRun.drops },
       reportBatch: reportBatch && { cards: reportBatch.card ? 1 : 0, drops: reportBatch.drops },
+      readAloud: readAloud && { cards: readAloud.card ? 1 : 0, drops: readAloud.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
     todos.commit,
@@ -470,7 +477,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     goTo?.target,
     goTo?.savedTarget,
     draftEditRun?.card,
-    reportBatch?.card
+    reportBatch?.card,
+    readAloud?.card
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

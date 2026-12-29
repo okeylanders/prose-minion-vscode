@@ -278,7 +278,7 @@ it.each(['noList', 'keyChanging'] as const)('asks again on Check again after %s'
 });
 
 it.each([
-  ['provider', 'may still be charged'], ['notAudio', 'no audio Cadence could play'], ['credit', 'out of credit'], ['budget', 'spending limit'],
+  ['provider', 'may still be charged'], ['notAudio', 'no audio that could be played'], ['credit', 'out of credit'], ['budget', 'spending limit'],
   ['rateLimited', 'Try again in a moment'], ['keyChanged', 'API key changed'], ['notSaved', 'couldn’t be saved'], ['noKey', 'didn’t accept the API key']
 ] as [ReadAloudFailure, string][])('says what %s came to, and waits for another press', (reason, words) => {
   const kit = ready();

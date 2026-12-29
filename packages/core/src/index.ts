@@ -224,6 +224,7 @@ export { AIResourceRefresh } from '@orchestration/AIResourceRefresh';
 // --- Infrastructure: services (measurement / analysis / dictionary / search / resources / shared) ---
 export { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
 export { ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
+export { ReadAloudPlayback } from '@/application/services/readAloud/ReadAloudPlayback';
 export { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
 export { SpeechCatalog } from '@/infrastructure/api/speech/SpeechCatalog';
 export { OpenRouterSpeechClient } from '@/infrastructure/api/speech/OpenRouterSpeechClient';

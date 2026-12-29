@@ -146,7 +146,11 @@ export type ReadAloudChosenMessage = Envelope<MessageType.READ_ALOUD_CHOSEN, Rea
 export type ReadAloudSampleMessage = Envelope<MessageType.READ_ALOUD_SAMPLE, ReadAloudSamplePayload>;
 export type ReadAloudSampleResultMessage = Envelope<MessageType.READ_ALOUD_SAMPLE_RESULT, ReadAloudSampleResultPayload>;
 
+/** A player in this view started, and the answer every other view gets. Nothing says what was played. */
+export type ReadAloudPlayingMessage = Envelope<MessageType.READ_ALOUD_PLAYING, Record<string, never>>;
+export type ReadAloudPauseMessage = Envelope<MessageType.READ_ALOUD_PAUSE, Record<string, never>>;
+
 export type ReadAloudWebviewToExtensionMessage = ReadAloudPlanMessage | ReadAloudRunMessage | ReadAloudStopMessage | ReadAloudAudioRequestMessage
-  | ReadAloudModelsRequestMessage | ReadAloudVoicesRequestMessage | ReadAloudChooseMessage | ReadAloudSampleMessage;
+  | ReadAloudModelsRequestMessage | ReadAloudVoicesRequestMessage | ReadAloudChooseMessage | ReadAloudSampleMessage | ReadAloudPlayingMessage;
 export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudProgressMessage | ReadAloudCostMessage | ReadAloudAudioStateMessage
-  | ReadAloudModelsMessage | ReadAloudVoicesMessage | ReadAloudChosenMessage | ReadAloudSampleResultMessage;
+  | ReadAloudModelsMessage | ReadAloudVoicesMessage | ReadAloudChosenMessage | ReadAloudSampleResultMessage | ReadAloudPauseMessage;

@@ -83,7 +83,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 36 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 37 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -115,6 +115,7 @@ packages/core/src/
 │               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
 │               ├── WorkshopSessionFileSyncHandler.ts # The tab follows its session file on disk: the window watch for its room, a clean reload told as reloading, state, reloaded; the changed and removed banners, their choices, and the send check (the 35th; ADR 2026-12-09)
 │               ├── WorkshopImageAttachmentHandler.ts # Images on a message: Attach image…, the stage, thumbnails, the viewer's image, Open in editor tab, and a removed pill's file (the 36th; ADR 2026-12-09 D3, D10, D11, P10)
+│               ├── WorkshopReadAloudHandler.ts # A persona's card that reads a passage aloud: price, Generate, Stop, Cancel, and the kept file's check and Delete (the 37th; ADR 2026-12-29 D9)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -180,6 +181,7 @@ packages/core/src/
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
                 ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
+                ├── readAloud.ts        # A persona's read-aloud request, the kept reading and their card (ADR 2026-12-29 D10)
                 ├── reportBrowser.ts        # The Reports tab: every saved report a page of files at a time, open, delete, open file (ADR 2026-12-15 addendum)
                 ├── searched.ts
                 ├── projectMemory.ts
@@ -530,6 +532,7 @@ useMessageRouter({
 | useWorkshopSessionFileSync | WorkshopSessionFileSyncHandler (+ `WorkshopSessionFileWatch`, `WorkshopSessionFileSync`) | A tab following its session file on disk: reload, banners and their choices |
 | useWorkshopImages | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore`, `WorkshopImageStagedFiles`) | Images on the next message: Attach image…, a paste or a drop, the stage, thumbnails |
 | useWorkshopImageViewer | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore.read`, `locate`) | The image viewer: a staged or sent image, and Open in editor tab |
+| useWorkshopReadAloud | WorkshopReadAloudHandler (+ `ReadAloudService`, `ReadAloudVoiceRoute`) | A persona's card that reads a passage aloud |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -1026,7 +1029,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 36 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 37 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -2932,7 +2935,15 @@ Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice
 - **Length counts sentences as well as words** (`secondsPerSentence`). Clipped dialogue runs far slower than narration, and the price, "about" and the ended-early check all read it.
 - **`media-src` is the webview's own source and nothing more,** and only a surface with a player gets the audio folder in `localResourceRoots` and `uiActions.audio`. Tests pin both.
 - **`ReadAloudPlayer` never starts by itself** and names nothing about reading aloud. VS Code refuses a `play()` no press asked for.
+- **One player sounds at a time in a window.** A new `<audio>` announces itself and yields through `utils/audioPlayback.ts`. `useAudioPlayback` tells the host, and `ReadAloudPlayback` pauses the other views.
 - **Rhythm reading and Read aloud hold each other off,** and both hold off Measure and pronunciation edits. A closed view lets its paid call finish: the audio is found again by its text when the passage is measured.
+- **One price, two surfaces.** `priceReadAloud` prices a passage for the Cadence tool and a persona's card alike, and `readAloudWords.ts` holds what both say. `ReadAloudVoiceRoute` serves both: the tool names a measurement, a card names its turn.
+- **A persona's card** (D9, D10; `WorkshopReadAloudHandler`, the 37th composed route owner). A reply asks with one `<prose-minion-read-aloud>`: the excerpt, or a passage quoted from it, or a configured file, whole or by lines. Any other field, such as a voice, a model or a price, is malformed.
+  - **Read again every time.** Settlement keeps the place, counts and a fingerprint (`WorkshopReadAloudPassage`). Every price and every press reads the passage again, and one that reads differently is never sent.
+  - **A press names the price it was shown.** The host prices again with the choices as they stand and sends only on the same `planKey`. A choice, a Settings change or a report change clears every offer.
+  - **Two optional, exact turn fields** (`WorkshopReadAloudRecords`): `readAloudRequest` and `readAloudAudio`. Never the passage's words, the sound, its address or a path on disk. A configured file is named by its group and project path. Fixtures: `workshop-session-v2-before-read-aloud{,-rolling}.json`. The webview gets the derived `readAloudCard`.
+  - **It shares the room's paid slot,** and ends with its room or tab. The charge that comes later belongs to the room that made the call.
+  - **The persona hears only that a card was shown,** never whether it was used.
 - **Logs** carry the model, counts, bytes, times and closed outcomes. Never text, a path, a file id or an amount.
 
 ### Workshop Lens Reads

@@ -51,6 +51,9 @@ export interface PromptBudgets {
     passageWords: number;
     /** A model that takes less than this can't read a manuscript passage. */
     minimumModelCharacters: number;
+    /** A passage a persona quotes from the excerpt, and how much of each end a card shows. */
+    quoteCharacters: number;
+    previewCharacters: number;
     /** How fast a voice reads, for the length and price shown before a call. */
     wordsPerMinute: number;
     /** Audio shorter than this share of the expected length may have stopped early. */
@@ -1154,7 +1157,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     scansion: { passageWords: 2000, opensWords: 6, revisions: 12, revisionWords: 400 }
   },
   readAloud: {
-    passageWords: 1500, minimumModelCharacters: 1000, // Three pages heard: 112 words in 2 sentences ran 36 s, 273 in 58 ran 119 s, 1,445 ran about 450 s.
+    passageWords: 1500, minimumModelCharacters: 1000, quoteCharacters: 12_000, previewCharacters: 160,
+    // Three pages heard: 112 words in 2 sentences ran 36 s, 273 in 58 ran 119 s, 1,445 ran about 450 s.
     wordsPerMinute: 200, secondsPerSentence: 0.65,
     thoughts: { named: 20, characters: 160, before: 40 }, reportCharacters: 40_000,
     earlyEndShare: 0.6,
