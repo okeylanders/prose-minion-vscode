@@ -145,6 +145,11 @@ describe('the voice picker', () => {
     expect(play).not.toHaveBeenCalled();
     fireEvent.click(button('Play the sample of Adam'));
     expect(play).toHaveBeenCalledTimes(1);
+    const heard = jest.fn();
+    window.addEventListener('pm-audio-playing', heard);
+    fireEvent.play(document.querySelector('audio')!);
+    window.removeEventListener('pm-audio-playing', heard);
+    expect(heard).toHaveBeenCalledTimes(1);
     fireEvent.click(button('Stop the sample of Adam'));
     expect(button('Play the sample of Adam')).toBeTruthy();
     expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toHaveLength(1);

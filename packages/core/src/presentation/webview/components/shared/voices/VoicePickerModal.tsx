@@ -49,9 +49,13 @@ export const VoicePickerModal: React.FC<{ voices: UseReadAloudVoicesReturn; onCl
     const { name, language } = speechVoiceName(id);
     return { id, name, ...(language && { language }), search: foldSearchText(`${name} ${id} ${language ? languageName(language) : ''}`) };
   }), [ids]);
-  React.useEffect(() => () => sound.current?.pause(), []);
-  const loaded = !!ready;
-  React.useEffect(() => sound.current ? yieldToOthers(sound.current) : undefined, [loaded]);
+  const listed = !!ready;
+  React.useEffect(() => {
+    const element = sound.current;
+    if (!element) { return; }
+    const release = yieldToOthers(element);
+    return () => { release(); element.pause(); };
+  }, [listed]);
 
   if (!ready) {
     return <VoiceBrowserShell label="Choose a voice" eyebrow="Read aloud" title="Choose a voice" subtitle="" onClose={onClose}

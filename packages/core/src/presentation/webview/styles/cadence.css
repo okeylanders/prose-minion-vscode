@@ -298,15 +298,16 @@
 
 /* Kept audio's player (ADR 2026-12-29 D7). Tokens every surface defines, so a Workshop card can hold it. */
 .pm-audio { margin: 10px 0 0; padding: 9px 10px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-inset); }
-.pm-audio-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+/* In a narrow sidebar the time goes under the slider, which keeps room to be dragged. */
+.pm-audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .pm-audio-play {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0;
   border: 1px solid var(--vscode-contrastBorder, var(--pm-border-2)); border-radius: 50%;
   background: var(--pm-primary); color: var(--pm-primary-text); cursor: pointer;
 }
 .pm-audio-play:hover { background: var(--pm-primary-hover); }
 .pm-audio-play:focus-visible, .pm-audio-seek:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-primary)); outline-offset: 2px; }
-.pm-audio-seek { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 16px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.pm-audio-seek { -webkit-appearance: none; appearance: none; flex: 1 1 110px; width: 0; min-width: 0; height: 16px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
 .pm-audio-seek::-webkit-slider-runnable-track {
   height: 4px; border-radius: 2px;
   background: linear-gradient(to right, var(--pm-audio-played, var(--pm-primary)) var(--pm-audio-at, 0%), var(--pm-border-2) var(--pm-audio-at, 0%));
@@ -314,7 +315,7 @@
 .pm-audio-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--pm-text); }
 /* A High Contrast button can be as black as the page. The part already played can't be. */
 body.vscode-high-contrast .pm-audio-seek, body.vscode-high-contrast-light .pm-audio-seek { --pm-audio-played: var(--pm-text); }
-.pm-audio-time { font: 11.5px var(--pm-mono); color: var(--pm-text-2); white-space: nowrap; }
+.pm-audio-time { margin-left: auto; font: 11.5px var(--pm-mono); color: var(--pm-text-2); white-space: nowrap; }
 .pm-audio-facts { margin: 7px 0 0; font: 11px/1.5 var(--pm-mono); color: var(--pm-muted); overflow-wrap: anywhere; }
 .pm-audio-facts b { color: var(--pm-text-2); font-weight: 600; }
 .pm-audio-note { margin: 7px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }

@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { SpeechAudioFormat } from '@/infrastructure/api/speech/speechAudio';
 import type { SpeechRoute } from '@/infrastructure/api/speech/SpeechCatalog';
+import type { ReadAloudKeeps } from '@shared/constants/readAloud';
 import type { HelperApproval } from '@services/helper/HelperAgentService';
 
 export interface ReadAloudApproval {
@@ -17,6 +18,8 @@ export interface ReadAloudApproval {
   readonly format: SpeechAudioFormat;
   /** Where the text may go, at what rates, and whether it's kept there. */
   readonly route: SpeechRoute;
+  /** Whether the provider may keep the text, or only what its safety checks flag. */
+  readonly keeps?: ReadAloudKeeps;
   /** What is said, and what is sent before any words are weighted. */
   readonly text: string;
   readonly sent: { readonly text: string; readonly instructions?: string };

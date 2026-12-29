@@ -4,6 +4,13 @@
  */
 export const READ_ALOUD_START = { model: 'elevenlabs/eleven-v4-turbo', voice: 'george' } as const;
 
+/** What to say beside a price when a provider may keep some of the text. */
+export const READ_ALOUD_KEEPS = {
+  may: 'The provider may keep the text it is sent.',
+  flagged: 'The provider may keep text its safety checks flag.'
+} as const;
+export type ReadAloudKeeps = keyof typeof READ_ALOUD_KEEPS;
+
 export const READ_ALOUD_MODEL_SETTING = { section: 'proseMinion', key: 'readAloud.model' } as const;
 /** Italic lines read as thoughts (D5b), on until the writer says otherwise. */
 export const READ_ALOUD_THOUGHTS_SETTING = { section: 'proseMinion', key: 'readAloud.thoughts' } as const;

@@ -1,4 +1,4 @@
-import type { ReadAloudRhythmChoice } from '@shared/constants/readAloud';
+import type { ReadAloudKeeps, ReadAloudRhythmChoice } from '@shared/constants/readAloud';
 import type { MessageEnvelope, MessageType } from './base';
 
 /** Why a passage can't be priced (ADR 2026-12-29 D13). Nothing was sent. */
@@ -107,8 +107,10 @@ export type ReadAloudEstimatePayload = ReadAloudPlanPayload & { remote: boolean;
     unpriced?: 'voice' | 'helper';
     /** The price follows the length of the audio, so a slower reading costs more. */
     byLength: boolean;
-    /** Set when no route to this model is listed as keeping nothing. */
-    mayKeepText?: true;
+    /** Absent when the routes used are listed as keeping nothing. */
+    keeps?: ReadAloudKeeps;
+    /** Words of the passage that won't be said. Absent when every one will. */
+    leftOut?: number;
   }
   | ({ status: 'refused' } & ReadAloudRefusal)
 );

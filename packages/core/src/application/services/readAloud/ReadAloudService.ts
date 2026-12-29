@@ -13,6 +13,7 @@ import type { HelperApproval } from '@services/helper/HelperAgentService';
 import type { HelperAgent } from '@services/helper/HelperTaskPolicies';
 import type { InferenceCallEvidence, InferenceCharges } from '@messages';
 import type { ReadAloudFailure, ReadAloudRefusal } from '@messages/readAloud';
+import type { ReadAloudKeeps } from '@shared/constants/readAloud';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { addInferenceCharges, summarizeInferenceCharges, unknownInferenceCharges } from '@shared/utils/inferenceCharges';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
@@ -57,6 +58,9 @@ export interface ReadAloudPlan {
   readonly characters: number;
   readonly calls: 1 | 2;
   readonly words: number;
+  /** Words of the passage that aren't said: front matter, code, comments and the like. */
+  readonly leftOut: number;
+  readonly keeps?: ReadAloudKeeps;
   readonly seconds: number;
   /** Absent when no price can be worked out, and then whose is missing. */
   readonly usd?: number;
@@ -124,6 +128,9 @@ function readingIdentity(passage: string): string {
   return sha256(thoughts.length ? JSON.stringify([spoken.text, thoughts]) : spoken.text);
 }
 
+/** Words with a letter or a digit in them, so a mark on its own isn't one, nor is a character written by name. */
+const wordsSaid = (text: string): number => text.replace(/&#?\w+;/g, '').split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+
 export class ReadAloudService {
   /** Words already picked and paid for in this window, newest last. */
   private readonly picked = new Map<string, readonly number[]>();
@@ -166,12 +173,13 @@ export class ReadAloudService {
     }
     const voiceUsd = priced(route.rates);
     const usd = !rhythm || rhythm.picks ? voiceUsd : voiceUsd === undefined || direction?.pickUsd === undefined ? undefined : voiceUsd + direction.pickUsd;
+    const keeps = !route.zeroRetention ? 'may' as const : model.retention === 'flagged' ? 'flagged' as const : undefined;
     const approval: ReadAloudApproval = Object.freeze({
-      account, model: model.id, voice, format: model.format, route, text, sent,
+      account, model: model.id, voice, format: model.format, route, keeps, text, sent,
       ...(rhythm && { rhythm: { key: rhythm.key, picks: rhythm.picks }, pick: rhythm.pick }), usd
     });
     return { status: 'ready', plan: Object.freeze({
-      planKey: approvalKey(approval), approval, request, model, voice, route, text, words, seconds, characters, calls: rhythm && !rhythm.picks ? 2 : 1, ...(direction && { direction: direction.plan }), ...(usd !== undefined ? { usd } : { unpriced: voiceUsd === undefined ? 'voice' as const : 'helper' as const })
+      planKey: approvalKey(approval), approval, request, model, voice, route, ...(keeps && { keeps }), text, words, leftOut: Math.max(0, wordsSaid(request.passage) - wordsSaid(text)), seconds, characters, calls: rhythm && !rhythm.picks ? 2 : 1, ...(direction && { direction: direction.plan }), ...(usd !== undefined ? { usd } : { unpriced: voiceUsd === undefined ? 'voice' as const : 'helper' as const })
     }) };
   }
 

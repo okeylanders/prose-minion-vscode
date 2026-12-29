@@ -49,7 +49,8 @@ it('shows the passage, where it is and the price, and sends only the price it sh
 
 it('names both calls when a model first picks the words, and who may keep the text', () => {
   render(<Room />);
-  price({ ...priced, calls: 2, mayKeepText: true });
+  price({ ...priced, calls: 2, keeps: 'may', leftOut: 8 });
+  expect(text()).toContain('8 words of it won’t be read: front matter');
   expect(text()).toContain('2 calls · ');
   expect(text()).toContain('The price covers both calls');
   expect(text()).toContain('The provider may keep the text it is sent.');

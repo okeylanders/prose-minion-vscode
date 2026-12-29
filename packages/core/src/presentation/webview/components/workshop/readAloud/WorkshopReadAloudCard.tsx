@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { ReadAloudRefusal, WorkshopReadAloudCard as Card, WorkshopTurn } from '@messages';
+import { READ_ALOUD_KEEPS } from '@shared/constants/readAloud';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 import type { WorkshopReadAloudControls } from '@hooks/domain/workshop/useWorkshopReadAloud';
@@ -121,7 +122,8 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
       {reason && <p id={reasonId} role={state.changed || refused || message !== undefined ? 'alert' : undefined} className={pricing ? undefined : 'pm-ra-alert'}>{reason}</p>}
       {priced && <>
         <p>The price covers {priced.calls === 2 ? 'both calls: one picks the words to lean on, and one is the audio' : 'the audio'}. {persona} doesn’t hear it, and nothing is sent until you press Generate.</p>
-        {priced.mayKeepText && <p>The provider may keep the text it is sent.</p>}
+        {!!priced.leftOut && <p>{plural(priced.leftOut, 'word')} of it won’t be read: front matter, code, comments, footnotes and hidden link addresses are left out.</p>}
+        {priced.keeps && <p>{READ_ALOUD_KEEPS[priced.keeps]}</p>}
         <p>The audio is kept {keptOn(card.remote)}, outside your project and this session’s file.</p>
       </>}
     </>}

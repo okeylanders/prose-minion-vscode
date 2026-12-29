@@ -9,7 +9,7 @@
  */
 import { decodeXmlCharacterReferences } from '@/utils/xmlCharacterReferences';
 import { mergeRanges } from '@/utils/draftEdit/protectedRegions';
-import { readMarkdownBlocks, type MarkdownInlineScope } from '@/utils/draftEdit/markdownBlockRegions';
+import { markdownFrontMatterEnd, readMarkdownBlocks, type MarkdownInlineScope } from '@/utils/draftEdit/markdownBlockRegions';
 import { findMarkdownInlineRegions } from '@/utils/draftEdit/markdownInlineRegions';
 
 export interface SpokenStretch {
@@ -86,6 +86,45 @@ function saidPieces(piece: string): { readonly from: number; readonly text: stri
 
 interface Range { readonly start: number; readonly end: number }
 
+/** Three code points Unicode keeps for a program's own use. They stand for marks that would be read as Markdown, and never reach the voice. */
+const SAID_NOTHING = '\uFDD0';
+const FULL_STOP = '\uFDD1';
+const PARENTHESIS = '\uFDD2';
+
+const KEY_LINE = /^["']?[\p{L}_][\p{L}\p{N}_.-]*(?: [\p{L}\p{N}_-]+){0,2}["']?:(?:\s|$)/u;
+const YAML_LINE = /^(?:[ \t]|-(?:\s|$)|#|[\]}])/;
+const DEFINITION = /^( {0,3}(?:>[ \t]?)*[ \t]{0,3})\[(?!\^)([^\]\n]+)\]:([^\n]*\S[^\n]*)$/gm;
+/** What a link's definition can point to: an address, a path or a file, then perhaps a title. */
+const ADDRESS = /^\s*(?:<[^>]*>|#\S*|\.{0,2}\/\S*|[a-z][a-z\d+.-]*:\S+|\S+\.[a-z]{2,}(?:[/?#]\S*)?)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/i;
+const NUMBERED = /^( {0,3})(\d{1,9})([.)])(?=[ \t])/gm;
+/** A number this large opens a sentence, not a list: "1865. It was a hot year." */
+const YEARS = 1000;
+
+/**
+ * The passage with prose that only looks like Markdown syntax kept as prose:
+ * a scene break on the first line, `[Alice]: I shall be late.`, a year that
+ * opens a paragraph. Every place stays where it was. The shared readers
+ * protect more on purpose, since they guard text from being edited.
+ */
+function asProse(passage: string): string {
+  let text = passage;
+  const end = markdownFrontMatterEnd(passage);
+  if (end > 0) {
+    const [first = '', ...rest] = passage.slice(0, end).trimEnd().split(/\r?\n/).slice(1, -1);
+    if (!KEY_LINE.test(first) || !rest.every(line => !line.trim() || KEY_LINE.test(line) || YAML_LINE.test(line))) { text = `***${text.slice(3)}`; }
+  }
+  text = text.replace(DEFINITION, (line, lead: string, label: string, target: string) => ADDRESS.test(target) ? line : `${lead}${SAID_NOTHING}${label}]:${target}`);
+  const numbers = [...text.matchAll(NUMBERED)].map(match => Number(match[2]));
+  let at = -1;
+  return text.replace(NUMBERED, (marker, lead: string, digits: string, mark: string) => {
+    const number = numbers[++at];
+    const beside = [numbers[at - 1], numbers[at + 1]].some(other => other !== undefined && Math.abs(other - number) <= 1);
+    return number < YEARS && (number <= 1 || beside) ? marker : `${lead}${digits}${mark === '.' ? FULL_STOP : PARENTHESIS}`;
+  });
+}
+
+const asWritten = (text: string): string => text.replace(/\uFDD1/g, '.').replace(/\uFDD2/g, ')');
+
 /** Marks that are never said, in a scope's own offsets. */
 const SILENT: readonly RegExp[] = [
   /^ {0,3}#{1,6}(?:[ \t]+|$)/g, // A heading's opening marks…
@@ -93,8 +132,9 @@ const SILENT: readonly RegExp[] = [
   /!\[[^\]\n]*\](?=[([])/g, // An image, whose words describe a picture.
   /\[\^[^\]\s]+\]/g, // A footnote's number.
   /\\(?=[!-/:-@[-`{-~\n])/g, // A backslash that escapes a mark.
-  /[[\]]/g,
-  /\*+(?=\S)|(?<=\S)\*+/g,
+  /[[\]\uFDD0]/g,
+  // Never between two digits: 2*3*4 is a sum.
+  /(?<!\d)\*+(?=\S)|(?<=\S)\*+(?!\d)/g,
   /(?<![\p{L}\p{N}_])_+(?=\S)|(?<=\S)_+(?![\p{L}\p{N}_])/gu,
   /~~/g
 ];
@@ -106,9 +146,10 @@ function silentRanges(scope: string): Range[] {
       // Words set as code inside a sentence are part of it. Only their marks go.
       const ticks = /^`+/.exec(scope.slice(region.start))![0].length;
       ranges.push({ start: region.start, end: region.start + ticks }, { start: region.end - ticks, end: region.end });
-    } else {
+    } else if ('<([]'.includes(scope[region.start])) {
       ranges.push(region);
     }
+    // An address written out in the prose is one of its words. Only a link's hidden one goes.
   }
   for (const pattern of SILENT) {
     for (const match of scope.matchAll(pattern)) {
@@ -137,7 +178,8 @@ function keptStretches(scope: MarkdownInlineScope): Range[] {
   return kept;
 }
 
-export function spokenText(passage: string): SpokenText {
+export function spokenText(source: string): SpokenText {
+  const passage = asProse(source);
   const blocks = readMarkdownBlocks(passage);
   // A link's definition can sit inside a paragraph. Its whole lines are syntax.
   const syntax = mergeRanges(blocks.regions);
@@ -156,7 +198,7 @@ export function spokenText(passage: string): SpokenText {
     for (const range of kept) {
       for (const { from, text: said, written } of saidPieces(scope.text.slice(range.start, range.end))) {
         stretches.push({ at: text.length, source: scope.toSource(range.start + from), length: said.length, ...(said.length !== written && { written }) });
-        text += said;
+        text += asWritten(said);
       }
     }
     const inline = findMarkdownInlineRegions(scope.text);

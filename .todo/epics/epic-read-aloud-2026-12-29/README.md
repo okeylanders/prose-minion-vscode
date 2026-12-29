@@ -45,6 +45,9 @@
 | Right after an API key changes, a reading with the rhythm has no price to press until the word pick and the voice would be paid by the same account. | One press never charges two accounts. |
 | An italic run is a thought only if it also begins where a sentence can. | "The key was *hers.*" isn't whispered. |
 | If the model list loads but the chosen model has no working route, the panel names the model and offers "Choose another model" and "Check again". | The writer can see what's wrong and fix it there. |
+| A `---` on a selection's first line is front matter only when `key:` lines follow it. | In a manuscript it's a scene break. |
+| When some measured words won't be read, the price gives both counts. | The writer knows what is missing before paying. |
+| When a provider may keep text its safety checks flag, the price says so. | The list of models already did. |
 
 ## Paid calls
 
