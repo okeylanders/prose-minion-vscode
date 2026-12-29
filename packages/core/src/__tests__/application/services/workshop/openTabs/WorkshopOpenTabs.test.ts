@@ -65,12 +65,13 @@ describe('transcript.tabs', () => {
   it('says what it cannot list: a tab still opening, and restored tabs VS Code has not loaded', async () => {
     const { view, quest } = await mainAndSideQuest();
     await view.addTab('Workshop · Croquet', { initialize: false });
-    view.setNotLoaded(2);
+    view.setNotLoaded('Workshop · Chapter 5.7', 'Workshop');
 
     const { content } = await list(quest);
 
     expect(content).toContain('3. “Workshop · Croquet” · still opening, so it has no id yet');
-    expect(content).toContain('2 more Workshop tabs are in this window but not loaded');
+    expect(content).toContain('2 more Workshop tabs are in this window but not loaded yet: “Workshop · Chapter 5.7”, “Workshop”. ');
+    expect(content).toContain('ask the writer to click it once, then ask you again. If its conversation was saved, you can read the saved session now');
   });
 
   it('counts tabs past its bound, and rows the window has no room for', async () => {

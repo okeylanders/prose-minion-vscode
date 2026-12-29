@@ -57,7 +57,7 @@ export interface WorkshopOpenTab {
 
 /** The panel provider's side. */
 export interface WorkshopOpenTabsHost {
-  openTabs(): { readonly tabs: readonly WorkshopOpenTab[]; readonly notLoaded: number };
+  openTabs(): { readonly tabs: readonly WorkshopOpenTab[]; readonly notLoaded: number; readonly notLoadedNames?: readonly string[] };
 }
 
 /** The conversation an id was given out for. */
@@ -87,7 +87,7 @@ export class WorkshopOpenTabs {
   }
 
   private list(asking: string): WorkshopRecallOpenTabList {
-    const { tabs, notLoaded } = this.host.openTabs();
+    const { tabs, notLoaded, notLoadedNames } = this.host.openTabs();
     this.forgetClosed(tabs);
     const here: WorkshopRecallOpenTabRow[] = [];
     const open: Extract<WorkshopRecallOpenTabRow, { kind: 'open' }>[] = [];
@@ -108,7 +108,7 @@ export class WorkshopOpenTabs {
       }
     }
     open.sort((left, right) => (right.header.openTab?.lastMessageAt ?? 0) - (left.header.openTab?.lastMessageAt ?? 0));
-    return { available: true, tabs: [...here, ...open, ...opening], notLoaded };
+    return { available: true, tabs: [...here, ...open, ...opening], notLoaded, ...(notLoadedNames ? { notLoadedNames } : {}) };
   }
 
   private read(asking: string, tabId: string): WorkshopRecallOpenTabRead {

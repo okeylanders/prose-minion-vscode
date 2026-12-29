@@ -17,9 +17,9 @@ const ROOM_IDS = ['3f0c9a52-6d1e-4b7a-9c35-1a2b3c4d5e01', '3f0c9a52-6d1e-4b7a-9c
 export function openTabsWindow(workspace: 'single' | 'none' = 'single') {
   const fileSystem = new MemoryFileSystem();
   const tabs: WorkshopOpenTab[] = [];
-  let notLoaded = 0;
+  let notLoadedNames: string[] = [];
   let clock = Date.parse('2026-12-29T17:00:00.000Z');
-  const openTabs = new WorkshopOpenTabs({ openTabs: () => ({ tabs, notLoaded }) });
+  const openTabs = new WorkshopOpenTabs({ openTabs: () => ({ tabs, notLoaded: notLoadedNames.length, notLoadedNames }) });
 
   const addTab = async (name: string, options: { initialize?: boolean } = {}) => {
     const roomId = ROOM_IDS[tabs.length];
@@ -56,7 +56,7 @@ export function openTabsWindow(workspace: 'single' | 'none' = 'single') {
     tabs,
     addTab,
     close: (tab: WorkshopOpenTab) => { tabs.splice(tabs.indexOf(tab), 1); },
-    setNotLoaded: (count: number) => { notLoaded = count; }
+    setNotLoaded: (...names: string[]) => { notLoadedNames = names; }
   };
 }
 

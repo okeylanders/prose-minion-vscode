@@ -30,6 +30,8 @@ export interface WorkshopRecallOpenTabList {
   readonly tabs: readonly WorkshopRecallOpenTabRow[];
   /** Tabs VS Code restored but has not loaded: it does when the writer shows one. */
   readonly notLoaded: number;
+  /** What those tabs' labels read, for display alone; absent when they can't be told from the loaded ones. */
+  readonly notLoadedNames?: readonly string[];
 }
 
 export type WorkshopRecallOpenTabRead =

@@ -174,11 +174,19 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
    * what is open (ADR 2026-10-05, amendment 2026-12-29 T1). `notLoaded`: restored
    * tabs VS Code has not handed over, which it does when the writer shows one.
    */
-  public openTabs(): { tabs: WorkshopOpenTab[]; notLoaded: number } {
+  public openTabs(): { tabs: WorkshopOpenTab[]; notLoaded: number; notLoadedNames?: string[] } {
     const tabs = [...this.tabs.values()];
+    // Labels name what is not loaded, for display only: titles repeat, so none decides which tab is which.
+    const names = nativeWorkshopEditors().map(({ tab }) => tab.label);
+    const notLoaded = Math.max(0, names.length - tabs.length);
+    for (const { panel } of tabs) {
+      const at = names.indexOf(panel.title);
+      if (at >= 0) { names.splice(at, 1); }
+    }
     return {
       tabs: tabs.map(({ roomId, panel, coreServices }) => ({ roomId, name: panel.title, room: coreServices })),
-      notLoaded: Math.max(0, nativeWorkshopEditors().length - tabs.length)
+      notLoaded,
+      ...(notLoaded > 0 && names.length === notLoaded ? { notLoadedNames: names } : {})
     };
   }
 

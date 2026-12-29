@@ -204,7 +204,7 @@ It works for saved and unsaved tabs. The persona reads the tab as it is at that 
 
 Session Recall cards show what the persona looked up: the list of open tabs, then the tab and how many messages it read. The list stays between you and that persona. What it reads is shared with the others in the room when its reply arrives, as with a saved session. Attachments and widgets appear by name only.
 
-If two tabs have the same name, say which one you mean by its excerpt, its host or when you last used it. A tab that VS Code restored but you haven't clicked yet isn't loaded, so click it once first. Workshop tabs in another VS Code window aren't listed.
+If two tabs have the same name, say which one you mean by its excerpt, its host or when you last used it. A tab that VS Code restored but you haven't clicked yet isn't loaded, so click it once, then ask again. If its session is saved, a persona can still read the saved version. Workshop tabs in another VS Code window aren't listed.
 
 The reply can include **Show the other tab**, with **· at this message** when it points to one. Press it to go there. When the tab holds a saved session, you see **Open "Session title" in a new tab** instead, which shows the tab that already has it. If the tab has been closed, or you opened another conversation in it, the line under the reply says so and nothing opens.
 

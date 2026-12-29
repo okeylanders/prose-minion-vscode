@@ -243,7 +243,7 @@ describe('Workshop launchers with lazy native editors', () => {
   it('names each attached tab as it shows, and counts the restored ones VS Code has not loaded', async () => {
     const host = nativeHost();
     host.hidden(secondary, originalType + '.tab');
-    expect(host.provider.openTabs()).toEqual({ tabs: [], notLoaded: 1 });
+    expect(host.provider.openTabs()).toEqual({ tabs: [], notLoaded: 1, notLoadedNames: ['Workshop · Same title'] });
     host.provider.newWorkshopTab();
 
     const { tabs, notLoaded } = host.provider.openTabs();

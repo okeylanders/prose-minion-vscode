@@ -30,6 +30,9 @@ import {
   WorkshopRecallRequestOf
 } from '@/application/services/workshop/recall/WorkshopRecallOperationResults';
 
+/** The names of tabs not loaded, on one line. */
+const NOT_LOADED_NAMES_CHARACTERS = 600;
+
 export function runWorkshopRecallTabs(
   recall: Pick<WorkshopTranscriptRecallService, 'openTabs'>,
   context: WorkshopRecallOperationContext,
@@ -82,9 +85,10 @@ export function renderWorkshopRecallTabs(result: WorkshopRecallOpenTabList, now:
     ...result.tabs.slice(0, shown).flatMap((tab, index) => ['', ...tabRow(tab, index + 1, now)]),
     ...(left > 0 ? ['', `${recallCount(left, 'more open tab')} not shown.`] : []),
     ...(result.notLoaded > 0
-      ? ['', `${recallCount(result.notLoaded, 'more Workshop tab')} ${result.notLoaded === 1 ? 'is' : 'are'} in this window but not loaded, ` +
-          'so nothing about it is known here. VS Code loads a restored tab when the writer clicks it. ' +
-          'Ask the writer to click the tab once, or look for a saved session with transcript.catalog.']
+      ? ['', `${recallCount(result.notLoaded, 'more Workshop tab')} ${result.notLoaded === 1 ? 'is' : 'are'} in this window but not loaded yet` +
+          `${result.notLoadedNames ? `: ${recallLabelList(result.notLoadedNames.map(recallQuoted), NOT_LOADED_NAMES_CHARACTERS)}` : ''}. ` +
+          'VS Code loads a restored tab when the writer clicks it, so ask the writer to click it once, then ask you again. ' +
+          'If its conversation was saved, you can read the saved session now: transcript.catalog lists it.']
       : []),
     '',
     'Workshop tabs in other VS Code windows are not listed.'

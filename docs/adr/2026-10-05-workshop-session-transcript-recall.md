@@ -1415,7 +1415,7 @@ The writer opens a second tab for a side quest and says "look at the last few tu
 
 - **No fields.** The result lists this window's Workshop tabs: the name each tab shows, its id, saved or unsaved, host, participants, excerpt, last turn number and when it last had a message. The tab the persona is in comes first, is marked, and shows no id. The rest are newest message first. Two tabs with one name are both listed; the other facts tell them apart (O6).
 - **Nothing is added to any message.** The persona looks when the writer names another tab (O1).
-- **What it can't list, it says.** VS Code loads a restored tab only when the writer shows it. The list counts those (`notLoaded`) and says how to load them. A tab whose room is still opening is listed by name, without an id.
+- **What it can't list, it says.** VS Code loads a restored tab only when the writer shows it. The list counts those (`notLoaded`), names them by the labels VS Code kept, for display alone, and says what fixes it: click the tab once, then ask again. A saved one is still readable from its file. A tab whose room is still opening is listed by name, without an id.
 - **Bounds.** At most `openTabs` rows, fitted to half the room left as the catalog is, with the rest counted.
 - **Other windows' tabs are not listed** (O7). A saved session open there is still read from its file.
 
@@ -1450,6 +1450,8 @@ The writer opens a second tab for a side quest and says "look at the last few tu
 - A read adds a manifest row, "Past session", that says it was an open tab.
 
 ### T6. A link to a message in an open tab
+
+In this release, for saved and unsaved tabs alike (O8).
 
 - **A tab read prints each message's ref:** `message tab@{session id}/{turn id}`. A saved read prints none, as before. The persona copies one, or the tab's id alone, into the go-to trailer it already has.
 - **Kept only when a result delivered it to that participant,** and only while the tab is open and still shows that message. The check needs no file, so settlement makes it in the reply's own commit.
