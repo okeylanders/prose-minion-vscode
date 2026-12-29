@@ -162,12 +162,12 @@ describe('the voice picker', () => {
     expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toHaveLength(2);
   });
 
-  it('offers a new sample at its price when the kept one is gone', () => {
+  it('offers a sample again when the kept one couldn’t be played', () => {
     const kit = setup('voices');
     kit.list({ samples: [{ voice: 'adam', url: 'webview://gone.mp3', seconds: 3 }] });
     fireEvent.click(button('Play the sample of Adam'));
     fireEvent.error(document.querySelector('audio')!);
-    expect(screen.getByRole('status').textContent).toBe('Adam: That sample is no longer kept. Making it again is a new call, at the price on its button.');
+    expect(screen.getByRole('status').textContent).toBe('Adam: That sample couldn’t be played. If it’s still kept, the button plays it for free. If not, it’s a new call at the price shown.');
     expect(button('Hear Adam. Less than one cent.')).toBeTruthy();
     expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toEqual([]);
   });
