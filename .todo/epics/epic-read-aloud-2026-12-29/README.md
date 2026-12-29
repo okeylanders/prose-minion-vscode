@@ -1,7 +1,7 @@
 # Epic: Read Aloud (#61)
 
 **Date:** 2026-12-29 · **Release:** 2.22.0, lane A · **Branch:** `epic/read-aloud`
-**Status:** Started on 2026-12-29, on Okey's go-ahead. **Builder:** `session_01Urwcerbh4wJFS5Qx7p4pmC`
+**Status:** Slices 1 to 4 are in `release/v2.22.0`. Slice 5, the persona's card, is left. Started on 2026-12-29, on Okey's go-ahead. **Builder:** `session_01Urwcerbh4wJFS5Qx7p4pmC`
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) · **Spec:** [plan](../../features/feature-read-aloud-voice/plan.md), [draft ADR](../../features/feature-read-aloud-voice/adr-draft.md), [design](../../features/feature-read-aloud-voice/design.md)
 
 ## Slices
@@ -16,7 +16,8 @@
 | 4 | The measured rhythm; then thoughts, the three rhythm choices and the length estimate | Merged into the epic, 2026-12-29. It passed the [listening test](#the-listening-test) | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534), in [#536](https://github.com/okeylanders/prose-minion-vscode/pull/536) |
 | 4b | One approval, checked the same way before every paid send | Merged into the epic, 2026-12-29 | [#538](https://github.com/okeylanders/prose-minion-vscode/pull/538) |
 | 4c | Seven fixes from the builder's own review of slices 1 to 4 | Merged into the epic, 2026-12-29 | [#540](https://github.com/okeylanders/prose-minion-vscode/pull/540) |
-| 5 | A persona's card | Written, in full checks. It stays out of the epic until the release PR for slices 1 to 4 is merged | [#539](https://github.com/okeylanders/prose-minion-vscode/pull/539) |
+| Release | Slices 1 to 4 into `release/v2.22.0` | Merged, 2026-12-29, as `f77fc76e2` | [#541](https://github.com/okeylanders/prose-minion-vscode/pull/541) |
+| 5 | A persona's card | Written, in full checks. Next: a check in a real VS Code window, then its own release PR | [#539](https://github.com/okeylanders/prose-minion-vscode/pull/539) |
 
 ## Defaults taken
 
@@ -45,8 +46,8 @@
 | Right after an API key changes, a reading with the rhythm has no price to press until the word pick and the voice would be paid by the same account. | One press never charges two accounts. |
 | An italic run is a thought only if it also begins where a sentence can. | "The key was *hers.*" isn't whispered. |
 | If the model list loads but the chosen model has no working route, the panel names the model and offers "Choose another model" and "Check again". | The writer can see what's wrong and fix it there. |
-| A `---` on a selection's first line is front matter only when `key:` lines follow it. | In a manuscript it's a scene break. |
-| When some measured words won't be read, the price gives both counts. | The writer knows what is missing before paying. |
+| A `---` on the first line is front matter only when `key:` lines follow. | A selection can start at a scene break, and its first scene must be read. |
+| When some measured words won't be read, the panel gives both counts before the press. | The writer sees what's left out before paying. |
 | When a provider may keep text its safety checks flag, the price says so. | The list of models already did. |
 
 ## Paid calls
@@ -65,7 +66,3 @@ The recordings are with Okey in the builder's session, not in the repo. **Okey's
 - **Words picked in the scene:** lamp, Alice, there, hand, let. The model named 7, and the product's code kept the allowed 5.
 - "thought" and "let" looked like weak picks on the page. Okey heard no problem.
 - **Measured:** in both scene recordings the mid-paragraph thought is much quieter, and the volume comes back straight after it.
-
-## When this reaches release
-
-- Archive [the model browser's filter color](../../tech-debt/2026-12-28-model-browser-active-filter-contrast.md): slice 3 fixes it.

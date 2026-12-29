@@ -1,7 +1,7 @@
 # The model browser's selected filter is hard to read in a light sidebar
 
 **Date:** 2026-12-28
-**Status:** Identified
+**Status:** Resolved in 2.22.0 by [#533](https://github.com/okeylanders/prose-minion-vscode/pull/533), released in [#541](https://github.com/okeylanders/prose-minion-vscode/pull/541). The selected filter now uses the theme's text colour and a check mark.
 **Priority:** Low
 **Found in:** #61's design work. The planning session measured it in a mockup that uses the product's stylesheet, not in the running product.
 
