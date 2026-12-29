@@ -265,6 +265,59 @@ writer could not tell an opt-out from a fault.
   reason: `saving-off`, `no-source`, `source-unavailable`, `text-mismatch`
   or `result-incomplete`. Never a path, a label or text.
 
+#### D4b. Read a chosen file again at each run, and say when a report wasn't saved (2026-12-29)
+
+**Choose file** read a file once. The sidebar kept that text, across
+restarts too, so a tool ran, and was paid for, on an old version. The report
+then failed D3's check, and only a log line said so. Okey found it by asking
+why automatic saving had stopped.
+
+**The reload**
+
+- A run on a whole chosen file, unedited in the box, reads the file again
+  first: Dialogue, Prose, every writing tool and Generate context. A
+  selection, a found passage and an edited excerpt are never reloaded: their
+  lines may have moved, or the text is the writer's own.
+- The sidebar asks at the press (`reload`, on Choose file's own route) and
+  sends the run only when the answer arrives. The host reads through Choose
+  file's bounded, checked read. The remembered URI is a claim, as in D5a. It
+  must be exactly the URI the host would issue for that path, inside an open
+  local folder, with no link on the way.
+- The answer's text is what the box shows and what the run sends, and D3
+  checks that same text against the file. A file that changes again after
+  the reload is an honest "not saved".
+- An edit, another excerpt, a cleared source or Stop before the answer drops
+  the run. Nothing is sent, and a late answer changes nothing. Each of the
+  two kinds of run (an analysis, a context brief) waits for its own read.
+- A file that can't be read, or is empty, sends nothing. The sidebar says why
+  and keeps the text, and × still lets the writer run on it.
+- A changed file is said in one line. So are unsaved editor changes, which a
+  run leaves out because it reads the saved file, as Choose file does.
+
+**The words**
+
+- A finished analysis that isn't saved says so beside the result, with one
+  phrase per reason from one table
+  (`shared/constants/reportNotSavedWords.ts`), in the sidebar and the
+  Workshop alike. A failed save is one of the reasons.
+- Text with no file to save against (pasted, typed, or supplied by a persona)
+  says nothing. Neither does a host line shown in a report's place, such as a
+  missing API key: there was no report.
+- Edited text, and a found passage whose lines don't match, are
+  `text-mismatch` in the log too. They were `no-source`, which reads as
+  pasted text. An excerpt cut to fit is `excerpt-cut`.
+- The sidebar takes the line only for the result on screen, and keeps it with
+  that result. In the Workshop it is `reportNotSaved` on the report's turn:
+  optional, exact and forward-only. It isn't exported, recalled or told to a
+  persona.
+- The Workshop's excerpt keeps its versions on purpose, so nothing there
+  reloads by itself. **Re-read from file** still updates it.
+
+**A writer's own Tools run saves too.** D4 named only a persona's run, so a
+report from the Workshop's Tools window was never saved, though help said it
+was. It now goes through the same capture before dispatch and the same save
+after its report is adopted.
+
 ### D5. The writer owns Open and Delete
 
 Use `SavedItemBrowserModal` for **Saved reports** on the file in view.
