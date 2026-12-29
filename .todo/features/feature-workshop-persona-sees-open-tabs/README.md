@@ -1,7 +1,7 @@
 # Feature #90: A Persona Knows Which Workshop Tabs Are Open
 
 **Date Identified:** 2026-12-28
-**Status:** In 2.22, with Ada's leans on O1–O8 (Okey, 2026-12-29: "put #90 in 2.22 with your leans"). Being built: [kickoff](../../epics/epic-workshop-open-tabs-2026-12-29/kickoff-prompt.md).
+**Status:** Merged into 2.22.0 on 2026-12-29 ([#537](https://github.com/okeylanders/prose-minion-vscode/pull/537))
 **Priority:** Medium
 **Origin:** Okey, 2026-12-28:
 
