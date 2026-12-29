@@ -9,10 +9,21 @@
 | # | Slice | Status | PR |
 |---|---|---|---|
 | 00 | ADR addendum | Merged into the epic, 2026-12-29 | [#529](https://github.com/okeylanders/prose-minion-vscode/pull/529) |
-| 01 | List the open tabs, read one's latest turns | PR open | [#531](https://github.com/okeylanders/prose-minion-vscode/pull/531) |
-| 02 | The link, help and instructions | Not started | |
+| 01 | List the open tabs, read one's latest turns | Merged into the epic, 2026-12-29 | [#531](https://github.com/okeylanders/prose-minion-vscode/pull/531) |
+| 02 | The link, help and instructions | PR open | [#535](https://github.com/okeylanders/prose-minion-vscode/pull/535) |
 
 ## Defaults taken
 
 | Choice | Why |
 |---|---|
+| The call is `transcript.tabs`, and a tab's id is `tab@{session id}`. | `@` can't appear in a saved session's id, so the two never mix. |
+| An id survives Save and Rewind, and ends with New, Open or a close. | Save gives the session a new id, but it's still the same tab. |
+| `<last>` counts messages, not the one-line events. | Otherwise six tool cards would be "the last six turns". |
+| The tab list is private, and a tab read is shared with the reply. | The same as the catalog and saved reads. |
+| A saved tab's link is a saved-session link. | It still works after the tab closes. |
+| An unsaved tab's link names no tab ("Show the other tab"). | Session files keep ids, never names. |
+
+## Known limits
+
+- After a VS Code restart, a tab nobody has clicked isn't loaded. The list counts these, and the persona asks for a click.
+- After a restart, a link made while a tab was unsaved can't find that tab if it has been saved since. The line under the reply points to Sessions.

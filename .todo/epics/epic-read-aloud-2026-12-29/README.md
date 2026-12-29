@@ -10,8 +10,8 @@
 |---|---|---|---|
 | 00 | The ADR moves to `docs/adr/` | Merged into the epic, 2026-12-29 | [#526](https://github.com/okeylanders/prose-minion-vscode/pull/526) |
 | 6 | Listen becomes "Rhythm reading" | Merged into the epic, 2026-12-29 | [#527](https://github.com/okeylanders/prose-minion-vscode/pull/527) |
-| 1 | Sound out of Cadence | PR open. Reviewed twice, fixes in, waiting for a last look | [#528](https://github.com/okeylanders/prose-minion-vscode/pull/528) |
-| 2 | What it cost | PR open, stacked on slice 1 | [#530](https://github.com/okeylanders/prose-minion-vscode/pull/530) |
+| 1 | Sound out of Cadence | Merged into the epic, 2026-12-29, after an outside review and two re-reviews | [#528](https://github.com/okeylanders/prose-minion-vscode/pull/528) |
+| 2 | What it cost | PR open | [#530](https://github.com/okeylanders/prose-minion-vscode/pull/530) |
 | 3 | Choosing a model and a voice | PR open, stacked on slice 2 | [#533](https://github.com/okeylanders/prose-minion-vscode/pull/533) |
 | 4 | The measured rhythm | PR open, stacked on slice 3. Its listening test waits for Okey's yes | [#534](https://github.com/okeylanders/prose-minion-vscode/pull/534) |
 | 5 | A persona's card | Started | |
