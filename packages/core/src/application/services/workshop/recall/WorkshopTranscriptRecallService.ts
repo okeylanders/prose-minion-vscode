@@ -7,7 +7,8 @@
  * capability is one consumer among several to come.
  *
  * Corpus rules, all here:
- * - Named sessions only. The live room is excluded by the coordinator's
+ * - Saved sessions are named ones, plus the open tabs a read names by their
+ *   own ids (amendment 2026-12-29), from their rooms, through a port. The live room is excluded by the coordinator's
  *   `recallScope()`, which also refuses a changed workspace (F4, F7).
  * - Read-only, through consumer-owned ports. The corpus port has no writer,
  *   and its `list` takes no query: the store's content search walks private
@@ -25,6 +26,8 @@ import type { WorkshopPersonaId, WorkshopSessionScope } from '@messages';
 import type { WorkshopCapabilityPrincipal, WorkshopRecallSessionCursor, WorkshopTranscriptReactionsRequest } from '@shared/types/workshopCapabilities';
 import type { WorkshopLiveRoomReactions } from './WorkshopLiveRoomReactions';
 import { listWorkshopRecallReactions, workshopRecallReactionsLogLine, type WorkshopRecallReactionsListed } from './WorkshopRecallReactionQuery';
+import { NO_SAVED_READS, readOpenTabs } from './WorkshopRecallOpenTabReads';
+import type { WorkshopRecallOpenTabList, WorkshopRecallOpenTabs } from './WorkshopRecallOpenTabs';
 import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
 import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRecallRoomSearch';
 import type { LogSink } from '@/platform';
@@ -125,6 +128,8 @@ export interface WorkshopTranscriptRecallServiceOptions {
   liveSearch?: WorkshopLiveRoomSearch;
   /** The open room's reactions (ADR 2026-12-04 D11): read only by `reactions()`. */
   liveReactions?: WorkshopLiveRoomReactions;
+  /** This window's other tabs (amendment 2026-12-29): read by `openTabs()` and `read()`. Without it, none is open. */
+  openTabs?: WorkshopRecallOpenTabs;
 }
 
 interface RecallCorpus {
@@ -145,6 +150,7 @@ export class WorkshopTranscriptRecallService {
   private readonly liveSearch?: WorkshopLiveRoomSearch;
   private readonly liveRoom?: WorkshopLiveRoomBookmarks;
   private readonly liveReactions?: WorkshopLiveRoomReactions;
+  private readonly tabs?: WorkshopRecallOpenTabs;
 
   constructor(
     private readonly corpus: WorkshopRecallCorpusPort,
@@ -159,6 +165,7 @@ export class WorkshopTranscriptRecallService {
     this.liveRoom = options.liveRoom;
     this.liveSearch = options.liveSearch;
     this.liveReactions = options.liveReactions;
+    this.tabs = options.openTabs;
     this.gate = new WorkshopRecallScopeGate(corpus, scope, this.cache, (line) => this.log(line));
     this.loader = new WorkshopRecallDocumentLoader(
       corpus,
@@ -236,6 +243,13 @@ export class WorkshopTranscriptRecallService {
     const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
     const planned = plannedReads(request, budgets.readSessions);
     const detail = request.detail ?? (planned.length > 1 ? 'discussion' : 'full');
+    const tabs = readOpenTabs(planned, this.tabs);
+    if (tabs.unavailable) { return tabs.unavailable; }
+    // Tabs alone need no saved session, so no folder and no listing.
+    if (tabs.reads.size === planned.length) {
+      this.log(`read tabs=${planned.length} read=${tabs.opened} detail=${detail}`);
+      return { available: true, outcome: 'read', detail, sessions: planned.map(({ sessionId }) => tabs.reads.get(sessionId)!), bounds: NO_SAVED_READS };
+    }
     return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallReadResult> => {
       // Each listed session keeps its place in the request, and its outcome pairs with it there.
       const listed = planned.flatMap(({ sessionId }, index) => {
@@ -245,6 +259,8 @@ export class WorkshopTranscriptRecallService {
       const loaded = await this.loader.loadAll(listed.map(({ summary }) => summary), budgets.readSourceBytes, corpus.scope, signal);
       const outcomes = new Map(listed.map(({ index, summary }, order) => [index, { summary, outcome: loaded.outcomes[order] }]));
       const sessions = planned.map((wanted, index): WorkshopRecallSessionRead => {
+        const tab = tabs.reads.get(wanted.sessionId);
+        if (tab) { return tab; }
         const found = outcomes.get(index);
         if (!found) {
           return { outcome: 'unknown-session', sessionId: wanted.sessionId, liveSession: wanted.sessionId === corpus.scope.liveSessionId };
@@ -262,12 +278,19 @@ export class WorkshopTranscriptRecallService {
       });
       const bounds = { notReadByByteBudget: loaded.notReadByByteBudget, listingTruncated: corpus.listingTruncated, ...loaded.cost };
       this.log(
-        `read sessions=${planned.length} read=${loaded.documents.length} unknown=${planned.length - listed.length} ` +
+        `read sessions=${planned.length} read=${loaded.documents.length} unknown=${planned.length - listed.length - tabs.reads.size} ${tabs.reads.size ? `tabs=${tabs.reads.size} ` : ''}` +
         `unreadable=${bounds.unreadableSessions} notRead=${bounds.notReadByByteBudget} detail=${detail} ` +
         `parsedBytes=${bounds.parsedBytes} cacheHits=${bounds.cacheHits}`
       );
       return { available: true, outcome: 'read', detail, sessions, bounds };
     });
+  }
+
+  /** This window's open Workshop tabs (amendment 2026-12-29 T1), from their rooms; no session file is read. */
+  openTabs(): WorkshopRecallOpenTabList | WorkshopRecallUnavailable {
+    const result = this.tabs?.list() ?? { available: true as const, tabs: [], notLoaded: 0 };
+    this.log(result.available ? `tabs listed=${result.tabs.length} notLoaded=${result.notLoaded}` : `tabs unavailable=${result.reason}`);
+    return result;
   }
 
   /**

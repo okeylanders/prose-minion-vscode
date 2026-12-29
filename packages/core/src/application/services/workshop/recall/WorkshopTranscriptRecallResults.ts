@@ -210,11 +210,18 @@ export interface WorkshopRecallReadRequest {
   readonly sessions: readonly WorkshopRecallReadSessionRequest[];
   /** Defaults to `discussion` when the read names several sessions, else `full` (D10). */
   readonly detail?: WorkshopRecallReadDetail;
+  /** The last N messages of each session named (amendment 2026-12-29 T4). */
+  readonly last?: number;
 }
+
+/** Why an open tab's id read nothing: the asker's own tab, one still opening, or no tab that answers to it. */
+export type WorkshopRecallOpenTabUnread = 'this-tab' | 'opening' | 'not-open';
 
 /** One session a read named: what was read, or why nothing was. */
 export type WorkshopRecallSessionRead =
   | Omit<WorkshopRecallUnknownSession, 'available'>
+  /** An open tab's id that nothing was read from (amendment 2026-12-29 T2). */
+  | { readonly outcome: 'tab-unavailable'; readonly sessionId: string; readonly reason: WorkshopRecallOpenTabUnread }
   | { readonly outcome: 'unreadable'; readonly sessionId: string; readonly title: string }
   /** Earlier cold reads in this call spent `readSourceBytes`. */
   | { readonly outcome: 'not-read-by-byte-budget'; readonly sessionId: string; readonly title: string }
@@ -223,6 +230,8 @@ export type WorkshopRecallSessionRead =
       readonly header: WorkshopRecallHeader;
       /** The request named no turns: the window starts at turn 1. */
       readonly fromStart: boolean;
+      /** The request asked for the last messages: how many, and how many there were to show. */
+      readonly last?: { readonly asked: number; readonly held: number };
       /** Ascending and non-overlapping. */
       readonly ranges: readonly WorkshopRecallReadRange[];
       /** The session's bookmarks: what marks a bookmarked turn's entry (ADR 2026-11-05 D5). */

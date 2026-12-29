@@ -252,7 +252,10 @@ describe('prompt budgets', () => {
       reactionRows: 25,
       reactionFilters: 5,
       reactionCharacters: 16_000,
-      reactionSnippetCharacters: 280
+      reactionSnippetCharacters: 280,
+      // transcript.tabs and `<last>` (ADR 2026-10-05, amendment 2026-12-29).
+      openTabs: 40,
+      lastMessages: 100
     });
     // A bookmarked message is read in windows no larger than the list it came from.
     expect(PROMPT_BUDGETS.workshopTranscriptRecall.bookmarkMessageCharacters)

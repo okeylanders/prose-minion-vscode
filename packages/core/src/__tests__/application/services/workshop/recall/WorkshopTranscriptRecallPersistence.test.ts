@@ -143,6 +143,7 @@ describe('a room that used session recall', () => {
       call('transcript.todos', '<status>all</status>'),
       call('transcript.bookmarks', '<scope>saved</scope>'),
       call('transcript.reactions', '<scope>saved</scope>'),
+      call('transcript.tabs', ''),
       'HOST-FINAL: the keeper rows out at dawn, as we decided.'
     ]);
     // A guest joins and reads the same session in its own conversation.

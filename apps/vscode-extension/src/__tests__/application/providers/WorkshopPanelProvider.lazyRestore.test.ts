@@ -240,6 +240,18 @@ describe('Workshop launchers with lazy native editors', () => {
     }
   );
 
+  it('names each attached tab as it shows, and counts the restored ones VS Code has not loaded', async () => {
+    const host = nativeHost();
+    host.hidden(secondary, originalType + '.tab');
+    expect(host.provider.openTabs()).toEqual({ tabs: [], notLoaded: 1 });
+    host.provider.newWorkshopTab();
+
+    const { tabs, notLoaded } = host.provider.openTabs();
+    expect(notLoaded).toBe(1);
+    expect(tabs.map(({ roomId, name, room }) => [roomId, name, room === host.acquire.mock.results[0].value.services]))
+      .toEqual([[host.acquire.mock.calls[0][0], expect.stringMatching(/^Workshop · Room \d+$/), true]]);
+  });
+
   it('uses the primary for the first + when only unrelated editors exist', () => {
     const host = nativeHost();
     host.hidden(secondary, 'prose-minion.lightbox');

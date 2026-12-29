@@ -13,7 +13,7 @@ import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
   normalizeWorkshopRecallText,
   workshopRecallEntryText,
-  WorkshopRecallDocument
+  WorkshopRecallReadable
 } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopRecallBookmark } from '@/application/services/workshop/recall/WorkshopRecallBookmarks';
 import type { WorkshopRecallBookmarkFilters } from '@/application/services/workshop/recall/WorkshopRecallBookmarkResults';
@@ -149,6 +149,8 @@ export function normalizeTurnRanges(ranges: readonly WorkshopRecallTurnRange[]):
 export interface WorkshopRecallPlannedRead {
   readonly sessionId: string;
   readonly ranges?: readonly WorkshopRecallTurnRange[];
+  /** The last N messages, resolved against the record (amendment 2026-12-29 T4); never beside `ranges`. */
+  readonly last?: number;
 }
 
 /**
@@ -168,29 +170,48 @@ export function plannedReads(request: WorkshopRecallReadRequest, readSessions: n
       throw new Error(`A session-recall read names session ${sessionId} twice.`);
     }
     named.add(sessionId);
-    return turns === undefined || turns.length === 0 ? { sessionId } : { sessionId, ranges: normalizeTurnRanges(turns) };
+    if (turns === undefined || turns.length === 0) {
+      return request.last === undefined ? { sessionId } : { sessionId, last: request.last };
+    }
+    if (request.last !== undefined) {
+      throw new Error('A session-recall read names turns or the last messages, never both.');
+    }
+    return { sessionId, ranges: normalizeTurnRanges(turns) };
   });
 }
 
 /** One session's read: its ranges resolved against its document, or the whole transcript from turn 1. */
 export function readOfDocument(
-  document: WorkshopRecallDocument,
+  document: WorkshopRecallReadable,
   planned: WorkshopRecallPlannedRead,
   cacheHit: boolean
 ): Extract<WorkshopRecallSessionRead, { outcome: 'read' }> {
-  const ranges = planned.ranges ?? [{ from: 1, to: Math.max(1, document.header.turnCount) }];
+  const last = planned.last === undefined ? undefined : lastMessages(document, planned.last);
+  const ranges = planned.ranges ?? [{ from: last?.from ?? 1, to: Math.max(1, document.header.turnCount) }];
   return {
     outcome: 'read',
     header: document.header,
-    fromStart: planned.ranges === undefined,
+    fromStart: planned.ranges === undefined && last === undefined,
+    ...(last ? { last: { asked: planned.last!, held: last.held } } : {}),
     ranges: ranges.map((range) => resolveRange(document, range)),
     bookmarks: document.bookmarks,
     cacheHit
   };
 }
 
+/**
+ * Where the last `count` messages start, and how many there are. The
+ * writer's messages and every reply count; the one-line events among them
+ * come along uncounted, so a run of tool cards is never "the last six".
+ */
+function lastMessages(document: WorkshopRecallReadable, count: number): { from: number; held: number } {
+  const messages = document.entries.filter(({ entry }) => entry.kind !== 'event');
+  const shown = messages.slice(-count);
+  return { from: shown[0]?.position ?? 1, held: shown.length };
+}
+
 function resolveRange(
-  document: WorkshopRecallDocument,
+  document: WorkshopRecallReadable,
   range: WorkshopRecallTurnRange
 ): WorkshopRecallReadRange {
   const entries = document.entries.filter(

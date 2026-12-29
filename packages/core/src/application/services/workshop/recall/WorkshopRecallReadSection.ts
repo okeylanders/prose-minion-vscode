@@ -32,6 +32,9 @@ import {
 } from '@/application/services/workshop/recall/WorkshopRecallText';
 import {
   recallCount,
+  recallOpenTabState,
+  recallOpenTabUnreadLine,
+  RECALL_TAB_REPLYING,
   recallQuoted,
   recallSavedAt,
   recallScopeLine,
@@ -174,6 +177,8 @@ function noticeLine(read: Exclude<WorkshopRecallSessionRead, ReadSession>, ordin
     case 'not-read-by-byte-budget':
       return `${place(ordinal)}The saved session ${recallQuoted(read.title)} (id ${recallLabel(read.sessionId)}) ` +
         'was not read: the sessions before it in this read spent its reading budget. Read it on its own.';
+    case 'tab-unavailable':
+      return `${place(ordinal)}${recallOpenTabUnreadLine(read.sessionId, read.reason)}`;
     default:
       return assertNever(read);
   }
@@ -181,10 +186,13 @@ function noticeLine(read: Exclude<WorkshopRecallSessionRead, ReadSession>, ordin
 
 function headerLines(header: WorkshopRecallHeader, options: WorkshopRecallReadSectionOptions): string[] {
   const clock = new WorkshopRecallClock(header.timezone);
+  const { openTab } = header;
   return [
-    `Session ${options.ordinal ? `${options.ordinal.index} of ${options.ordinal.count} · ` : ''}` +
+    `${openTab ? 'Open tab' : 'Session'} ${options.ordinal ? `${options.ordinal.index} of ${options.ordinal.count} · ` : ''}` +
       `${recallQuoted(header.title)} · id ${recallLabel(header.sessionId)}`,
-    `Saved ${recallSavedAt(header.savedAt, header.timezone, options.now)} · started ${clock.date(Date.parse(header.startedAt))}`,
+    `${openTab ? recallOpenTabState(header, openTab, options.now) : `Saved ${recallSavedAt(header.savedAt, header.timezone, options.now)}`}` +
+      ` · started ${clock.date(Date.parse(header.startedAt))}`,
+    ...(openTab?.replying ? [RECALL_TAB_REPLYING] : []),
     `Host ${recallLabel(header.host)} · participants ${recallLabelList(header.participants, RECALL_PARTICIPANT_CHARACTERS)}`,
     ...recallScopeLine(header.scope, header.excerptLabel)
   ];
@@ -198,6 +206,11 @@ function contextLine(header: WorkshopRecallHeader): string[] {
 
 function requestedLine(read: ReadSession): string {
   const total = read.header.turnCount;
+  if (read.last) {
+    const { asked, held } = read.last;
+    return `Requested: the last ${recallCount(asked, 'message')}${held < asked ? ` (there ${held === 1 ? 'is' : 'are'} ${held})` : ''}` +
+      `${total > 0 ? `, turns ${listedRanges(read.ranges)} of ${total}` : ''}.`;
+  }
   return read.fromStart
     ? `Requested: the whole session from turn 1 (${recallCount(total, 'turn')}).`
     : `Requested: turns ${listedRanges(read.ranges)} of ${total}.`;
@@ -219,9 +232,9 @@ function footerLines(
   if (window.delivered.length === 0 && empty.length === read.ranges.length) {
     lines.push(
       read.header.turnCount === 0
-        ? 'This session has no turns.'
+        ? `This ${read.header.openTab ? 'tab' : 'session'} has no turns.`
         : `No visible turns in ${listedRanges(empty)}; ` +
-          `this session ends at turn ${read.header.turnCount}.`
+          `this ${read.header.openTab ? 'tab' : 'session'} ends at turn ${read.header.turnCount}.`
     );
     return lines;
   }

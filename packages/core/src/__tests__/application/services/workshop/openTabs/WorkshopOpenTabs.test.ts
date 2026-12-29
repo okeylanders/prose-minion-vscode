@@ -1,0 +1,243 @@
+/**
+ * A persona reads the other Workshop tabs open in its window (ADR
+ * 2026-10-05, amendment 2026-12-29): real rooms on one workspace, asked
+ * through recall's per-turn capability.
+ */
+
+import { WORKSHOP_OPEN_TAB_RECALL_FRAMING } from '@/application/services/workshop/recall/WorkshopRecallCopy';
+import { workshopTurnAudience } from '@/application/services/workshop/WorkshopRoomAudience';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import type { WorkshopTranscriptRecallRequest } from '@shared/types/workshopCapabilities';
+import { openTabsWindow, type OpenTabHarness } from './openTabsFixtures';
+
+const list = (tab: OpenTabHarness) => tab.capability().fulfill({ capability: 'transcript.tabs' });
+const read = (tab: OpenTabHarness, sessionId: string, more: Partial<Extract<WorkshopTranscriptRecallRequest, { capability: 'transcript.read' }>> = {}) =>
+  tab.capability().fulfill({ capability: 'transcript.read', sessions: [{ sessionId }], ...more });
+
+/** The main tab, saved, and a side quest nobody saved; the persona asks from the side quest. */
+async function mainAndSideQuest() {
+  const view = openTabsWindow();
+  const main = await view.addTab('Workshop · Tea party');
+  main.session.setSessionScope('open');
+  main.say('Who pours first?', 'The Hatter pours for everyone but Alice.');
+  main.say('And the Dormouse?', 'The Dormouse sleeps through the pouring.');
+  const quest = await view.addTab('Workshop · Tea party — branch, unsaved');
+  quest.session.setSessionScope('open');
+  quest.say('Try it at midnight.', 'At midnight the cups are already full.');
+  return { view, main, quest };
+}
+
+describe('transcript.tabs', () => {
+  it('lists every tab by the name it shows, marks this one, and says which are unsaved', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    await main.coordinator.saveNamed('Tea party');
+
+    const { content, status, metadata } = await list(quest);
+
+    expect(status).toBe('success');
+    expect(content!.split('\n')[0]).toBe(WORKSHOP_OPEN_TAB_RECALL_FRAMING);
+    expect(content).toContain('1 other Workshop tab open in this window.');
+    expect(content).toContain('1. “Workshop · Tea party — branch, unsaved” · this tab, the conversation you are in\n   Unsaved · last message ');
+    expect(content).toContain(`2. “Workshop · Tea party” · id ${main.tabId()}\n   Saved session · last message `);
+    // This tab's own id is never offered.
+    expect(content).not.toContain(quest.tabId());
+    expect(metadata).toMatchObject({ outcome: 'tabs', tabCount: 2, otherTabs: 1, notLoaded: 0, truncated: false });
+  });
+
+  it('tells two tabs of one name apart by excerpt, host and last message, newest first', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    const twin = await view.addTab('Workshop · Tea party');
+    twin.session.selectPersona('cliff');
+    twin.session.setExcerpt({ text: 'Down, down.', source: { kind: 'editor-selection', sourceUri: 'file:///novel/rabbit-hole.md', relativePath: 'drafts/rabbit-hole.md' } });
+
+    const before = (await list(quest)).content!;
+    expect(before.indexOf(main.tabId())).toBeLessThan(before.indexOf(twin.tabId()));
+    expect(before).toContain('Host Cliff');
+    expect(before).toContain('excerpt rabbit-hole.md · last turn');
+    expect(before).toContain('Unsaved · no messages yet');
+
+    twin.session.setSessionScope('excerpt');
+    twin.say('How far down?', 'Miles.');
+    const after = (await list(quest)).content!;
+    expect(after.indexOf(twin.tabId())).toBeLessThan(after.indexOf(main.tabId()));
+  });
+
+  it('says what it cannot list: a tab still opening, and restored tabs VS Code has not loaded', async () => {
+    const { view, quest } = await mainAndSideQuest();
+    await view.addTab('Workshop · Croquet', { initialize: false });
+    view.setNotLoaded(2);
+
+    const { content } = await list(quest);
+
+    expect(content).toContain('3. “Workshop · Croquet” · still opening, so it has no id yet');
+    expect(content).toContain('2 more Workshop tabs are in this window but not loaded');
+  });
+
+  it('counts tabs past its bound, and rows the window has no room for', async () => {
+    const { quest } = await mainAndSideQuest();
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...PROMPT_BUDGETS.workshopTranscriptRecall, openTabs: 1 });
+    try {
+      expect((await list(quest)).content).toContain('1 more open tab not shown.');
+    } finally {
+      jest.restoreAllMocks();
+    }
+    const tight = await quest.capability().fulfill({ capability: 'transcript.tabs' },
+      { contextLength: 1000, requestTokens: 900, outputTokens: 10, headroomTokens: 10, freeInputTokens: 20 });
+    expect(tight).toMatchObject({ status: 'rejected', metadata: { rejectionReason: 'recall-context-window' } });
+  });
+});
+
+describe('transcript.read of an open tab', () => {
+  it('reads a saved tab and an unsaved one, each way, by the id the list gave', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    await main.coordinator.saveNamed('Tea party');
+
+    const fromQuest = await read(quest, main.tabId(), { last: 2 });
+    expect(fromQuest.content).toContain('Open tab “Workshop · Tea party”');
+    expect(fromQuest.content).toContain('The Dormouse sleeps through the pouring.');
+    expect(fromQuest.content).not.toContain('The Hatter pours');
+    expect(fromQuest.content).toContain('Requested: the last 2 messages, turns ');
+    expect(fromQuest.requestSummary).toBe('“Workshop · Tea party” · last 2 messages');
+
+    const fromMain = await read(main, quest.tabId());
+    expect(fromMain.content).toContain('Unsaved · last message ');
+    expect(fromMain.content).toContain('At midnight the cups are already full.');
+  });
+
+  it('reads a turn that is not on disk yet', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    await main.coordinator.saveNamed('Tea party');
+    await main.coordinator.flush();
+    main.say('What does Alice do?', 'Alice takes the last clean cup.');
+    expect([...view.fileSystem.files.values()].some((bytes) => new TextDecoder().decode(bytes).includes('last clean cup'))).toBe(false);
+
+    expect((await read(quest, main.tabId(), { last: 1 })).content).toContain('Alice takes the last clean cup.');
+  });
+
+  it('reads what is finished while a reply is being written, and says so', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    main.session.beginPersonaMessage('live', 'And the March Hare?');
+
+    const { content } = await read(quest, main.tabId(), { last: 1 });
+    expect(content).toContain('A reply is still being written in this tab.');
+    expect(content).toContain('And the March Hare?');
+    expect((await list(quest)).content).toContain('A reply is still being written in this tab.');
+  });
+
+  it('counts messages, not the one-line events among them', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    main.session.setExcerpt({ text: 'The table was laid.', source: { kind: 'manual' } });
+    main.session.beginToolRun('cliche', 'tool-run');
+    main.session.completeToolReport('tool-run', 'No stock phrase stands out.', 'conversation-tool');
+
+    const { content } = await read(quest, main.tabId(), { last: 2 });
+    expect(content).toContain('The Dormouse sleeps through the pouring.');
+    expect(content).toContain('No stock phrase stands out.');
+    expect(content).toMatch(/· event\]/);
+  });
+
+  it('reads the last messages of a saved session the same way, and says when there are fewer', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const { sessionId } = await main.coordinator.saveNamed('Tea party');
+
+    const { content } = await read(quest, sessionId, { last: 9 });
+    expect(content).toContain('Requested: the last 9 messages (there are 4), turns ');
+    expect(content).toContain('Session “Tea party”');
+    expect(content).toContain('The Hatter pours');
+  });
+
+  it('keeps an id through a Save, and ends it with New', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    await list(quest);
+    const given = main.tabId();
+    await main.coordinator.saveNamed('Tea party');
+    expect(main.tabId()).not.toBe(given);
+    expect((await read(quest, given)).content).toContain('The Dormouse sleeps');
+
+    await main.coordinator.resetSession({ start: 'empty' });
+    main.session.setSessionScope('open');
+    main.say('Something else entirely.', 'A different conversation.');
+    const refused = await read(quest, given);
+    expect(refused.status).toBe('failed');
+    expect(refused.content).toContain(`No open Workshop tab has id ${given}. The tab was closed, or another conversation was opened in it.`);
+    expect(refused.content).not.toContain('A different conversation.');
+  });
+
+  it('refuses a closed tab in plain words, and never reads another in its place', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    await list(quest);
+    const id = main.tabId();
+    view.close(main.tab);
+
+    const refused = await read(quest, id);
+    expect(refused).toMatchObject({ status: 'failed', error: 'None of the named sessions could be read.' });
+    expect(refused.content).toContain('The tab was closed');
+    expect((await list(quest)).content).toContain('No other Workshop tab is open in this window.');
+  });
+
+  it('refuses this tab’s own id, and an id two tabs answer to', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    expect((await read(quest, quest.tabId())).content).toContain('is the tab you are in');
+    view.tabs.push({ ...main.tab, roomId: 'another-slot' });
+    expect((await read(quest, main.tabId())).content).toContain('No open Workshop tab has id');
+  });
+
+  it('changes nothing in the other tab: its room, its files or what it still has to save', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    await main.coordinator.saveNamed('Tea party');
+    main.say('Unsaved words.', 'Still only in the room.');
+    const files = () => [...view.fileSystem.files].map(([name, bytes]) => [name, new TextDecoder().decode(bytes)]);
+    const room = () => JSON.stringify([main.session.exportCommittedState(), main.session.readRoomRevision(), main.coordinator.openRoomIdentity()]);
+    const before = { files: files(), room: room() };
+
+    await list(quest);
+    await read(quest, main.tabId());
+
+    expect({ files: files(), room: room() }).toEqual(before);
+  });
+
+  it('works with no workspace folder, where nothing can be saved', async () => {
+    const view = openTabsWindow('none');
+    const main = await view.addTab('Workshop');
+    main.session.setSessionScope('open');
+    main.say('Is anyone there?', 'Only the Cat.');
+    const quest = await view.addTab('Workshop · Room 2');
+
+    expect((await list(quest)).content).toContain(main.tabId());
+    expect((await read(quest, main.tabId())).content).toContain('Only the Cat.');
+  });
+
+  it('reads tabs and saved sessions in one call, each with its own place', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const { sessionId } = await main.coordinator.saveNamed('Tea party');
+    await main.coordinator.resetSession({ start: 'empty' });
+
+    const result = await main.capability().fulfill({
+      capability: 'transcript.read', sessions: [{ sessionId: quest.tabId() }, { sessionId }], last: 2
+    });
+    expect(result.status).toBe('success');
+    expect(result.content).toContain('Read of 2 conversations');
+    expect(result.content).toContain('Open tab 1 of 2 · ');
+    expect(result.content).toContain('Session 2 of 2 · ');
+    expect(result.requestSummary).toContain('2 conversations · last 2 messages: ');
+  });
+
+  it('logs ids and counts, never a tab’s name or its text', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    await list(quest);
+    await read(quest, main.tabId());
+    const lines = (quest.log.appendLine as jest.Mock).mock.calls.join('\n');
+    expect(lines).toContain('tabs listed=2 notLoaded=0');
+    expect(lines).not.toMatch(/Tea party|Hatter|Dormouse|midnight/);
+  });
+});
+
+describe('what the room hears', () => {
+  it('keeps the list private and shares a read, as the catalog and a saved read are', () => {
+    const card = (operation: 'transcript.tabs' | 'transcript.read') => workshopTurnAudience({
+      capability: { operation, status: 'success', requestSummary: '', requestedByPersonaId: 'jill', invokedBy: { kind: 'host' }, publishedWithTurnId: 'turn-9' }
+    } as never).kind;
+    expect(card('transcript.tabs')).toBe('private');
+    expect(card('transcript.read')).toBe('room');
+  });
+});
