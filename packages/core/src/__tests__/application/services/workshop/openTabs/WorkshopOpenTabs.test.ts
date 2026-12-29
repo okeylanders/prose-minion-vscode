@@ -164,6 +164,35 @@ describe('transcript.read of an open tab', () => {
     expect(refused.content).not.toContain('A different conversation.');
   });
 
+  it('never reads the conversation just opened in a tab under the id of the one it replaced', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const teaParty = (await main.coordinator.saveNamed('Tea party')).sessionId;
+    await main.coordinator.resetSession({ start: 'empty' });
+    main.session.setSessionScope('open');
+    main.say('How big is the hole?', 'Deep enough for a long think.');
+    await main.coordinator.saveNamed('Rabbit hole');
+    await list(quest);
+    const replaced = main.tabId();
+
+    // Asked in the first moment anyone can: right after the swap, before the open goes on.
+    const during: ReturnType<typeof read>[] = [];
+    const seen: unknown[] = [];
+    main.coordinator.onRoomReplaced(() => {
+      seen.push(main.coordinator.openRoomIdentity());
+      queueMicrotask(() => { during.push(read(quest, replaced)); });
+    });
+    await main.coordinator.openNamed(teaParty);
+
+    expect(during).toHaveLength(1);
+    for (const refused of [await during[0], await read(quest, replaced)]) {
+      expect(refused.status).toBe('failed');
+      expect(refused.content).toContain('The tab was closed, or another conversation was opened in it.');
+      expect(refused.content).not.toContain('The Dormouse sleeps');
+    }
+    expect(seen).toEqual([{ sessionId: teaParty, title: 'Tea party', namedSessionId: teaParty }]);
+    expect((await read(quest, `tab@${teaParty}`)).content).toContain('The Dormouse sleeps');
+  });
+
   it('refuses a closed tab in plain words, and never reads another in its place', async () => {
     const { view, main, quest } = await mainAndSideQuest();
     await list(quest);
