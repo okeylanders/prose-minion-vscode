@@ -38,8 +38,9 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 - **On Eleven, pauses with weight** on the stressed words (recording 13). **A model picks those words** from the measure as you press Generate.
 - **Rename "Listen" to "Rhythm reading".** "Yes to both."
 - **List the 11 voice models that may keep your text,** marked "may keep the text". "Yes to both."
+- **An advanced option: use the Scansion Report's commentary too.** "That could help but it'll also slow down the processing and request a lot, that report is thick. Let's make that an advanced option." [What's settled about it](#the-advanced-option-the-reports-commentary).
 
-Nothing is left to decide before the build.
+Nothing is left to decide before slices 1 to 3.
 
 Everything else you decided on December 3 stands.
 
@@ -126,6 +127,18 @@ In order. Each can ship alone. Sizes are small, medium or large.
 ### Slice 6: Rename Listen to Rhythm reading (small)
 
 **Scope:** the button, the panel's name and lines, the empty Analysis tab's hint, the refusals and failures, the model picker's label, the Settings row, help. Settings keys, messages and saved data keep their names.
+
+### The advanced option: the report's commentary
+
+Asked for by Okey on 2026-12-29, in or after slice 4. **Don't design it yet:** Okey and the planning session are trying it first.
+
+**Settled**
+- The default doesn't change: the small model picks the words from Cadence's measure.
+- The option is off until the writer turns it on, and the screen says it's slower and sends more.
+- It uses a report that already exists for that exact passage. It never runs a paid report by itself.
+
+**Open, until the trial**
+- Whether the commentary goes to the small model, straight to a voice model that takes instructions (11 of the 41, Eleven not among them), or either.
 
 **If 2.22 has to be smaller,** ship slices 1 to 4. The card is the natural cut.
 
