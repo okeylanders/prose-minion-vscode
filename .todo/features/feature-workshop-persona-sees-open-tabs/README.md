@@ -1,7 +1,7 @@
 # Feature #90: A Persona Knows Which Workshop Tabs Are Open
 
 **Date Identified:** 2026-12-28
-**Status:** Idea. O1–O8 open, each with a lean.
+**Status:** In 2.22, with Ada's leans on O1–O8 (Okey, 2026-12-29: "put #90 in 2.22 with your leans"). Being built: [kickoff](../../epics/epic-workshop-open-tabs-2026-12-29/kickoff-prompt.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-28:
 
@@ -23,9 +23,9 @@ Read on `main` at 2.21.1:
 2. **It can read an open tab's latest turns,** saved or not, from the tab itself: "the last six turns of *Chapter 5.7*".
 3. **It looks only when the writer mentions another tab,** as recall works today, and the thread shows a card saying what it read.
 
-## Open questions
+## Questions, answered by Ada's leans (Okey, 2026-12-29)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | O1 | Is the persona told the open tabs in every message, or does it ask? | **It asks.** A list in every message costs tokens in every room, and changes whenever a tab opens. One line in its instructions says to look when the writer names another tab. |
 | O2 | A new call, or part of session recall? | **Part of recall,** in the `transcript.*` family: a call that lists open tabs, and `transcript.read` accepting an open tab's id. One rule already decides what a persona may see of a transcript. |
