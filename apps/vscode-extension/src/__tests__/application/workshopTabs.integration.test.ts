@@ -29,7 +29,7 @@ jest.mock('vscode', () => {
       registerCodeActionsProvider: noop
     },
     CodeActionKind: { QuickFix: 'quickfix' }, RelativePattern: class {}, ViewColumn: { Active: -1 },
-    ConfigurationTarget: { Global: 1 },
+    ConfigurationTarget: { Global: 1 }, env: { remoteName: undefined },
     Uri: { file: uri, joinPath: (base: {path: string}, ...parts: string[]) => uri([base.path, ...parts].join('/')) },
     window: {
       createOutputChannel: () => ({ appendLine: mockOutputLine, dispose() {} }), showErrorMessage: jest.fn(),
