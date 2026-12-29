@@ -3229,6 +3229,8 @@ describe('architectural boundaries', () => {
       '@services/helper/', '@parsers/', '@orchestration/AIResourceManager', '@orchestration/AgentRunPolicies',
       '@orchestration/AgentRunContracts', '@orchestration/ReasoningCatalog', '@orchestration/ReasoningRequest',
       '@/tools/shared/prompts', '@/platform', '@/utils/untilAborted', '@messages',
+      // What a call would cost and did cost, for a caller that shows it (ADR 2026-12-29 D5a).
+      '@orchestration/ExecutionCharges', '@orchestration/RequestContextPreflight', '@shared/utils/inferenceCharges',
       '@shared/constants/promptBudgets', '@shared/types/projectMemory',
       '@shared/types/context', '@shared/types/projectFolders'
     ];

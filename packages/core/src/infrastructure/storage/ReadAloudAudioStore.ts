@@ -26,6 +26,8 @@ export interface StoredAudioDetails {
   readonly expectedSeconds: number;
   /** A short trial of a voice, counted apart. */
   readonly sample?: true;
+  /** Read with the measured rhythm, or with its pauses alone. */
+  readonly rhythm?: 'measured' | 'pauses';
 }
 
 export interface StoredAudio extends StoredAudioDetails {
@@ -49,10 +51,11 @@ const isAmount = (value: unknown): value is number => typeof value === 'number' 
 function readRecord(id: string, bytes: Uint8Array): StoredAudio | undefined {
   try {
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Record<string, unknown>;
-    const { textSha256, model, modelName, voice, words, seconds, expectedSeconds, createdAt, format, charges, sample } = value;
+    const { textSha256, model, modelName, voice, words, seconds, expectedSeconds, createdAt, format, charges, sample, rhythm } = value;
     return value.id === id && isText(textSha256) && isText(model) && isText(modelName) && isText(voice) &&
       isAmount(words) && isAmount(seconds) && isAmount(expectedSeconds) && isAmount(createdAt) && (format === 'mp3' || format === 'wav')
       ? { id, format, createdAt, textSha256, model, modelName, voice, words, seconds, expectedSeconds, ...(sample === true && { sample: true as const }),
+        ...((rhythm === 'measured' || rhythm === 'pauses') && { rhythm }),
         ...(charges !== undefined && !inferenceChargesFault(charges) && { charges: charges as InferenceCharges }) } : undefined;
   } catch {
     return undefined;

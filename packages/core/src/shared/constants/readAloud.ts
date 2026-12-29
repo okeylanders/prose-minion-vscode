@@ -5,3 +5,4 @@
 export const READ_ALOUD_START = { model: 'elevenlabs/eleven-v4-turbo', voice: 'george' } as const;
 
 export const READ_ALOUD_MODEL_SETTING = { section: 'proseMinion', key: 'readAloud.model' } as const;
+export const READ_ALOUD_RHYTHM_SETTING = { section: 'proseMinion', key: 'readAloud.rhythm' } as const;

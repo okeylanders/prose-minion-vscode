@@ -1,8 +1,10 @@
 import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
 import { mayHaveEndedEarly } from '@/application/services/readAloud/ReadAloudService';
+import { rhythmCarrier } from '@/application/services/readAloud/readAloudRhythm';
 import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import { catalogInferenceRates } from '@providers/CatalogInferenceRates';
 import { INFERENCE_COST_WORDS } from '@shared/constants/inferenceCostWords';
 import { describeInferenceCharges } from '@shared/utils/inferenceCost';
 import {
@@ -28,8 +30,8 @@ type Estimate = ReadAloudEstimatePayload extends infer P ? P extends unknown ? O
 /** #88's words for who billed what, as they stand after the voice and the model. */
 export function readAloudCost(charges: InferenceCharges | undefined): ReadAloudCost {
   if (!charges) { return { status: 'unreported' }; }
-  // A voice model's charge is never worked out from chat rates.
-  const { text } = describeInferenceCharges(charges, () => undefined);
+  // Only a call with tokens can be priced from chat rates, so a voice model's never is. The pick before it may be.
+  const { text } = describeInferenceCharges(charges, catalogInferenceRates);
   const { costUnavailable } = INFERENCE_COST_WORDS;
   return { status: 'known', text: text.startsWith(costUnavailable) ? costUnavailable.toLowerCase() + text.slice(costUnavailable.length) : `cost ${text}` };
 }
@@ -38,7 +40,7 @@ const validId = (value: unknown): value is string => typeof value === 'string' &
 
 /**
  * Read aloud in the Cadence tool (ADR 2026-12-29 D8). The webview names a
- * measurement and a plan, never text or a path, and one press buys one call.
+ * measurement and a plan, never text or a path, and one press buys the calls it was priced for.
  *
  * Closing the view doesn't stop a call: it may be charged in full either
  * way, and the audio is found again when the same passage is measured.
@@ -50,7 +52,7 @@ export class ReadAloudRoute {
   private active?: { readonly ids: ReadAloudRunPayload; readonly controller: AbortController };
   private disposed = false;
   private readonly voices: ReadAloudVoiceRoute;
-  private announcedModel: string;
+  private announced: string;
 
   constructor(
     private readonly service: ReadAloudPort,
@@ -61,10 +63,10 @@ export class ReadAloudRoute {
     private readonly canStart: () => boolean
   ) {
     this.voices = new ReadAloudVoiceRoute(service, choices, snapshots, name => host.audioUrl(name), message => {
-      if (message.type === MessageType.READ_ALOUD_CHOSEN) { this.announcedModel = this.choices.model(); }
+      if (message.type === MessageType.READ_ALOUD_CHOSEN) { this.announced = this.settings(); }
       this.send(message);
     }, () => !this.active && canStart());
-    this.announcedModel = choices.model();
+    this.announced = this.settings();
   }
 
   registerRoutes(router: MessageRouter): void {
@@ -77,10 +79,12 @@ export class ReadAloudRoute {
 
   get running(): boolean { return this.active !== undefined || this.voices.running; }
 
-  /** Settings changed the model somewhere else. The view prices again. */
+  private settings(): string { return JSON.stringify([this.choices.model(), this.choices.rhythm()]); }
+
+  /** Settings changed the model or the rhythm somewhere else. The view prices again. */
   settingsChanged(): void {
-    if (this.choices.model() === this.announcedModel) { return; }
-    this.announcedModel = this.choices.model();
+    if (this.settings() === this.announced) { return; }
+    this.announced = this.settings();
     this.send({ type: MessageType.READ_ALOUD_CHOSEN, source: 'extension.metrics', timestamp: Date.now(), payload: { requestId: null, kind: 'model', saved: true } });
   }
 
@@ -109,7 +113,8 @@ export class ReadAloudRoute {
     const modelId = this.choices.model();
     const model = (await this.service.models().catch(() => undefined))?.find(({ id }) => id === modelId);
     const voice = this.choices.voice(modelId) ?? model?.voices[0];
-    return { modelId, modelName: model?.name ?? modelId, ...(model && { voices: model.voices.length }), ...(voice && { voice }) };
+    return { modelId, modelName: model?.name ?? modelId, ...(model && { voices: model.voices.length }), ...(voice && { voice }),
+      rhythm: { on: this.choices.rhythm(), available: !!model && rhythmCarrier(model) !== undefined } };
   }
 
   private result(payload: ReadAloudResultPayload): void {
@@ -121,7 +126,7 @@ export class ReadAloudRoute {
     const name = ReadAloudAudioStore.fileName(audio);
     const url = name && this.host.audioUrl(name);
     return record && url ? {
-      audioId: audio.id, url, seconds: audio.seconds, modelName: audio.modelName, voice: audio.voice,
+      audioId: audio.id, url, seconds: audio.seconds, modelName: audio.modelName, voice: audio.voice, ...(audio.rhythm && { rhythm: audio.rhythm }),
       textIdentity: record.textIdentity, sourceLabel: record.source.label, cost,
       ...(mayHaveEndedEarly(audio) && { expectedSeconds: audio.expectedSeconds })
     } : undefined;
@@ -145,7 +150,7 @@ export class ReadAloudRoute {
     }
     try {
       const model = this.choices.model();
-      const priced = await this.service.plan({ passage: record.text, model, voice: this.choices.voice(model) });
+      const priced = await this.service.plan({ passage: record.text, model, voice: this.choices.voice(model), ...(this.choices.rhythm() && { measure: record.sentences }) });
       if (!current()) { return; }
       if (priced.status === 'refused') {
         await this.estimate({ requestId, snapshotId, status: 'refused', ...priced.refusal });
@@ -155,7 +160,7 @@ export class ReadAloudRoute {
       this.offer = { snapshotId, plan };
       await this.estimate({
         requestId, snapshotId, status: 'ready', planKey: plan.planKey, modelName: plan.model.name, voice: plan.voice,
-        seconds: plan.seconds, characters: plan.text.length, byLength: plan.model.unit === 'token', ...(!plan.route.zeroRetention && { mayKeepText: true as const }),
+        seconds: plan.seconds, characters: plan.characters, calls: plan.calls, byLength: plan.model.unit === 'token', ...(!plan.route.zeroRetention && { mayKeepText: true as const }),
         ...(plan.usd !== undefined && { usd: plan.usd })
       });
     } catch {
@@ -180,7 +185,8 @@ export class ReadAloudRoute {
     this.active = active;
     let settled: ReadAloudResultPayload = { ...ids, status: 'failed', reason: 'provider' };
     try {
-      const outcome = await this.service.run(offer.plan, active.controller.signal);
+      const outcome = await this.service.run(offer.plan, active.controller.signal, phase =>
+        this.send({ type: MessageType.READ_ALOUD_PROGRESS, source: 'extension.metrics', timestamp: Date.now(), payload: { runId, phase } }));
       if (outcome.status !== 'ready') {
         settled = { ...ids, status: outcome.status, ...(outcome.status === 'failed' && { reason: outcome.reason }) } as ReadAloudResultPayload;
       } else {

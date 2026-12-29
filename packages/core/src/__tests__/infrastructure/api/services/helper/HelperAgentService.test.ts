@@ -17,6 +17,8 @@ import {
   type HelperTaskPolicy
 } from '@services/helper/HelperTaskPolicy';
 
+/** The engine double reports no per-call evidence: a call that was sent has an unknown charge, never none. */
+const ONE_UNKNOWN = { calls: 1, openRouter: { usd: 0, unknownCalls: 1 } };
 const USAGE = { promptTokens: 300, completionTokens: 40, totalTokens: 340 };
 const MODEL = 'placeholder/helper-model';
 const SECRET = 'Alice hides the key under the mushroom';
@@ -93,8 +95,8 @@ describe('HelperAgentService', () => {
       { content: '{"count": 3}' }
     ]);
 
-    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'drafted', value: { echo: 'Alice' }, usage: USAGE });
-    await expect(service.run('count', { items: ['Rabbit', 'Hatter', 'Queen'] })).resolves.toEqual({ kind: 'drafted', value: { count: 3 }, usage: USAGE });
+    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'drafted', value: { echo: 'Alice' }, usage: USAGE, charges: ONE_UNKNOWN });
+    await expect(service.run('count', { items: ['Rabbit', 'Hatter', 'Queen'] })).resolves.toEqual({ kind: 'drafted', value: { count: 3 }, usage: USAGE, charges: ONE_UNKNOWN });
 
     expect(resources.getEngine).toHaveBeenCalledWith('helper');
     expect(promptLoader.loadPrompts.mock.calls).toEqual([
@@ -134,9 +136,9 @@ describe('HelperAgentService', () => {
       { content: 'Alice' },
       { content: '{"echo": "Alice"}', finishReason: 'length' }
     ]);
-    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'rejected', fault: 'unknown-field', usage: USAGE });
-    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'rejected', fault: 'malformed-json', usage: USAGE });
-    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'rejected', fault: 'cut-off', usage: USAGE });
+    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'rejected', fault: 'unknown-field', usage: USAGE, charges: ONE_UNKNOWN });
+    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'rejected', fault: 'malformed-json', usage: USAGE, charges: ONE_UNKNOWN });
+    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'rejected', fault: 'cut-off', usage: USAGE, charges: ONE_UNKNOWN });
     expect(logged()[0]).toBe(`[Helper] echo on ${MODEL}: rejected, unknown-field (5 characters), 340 tokens`);
   });
 
@@ -156,7 +158,7 @@ describe('HelperAgentService', () => {
       expect(signal.aborted).toBe(false);
       jest.advanceTimersByTime(1);
       expect(signal.aborted).toBe(true);
-      await expect(running).resolves.toEqual({ kind: 'failed', reason: 'timeout' });
+      await expect(running).resolves.toEqual({ kind: 'failed', reason: 'timeout', charges: ONE_UNKNOWN });
     } finally {
       jest.useRealTimers();
     }
@@ -164,7 +166,7 @@ describe('HelperAgentService', () => {
 
   it('reports an error and a caller\'s stop after dispatch apart, the stop aborting the sent request', async () => {
     const { service, runInitial } = harness([new Error('provider refused'), 'hang']);
-    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'failed', reason: 'error' });
+    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'failed', reason: 'error', charges: ONE_UNKNOWN });
     const stop = new AbortController();
     const running = service.run('echo', { word: 'Alice' }, { signal: stop.signal });
     for (let turn = 0; turn < 20 && runInitial.mock.calls.length < 2; turn += 1) {
@@ -174,7 +176,7 @@ describe('HelperAgentService', () => {
     const sent = (runInitial.mock.calls[1][0] as { options: { signal: AbortSignal } }).options.signal;
     stop.abort();
     expect(sent.aborted).toBe(true);
-    await expect(running).resolves.toEqual({ kind: 'failed', reason: 'cancelled' });
+    await expect(running).resolves.toEqual({ kind: 'failed', reason: 'cancelled', charges: ONE_UNKNOWN });
   });
 
   it('sends nothing when stopped while the engine is being prepared, and says cancelled (PR #228 F-01)', async () => {
@@ -283,7 +285,7 @@ describe('HelperAgentService', () => {
 
   it('reads an engine\'s cancelled result as stopped, never as an answer', async () => {
     const { service } = harness([{ content: '{"echo": "Alice"}', cancelled: true }]);
-    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'failed', reason: 'cancelled', usage: USAGE });
+    await expect(service.run('echo', { word: 'Alice' })).resolves.toEqual({ kind: 'failed', reason: 'cancelled', usage: USAGE, charges: ONE_UNKNOWN });
   });
 
   it('sends nothing when the caller stopped it first', async () => {
@@ -313,7 +315,7 @@ describe('HelperAgentService', () => {
     await expect(service.run('memory-draft', { text: 'Alice fell down the rabbit hole.', source: 'writer' })).resolves.toEqual({
       kind: 'drafted',
       value: { title: 'Alice falls', summary: 'Alice falls down the rabbit hole.', kind: 'canon' },
-      usage: USAGE
+      usage: USAGE, charges: ONE_UNKNOWN
     });
     expect(promptLoader.loadPrompts).toHaveBeenCalledWith([HELPER_BASE_PROMPT, 'helper/10-memory-draft.md']);
     expect(runInitial).toHaveBeenCalledTimes(1);
@@ -397,7 +399,7 @@ describe('HelperAgentService', () => {
       ]);
       const drafted = await service.run('echo', { word: 'Alice' });
       await service.run('echo', { word: 'Alice' });
-      expect(drafted).toEqual({ kind: 'drafted', value: { echo: 'Alice' }, usage: USAGE });
+      expect(drafted).toEqual({ kind: 'drafted', value: { echo: 'Alice' }, usage: USAGE, charges: ONE_UNKNOWN });
       expect(logged()).toEqual([
         `[Helper] echo on ${MODEL}: drafted (5 characters), 340 tokens, 312 reasoning`,
         `[Helper] echo on ${MODEL}: drafted (5 characters), 340 tokens`
@@ -415,12 +417,25 @@ describe('HelperAgentService', () => {
       await expect(service.run('memory-draft', { text: 'Alice fell down the rabbit hole.', source: 'writer' })).resolves.toEqual({
         kind: 'rejected',
         fault: 'cut-off',
-        usage: { promptTokens: 1_452, completionTokens: 1_000, totalTokens: 2_452 }
+        usage: { promptTokens: 1_452, completionTokens: 1_000, totalTokens: 2_452 }, charges: ONE_UNKNOWN
       });
       expect(runInitial).toHaveBeenCalledTimes(1);
       expect(log.appendLine.mock.calls.map(([line]) => line)).toEqual([
         `[Helper] memory-draft on ${MODEL}: rejected, cut-off (32 characters), 2,452 tokens, 900 reasoning`
       ]);
     });
+  });
+
+  it('prices a call without making it, and says only the model where the catalog has no price', async () => {
+    const { runInitial, resources, promptLoader, log } = harness([]);
+    const rates = jest.fn(async () => ({ promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000005 } as { promptUsdPerToken: number; completionUsdPerToken: number } | undefined));
+    const service = new HelperAgentService(resources as never, promptLoader, HELPER_TASK_POLICIES, { facts: async () => undefined, alwaysReasons: async () => false }, log, rates);
+    const input = { text: 'Alice fell down the rabbit hole.', source: 'writer' as const };
+    const [short, long] = [await service.estimate('memory-draft', input, 100), await service.estimate('memory-draft', input, 300)];
+    expect(short).toMatchObject({ model: MODEL, usd: expect.any(Number) });
+    expect(long!.usd! - short!.usd!).toBeCloseTo(200 * 0.000005, 12);
+    rates.mockResolvedValue(undefined);
+    expect(await service.estimate('memory-draft', input, 100)).toEqual({ model: MODEL });
+    expect(runInitial).not.toHaveBeenCalled();
   });
 });

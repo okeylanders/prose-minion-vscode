@@ -657,7 +657,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     resourceLoader.getPromptLoader(),
     HELPER_TASK_POLICIES,
     reasoningCatalog,
-    outputChannel
+    outputChannel,
+    // For a task whose price is shown before its press. The helper sends no tier of its own.
+    model => liveCatalogFacts(outputChannel, async () => ({})).facts(model).then(({ pricing }) => pricing)
   );
 
   // The project's context paths from Settings (ADR 2026-11-19 D18): the scan, checker and writer built
@@ -693,7 +695,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   audioStoreForShutdown = audioStore;
   const readAloud = new ReadAloudService({
     catalog: new SpeechCatalog(outputChannel), client: new OpenRouterSpeechClient(),
-    keys: secretsService, store: audioStore, log: outputChannel,
+    keys: secretsService, helper: helperAgentService, store: audioStore, log: outputChannel,
     charged: call => {
       // Sound has no tokens to count. Its charge joins the window's total, and the balance is read again.
       aiResourceManager.recordTokenUsage({ promptTokens: 0, completionTokens: 0, totalTokens: 0, costUsd: call.billedCostUsd }, call);

@@ -26,6 +26,7 @@ export interface ReadAloudAudioView {
   /** Set when the audio is much shorter than the passage should take. */
   readonly expectedSeconds?: number;
   readonly cost: ReadAloudCost;
+  readonly rhythm?: 'measured' | 'pauses';
 }
 
 export type ReadAloudPlanPayload = { requestId: string; snapshotId: string };
@@ -40,6 +41,8 @@ export interface ReadAloudChoice {
   /** Absent when the model isn't listed now. */
   readonly voices?: number;
   readonly voice?: string;
+  /** Read with the measured rhythm: the writer's setting, and whether this model can take one. */
+  readonly rhythm: { readonly on: boolean; readonly available: boolean };
 }
 
 /** One voice model in the browser. Rates and prices are the host's words. */
@@ -59,7 +62,7 @@ export interface ReadAloudModelView {
 export type ReadAloudModelsRequestPayload = { requestId: string; snapshotId?: string };
 export type ReadAloudModelsPayload = { requestId: string; selected: string; selectedName: string } & (
   | { status: 'unavailable' }
-  | { status: 'ready'; models: readonly ReadAloudModelView[]; passage?: { words: number; characters: number } }
+  | { status: 'ready'; rhythm: boolean; models: readonly ReadAloudModelView[]; passage?: { words: number; characters: number } }
 );
 export type ReadAloudVoicesRequestPayload = { requestId: string; snapshotId: string };
 /** A sample of a voice already made, which plays for nothing. */
@@ -74,13 +77,14 @@ export type ReadAloudVoicesPayload = { requestId: string; snapshotId: string } &
     samples: readonly ReadAloudSampleView[];
   }
 );
-export type ReadAloudChoosePayload = { requestId: string; modelId: string } & (
-  | { kind: 'model' }
-  | { kind: 'voice'; voice: string }
-  | { kind: 'favourite'; voice: string; on: boolean }
+export type ReadAloudChoosePayload = { requestId: string } & (
+  | { kind: 'model'; modelId: string }
+  | { kind: 'voice'; modelId: string; voice: string }
+  | { kind: 'favourite'; modelId: string; voice: string; on: boolean }
+  | { kind: 'rhythm'; on: boolean }
 );
-/** The model or voice changed, here or in Settings (`requestId` null). */
-export type ReadAloudChosenPayload = { requestId: string | null; kind: 'model' | 'voice' | 'favourite'; saved: boolean };
+/** The model, voice or rhythm changed, here or in Settings (`requestId` null). */
+export type ReadAloudChosenPayload = { requestId: string | null; kind: 'model' | 'voice' | 'favourite' | 'rhythm'; saved: boolean };
 export type ReadAloudSamplePayload = { requestId: string; snapshotId: string; modelId: string; voice: string };
 export type ReadAloudSampleResultPayload = ReadAloudSamplePayload & (
   | { status: 'ready'; sample: ReadAloudSampleView }
@@ -92,6 +96,8 @@ export type ReadAloudSampleResultPayload = ReadAloudSamplePayload & (
 export type ReadAloudEstimatePayload = ReadAloudPlanPayload & { remote: boolean; choice: ReadAloudChoice } & (
   | {
     status: 'ready'; planKey: string; modelName: string; voice: string; seconds: number; characters: number;
+    /** Two when a model first picks the words to weight. */
+    calls: 1 | 2;
     usd?: number;
     /** The price follows the length of the audio, so a slower reading costs more. */
     byLength: boolean;
@@ -107,6 +113,8 @@ export type ReadAloudResultPayload = ReadAloudRunPayload & (
   | { status: 'failed'; reason: ReadAloudFailure }
   | { status: 'priceChanged' | 'stopped' }
 );
+/** A reading with the rhythm is two calls. This says which is out. */
+export type ReadAloudProgressPayload = { runId: string; phase: 'stresses' | 'audio' };
 /** The late charge of the call named by `runId`, whether it kept audio or not. */
 export type ReadAloudCostPayload = { runId: string; cost: ReadAloudCost };
 export type ReadAloudAudioStatePayload = { requestId: string; audioId: string; state: 'present' | 'missing' | 'deleted' | 'notDeleted' };
@@ -119,6 +127,7 @@ export type ReadAloudAudioRequestMessage = Envelope<MessageType.READ_ALOUD_AUDIO
 export type ReadAloudEstimateMessage = Envelope<MessageType.READ_ALOUD_ESTIMATE, ReadAloudEstimatePayload>;
 export type ReadAloudFoundMessage = Envelope<MessageType.READ_ALOUD_FOUND, ReadAloudFoundPayload>;
 export type ReadAloudResultMessage = Envelope<MessageType.READ_ALOUD_RESULT, ReadAloudResultPayload>;
+export type ReadAloudProgressMessage = Envelope<MessageType.READ_ALOUD_PROGRESS, ReadAloudProgressPayload>;
 export type ReadAloudCostMessage = Envelope<MessageType.READ_ALOUD_COST, ReadAloudCostPayload>;
 export type ReadAloudAudioStateMessage = Envelope<MessageType.READ_ALOUD_AUDIO_STATE, ReadAloudAudioStatePayload>;
 
@@ -133,5 +142,5 @@ export type ReadAloudSampleResultMessage = Envelope<MessageType.READ_ALOUD_SAMPL
 
 export type ReadAloudWebviewToExtensionMessage = ReadAloudPlanMessage | ReadAloudRunMessage | ReadAloudStopMessage | ReadAloudAudioRequestMessage
   | ReadAloudModelsRequestMessage | ReadAloudVoicesRequestMessage | ReadAloudChooseMessage | ReadAloudSampleMessage;
-export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudCostMessage | ReadAloudAudioStateMessage
+export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudProgressMessage | ReadAloudCostMessage | ReadAloudAudioStateMessage
   | ReadAloudModelsMessage | ReadAloudVoicesMessage | ReadAloudChosenMessage | ReadAloudSampleResultMessage;

@@ -110,6 +110,7 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
     [MessageType.READ_ALOUD_VOICES]: cadence.readAloud.voices.handleVoices,
     [MessageType.READ_ALOUD_CHOSEN]: cadence.readAloud.voices.handleChosen,
     [MessageType.READ_ALOUD_SAMPLE_RESULT]: cadence.readAloud.voices.handleSample,
+    [MessageType.READ_ALOUD_PROGRESS]: cadence.readAloud.handleProgress,
     [MessageType.READ_ALOUD_COST]: cadence.readAloud.handleCost,
     [MessageType.READ_ALOUD_AUDIO_STATE]: cadence.readAloud.handleAudioState,
     [MessageType.METRICS_RESULT]: (msg) => {

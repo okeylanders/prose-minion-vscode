@@ -35,7 +35,7 @@ function setup(view: 'models' | 'voices', measured = true) {
   render(<Harness />);
   const last = (type: MessageType) => post.mock.calls.filter(([t]) => t === type).at(-1)?.[1];
   const models = (passage = snapshotId ? { words: 58, characters: 300 } : undefined, requestId = last(MessageType.READ_ALOUD_MODELS_REQUEST).requestId) =>
-    act(() => voices.handleModels({ ...host, type: MessageType.READ_ALOUD_MODELS, payload: { requestId, status: 'ready', selected: 'a/one', selectedName: 'One', models: MODELS, ...(passage && { passage }) } }));
+    act(() => voices.handleModels({ ...host, type: MessageType.READ_ALOUD_MODELS, payload: { requestId, status: 'ready', rhythm: false, selected: 'a/one', selectedName: 'One', models: MODELS, ...(passage && { passage }) } }));
   const list = (over: Partial<Extract<ReadAloudVoicesPayload, { status: 'ready' }>> = {}) => {
     act(() => voices.loadVoices());
     act(() => voices.handleVoices({ ...host, type: MessageType.READ_ALOUD_VOICES, payload: { ...last(MessageType.READ_ALOUD_VOICES_REQUEST), status: 'ready', modelId: 'a/one', modelName: 'One',

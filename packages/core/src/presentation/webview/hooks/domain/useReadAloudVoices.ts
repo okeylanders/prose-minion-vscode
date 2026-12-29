@@ -12,6 +12,8 @@ export interface ReadAloudVoicesState {
   models: VoiceModels | undefined;
   /** The chosen model's name, known without the browser open. */
   modelName: string | undefined;
+  /** The rhythm setting, once a list or a price has said. */
+  rhythm: boolean | undefined;
   voiceList: VoiceList | undefined;
   /** The voice whose sample is being made. */
   sampling: string | undefined;
@@ -25,6 +27,7 @@ export interface ReadAloudVoicesActions {
   loadVoices(): void;
   chooseModel(modelId: string): void;
   chooseVoice(voice: string): void;
+  setRhythm(on: boolean): void;
   setFavourite(voice: string, on: boolean): void;
   makeSample(voice: string): void;
   isSampling(): boolean;
@@ -53,6 +56,7 @@ interface Options {
 export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen }: Options): UseReadAloudVoicesReturn {
   const [models, setModels] = React.useState<VoiceModels>();
   const [modelName, setModelName] = React.useState<string>();
+  const [rhythm, setRhythmState] = React.useState<boolean>();
   const [voiceList, setVoiceList] = React.useState<VoiceList>();
   const [sampling, setSampling] = React.useState<string>();
   const [sampleTrouble, setTrouble] = React.useState<ReadAloudVoicesState['sampleTrouble']>();
@@ -82,6 +86,7 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     if (payload.requestId !== modelsRequest.current) { return; }
     modelsRequest.current = undefined;
     setModelName(payload.selectedName);
+    if (payload.status === 'ready') { setRhythmState(payload.rhythm); }
     setModels(payload.status === 'ready' ? payload : { status: 'unavailable' });
   }, []);
   const handleVoices = React.useCallback(({ payload }: ReadAloudVoicesMessage) => {
@@ -102,6 +107,10 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     change(held => ({ ...held, selected: voice }));
     post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'voice', modelId, voice });
   }, [change, nextId, post]);
+  const setRhythm = React.useCallback((on: boolean) => {
+    setRhythmState(on);
+    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'rhythm', on });
+  }, [nextId, post]);
   const setFavourite = React.useCallback((voice: string, on: boolean) => {
     if (list.current?.status !== 'ready') { return; }
     const { modelId } = list.current;
@@ -112,10 +121,9 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
   const handleChosen = React.useCallback(({ payload }: ReadAloudChosenMessage) => {
     setNotSaved(!payload.saved);
     if (payload.kind === 'favourite') { return; }
-    if (payload.kind === 'model') {
-      setVoiceList(undefined);
-      loadModels();
-    }
+    if (payload.kind === 'model') { setVoiceList(undefined); }
+    // A change made elsewhere, or one that wasn't saved, is read back.
+    if (payload.kind === 'model' || payload.kind === 'rhythm') { loadModels(); }
     onChosen();
   }, [loadModels, onChosen]);
 
@@ -144,7 +152,7 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
   }, [change]);
 
   return {
-    models, modelName, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample,
+    models, modelName, rhythm, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample,
     isSampling, handleModels, handleVoices, handleChosen, handleSample, persistedState: {}
   };
 }

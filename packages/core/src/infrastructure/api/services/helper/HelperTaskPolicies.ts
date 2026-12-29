@@ -10,6 +10,7 @@ import type { AnyHelperTaskPolicy } from '@services/helper/HelperTaskPolicy';
 import { MEMORY_DRAFT_POLICY } from '@services/helper/tasks/MemoryDraftTask';
 import { PROJECT_LOCATIONS_POLICY } from '@services/helper/tasks/ProjectLocationsTask';
 import { TOOL_CALL_REPAIR_POLICY } from '@services/helper/tasks/ToolCallRepairTask';
+import { READING_WEIGHT_POLICY } from '@services/helper/tasks/ReadingWeightTask';
 import { SESSION_DRAFT_POLICY } from '@services/helper/tasks/SessionDraftTask';
 
 export const HELPER_TASK_POLICIES = {
@@ -17,6 +18,8 @@ export const HELPER_TASK_POLICIES = {
   'memory-draft': MEMORY_DRAFT_POLICY,
   // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the task's kebab-case name (ADR 2026-11-19 D21).
   'project-locations': PROJECT_LOCATIONS_POLICY,
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the task's kebab-case name (ADR 2026-12-29 D5a).
+  'reading-weight': READING_WEIGHT_POLICY,
   // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the task's kebab-case name (ADR 2026-11-05 amendment D7).
   'session-draft': SESSION_DRAFT_POLICY,
   // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the task's kebab-case name (ADR 2026-12-04 D8).

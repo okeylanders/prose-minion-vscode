@@ -224,6 +224,13 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
           <VoiceModelPicker voices={voices} name={voices.modelName} disabled={cadenceRunning} open={choosingVoiceModel} onOpen={setChoosingVoiceModel} />
           <div className="settings-description">Reads a measured passage aloud in Cadence. Each voice model remembers the voice you last used.</div>
         </div>}
+        {voices && <label className="settings-checkbox-label">
+          <input type="checkbox" checked={voices.rhythm ?? false} disabled={cadenceRunning || voices.rhythm === undefined}
+            onChange={(e) => voices.setRhythm(e.target.checked)} /> Read with the measured rhythm (Read aloud)
+          <div className="settings-description">
+            Adds pauses where the measured breaths fall, and weight to the stressed words. The helper model picks those words first, so a reading is two calls. Used only by voice models that can take it.
+          </div>
+        </label>}
         {renderModelSelect('helper', 'Helper Model', 'Runs the helper’s small automatic tasks, such as drafting a memory’s title and summary. Left on “Same as Proofread”, it uses the Proofread Model above; pick a model to give the helper its own.')}
         {renderModelSelect('passageSearch', 'Passage Search', 'Reads your files to find passages that answer a question. Left on “Same as Category Search”, it uses the Category Search Model above; pick a model to give Passage Search its own.')}
       </section>

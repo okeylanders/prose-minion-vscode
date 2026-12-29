@@ -2919,6 +2919,10 @@ Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice
 - **A sample is a paid call like any other:** `plan` with `sample`, then `run`, at the price its button showed. It holds off every other paid call, is kept apart (`keptSamples`), and plays only from a press.
 - **A voice has the name its id plainly holds** (`speechVoiceName`), and a language filter only when the ids carry one. Draw the list a page at a time: a model can have 500 voices.
 - **Retention is three words, never two.** `none`, `flagged` (kept only if a safety check flags it) and `may`. A new provider's rule goes in `SpeechCatalog`.
+- **The rhythm: a model numbers words, code writes everything** (D5a). `readAloudRhythm.ts` is pure. It places breaths from the measure and applies picks as `[pause]` and capitals, or as a note in `instructions`. Nothing a model wrote reaches the voice, and marks never reach the document, the record or a log.
+  - **Off means unchanged.** Without a measure, or on a model with no carrier, the plan's key and the request are byte for byte the plain ones. A test holds it.
+  - **`TAKES_MARKS` is closed.** A model joins it after a test call shows it acts on `[pause]`. Notes follow the catalog's `instructions`.
+  - **Two calls, one approval.** The plan prices the pick and the voice, and both must be paid by one account. A failed pick reads with the pauses alone. Picks are kept for the window by what was asked.
 - **`media-src` is the webview's own source and nothing more,** and only a surface with a player gets the audio folder in `localResourceRoots` and `uiActions.audio`. Tests pin both.
 - **`ReadAloudPlayer` never starts by itself** and names nothing about reading aloud. VS Code refuses a `play()` no press asked for.
 - **Rhythm reading and Read aloud hold each other off,** and both hold off Measure and pronunciation edits. A closed view lets its paid call finish: the audio is found again by its text when the passage is measured.
@@ -5057,6 +5061,12 @@ small model job, or touching the memory sheet's automatic draft:
   `helperDrafts`. Its answer goes through the shared checker and waits for
   the writer's Apply. See **Context Path Suggestions and the `locations.*`
   Family**.
+- **The `reading-weight` task** ([ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md)
+  D5a) runs only on a Read aloud press with the rhythm on. It returns word
+  numbers and nothing else, and its caller checks each one. `estimate` prices
+  a task without a call, and every result carries `charges`, so a caller that
+  shows a price can show both. A call that was sent has a charge, unknown if
+  not reported.
 - **The `tool-call-repair` task** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
   D8, D9) runs on a Try again press and on a rejected capability call's
   correction, under

@@ -21,6 +21,8 @@ export interface SpeechRequest {
   readonly model: string;
   readonly voice: string;
   readonly text: string;
+  /** How to read it, for a model that takes a note. */
+  readonly instructions?: string;
   readonly format: SpeechAudioFormat;
   readonly route: { readonly only: readonly string[]; readonly zeroRetention: boolean };
 }
@@ -91,6 +93,7 @@ export class OpenRouterSpeechClient {
         headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...OPENROUTER_HEADERS },
         body: JSON.stringify({
           model: request.model, input: request.text, voice: request.voice, response_format: request.format,
+          ...(request.instructions && { instructions: request.instructions }),
           provider: { only: request.route.only, ...(request.route.zeroRetention && { zdr: true }) }
         }),
         signal: controller.signal

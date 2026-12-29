@@ -10,25 +10,25 @@ import { MessageType, type ExtensionToWebviewMessage, type WebviewToExtensionMes
 
 const audio: StoredAudio = { id: '0f0e0d0c-0000-4000-8000-000000000000', format: 'mp3', createdAt: 1, textSha256: 'a', model: 'm', modelName: 'Eleven v4 Turbo',
   voice: 'george', words: 58, seconds: 18, expectedSeconds: 18 };
-const plan = { planKey: 'plan-1', voice: 'george', request: { passage: 'Alice sat.', ...READ_ALOUD_START }, text: 'Alice sat.', words: 2, seconds: 1, usd: 0.01,
+const plan = { planKey: 'plan-1', voice: 'george', request: { passage: 'Alice sat.', ...READ_ALOUD_START }, text: 'Alice sat.', words: 2, seconds: 1, characters: 10, calls: 1, usd: 0.01,
   route: { only: ['elevenlabs'], zeroRetention: true }, model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan;
 
-function setup() {
+function setup(settings: Record<string, unknown> = {}) {
   let finish!: (outcome: ReadAloudOutcome) => void;
   const service = {
     plan: jest.fn(async () => ({ status: 'ready' as const, plan })),
-    run: jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal) => new Promise<ReadAloudOutcome>(done => { finish = done; })),
+    run: jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal, _onPhase?: (phase: 'stresses' | 'audio') => void) => new Promise<ReadAloudOutcome>(done => { finish = done; })),
     find: jest.fn(async (): Promise<StoredAudio | undefined> => undefined),
     has: jest.fn(async (): Promise<boolean> => true),
     delete: jest.fn(async () => {}),
     models: jest.fn(async () => []), samples: jest.fn(async () => []), measure: jest.fn(() => ({ text: 'Alice sat.', words: 2, seconds: 1 }))
   } satisfies ReadAloudPort;
-  const record = { text: 'Alice sat.', textIdentity: 'text-1', source: { label: 'alice-ch3.md · lines 12–18 · 58 words selected' } } as unknown as CadenceSnapshotRecord;
+  const record = { text: 'Alice sat.', textIdentity: 'text-1', sentences: [{ id: 'F1:S1' }], source: { label: 'alice-ch3.md · lines 12–18 · 58 words selected' } } as unknown as CadenceSnapshotRecord;
   const sent: ExtensionToWebviewMessage[] = [];
   const router = new MessageRouter();
   let idle = true;
   const route = new ReadAloudRoute(service,
-    new ReadAloudChoices(createFakeSettings(), createFakeGlobalState()),
+    new ReadAloudChoices(createFakeSettings(settings), createFakeGlobalState()),
     { lookup: id => id === 'snap' ? record : undefined },
     { audioUrl: name => `webview://${name}`, remote: false }, async message => { sent.push(message); }, () => idle);
   route.registerRoutes(router);
@@ -46,8 +46,8 @@ it('prices the frozen passage on the starting voice, and says so without its tex
   expect(service.plan).toHaveBeenCalledWith({ passage: 'Alice sat.', model: 'elevenlabs/eleven-v4-turbo', voice: 'george' });
   expect(sent).toHaveLength(1);
   expect(last(sent)).toEqual({ requestId: 'p1', snapshotId: 'snap', status: 'ready', planKey: 'plan-1', modelName: 'Eleven v4 Turbo', voice: 'george',
-    seconds: 1, characters: 10, byLength: false, usd: 0.01, remote: false,
-    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'elevenlabs/eleven-v4-turbo', voice: 'george' } });
+    seconds: 1, characters: 10, calls: 1, byLength: false, usd: 0.01, remote: false,
+    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'elevenlabs/eleven-v4-turbo', voice: 'george', rhythm: { on: false, available: false } } });
   expect(service.run).not.toHaveBeenCalled();
 });
 
@@ -64,6 +64,30 @@ it('finds a reading of the same passage before pricing another', async () => {
   await price();
   expect(sent.map(({ type }) => type)).toEqual([MessageType.READ_ALOUD_FOUND, MessageType.READ_ALOUD_ESTIMATE]);
   expect(sent[0].payload).toMatchObject({ audio: { audioId: audio.id, url: `webview://${audio.id}.mp3`, textIdentity: 'text-1', expectedSeconds: 18 } });
+});
+
+it('hands over the measure only while the rhythm is on, and says which call is out', async () => {
+  const on = { 'proseMinion.readAloud.rhythm': true };
+  const { service, sent, price, press, finish } = setup(on);
+  service.models.mockResolvedValue([{ id: 'elevenlabs/eleven-v4-turbo', name: 'Eleven v4 Turbo', voices: ['george'], instructions: false }] as never);
+  await price();
+  expect(service.plan).toHaveBeenCalledWith(expect.objectContaining({ measure: [{ id: 'F1:S1' }] }));
+  expect(last(sent)).toMatchObject({ choice: { rhythm: { on: true, available: true } } });
+  const run = press();
+  service.run.mock.calls[0][2]!('stresses');
+  expect(sent.at(-1)).toMatchObject({ type: MessageType.READ_ALOUD_PROGRESS, payload: { runId: 'run-1', phase: 'stresses' } });
+  finish({ status: 'ready', audio: { ...audio, rhythm: 'pauses' } });
+  await run;
+  expect(last(sent)).toMatchObject({ audio: { rhythm: 'pauses' } });
+});
+
+it('prices again when Settings changes the rhythm, once', () => {
+  const values: Record<string, unknown> = {};
+  const { route, sent } = setup(values);
+  values['proseMinion.readAloud.rhythm'] = true;
+  route.settingsChanged();
+  route.settingsChanged();
+  expect(sent).toHaveLength(1);
 });
 
 it('buys one call with one press', async () => {

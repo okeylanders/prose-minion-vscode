@@ -45,8 +45,8 @@ export function aboutLength(seconds: number): string {
 }
 
 /** What the tool's one live region says about audio, or nothing. Failures are alerts of their own. */
-export function readAloudAnnouncement({ run, arrivals, audio, ending, endingCost }: ReadAloudState): string {
-  if (run !== 'idle') { return run === 'stopping' ? 'Stopping.' : 'Generating audio.'; }
+export function readAloudAnnouncement({ run, phase, arrivals, audio, ending, endingCost }: ReadAloudState): string {
+  if (run !== 'idle') { return run === 'stopping' ? 'Stopping.' : phase === 'stresses' ? 'Finding the stresses.' : 'Generating audio.'; }
   if (ending?.status === 'stopped') { return endingCost ? `Stopped. ${wasCharged(endingCost)}` : STOPPED; }
   if (ending?.status === 'priceChanged') { return 'The price or your API key changed. Check the price, then generate the audio.'; }
   return arrivals && audio && !ending ? `Audio ready. ${aboutLength(audio.seconds).replace('about ', '')}.` : '';
@@ -57,13 +57,14 @@ const keptOn = (remote: boolean | undefined): string => remote ? 'on the remote 
 /** Read aloud in the Cadence tool (ADR 2026-12-29): the price, one press, then the player. */
 export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseCadenceReturn; measuredSourceLabel: string | undefined }) => {
   const { measurement, readAloud } = cadence;
-  const { estimate, run, ending, audio, audioGone, checkAudio, arrivals } = readAloud;
+  const { estimate, run, phase, ending, audio, audioGone, checkAudio, arrivals } = readAloud;
   const player = React.useRef<ReadAloudPlayerHandle>(null);
   const generate = React.useRef<HTMLButtonElement>(null);
   const panel = React.useRef<HTMLElement>(null);
   const voiceId = React.useId();
   const reasonId = React.useId();
   const sourceId = React.useId();
+  const rhythmId = React.useId();
   const [choosing, setChoosing] = React.useState<'model' | 'voice'>();
   const running = run !== 'idle';
 
@@ -91,7 +92,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
     <ReadAloudPlayer ref={player} key={audio.audioId} label="Read-aloud audio" src={audio.url} seconds={audio.seconds}
       position={readAloud.position} onPosition={readAloud.setPosition} onUnplayable={() => checkAudio(true)}>
       <p className="pm-audio-facts"><b>{audio.sourceLabel.replace(/ · [\d,]+ words? selected$/, '')}</b><br />
-        {speechVoiceName(audio.voice).name} · {audio.modelName}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
+        {speechVoiceName(audio.voice).name} · {audio.modelName}{audio.rhythm ? audio.rhythm === 'measured' ? ' · measured rhythm' : ' · pauses only' : ''}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
     </ReadAloudPlayer>
     {audio.expectedSeconds !== undefined && <p className="pm-audio-note"><b>This may stop before the end.</b> The passage should take {aboutLength(audio.expectedSeconds)}, and this audio is {aboutLength(audio.seconds)}. The voice model may have stopped early.</p>}
     {readAloud.audioTrouble && <p className="pm-ps-refusal pm-cad-alert" role="alert">{readAloud.audioTrouble === 'notDeleted'
@@ -110,14 +111,16 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
 
   const priced = estimate.status === 'ready' ? estimate : undefined;
   const pricing = estimate.status === 'pricing' || estimate.status === 'idle';
-  const reason = running ? (run === 'stopping' ? 'Stopping…' : 'Generating audio…')
+  const reason = running ? (run === 'stopping' ? 'Stopping…' : phase === 'stresses' ? 'Finding the stresses…' : 'Generating audio…')
     : estimate.status === 'refused' ? refusalWords(estimate)
       : cadence.writingPronunciation ? 'Saving the project pronunciation list…' : pricing ? 'Pricing…' : '';
   const { choice } = readAloud;
   const voice = choice?.voice && speechVoiceName(choice.voice).name;
+  // The switch answers at once. The price and the saved setting follow.
+  const rhythmOn = readAloud.voices.rhythm ?? choice?.rhythm.on ?? false;
   const words = measurement.source.words;
   const sentences = measurement.sentences.length;
-  const spoken = priced && !running ? `Generate audio. ${priced.usd === undefined ? 'No listed price' : priced.usd === 0 ? 'Free' : spokenPrice(priced.usd)}, one call to ${priced.modelName}.` : 'Generate audio';
+  const spoken = priced && !running ? `Generate audio. ${priced.usd === undefined ? 'No listed price' : priced.usd === 0 ? 'Free' : spokenPrice(priced.usd)}, ${priced.calls === 2 ? 'two calls, the last' : 'one call'} to ${priced.modelName}.` : 'Generate audio';
   const describedBy = [reason && reasonId, priced && !running && sourceId].filter(Boolean).join(' ') || undefined;
 
   return <section ref={panel} className="pm-cad-listen pm-cad-estimate-panel" aria-label="Read aloud">
@@ -146,12 +149,19 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
       {!running && reason && <p id={reasonId} role={estimate.status === 'refused' ? 'alert' : undefined}
         className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {priced && !running && <div className="pm-ps-estimate">
-        <p className="pm-ps-estimate-line">{priced.usd === undefined ? 'No price is listed for this model.' : `${priced.usd === 0 ? 'Free' : formatApproximateUsd(priced.usd)} · 1 call`}</p>
+        <p className="pm-ps-estimate-line">{priced.usd === undefined ? 'No price is listed for this model.' : `${priced.usd === 0 ? 'Free' : formatApproximateUsd(priced.usd)} · ${priced.calls === 1 ? '1 call' : '2 calls'}`}</p>
         <p className="pm-ps-meta" id={sourceId}>
           <span>{priced.byLength ? `By the length of the audio, on ${priced.modelName}. A slower reading costs more.` : `By the character: ${number(priced.characters)} characters on ${priced.modelName}.`}</span><br />
           <span>Reads the passage as measured: {number(sentences)} {sentences === 1 ? 'sentence' : 'sentences'}, {number(words)} {words === 1 ? 'word' : 'words'}, {aboutLength(priced.seconds)} of audio.</span><br />
           {priced.mayKeepText && <><span>The provider may keep the text it is sent.</span><br /></>}
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
+      {choice?.voices !== undefined && <label className={`pm-audio-rhythm ${choice.rhythm.available ? '' : 'is-off'}`}>
+        <input type="checkbox" checked={choice.rhythm.available && rhythmOn} aria-disabled={!choice.rhythm.available || running} aria-describedby={rhythmId}
+          onChange={event => { if (choice.rhythm.available && !running) { readAloud.voices.setRhythm(event.target.checked); } }} />
+        <span><b>Read with the measured rhythm</b><small id={rhythmId}>{choice.rhythm.available
+          ? 'Adds pauses where the measured breaths fall, and weight to the stressed words. It may not follow them exactly.'
+          : 'Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do.'}</small></span>
+      </label>}
       <div className="pm-ps-actions pm-cad-confirm-actions">
         <button ref={generate} type="button" className="btn btn-primary" aria-label={spoken} aria-disabled={!!reason} aria-describedby={describedBy}
           onClick={() => { if (!reason && priced) { readAloud.generate(); } }}>Generate audio</button>

@@ -91,6 +91,7 @@ export enum MessageType {
   READ_ALOUD_VOICES = 'read_aloud_voices',
   READ_ALOUD_CHOSEN = 'read_aloud_chosen',
   READ_ALOUD_SAMPLE_RESULT = 'read_aloud_sample_result',
+  READ_ALOUD_PROGRESS = 'read_aloud_progress',
   READ_ALOUD_COST = 'read_aloud_cost',
   READ_ALOUD_AUDIO_STATE = 'read_aloud_audio_state',
   SEARCH_RESULT = 'search_result',

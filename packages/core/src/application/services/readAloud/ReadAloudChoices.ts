@@ -5,7 +5,7 @@
  */
 import type { GlobalStateStore, SettingsStore } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { READ_ALOUD_MODEL_SETTING, READ_ALOUD_START } from '@shared/constants/readAloud';
+import { READ_ALOUD_MODEL_SETTING, READ_ALOUD_RHYTHM_SETTING, READ_ALOUD_START } from '@shared/constants/readAloud';
 
 const STATE_KEY = 'proseMinion.readAloud.voices';
 
@@ -25,6 +25,10 @@ export class ReadAloudChoices {
     return typeof chosen === 'string' && chosen.trim() ? chosen.trim() : READ_ALOUD_START.model;
   }
 
+  rhythm(): boolean {
+    return this.settings.get<unknown>(READ_ALOUD_RHYTHM_SETTING.section, READ_ALOUD_RHYTHM_SETTING.key) === true;
+  }
+
   /** The voice last used with a model, or the starting one on the starting model. */
   voice(model: string): string | undefined {
     return this.voices(model).last ?? (model === READ_ALOUD_START.model ? READ_ALOUD_START.voice : undefined);
@@ -39,6 +43,10 @@ export class ReadAloudChoices {
 
   async chooseModel(model: string): Promise<void> {
     await this.settings.update(READ_ALOUD_MODEL_SETTING.section, READ_ALOUD_MODEL_SETTING.key, model);
+  }
+
+  async chooseRhythm(on: boolean): Promise<void> {
+    await this.settings.update(READ_ALOUD_RHYTHM_SETTING.section, READ_ALOUD_RHYTHM_SETTING.key, on);
   }
 
   async chooseVoice(model: string, voice: string): Promise<void> {

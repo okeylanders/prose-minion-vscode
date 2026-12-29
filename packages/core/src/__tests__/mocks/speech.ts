@@ -28,7 +28,7 @@ export function mp3(frames: number): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-export function wav(seconds: number, statedSize?: number): Uint8Array {
+export function wav(seconds: number, statedSize?: number): Uint8Array<ArrayBuffer> {
   const data = seconds * 48_000;
   const bytes = new Uint8Array(44 + data);
   const view = new DataView(bytes.buffer);

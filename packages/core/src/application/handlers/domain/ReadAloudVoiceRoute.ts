@@ -73,7 +73,7 @@ export class ReadAloudVoiceRoute {
     const record = snapshotId === undefined ? undefined : this.snapshots.lookup(snapshotId);
     const passage = record && this.service.measure(record.text);
     this.reply(MessageType.READ_ALOUD_MODELS, {
-      requestId, selected, selectedName, status: 'ready',
+      requestId, selected, selectedName, status: 'ready', rhythm: this.choices.rhythm(),
       models: models.map((model): ReadAloudModelView => {
         const usd = passage && estimateSpeechUsd({ modelId: model.id, text: passage.text, seconds: passage.seconds, rates: model.rates });
         const priced = estimateSpeechUsd({ modelId: model.id, text: 'a', seconds: 1, rates: model.rates }) !== undefined;
@@ -118,7 +118,13 @@ export class ReadAloudVoiceRoute {
   }
 
   private async choose({ payload }: ReadAloudChooseMessage): Promise<void> {
-    if (!validId(payload?.requestId) || !validId(payload.modelId) || !['model', 'voice', 'favourite'].includes(payload.kind) ||
+    if (!validId(payload?.requestId)) { return; }
+    if (payload.kind === 'rhythm') {
+      const kept = await this.choices.chooseRhythm(payload.on === true).then(() => true, () => false);
+      this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId: payload.requestId, kind: 'rhythm', saved: kept });
+      return;
+    }
+    if (!validId(payload.modelId) || !['model', 'voice', 'favourite'].includes(payload.kind) ||
         (payload.kind !== 'model' && !validId(payload.voice))) { return; }
     const { requestId, modelId, kind } = payload;
     let saved = false;

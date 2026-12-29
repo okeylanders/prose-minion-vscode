@@ -3,7 +3,7 @@ import {
   MessageType, type CadenceDrawingView, type ReadAloudAudioStateMessage, type ReadAloudAudioView, type ReadAloudChoice, type ReadAloudCost,
   type ReadAloudCostMessage, type ReadAloudEstimateMessage,
   type ReadAloudEstimatePayload, type ReadAloudFailure, type ReadAloudFoundMessage, type ReadAloudPlanPayload, type ReadAloudRefusal,
-  type ReadAloudResultMessage, type ReadAloudRunPayload, type ReadAloudWebviewToExtensionMessage
+  type ReadAloudProgressMessage, type ReadAloudResultMessage, type ReadAloudRunPayload, type ReadAloudWebviewToExtensionMessage
 } from '@messages';
 import type { AppMessagePort } from '../../ports/AppMessagePort';
 import { useReadAloudVoices, type ReadAloudPost, type UseReadAloudVoicesReturn } from './useReadAloudVoices';
@@ -18,6 +18,8 @@ export type ReadAloudEnding = { status: 'stopped' | 'priceChanged' } | { status:
 export interface ReadAloudState {
   open: boolean;
   estimate: ReadAloudEstimateView;
+  /** Which of a reading's calls is out. */
+  phase: 'stresses' | 'audio';
   /** The writer's model and voice, as the host last named them. */
   choice: ReadAloudChoice | undefined;
   voices: UseReadAloudVoicesReturn;
@@ -53,6 +55,7 @@ export interface ReadAloudActions {
   handleEstimate(message: ReadAloudEstimateMessage): void;
   handleFound(message: ReadAloudFoundMessage): void;
   handleResult(message: ReadAloudResultMessage): void;
+  handleProgress(message: ReadAloudProgressMessage): void;
   handleCost(message: ReadAloudCostMessage): void;
   handleAudioState(message: ReadAloudAudioStateMessage): void;
 }
@@ -73,6 +76,7 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   const snapshotId = measurement?.id;
   const [open, setOpenState] = React.useState(false);
   const [estimate, setEstimate] = React.useState<ReadAloudEstimateView>({ status: 'idle' });
+  const [phase, setPhase] = React.useState<'stresses' | 'audio'>('audio');
   const [choice, setChoice] = React.useState<ReadAloudChoice>();
   const [remote, setRemote] = React.useState<boolean>();
   const [run, setRun] = React.useState<ReadAloudState['run']>('idle');
@@ -145,6 +149,7 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
     setEnding(undefined);
     setEndingCost(undefined);
     setTrouble(undefined);
+    setPhase('audio');
     setRun('running');
     post(MessageType.READ_ALOUD_RUN, payload);
   }, [canStart, isRunning, nextId, post]);
@@ -170,6 +175,10 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
     // The host used that price. Another call needs a new one and another press.
     reprice();
   }, [show]);
+
+  const handleProgress = React.useCallback(({ payload }: ReadAloudProgressMessage) => {
+    if (active.current?.runId === payload.runId) { setPhase(payload.phase); }
+  }, []);
 
   const handleCost = React.useCallback(({ payload }: ReadAloudCostMessage) => {
     if (settled.current?.runId !== payload.runId) { return; }
@@ -199,13 +208,13 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
   }, []);
 
   return {
-    open, estimate, choice, voices, remote, run, ending, endingCost, audio, audioGone, audioTrouble, again, arrivals, position: position.current,
+    open, estimate, choice, voices, remote, run, phase, ending, endingCost, audio, audioGone, audioTrouble, again, arrivals, position: position.current,
     earlierText: !!audio && !!measurement && audio.textIdentity !== measurement.textIdentity,
     setOpen: setOpenState, generate, stop, checkPrice: reprice, isRunning,
     generateAgain: React.useCallback(() => setAgain(true), []),
     deleteAudio: React.useCallback(() => askAudio('delete'), [askAudio]),
     checkAudio: React.useCallback((unplayable = false) => askAudio('check', unplayable), [askAudio]),
     setPosition: React.useCallback((seconds: number) => { position.current = seconds; }, []),
-    handleEstimate, handleFound, handleResult, handleCost, handleAudioState, persistedState: {}
+    handleEstimate, handleFound, handleResult, handleProgress, handleCost, handleAudioState, persistedState: {}
   };
 }

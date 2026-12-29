@@ -51,10 +51,10 @@ function setup() {
   };
   const answer = (over: object = {}) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
     ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george',
-    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george' },
+    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', rhythm: { on: false, available: true } }, calls: 1,
     seconds: 18.3, characters: 300, byLength: false, usd: 0.012, ...over } as ReadAloudEstimatePayload }));
   const refuse = (refusal: ReadAloudRefusal) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
-    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', choice: { modelId: 'm', modelName: 'Eleven v4 Turbo' }, ...refusal } }));
+    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', choice: { modelId: 'm', modelName: 'Eleven v4 Turbo', rhythm: { on: false, available: false } }, ...refusal } }));
   const done = (outcome: { status: 'ready'; audio: ReadAloudAudioView } | { status: 'failed'; reason: ReadAloudFailure } | { status: 'stopped' | 'priceChanged' }) =>
     act(() => cadence.readAloud.handleResult({ ...host, type: MessageType.READ_ALOUD_RESULT, payload: { ...last(MessageType.READ_ALOUD_RUN), ...outcome } }));
   const cost = (value: ReadAloudCost) => act(() => cadence.readAloud.handleCost({ ...host, type: MessageType.READ_ALOUD_COST,
@@ -63,12 +63,13 @@ function setup() {
     type: MessageType.READ_ALOUD_AUDIO_STATE, payload: { ...last(MessageType.READ_ALOUD_AUDIO_REQUEST), state } }));
   const found = (audio = kept) => act(() => cadence.readAloud.handleFound({ ...host, type: MessageType.READ_ALOUD_FOUND,
     payload: { ...last(MessageType.READ_ALOUD_PLAN), audio } }));
-  const chosen = (kind: 'model' | 'voice') => act(() => cadence.readAloud.voices.handleChosen({ ...host, type: MessageType.READ_ALOUD_CHOSEN, payload: { requestId: 'c', kind, saved: true } }));
+  const chosen = (kind: 'model' | 'voice' | 'rhythm') => act(() => cadence.readAloud.voices.handleChosen({ ...host, type: MessageType.READ_ALOUD_CHOSEN, payload: { requestId: 'c', kind, saved: true } }));
+  const progress = (phase: 'stresses' | 'audio') => act(() => cadence.readAloud.handleProgress({ ...host, type: MessageType.READ_ALOUD_PROGRESS, payload: { runId: last(MessageType.READ_ALOUD_RUN).runId, phase } }));
   const voices = () => act(() => cadence.readAloud.voices.handleVoices({ ...host, type: MessageType.READ_ALOUD_VOICES, payload: { ...last(MessageType.READ_ALOUD_VOICES_REQUEST), status: 'ready',
     modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: ['adam', 'george'], selected: 'george', favourites: [], recent: [], sampleUsd: 0.001, samples: [] } }));
   const open = () => fireEvent.click(button('Read aloud'));
   const press = () => { const generate = button(/^Generate audio/); generate.focus(); fireEvent.click(generate); };
-  return { sent, last, measure, answer, refuse, done, cost, audioState, found, chosen, voices, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
+  return { sent, last, measure, answer, refuse, done, cost, audioState, found, chosen, progress, voices, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
 }
 function ready() { const kit = setup(); kit.measure(); kit.open(); kit.answer(); return kit; }
 function listening() { const kit = ready(); kit.press(); kit.done({ status: 'ready', audio: kept }); return kit; }
@@ -322,7 +323,55 @@ it('shows one voice as text, with nothing to choose', () => {
   const kit = setup();
   kit.measure();
   kit.open();
-  kit.answer({ choice: { modelId: 'm', modelName: 'Chatterbox Turbo', voices: 1, voice: 'default' } });
+  kit.answer({ choice: { modelId: 'm', modelName: 'Chatterbox Turbo', voices: 1, voice: 'default', rhythm: { on: true, available: false } } });
   expect(panel().getByText('Default')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Voice\. / })).toBeNull();
+});
+
+describe('the rhythm switch', () => {
+  const box = () => screen.getByRole('checkbox', { name: /^Read with the measured rhythm/ }) as HTMLInputElement;
+  const on = { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', rhythm: { on: true, available: true } };
+
+  it('changes the setting at once and prices again', () => {
+    const kit = ready();
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    expect(box().checked).toBe(true);
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'rhythm', on: true });
+    const asked = kit.sent(MessageType.READ_ALOUD_PLAN).length;
+    kit.chosen('rhythm');
+    expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(asked + 1);
+    kit.answer({ choice: on, calls: 2 });
+    expect(panel().getByText('≈ $0.01 · 2 calls')).toBeTruthy();
+    expect(button('Generate audio. About 1 cent, two calls, the last to Eleven v4 Turbo.')).toBeTruthy();
+  });
+
+  it('says which call is out, and what the voice followed', () => {
+    const kit = setup();
+    kit.measure();
+    kit.open();
+    kit.answer({ choice: on, calls: 2 });
+    kit.press();
+    kit.progress('stresses');
+    expect(panel().getByText('Finding the stresses…')).toBeTruthy();
+    expect(box().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(box());
+    expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
+    kit.progress('audio');
+    expect(panel().getByText('Generating audio…')).toBeTruthy();
+    kit.done({ status: 'ready', audio: { ...kept, rhythm: 'measured' } });
+    expect(panel().getByText(/George · Eleven v4 Turbo · measured rhythm/)).toBeTruthy();
+  });
+
+  it('stays unchecked with its reason where a model can’t take one, and keeps the choice', () => {
+    const kit = setup();
+    kit.measure();
+    kit.open();
+    kit.answer({ choice: { ...on, modelName: 'Voxtral', rhythm: { on: true, available: false } } });
+    expect(box().checked).toBe(false);
+    expect(described(box())).toBe('Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do.');
+    fireEvent.click(box());
+    expect(box().checked).toBe(false);
+    expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
+  });
 });

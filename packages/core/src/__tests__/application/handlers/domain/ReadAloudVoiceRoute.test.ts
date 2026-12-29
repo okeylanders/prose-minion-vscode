@@ -22,7 +22,7 @@ function setup() {
   const lines: string[] = [];
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
   const keys = { getApiKey: async () => 'key', onDidChange: () => ({ dispose: () => {} }) };
-  const service = new ReadAloudService({ catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
+  const service = new ReadAloudService({ helper: { run: jest.fn(), estimate: jest.fn() }, catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
     store: new ReadAloudAudioStore(memoryFolder().folder, log), log, charged: jest.fn() }, async () => {});
   const settings = createFakeSettings();
   let model: string | undefined;

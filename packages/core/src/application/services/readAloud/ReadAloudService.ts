@@ -9,12 +9,14 @@ import type { OpenRouterSpeechClient } from '@/infrastructure/api/speech/OpenRou
 import type { SpeechCatalog, SpeechModel, SpeechRoute } from '@/infrastructure/api/speech/SpeechCatalog';
 import type { ReadAloudAudioStore, StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { apiKeyFingerprint } from '@orchestration/apiKeyFingerprint';
+import type { HelperAgent } from '@services/helper/HelperTaskPolicies';
 import type { InferenceCallEvidence, InferenceCharges } from '@messages';
 import type { ReadAloudFailure, ReadAloudRefusal } from '@messages/readAloud';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
+import { addInferenceCharges, summarizeInferenceCharges } from '@shared/utils/inferenceCharges';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
 import { countWords } from '@/utils/textUtils';
+import { checkedPicks, planRhythm, rhythmCarrier, voicedRhythm, type ReadAloudRhythm, type RhythmSentence } from './readAloudRhythm';
 import { spokenText } from './spokenText';
 
 export interface ReadAloudRequest {
@@ -25,6 +27,8 @@ export interface ReadAloudRequest {
   readonly voice?: string;
   /** A trial of a voice on the passage's first sentence. */
   readonly sample?: true;
+  /** The passage's measure, when it is to be read with its rhythm. A model that can't take one reads plainly. */
+  readonly measure?: readonly RhythmSentence[];
 }
 
 export interface ReadAloudPlan {
@@ -35,8 +39,12 @@ export interface ReadAloudPlan {
   readonly model: SpeechModel;
   readonly voice: string;
   readonly route: SpeechRoute;
-  /** Exactly what is sent. */
+  /** What is said. Without a rhythm, exactly what is sent. */
   readonly text: string;
+  readonly rhythm?: ReadAloudRhythm & { readonly key: string; /** Absent until a model has chosen them, which is a call of its own. */ readonly picks?: readonly number[] };
+  /** Characters sent, any marks included. */
+  readonly characters: number;
+  readonly calls: 1 | 2;
   readonly words: number;
   readonly seconds: number;
   /** Absent when no price can be worked out. */
@@ -63,6 +71,8 @@ interface Ports {
   readonly catalog: Pick<SpeechCatalog, 'models' | 'route'>;
   readonly client: Pick<OpenRouterSpeechClient, 'speak' | 'cost'>;
   readonly keys: ReadAloudKeys;
+  /** Picks the words to lean on. Nothing it writes reaches the voice. */
+  readonly helper: Pick<HelperAgent, 'run' | 'estimate'>;
   readonly store: Pick<ReadAloudAudioStore, 'save' | 'made' | 'has' | 'delete' | 'recordCost'>;
   /** Told once of each call whose charge OpenRouter reported: the window's count, and the balance. */
   readonly charged: (call: InferenceCallEvidence) => void;
@@ -76,7 +86,15 @@ const bounds = PROMPT_BUDGETS.readAloud;
 const refused = (refusal: ReadAloudRefusal): ReadAloudEstimate => ({ status: 'refused', refusal });
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 
+/** A pick's reply is numbers: about three tokens each, and the object around them. */
+const pickTokens = (most: number): number => 10 + 3 * most;
+
+export type ReadAloudPhase = 'stresses' | 'audio';
+
 export class ReadAloudService {
+  /** Words already picked and paid for in this window, newest last. */
+  private readonly picked = new Map<string, readonly number[]>();
+
   constructor(
     private readonly ports: Ports,
     private readonly wait: (ms: number) => Promise<void> = ms => new Promise(done => { setTimeout(done, ms); })
@@ -97,26 +115,62 @@ export class ReadAloudService {
     const voice = request.voice ?? model.voices[0];
     if (!model.voices.includes(voice)) { return refused({ reason: 'voiceGone', modelName: model.name }); }
     const seconds = words / bounds.wordsPerMinute * 60;
-    const priced = (rates: SpeechRoute['rates']) => estimateSpeechUsd({ modelId: model.id, text, seconds, rates });
+    const rhythm = await this.rhythm(request, model);
+    // A model that charges by the audio's length is priced for a slower reading.
+    const priced = (rates: SpeechRoute['rates']) => estimateSpeechUsd({
+      modelId: model.id, text: rhythm?.sent ?? text, seconds: rhythm ? seconds * bounds.rhythm.lengthShare : seconds, rates
+    });
     const route = await this.ports.catalog.route(model, priced);
     if (!route) { return refused({ reason: 'noList' }); }
-    if (route.maxCharacters !== undefined && text.length > route.maxCharacters) {
-      return refused({ reason: 'modelLimit', characters: text.length, limit: route.maxCharacters });
+    const characters = rhythm?.sent.length ?? text.length;
+    if (route.maxCharacters !== undefined && characters > route.maxCharacters) {
+      return refused({ reason: 'modelLimit', characters, limit: route.maxCharacters });
     }
-    const usd = priced(route.rates);
+    const voiceUsd = priced(route.rates);
+    const usd = !rhythm || rhythm.plan.picks ? voiceUsd : voiceUsd === undefined || rhythm.pickUsd === undefined ? undefined : voiceUsd + rhythm.pickUsd;
     const account = apiKeyFingerprint(apiKey);
-    const planKey = sha256(JSON.stringify([model.id, voice, model.format, text, route, usd ?? null, account]));
+    const planKey = sha256(JSON.stringify([model.id, voice, model.format, text, route, usd ?? null, account,
+      ...(rhythm ? [rhythm.plan.key, rhythm.plan.picks ?? null] : [])]));
     return { status: 'ready', plan: Object.freeze({
-      planKey, account, request, model, voice, route, text, words, seconds, ...(usd !== undefined && { usd })
+      planKey, account, request, model, voice, route, text, words, seconds, characters, calls: rhythm && !rhythm.plan.picks ? 2 : 1, ...(rhythm && { rhythm: rhythm.plan }), ...(usd !== undefined && { usd })
     }) };
   }
 
+  /** The breaths, the words a model may weigh, and what asking it costs. */
+  private async rhythm({ passage, measure, sample }: ReadAloudRequest, model: SpeechModel):
+  Promise<{ readonly plan: NonNullable<ReadAloudPlan['rhythm']>; readonly sent: string; readonly pickUsd?: number } | undefined> {
+    const carrier = measure && !sample ? rhythmCarrier(model) : undefined;
+    if (!carrier) { return undefined; }
+    const spoken = spokenText(passage);
+    const planned = planRhythm(spoken, measure!, countWords(spoken.text), carrier);
+    if (!planned) { return undefined; }
+    const sent = voicedRhythm(spoken.text, planned, []).text;
+    if (!planned.candidates.length) { return { plan: { ...planned, key: carrier, picks: [] }, sent }; }
+    const asked = await this.ports.helper.estimate('reading-weight', planned.ask, pickTokens(planned.ask.most));
+    const key = sha256(JSON.stringify([carrier, planned.ask, asked?.model ?? null]));
+    const picks = this.picked.get(key);
+    return { plan: { ...planned, key, ...(picks && { picks }) }, sent, ...(asked?.usd !== undefined && { pickUsd: asked.usd }) };
+  }
+
+  /** One call to the helper. No answer leaves the pauses, which need none. */
+  private async pick(rhythm: NonNullable<ReadAloudPlan['rhythm']>, signal: AbortSignal): Promise<{ readonly picks?: readonly number[]; readonly charges?: InferenceCharges }> {
+    const answer = await this.ports.helper.run('reading-weight', rhythm.ask, { signal }).catch(() => undefined);
+    const charges = answer && 'charges' in answer ? answer.charges : undefined;
+    if (answer?.kind !== 'drafted') { return { ...(charges && { charges }) }; }
+    const picks = checkedPicks(rhythm, answer.value.words);
+    this.picked.delete(rhythm.key);
+    this.picked.set(rhythm.key, picks);
+    if (this.picked.size > bounds.rhythm.keptPicks) { this.picked.delete(this.picked.keys().next().value!); }
+    return { picks, ...(charges && { charges }) };
+  }
+
   /**
-   * One call at most. The price is read again first, and a changed one sends
+   * One press: one call to the voice, and before it one to pick the words when
+   * the plan says two. The price is read again first, and a changed one sends
    * nothing. So does a changed key: the press was for the account it was
    * priced on. Once sent, a key put back as it was stops nothing.
    */
-  async run(plan: ReadAloudPlan, signal: AbortSignal): Promise<ReadAloudOutcome> {
+  async run(plan: ReadAloudPlan, signal: AbortSignal, onPhase: (phase: ReadAloudPhase) => void = () => {}): Promise<ReadAloudOutcome> {
     const started = Date.now();
     const controller = new AbortController();
     const stop = () => controller.abort();
@@ -137,19 +191,32 @@ export class ReadAloudService {
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
       // The key read here is the one that is sent, so it is compared itself: a change can be read before it is announced.
       if (keyChanged || !apiKey || apiKeyFingerprint(apiKey) !== plan.account || again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
-      const { model, voice, route, text } = plan;
+      const { model, voice, route, text, rhythm } = plan;
       sentOn = plan.account;
+      let picks = rhythm?.picks;
+      let spent: InferenceCharges | undefined;
+      if (rhythm && !picks) {
+        onPhase('stresses');
+        ({ picks, charges: spent } = await this.pick(rhythm, controller.signal));
+        const paid = spent ? { cost: Promise.resolve(spent) } : {};
+        // The voice must be paid by the account the first call was.
+        if (keyChanged || apiKeyFingerprint(await this.ports.keys.getApiKey()) !== sentOn) { return outcome = { status: 'failed', reason: 'keyChanged', ...paid }; }
+        if (signal.aborted) { return outcome = { status: 'stopped', ...paid }; }
+        onPhase('audio');
+      }
+      const voiced = rhythm ? voicedRhythm(text, rhythm, picks ?? []) : { text };
+      const followed = picks?.length ? 'measured' as const : rhythm?.breaths.length ? 'pauses' as const : undefined;
       const reply = await this.ports.client.speak(
-        { model: model.id, voice, text, format: model.format, route }, apiKey, controller.signal);
+        { model: model.id, voice, ...voiced, format: model.format, route }, apiKey, controller.signal);
       const asked = reply.generationId;
-      const cost = (audioId?: string) => asked ? { cost: this.settleCost(asked, apiKey, audioId) } : {};
+      const cost = (audioId?: string) => asked ? { cost: this.settleCost(asked, apiKey, audioId, spent) } : {};
       if (keyChanged) { return outcome = { status: 'failed', reason: 'keyChanged', ...cost() }; }
       // Sound that arrived whole is kept, even when Stop crossed it: it's paid for.
       if (reply.status !== 'audio') { return outcome = reply.status === 'stopped' ? { status: 'stopped', ...cost() } : { status: 'failed', reason: reply.reason, ...cost() }; }
       bytes = reply.bytes.length;
       try {
         const audio = await this.ports.store.save(reply.bytes, model.format, {
-          textSha256: sha256(text), model: model.id, modelName: model.name, voice, ...(plan.request.sample && { sample: true as const }),
+          textSha256: sha256(text), model: model.id, modelName: model.name, voice, ...(plan.request.sample && { sample: true as const }), ...(followed && { rhythm: followed }),
           words: plan.words, seconds: reply.seconds, expectedSeconds: plan.seconds
         });
         return outcome = { status: 'ready', audio, ...cost(audio.id) };
@@ -165,12 +232,13 @@ export class ReadAloudService {
   }
 
   /** The real charge takes the place of the unknown one, once. Without an answer it stays unknown, never zero. */
-  private async settleCost(generationId: string, apiKey: string, audioId: string | undefined): Promise<InferenceCharges | undefined> {
+  private async settleCost(generationId: string, apiKey: string, audioId: string | undefined, spent: InferenceCharges | undefined): Promise<InferenceCharges | undefined> {
     for (const ms of COST_WAITS_MS) {
       await this.wait(ms);
       const call = await this.ports.client.cost(generationId, apiKey);
       if (!call) { continue; }
-      const charges = summarizeInferenceCharges([call]);
+      const voice = summarizeInferenceCharges([call]);
+      const charges = spent ? addInferenceCharges(voice, spent) : voice;
       this.ports.charged(call);
       if (audioId) { await this.ports.store.recordCost(audioId, charges).catch(() => undefined); }
       return charges;

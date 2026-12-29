@@ -321,6 +321,14 @@ body.vscode-high-contrast .pm-audio-seek, body.vscode-high-contrast-light .pm-au
 .pm-audio-gone { margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
 .pm-audio-gone b { display: block; color: var(--pm-text); }
 
+/* The rhythm switch, the last thing seen before the press. */
+.pm-audio-rhythm { display: grid; align-items: start; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text); cursor: pointer; }
+.pm-audio-rhythm input { margin: 2px 0 0; accent-color: var(--pm-primary); }
+.pm-audio-rhythm small { display: block; font-size: 11.5px; color: var(--pm-muted); }
+.pm-audio-rhythm.is-off { padding: 8px 10px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); cursor: default; }
+.pm-audio-rhythm.is-off b { color: var(--pm-muted); }
+.pm-audio-rhythm.is-off small { color: var(--pm-text); }
+
 /* The voice: a button that opens the list. A select can't hold 500. */
 .pm-voice-field { display: grid; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--pm-text-2); }
 .pm-voice-pick {

@@ -394,6 +394,12 @@
           "markdownDescription": "**Voice model (Read aloud)** reads a measured passage in **Metrics → Cadence**. Choose it there or in Prose Minion's Settings, where each voice model shows its price and whether it may keep your text. Enter an OpenRouter speech model ID.",
           "order": 5.625
         },
+        "proseMinion.readAloud.rhythm": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "**Read with the measured rhythm (Read aloud)** adds pauses where Cadence measured a breath, and weight to stressed words. The helper model (`#proseMinion.helperModel#`) picks those words first, so a reading is two calls. Only voice models that can take a rhythm use it.",
+          "order": 5.626
+        },
         "proseMinion.helperModel": {
           "type": "string",
           "default": "",

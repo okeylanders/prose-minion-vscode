@@ -97,6 +97,7 @@ Okey, 2026-12-29: build it, as a setting shown where Generate is.
   - **To prove in slice 4:** that its picks sound as good as the hand-picked six, on *Alice* and on a tense scene. That takes test calls, which need Okey's yes.
 - Notes are bounded. Beyond about 40 places the rhythm keeps the longest breaths and says less, since a long list is not followed well. (To check in the slice: the test calls used 7 places in 112 words.)
 - The price for a token-priced model allows a third more audio with the rhythm on. Gemini's test ran 38% longer.
+- **As built (2026-12-29).** A breath is marked once eight syllables have been said since the last one, unless fewer than six are left in the sentence, so a speech tag stays with its line. On the passage of calls 12 and 13 that marks seven places, five of them the ones marked by hand. Notes hold at most 40 places in all, half of them weights.
 - A card's passage has no measure of its own, so the host measures it first. Measuring is free and calls no model.
 
 ### D6. Where the audio lives
