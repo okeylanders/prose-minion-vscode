@@ -205,6 +205,11 @@ describe('transcript.read of an open tab', () => {
 
     expect((await list(quest)).content).toContain(main.tabId());
     expect((await read(quest, main.tabId())).content).toContain('Only the Cat.');
+    // A saved session named beside it can't be read here, and takes nothing from the tab.
+    const mixed = await quest.capability().fulfill({ capability: 'transcript.read', sessions: [{ sessionId: main.tabId() }, { sessionId: 'saved-1' }] });
+    expect(mixed.status).toBe('partial');
+    expect(mixed.content).toContain('Only the Cat.');
+    expect(mixed.content).toContain('The saved session saved-1 was not read. Session recall needs an open workspace folder.');
   });
 
   it('reads tabs and saved sessions in one call, each with its own place', async () => {
@@ -252,6 +257,14 @@ describe('a link to a message in an open tab', () => {
     const listing = quest.capability();
     await listing.fulfill({ capability: 'transcript.tabs' });
     expect([listing.wasSavedRefDelivered(main.tabId()), listing.wasSavedRefDelivered(ref)]).toEqual([true, false]);
+  });
+
+  it('keeps answering after a Save when only the link was ever asked about, as after a reload', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const { sessionId } = main.coordinator.openRoomIdentity();
+    expect(quest.recall.openTabDestination(sessionId)).toBeDefined();
+    await main.coordinator.saveNamed('Tea party');
+    expect(quest.recall.openTabDestination(sessionId)).toEqual({ roomId: main.roomId, thisTab: false });
   });
 
   it('comes to the tab, its saved session, or one reason, as the tab stands when asked', async () => {

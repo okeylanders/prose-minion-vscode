@@ -251,7 +251,7 @@ export class WorkshopTranscriptRecallService {
       this.log(`read tabs=${planned.length} read=${tabs.opened} detail=${detail}`);
       return { available: true, outcome: 'read', detail, sessions: planned.map(({ sessionId }) => tabs.reads.get(sessionId)!), bounds: NO_SAVED_READS };
     }
-    return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallReadResult> => {
+    const result = await this.withCorpus(signal, async (corpus): Promise<WorkshopRecallReadResult> => {
       // Each listed session keeps its place in the request, and its outcome pairs with it there.
       const listed = planned.flatMap(({ sessionId }, index) => {
         const summary = corpus.sessions.find((session) => session.sessionId === sessionId);
@@ -285,6 +285,16 @@ export class WorkshopTranscriptRecallService {
       );
       return { available: true, outcome: 'read', detail, sessions, bounds };
     });
+    // No single folder means no saved sessions, but the tabs were read from memory: they stand (amendment 2026-12-29 T3).
+    if (!result.available && tabs.opened > 0 && (result.reason === 'no-workspace' || result.reason === 'multi-root')) {
+      const { reason } = result;
+      this.log(`read tabs=${tabs.reads.size} read=${tabs.opened} saved=${reason} detail=${detail}`);
+      return {
+        available: true, outcome: 'read', detail, bounds: NO_SAVED_READS,
+        sessions: planned.map(({ sessionId }) => tabs.reads.get(sessionId) ?? { outcome: 'saved-unavailable', sessionId, reason })
+      };
+    }
+    return result;
   }
 
   /** This window's open Workshop tabs (amendment 2026-12-29 T1), from their rooms; no session file is read. */

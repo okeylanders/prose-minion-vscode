@@ -152,7 +152,7 @@ describe('an unsaved open tab’s chip (ADR 2026-10-05, amendment 2026-12-29 T6)
   it.each([
     ['revealed', 'That tab is showing the message.', false],
     ['turn-gone', 'The message is no longer in that tab, so it’s shown at its end.', true],
-    ['tab-closed', 'That tab isn’t open now.', true],
+    ['tab-closed', 'That tab couldn’t be found.', true],
     ['this-room', 'This is the tab you’re in.', false]
   ] as const)('after %s, says so and can be pressed again', (outcome, words, warn) => {
     render(<WorkshopTurnFoot turn={toTab('turn-7')} savedSessionOpen={controls({ results: new Map([['turn-2', result(outcome)]]) })} />);

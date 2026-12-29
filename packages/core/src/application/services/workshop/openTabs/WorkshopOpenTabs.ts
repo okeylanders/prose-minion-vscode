@@ -80,6 +80,7 @@ export class WorkshopOpenTabs {
       link: (ref) => this.link(roomId, ref),
       destination: (sessionId) => {
         const tab = this.resolve(sessionId);
+        if (tab) { this.issue(tab.room); }
         return tab && { roomId: tab.roomId, thisTab: tab.roomId === roomId };
       }
     };
@@ -135,6 +136,7 @@ export class WorkshopOpenTabs {
       const turn = tab.room.workshopSessionService.readRoomTurn(turnId);
       if (!turn || !projectWorkshopTranscriptTurn(turn)) { return { kind: 'dropped', reason: 'turn-not-found' }; }
     }
+    this.issue(tab.room);
     const { namedSessionId } = tab.room.workshopSessionPersistenceCoordinator.openRoomIdentity();
     return { kind: 'open', ...(namedSessionId !== undefined ? { savedSessionId: namedSessionId } : {}) };
   }

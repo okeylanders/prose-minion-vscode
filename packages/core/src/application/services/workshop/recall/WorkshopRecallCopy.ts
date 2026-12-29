@@ -60,10 +60,10 @@ export function recallBody(lines: readonly string[]): string {
 }
 
 export function recallUnavailable(result: WorkshopRecallUnavailable): string {
-  return recallBody([unavailableReason(result.reason)]);
+  return recallBody([recallUnavailableReason(result.reason)]);
 }
 
-function unavailableReason(reason: WorkshopRecallUnavailable['reason']): string {
+export function recallUnavailableReason(reason: WorkshopRecallUnavailable['reason']): string {
   switch (reason) {
     case 'no-workspace':
       return 'Session recall needs an open workspace folder. No saved sessions were read.';

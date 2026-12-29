@@ -166,8 +166,8 @@ function noteFor(
       };
     case 'tab-closed':
       return {
-        text: 'That tab isn’t open now. If you still see it in this window, click it once to load it, then try again. '
-          + 'A closed tab that was never saved is under Unsaved Sessions.',
+        text: 'That tab couldn’t be found. If it’s in this window, click it once, then try again. '
+          + 'Otherwise look in Sessions, or under Unsaved Sessions if it was never saved.',
         warn: true
       };
     case 'refused': {

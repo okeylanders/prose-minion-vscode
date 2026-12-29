@@ -38,6 +38,7 @@ import {
   recallQuoted,
   recallSavedAt,
   recallScopeLine,
+  recallUnavailableReason,
   recallUnknownSessionLine
 } from '@/application/services/workshop/recall/WorkshopRecallCopy';
 import type { WorkshopRecallHeader } from '@/application/services/workshop/recall/WorkshopRecallDocument';
@@ -181,6 +182,8 @@ function noticeLine(read: Exclude<WorkshopRecallSessionRead, ReadSession>, ordin
     case 'not-read-by-byte-budget':
       return `${place(ordinal)}The saved session ${recallQuoted(read.title)} (id ${recallLabel(read.sessionId)}) ` +
         'was not read: the sessions before it in this read spent its reading budget. Read it on its own.';
+    case 'saved-unavailable':
+      return `${place(ordinal)}The saved session ${recallLabel(read.sessionId)} was not read. ${recallUnavailableReason(read.reason)}`;
     case 'tab-unavailable':
       return `${place(ordinal)}${recallOpenTabUnreadLine(read.sessionId, read.reason)}`;
     default:
