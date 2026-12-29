@@ -175,9 +175,9 @@ The model, voice and rhythm switch are locked while it runs.
 - **The writer's text never changes.** Marks go only into the copy that is
   sent.
 - **The player says when it was used:** "measured rhythm".
-- **The pictures assume Eleven v4 Turbo can carry it,** which two test calls
-  still have to show ([plan](plan.md#two-more-calls-if-you-say-yes)). If it
-  can't, Eleven gets the second form below, and the line names Gemini alone.
+- **Eleven v4 Turbo can carry it,** by pause marks in the copy that is sent
+  ([figures](evidence/listening-calls.md)). Its effect is gentler than
+  Gemini's.
 
 For a model that can't take the rhythm:
 

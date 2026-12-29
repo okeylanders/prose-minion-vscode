@@ -40,7 +40,7 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 
 | # | Question | My recommendation |
 |---|---|---|
-| 1 | **May I make two more test calls, about 5 cents?** Eleven takes no rhythm notes, but it does act on marks like `[pause]`. One call tries pauses alone, the other pauses and weight on the stressed words. | **Yes.** Without this, the switch may be unavailable on the very voice you start with. |
+| 1 | **On Eleven, pauses alone (12), or pauses with weight on the stressed words (13)?** The marks work: every marked place got a longer pause. | **Whichever you prefer by ear.** If you can't tell them apart, 12: capitals could sound shouted in a tense scene. |
 | 2 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. | **Yes, in the same release.** |
 | 3 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text".** Eleven keeps nothing. |
 
@@ -104,7 +104,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ### Slice 4: The measured rhythm (medium)
 
-**Scope:** the switch above Generate, its setting and Settings row, notes for the models that take instructions, marks for ElevenLabs if the two test calls sound right, and the reason line for the rest.
+**Scope:** the switch above Generate, its setting and Settings row, notes for the models that take instructions, pause marks for ElevenLabs, and the reason line for the rest.
 
 **Files:** new `readAloud/readAloudRhythm.ts` (measure to rhythm) and its table; `ReadAloudService`; `ReadAloudPanel`; `package.json`; `help/`.
 
@@ -137,7 +137,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 | Risk | What would settle it |
 |---|---|
 | A model reads badly, or changes words | **Settled for the starting voice:** you picked Eleven v4 Turbo, George |
-| Eleven can't carry the rhythm | Calls 12 and 13 |
+| Eleven can't carry the rhythm | **It can,** by pause marks (recordings 12 and 13), more gently than Gemini |
 | A long rhythm is ignored, or slows a chapter to a crawl | Slice 4: the calls so far were 112 words |
 | A long reading drifts or stops early | **Neither stopped early,** and no steady drift was measured. Your ears, on 9 and 10. The "may stop before the end" line stays as a guard |
 | Models with no listed limit cut a long passage | **Voxtral didn't.** The same guard covers the rest |
@@ -147,17 +147,6 @@ In order. Each can ship alone. Sizes are small, medium or large.
 | The price rule breaks when a new kind of model appears | An unknown shape shows no price, never a wrong one. A test holds today's 56 |
 | The new security rule loosens other pages | Only the webview's own source, and only the folder on two surfaces; a test holds both |
 | Loud marks in the text get read out, or acted | The spoken-text tests, and recording 6, which has a "[sic]" in it |
-
-## Two more calls, if you say yes
-
-The same 112 words, on Eleven v4 Turbo, George. Compare both with recording 1.
-
-| # | What's sent | About | Decides |
-|---|---|---|---|
-| 12 | `[pause]` after the seven breath places | $0.03 | whether Eleven can carry the rhythm |
-| 13 | the same, with the six stressed words in capitals | $0.03 | whether weight helps, or sounds shouted |
-
-**Total: about 5 cents.** ElevenLabs' own guide suggests both, and says to test each voice (reported from a search; its site is blocked here). **If neither works,** the switch stays unavailable on Eleven and its reason line points to Gemini.
 
 ## Listening calls
 
@@ -169,6 +158,7 @@ The same 112 words, on Eleven v4 Turbo, George. Compare both with recording 1.
 | 6 | Inworld TTS-2, with a "[sic]" in the text | whether the bracket is spoken, acted or skipped |
 | 7 against 4 | Gemini, with rhythm notes | **Okey: "a big difference and sounds nice"** |
 | 8 against 6 | Inworld, with rhythm notes | the same |
+| 12 and 13 against 1 | Eleven v4 Turbo with pause marks, and with pauses and weight (2026-12-29, $0.05) | which you prefer |
 | 9 and 10 | Gemini and Voxtral, about 8 and 7 minutes | the voice changing as it goes |
 
 Two free models could still be tried for nothing: HeyGen Turbo and Fish S3 Pro. They would be new calls, so they'd need a new yes. I don't think 2.22 needs them.
