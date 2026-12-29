@@ -177,6 +177,7 @@ elsewhere.
 | Low | [In a narrow tab, a saved item's buttons sit in a wide empty box](2026-12-25-narrow-saved-rows-stretch-button-box.md) (#521's evidence) | Identified |
 | Low–Medium | [Lists in rendered Markdown have no bullets or numbers](../archive/tech-debt/2026-12-28-markdown-lists-have-no-markers.md) (#523's evidence) | Resolved in 2.21.1 (#524) |
 | Low | [Checklists in rendered Markdown lose their checkboxes](2026-12-28-markdown-checklists-lose-their-boxes.md) (#524's release review) | Identified |
+| Low | [Rhythm reading opens its panel out of sight in a narrow sidebar](2026-12-29-rhythm-reading-opens-out-of-sight.md) (#541) | Open |
 | Low | [Stopping one waiting run stops the other, without saying so](2026-12-29-one-stop-ends-both-waiting-reloads.md) (#532 review) | Open |
 | Low | [In a narrow sidebar, the title overlaps the OpenRouter balance](2026-12-28-narrow-sidebar-title-overlaps-balance.md) (2.21.1 installed smoke) | Identified |
 | Low | [The model browser's selected filter is hard to read in a light sidebar](2026-12-28-model-browser-active-filter-contrast.md) (#61's design work) | Identified |
