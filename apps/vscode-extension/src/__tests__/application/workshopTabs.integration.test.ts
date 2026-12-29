@@ -797,8 +797,10 @@ describe.each([
           yield { token: '', done: true };
         })
         .mockImplementationOnce(async function* (messages) {
-          evidence.push(String(messages.at(-1)!.content));
-          yield { token: 'In the other tab, he sighs before every answer.', done: false };
+          const read = String(messages.at(-1)!.content);
+          evidence.push(read);
+          const ref = read.match(/message (tab@[A-Za-z0-9-]+\/[A-Za-z0-9._:-]+)\]\nHe sighs/)![1];
+          yield { token: `In the other tab, he sighs before every answer.\n<prose-minion-go-to-turn>${ref}</prose-minion-go-to-turn>`, done: false };
           yield { token: '', done: true };
         });
       await quest.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: `Look at the last few turns in the ${name} tab.` });
@@ -816,7 +818,23 @@ describe.each([
       ]);
       await main.send(MessageType.WORKSHOP_REQUEST_SESSION);
       expect(main.snapshot()).toEqual(before);
-      expect(mockOutputLine.mock.calls.flat().filter(line => /WorkshopTranscriptRecall/.test(line)).join('\n')).not.toContain(name);
+
+      // The writer follows the link: the other tab is shown, and lands on the reply once its webview listens.
+      const link = quest.snapshot().turns.at(-1)!;
+      const target = main.snapshot().turns.find(turn => turn.content === 'He sighs before every answer.')!;
+      expect(link).toMatchObject({ content: 'In the other tab, he sighs before every answer.', goToOpenTab: { turnId: target.id } });
+      const press = async () => {
+        await quest.send(MessageType.WORKSHOP_OPEN_SAVED_SESSION, { requestId: 'press', roomRevision: quest.snapshot().roomRevision, turnId: link.id });
+        return (quest.posted.at(-1) as { payload: { outcome: string } }).payload.outcome;
+      };
+      main.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver: 'main-webview' });
+      expect(await press()).toBe('revealed');
+      expect(main.active).toBe(true);
+      expect(main.posted.filter(msg => msg.type === MessageType.WORKSHOP_LAND_ON_TURN).map(msg => msg.payload))
+        .toEqual([{ sessionId: main.snapshot().liveSessionId, landing: { kind: 'turn', turnId: target.id } }]);
+      main.dispose();
+      expect(await press()).toBe('tab-closed');
+      expect(mockOutputLine.mock.calls.flat().filter(line => /WorkshopTranscriptRecall/.test(line)).join('\n')).not.toMatch(/sigh/);
     } finally {
       model.mockRestore();
     }

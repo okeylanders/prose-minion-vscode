@@ -34,7 +34,8 @@ const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8
 const notUnderTest = (): Promise<never> => Promise.reject(new Error('not under test here'));
 const unusedRecall: WorkshopTranscriptRecallPort = {
   catalog: notUnderTest, search: notUnderTest, read: notUnderTest, todos: notUnderTest, bookmarks: notUnderTest, reactions: notUnderTest,
-  openTabs: () => { throw new Error('recall is not under test here'); }
+  openTabs: () => { throw new Error('recall is not under test here'); },
+  openTabLink: () => { throw new Error('recall is not under test here'); }
 };
 
 const CH1 = aliceLines(12, 60, 'Chapter one');

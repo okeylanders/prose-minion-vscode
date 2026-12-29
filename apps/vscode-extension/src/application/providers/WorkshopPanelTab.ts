@@ -468,6 +468,12 @@ export class WorkshopPanelTab {
   holdsTurn(turnId: string): boolean { return !this.closed && !!this.messageHandler && !!this.coreServices.workshopSessionService.readRoomTurn(turnId); }
   landOnTurn(payload: WorkshopLandOnTurnPayload): void { if (!this.closed) { this.landings.land(payload, this.seedReceiver !== undefined); } }
 
+  /** Land this tab on one of its own messages; the landing names the session on screen, so a tab that moved on drops it. */
+  showTurn(turnId: string): void {
+    const { sessionId } = this.coreServices.workshopSessionPersistenceCoordinator.openRoomIdentity();
+    this.landOnTurn({ sessionId, landing: this.holdsTurn(turnId) ? { kind: 'turn', turnId } : { kind: 'turn-gone' } });
+  }
+
   roomRevision(): number | undefined {
     return this.messageHandler ? this.coreServices.workshopSessionService.readRoomRevision() : undefined;
   }

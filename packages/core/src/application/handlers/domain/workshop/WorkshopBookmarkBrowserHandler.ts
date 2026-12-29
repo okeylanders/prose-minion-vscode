@@ -50,7 +50,9 @@ import {
 export type WorkshopBookmarkBrowserPort = Pick<
   WorkshopTranscriptRecallService,
   'bookmarkPage' | 'liveRoomBookmarks' | 'savedTurn' | 'savedSession'
->;
+>
+  // A link to an open tab (ADR 2026-10-05, amendment 2026-12-29 T6), for the press alone.
+  & Partial<Pick<WorkshopTranscriptRecallService, 'openTabLink' | 'openTabDestination'>>;
 
 /** The one persistence fact these reads need: a room replacement in flight, and a way to wait it out. */
 export interface WorkshopBookmarkBrowserGate {

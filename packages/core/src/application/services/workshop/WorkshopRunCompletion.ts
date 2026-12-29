@@ -70,6 +70,7 @@ import {
 import { settleWorkshopReplyLocations, type WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import { settleWorkshopReplyGoTo, type WorkshopReplyGoToContext } from './WorkshopReplyGoTo';
 import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
+import { parseWorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
 import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import { settleWorkshopReplyDraftEdit, type WorkshopReplyDraftEditContext } from './draftEdit/WorkshopReplyDraftEdit';
 import { settleWorkshopReplyReportBatch, type WorkshopReplyReportBatchContext } from './reportBatch/WorkshopReplyReportBatch';
@@ -327,7 +328,10 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A saved ref's read is used only for the reply it was read from (ADR 2026-12-04 D12).
   const goToContext = input.goTo && { ...input.goTo, saved: input.goTo.saved?.reply === result.content ? input.goTo.saved : undefined };
   const goTo = controls.goTo && settleWorkshopReplyGoTo(controls.goTo, goToContext, session);
-  const goToSaved = controls.goTo?.ref !== undefined && parseWorkshopSavedTurnRef(controls.goTo.ref) !== undefined;
+  // A tab that holds a saved session is linked by its session, so its record says saved (amendment 2026-12-29 T6).
+  const goToRef = controls.goTo?.ref;
+  const goToSaved = !!goTo?.savedTarget || (goToRef !== undefined && parseWorkshopSavedTurnRef(goToRef) !== undefined);
+  const goToTab = !goToSaved && goToRef !== undefined && parseWorkshopOpenTabRef(goToRef) !== undefined;
   const reply = controls.rest;
   const actionableFindings = inspectWorkshopActionableFindings(reply);
   if (actionableFindings.outcome !== 'absent') {
@@ -391,8 +395,9 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // The bubble names only what landed (#71 H7): each kind from its own settlement, the counts the outcomes record
   // carries, never the frames found. Whether the host writes the line at all still reads the frames found above.
   const kinds = {
-    goTo: !!(goTo?.target || goTo?.savedTarget),
+    goTo: !!(goTo?.target || goTo?.savedTarget || goTo?.tabTarget),
     goToSaved: !!goTo?.savedTarget,
+    goToTab: !!goTo?.tabTarget,
     highlights: keepsHighlights,
     memory: memory.proposals.length > 0,
     fileEdits: fileEdits.proposals.length > 0,
@@ -452,7 +457,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       fileEdits: { proposals: fileEdits.proposals, drops: fileEdits.drops },
       todos: { changes: todos.commit?.rows.length ?? 0, drops: todos.drops },
       locations: { cards: locations.card ? 1 : 0, drops: locations.drops, patterns: locations.patterns },
-      goTo: goTo && { kept: goTo.target || goTo.savedTarget ? 1 : 0, drops: goTo.drops, saved: goToSaved },
+      goTo: goTo && { kept: goTo.target || goTo.savedTarget || goTo.tabTarget ? 1 : 0, drops: goTo.drops, saved: goToSaved, tab: goToTab },
       nextPrompt: controls.nextPrompt && { kept: controls.nextPrompt.text === undefined ? 0 : 1, drops: controls.nextPrompt.rejections },
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       draftEditRun: draftEditRun && { cards: draftEditRun.card ? 1 : 0, drops: draftEditRun.drops },
@@ -470,7 +475,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     goTo?.target,
     goTo?.savedTarget,
     draftEditRun?.card,
-    reportBatch?.card
+    reportBatch?.card,
+    goTo?.tabTarget
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

@@ -232,6 +232,48 @@ describe('transcript.read of an open tab', () => {
   });
 });
 
+describe('a link to a message in an open tab', () => {
+  it('prints each message’s ref on a tab’s read alone, and counts it delivered to whoever read it', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const { sessionId } = await main.coordinator.saveNamed('Tea party');
+    const capability = quest.capability();
+    const tab = await capability.fulfill({ capability: 'transcript.read', sessions: [{ sessionId: main.tabId() }], last: 1 });
+
+    const reply = main.session.readRoomLedger().at(-1)!;
+    const ref = `${main.tabId()}/${reply.id}`;
+    expect(tab.content).toContain(` · message ${ref}]`);
+    expect(tab.metadata!.sessions).toEqual([expect.objectContaining({ sessionId: main.tabId(), messages: [reply.id] })]);
+    expect(capability.wasSavedRefDelivered(ref)).toBe(true);
+    expect(capability.wasSavedRefDelivered(main.tabId())).toBe(true);
+    expect(capability.wasSavedRefDelivered(`${main.tabId()}/turn-1-user-1`)).toBe(false);
+    expect(quest.capability().wasSavedRefDelivered(ref)).toBe(false);
+    expect((await read(quest, sessionId, { last: 1 })).content).not.toContain(' · message ');
+    // The list names tabs, so a link may name one alone.
+    const listing = quest.capability();
+    await listing.fulfill({ capability: 'transcript.tabs' });
+    expect([listing.wasSavedRefDelivered(main.tabId()), listing.wasSavedRefDelivered(ref)]).toEqual([true, false]);
+  });
+
+  it('comes to the tab, its saved session, or one reason, as the tab stands when asked', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    const { sessionId } = main.coordinator.openRoomIdentity();
+    const turnId = main.session.readRoomLedger().at(-1)!.id;
+    await list(quest);
+
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'open' });
+    expect(quest.recall.openTabLink({ sessionId, turnId: 'turn-404' })).toEqual({ kind: 'dropped', reason: 'turn-not-found' });
+    expect(quest.recall.openTabDestination(sessionId)).toEqual({ roomId: main.roomId, thisTab: false });
+    expect(main.recall.openTabDestination(sessionId)).toEqual({ roomId: main.roomId, thisTab: true });
+
+    const saved = await main.coordinator.saveNamed('Tea party');
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'open', savedSessionId: saved.sessionId });
+
+    view.close(main.tab);
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'dropped', reason: 'tab-not-open' });
+    expect(quest.recall.openTabDestination(sessionId)).toBeUndefined();
+  });
+});
+
 describe('what the room hears', () => {
   it('keeps the list private and shares a read, as the catalog and a saved read are', () => {
     const card = (operation: 'transcript.tabs' | 'transcript.read') => workshopTurnAudience({

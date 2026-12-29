@@ -244,6 +244,8 @@ export class WorkshopRecallReadOperation {
       })),
       continuation: formatWorkshopRecallTurnRanges(session.continuation.slice(0, WORKSHOP_RECALL_LISTED_RANGES)),
       collapsedReports: session.collapsed.length,
+      // An open tab's message refs, by turn, for a go-to link to be checked against (amendment 2026-12-29 T6).
+      ...(session.messages.length > 0 ? { messages: [...session.messages] } : {}),
       ...(session.truncatedEntry ? { cutTurn: session.truncatedEntry.position } : {})
     }));
     const truncated = rendered.sessions.some((session) => session.continuation.length > 0 || session.truncatedEntry) ||

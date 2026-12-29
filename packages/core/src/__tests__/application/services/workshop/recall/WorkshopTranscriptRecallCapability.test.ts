@@ -273,7 +273,8 @@ describe('each transcript.* operation, request to result', () => {
       todos: async () => unavailable,
       bookmarks: async () => unavailable,
       reactions: async () => unavailable,
-      openTabs: () => unavailable
+      openTabs: () => unavailable,
+      openTabLink: () => ({ kind: 'dropped', reason: 'tab-not-open' })
     };
     const capability = capabilityOver(recall);
 
@@ -588,6 +589,7 @@ describe('cancellation', () => {
       bookmarks: service.bookmarks.bind(service),
       reactions: service.reactions.bind(service),
       openTabs: service.openTabs.bind(service),
+      openTabLink: service.openTabLink.bind(service),
       read: async (request, signal) => {
         const result = await service.read(request, signal);
         during.abort();
@@ -607,6 +609,7 @@ describe('cancellation', () => {
       bookmarks: service.bookmarks.bind(service),
       reactions: service.reactions.bind(service),
       openTabs: service.openTabs.bind(service),
+      openTabLink: service.openTabLink.bind(service),
       todos: async (request, signal) => {
         controller.abort();
         return service.todos(request, signal);

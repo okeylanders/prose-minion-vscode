@@ -363,6 +363,11 @@ export class WorkshopPersonaCapability implements AgentCapability<
       && workshopSavedRefDelivered(ref, workshopDeliveredSavedRefs(capability.operation, capability)));
   }
 
+  /** A delivered link to an open tab, checked against that tab now (ADR 2026-10-05, amendment 2026-12-29 T6). */
+  openTabLink(...ref: Parameters<WorkshopTranscriptRecallCapability['openTabLink']>) {
+    return this.recallCapability.openTabLink(...ref);
+  }
+
   async appendContract(userMessage: string): Promise<string> {
     let resourceGroups: WorkshopResourceGroupAvailability[] = [];
     try {

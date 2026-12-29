@@ -135,3 +135,29 @@ describe('the saved-session chip (D13)', () => {
     expect(document.querySelector('.pm-ws-turn-foot')?.className).toContain('pm-ws-turn-foot-bare');
   });
 });
+
+describe('an unsaved open tab’s chip (ADR 2026-10-05, amendment 2026-12-29 T6)', () => {
+  const toTab = (turnId?: string) => reply({ goToSavedSession: undefined, goToOpenTab: { sessionId: SESSION, ...(turnId ? { turnId } : {}) } });
+
+  it('says it shows the other tab, by no name, and at the message when one is named', () => {
+    const open = jest.fn();
+    const { rerender } = render(<WorkshopTurnFoot turn={toTab('turn-7')} savedSessionOpen={controls({ open })} />);
+    expect(chip()!.textContent).toBe('Showthe other tab· at this message');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the other tab, at the message Jill pointed to' }));
+    expect(open).toHaveBeenCalledWith('turn-2');
+    rerender(<WorkshopTurnFoot turn={toTab()} savedSessionOpen={controls()} />);
+    expect(chip()!.textContent).toBe('Showthe other tab');
+  });
+
+  it.each([
+    ['revealed', 'That tab is showing the message.', false],
+    ['turn-gone', 'The message is no longer in that tab, so it’s shown at its end.', true],
+    ['tab-closed', 'That tab isn’t open now.', true],
+    ['this-room', 'This is the tab you’re in.', false]
+  ] as const)('after %s, says so and can be pressed again', (outcome, words, warn) => {
+    render(<WorkshopTurnFoot turn={toTab('turn-7')} savedSessionOpen={controls({ results: new Map([['turn-2', result(outcome)]]) })} />);
+    expect(note()!.textContent).toContain(words);
+    expect(note()!.classList.contains('pm-ws-open-session-note-warn')).toBe(warn);
+    expect(chip()!.getAttribute('aria-disabled')).toBeNull();
+  });
+});

@@ -592,6 +592,13 @@ export interface WorkshopTurn {
    */
   goToSavedSession?: { sessionId: string; turnId?: string };
   /**
+   * A link to an unsaved tab open in this window (ADR 2026-10-05, amendment
+   * 2026-12-29 T6): the session that tab held, and its message when one was
+   * named. Host and guest replies only; ids, never the tab's name. It works
+   * while a tab still answers to it.
+   */
+  goToOpenTab?: { sessionId: string; turnId?: string };
+  /**
    * A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09,
    * N4): the decoded text, within `PROMPT_BUDGETS.workshopNextPrompt`. Host
    * and guest replies only; written in the reply's own commit. The webview

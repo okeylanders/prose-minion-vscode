@@ -27,7 +27,8 @@ import type { WorkshopCapabilityPrincipal, WorkshopRecallSessionCursor, Workshop
 import type { WorkshopLiveRoomReactions } from './WorkshopLiveRoomReactions';
 import { listWorkshopRecallReactions, workshopRecallReactionsLogLine, type WorkshopRecallReactionsListed } from './WorkshopRecallReactionQuery';
 import { NO_SAVED_READS, readOpenTabs } from './WorkshopRecallOpenTabReads';
-import type { WorkshopRecallOpenTabList, WorkshopRecallOpenTabs } from './WorkshopRecallOpenTabs';
+import type { WorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
+import type { WorkshopRecallOpenTabLink, WorkshopRecallOpenTabList, WorkshopRecallOpenTabs } from './WorkshopRecallOpenTabs';
 import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
 import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRecallRoomSearch';
 import type { LogSink } from '@/platform';
@@ -291,6 +292,16 @@ export class WorkshopTranscriptRecallService {
     const result = this.tabs?.list() ?? { available: true as const, tabs: [], notLoaded: 0 };
     this.log(result.available ? `tabs listed=${result.tabs.length} notLoaded=${result.notLoaded}` : `tabs unavailable=${result.reason}`);
     return result;
+  }
+
+  /** A link to an open tab, as its reply commits (T6): the tab must be open and still show the message. */
+  openTabLink(ref: WorkshopOpenTabRef): WorkshopRecallOpenTabLink {
+    return this.tabs?.link(ref) ?? { kind: 'dropped', reason: 'tab-not-open' };
+  }
+
+  /** The tab the writer's press on such a link shows, if one answers to it now. */
+  openTabDestination(sessionId: string): { readonly roomId: string; readonly thisTab: boolean } | undefined {
+    return this.tabs?.destination(sessionId);
   }
 
   /**

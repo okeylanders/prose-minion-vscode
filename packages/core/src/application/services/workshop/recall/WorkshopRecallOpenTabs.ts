@@ -12,6 +12,7 @@
  *   thread hides can come through it.
  */
 
+import type { WorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
 import type { WorkshopRecallHeader, WorkshopRecallReadable } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopRecallOpenTabUnread, WorkshopRecallUnavailable } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 
@@ -35,10 +36,19 @@ export type WorkshopRecallOpenTabRead =
   | { readonly kind: 'open'; readonly record: WorkshopRecallReadable }
   | { readonly kind: 'unread'; readonly reason: WorkshopRecallOpenTabUnread };
 
+export type WorkshopRecallOpenTabLink =
+  /** `savedSessionId`: the tab holds a saved session, which a saved-session link then names. */
+  | { readonly kind: 'open'; readonly savedSessionId?: string }
+  | { readonly kind: 'dropped'; readonly reason: 'tab-not-open' | 'turn-not-found' };
+
 export interface WorkshopRecallOpenTabs {
   /** Why nothing may be read from the asking tab now; undefined when it may. */
   unavailable(): WorkshopRecallUnavailable | undefined;
   list(): WorkshopRecallOpenTabList | WorkshopRecallUnavailable;
   /** `tabId` as the list wrote it. An id no open tab answers to is `not-open`, never another tab. */
   read(tabId: string): WorkshopRecallOpenTabRead;
+  /** What a persona's link to an open tab comes to as its reply commits (T6). */
+  link(ref: WorkshopOpenTabRef): WorkshopRecallOpenTabLink;
+  /** The tab a link shows when the writer presses it; undefined when none answers to it now. */
+  destination(sessionId: string): { readonly roomId: string; readonly thisTab: boolean } | undefined;
 }

@@ -23,6 +23,13 @@ export function formatWorkshopOpenTabRef(ref: WorkshopOpenTabRef): string {
   return `${OPEN_TAB_PREFIX}${ref.sessionId}${ref.turnId === undefined ? '' : `/${ref.turnId}`}`;
 }
 
+/** The ref a read prints beside a message of tab `tabId`; undefined when it would not read back whole. */
+export function workshopOpenTabMessageRef(tabId: string, turnId: string): string | undefined {
+  const tab = parseWorkshopOpenTabRef(tabId);
+  const ref = tab && formatWorkshopOpenTabRef({ sessionId: tab.sessionId, turnId });
+  return ref !== undefined && parseWorkshopOpenTabRef(ref)?.turnId === turnId ? ref : undefined;
+}
+
 /** Whether a `transcript.read` session names an open tab: its id alone, with no message. */
 export function isWorkshopOpenTabId(value: string): boolean {
   const ref = parseWorkshopOpenTabRef(value);

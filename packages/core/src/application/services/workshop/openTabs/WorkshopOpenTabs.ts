@@ -27,6 +27,7 @@ import {
 } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import { workshopRecallBookmarks } from '@/application/services/workshop/recall/WorkshopRecallBookmarks';
 import type {
+  WorkshopRecallOpenTabLink,
   WorkshopRecallOpenTabList,
   WorkshopRecallOpenTabRead,
   WorkshopRecallOpenTabRow,
@@ -34,12 +35,13 @@ import type {
 } from '@/application/services/workshop/recall/WorkshopRecallOpenTabs';
 import type { WorkshopRecallUnavailable } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
-import { formatWorkshopOpenTabRef, parseWorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
+import { projectWorkshopTranscriptTurn } from '@/application/services/workshop/transcript/WorkshopTranscript';
+import { formatWorkshopOpenTabRef, parseWorkshopOpenTabRef, type WorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
 import { workshopExcerptSourcePath, type WorkshopTurn } from '@messages';
 
 /** One tab's room: the reads its services already offer. `CoreServices` satisfies it. */
 export interface WorkshopOpenTabRoom {
-  readonly workshopSessionService: Pick<WorkshopSessionService, 'getSnapshot' | 'readRoomLedger' | 'readRoomBookmarks'>;
+  readonly workshopSessionService: Pick<WorkshopSessionService, 'getSnapshot' | 'readRoomLedger' | 'readRoomTurn' | 'readRoomBookmarks'>;
   readonly workshopSessionPersistenceCoordinator: Pick<
     WorkshopSessionPersistenceCoordinator, 'recallScope' | 'openRoomIdentity' | 'openRoomInstance'
   >;
@@ -74,7 +76,12 @@ export class WorkshopOpenTabs {
     return {
       unavailable,
       list: () => unavailable() ?? this.list(roomId),
-      read: (tabId) => this.read(roomId, tabId)
+      read: (tabId) => this.read(roomId, tabId),
+      link: (ref) => this.link(roomId, ref),
+      destination: (sessionId) => {
+        const tab = this.resolve(sessionId);
+        return tab && { roomId: tab.roomId, thisTab: tab.roomId === roomId };
+      }
     };
   }
 
@@ -117,6 +124,19 @@ export class WorkshopOpenTabs {
     }
     this.issue(tab.room);
     return { kind: 'open', record: tabRecord(tab) };
+  }
+
+  private link(asking: string, { sessionId, turnId }: WorkshopOpenTabRef): WorkshopRecallOpenTabLink {
+    const tab = this.resolve(sessionId);
+    if (!tab || tab.roomId === asking || closedTo(tab.room)) {
+      return { kind: 'dropped', reason: 'tab-not-open' };
+    }
+    if (turnId !== undefined) {
+      const turn = tab.room.workshopSessionService.readRoomTurn(turnId);
+      if (!turn || !projectWorkshopTranscriptTurn(turn)) { return { kind: 'dropped', reason: 'turn-not-found' }; }
+    }
+    const { namedSessionId } = tab.room.workshopSessionPersistenceCoordinator.openRoomIdentity();
+    return { kind: 'open', ...(namedSessionId !== undefined ? { savedSessionId: namedSessionId } : {}) };
   }
 
   /** The one open tab an id names now, by the session it holds or the conversation the id was given out for. */

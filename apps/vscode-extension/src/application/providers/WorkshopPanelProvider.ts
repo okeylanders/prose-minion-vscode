@@ -147,6 +147,13 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     return true;
   }
 
+  /** Show a room's tab, at one of its messages when named, or at its end when the room no longer holds it. */
+  public showRoom(roomId: string, turnId?: string): boolean {
+    if (!this.revealRoom(roomId)) { return false; }
+    if (turnId !== undefined) { this.tabs.get(roomId)?.showTurn(turnId); }
+    return true;
+  }
+
   /** Close a room's tab as its X does (ADR 2026-12-09 D7 Close): the close flush and release follow. */
   public closeRoom(roomId: string): boolean {
     const tab = this.tabs.get(roomId);

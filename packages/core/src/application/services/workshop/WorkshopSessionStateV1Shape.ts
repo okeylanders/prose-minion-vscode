@@ -677,6 +677,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'highlights', 'goToTurn',
       // A saved session's link (ADR 2026-12-04 D12; additive).
       'goToSavedSession',
+      // An unsaved open tab's link (ADR 2026-10-05, amendment 2026-12-29 T6; additive).
+      'goToOpenTab',
       // A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09, N4; additive).
       'nextPrompt',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
@@ -817,15 +819,17 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       shapeError(at, 'a canonical current-room search ref on a persona reply');
     }
   }
-  if (turn.goToSavedSession !== undefined) {
-    const at = `${path}.goToSavedSession`;
-    const target = exactObject(turn.goToSavedSession, at, ['sessionId'], ['turnId']);
+  // A saved session's link and an unsaved open tab's have one shape: ids, on a persona reply.
+  for (const field of ['goToSavedSession', 'goToOpenTab'] as const) {
+    if (turn[field] === undefined) { continue; }
+    const at = `${path}.${field}`;
+    const target = exactObject(turn[field], at, ['sessionId'], ['turnId']);
     const ref = typeof target.sessionId === 'string' && (target.turnId === undefined || typeof target.turnId === 'string')
       ? parseWorkshopSavedTurnRef(target.turnId === undefined ? target.sessionId : `${target.sessionId}/${target.turnId}`)
       : undefined;
     if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest') || !ref
       || ref.sessionId !== target.sessionId || ref.turnId !== target.turnId) {
-      shapeError(at, 'a saved session id, and a turn id when present, on a persona reply');
+      shapeError(at, 'a session id, and a turn id when present, on a persona reply');
     }
   }
   if (turn.nextPrompt !== undefined) {

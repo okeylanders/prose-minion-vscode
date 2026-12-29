@@ -2,6 +2,8 @@ import type { WorkshopTurn } from '@messages';
 import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
 import type { WorkshopGoToDropReason } from '@shared/types/workshopTrailerOutcomes';
 import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { parseWorkshopOpenTabRef, type WorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
+import type { WorkshopRecallOpenTabLink } from '@/application/services/workshop/recall/WorkshopRecallOpenTabs';
 import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { WORKSHOP_GO_TO_TAG, type WorkshopReplyGoToControl } from '@/utils/workshopReplyGoTo';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
@@ -34,6 +36,8 @@ export interface WorkshopReplyGoToContext {
   readonly wasDelivered: (ref: string) => boolean;
   /** A saved ref delivered to this participant by a recall result (D12, O4). */
   readonly wasSavedDelivered?: (ref: string) => boolean;
+  /** What a delivered link to an open tab comes to now (ADR 2026-10-05, amendment 2026-12-29 T6). */
+  readonly openTabLink?: (ref: WorkshopOpenTabRef) => WorkshopRecallOpenTabLink;
   /** The saved ref's read, done before completion; matched to the reply by the caller. */
   readonly saved?: WorkshopReplySavedGoTo;
 }
@@ -48,6 +52,8 @@ export interface WorkshopReplyGoToSettlement {
   target?: { ref: string };
   /** A saved session, and its message when named: a control opens it in a tab (D13). */
   savedTarget?: { sessionId: string; turnId?: string };
+  /** An unsaved tab open in this window, and its message when named: a control shows that tab. */
+  tabTarget?: { sessionId: string; turnId?: string };
   drops: WorkshopGoToDropReason[];
 }
 
@@ -64,7 +70,8 @@ export function settleWorkshopReplyGoTo(
   }
   const current = parseWorkshopCurrentTurnRef(ref);
   const saved = current ? undefined : parseWorkshopSavedTurnRef(ref);
-  if (!current && !saved) {
+  const tab = current || saved ? undefined : parseWorkshopOpenTabRef(ref);
+  if (!current && !saved && !tab) {
     drops.push('malformed');
   } else if (!context) {
     drops.push('not-delivered');
@@ -82,6 +89,17 @@ export function settleWorkshopReplyGoTo(
       return { savedTarget: saved, drops };
     }
     drops.push(drop);
+  } else if (tab) {
+    const link = context.wasSavedDelivered?.(ref)
+      ? context.openTabLink?.(tab) ?? { kind: 'dropped' as const, reason: 'tab-not-open' as const }
+      : { kind: 'dropped' as const, reason: 'not-delivered' as const };
+    if (link.kind === 'open') {
+      // A tab that holds a saved session is linked by that session, so the link outlives the tab.
+      return link.savedSessionId !== undefined
+        ? { savedTarget: { ...tab, sessionId: link.savedSessionId }, drops }
+        : { tabTarget: tab, drops };
+    }
+    drops.push(link.reason);
   }
   return { drops };
 }

@@ -93,6 +93,8 @@ export interface WorkshopRecallRenderedSection {
   readonly continuation: readonly WorkshopRecallTurnRange[];
   /** Tool reports a discussion-detail read showed as one line. */
   readonly collapsed: readonly WorkshopRecallCollapsedEntry[];
+  /** Turn ids of an open tab's messages whose ref it printed. */
+  readonly messages: readonly string[];
   readonly truncatedEntry?: WorkshopRecallTruncatedEntry;
 }
 
@@ -120,7 +122,8 @@ export function prepareWorkshopRecallReadSection(
       text: recallBlock([...options.opening, noticeLine(read, options.ordinal)].join('\n'), READ_HEADER_CHARACTERS, '[notice shortened]'),
       delivered: [],
       continuation: [],
-      collapsed: []
+      collapsed: [],
+      messages: []
     };
     return { need: notice.text.length, render: () => notice };
   }
@@ -137,13 +140,14 @@ export function prepareWorkshopRecallReadSection(
       delivered: window.delivered,
       continuation: window.continuation,
       collapsed: window.collapsed,
+      messages: window.messages,
       ...(window.truncatedEntry ? { truncatedEntry: window.truncatedEntry } : {})
     };
   };
   const named = options.ordinal ? read.header.sessionId : undefined;
   // Each bookmarked turn's label, for its mark (ADR 2026-11-05 D5).
   const marks = new Map(read.bookmarks.map((bookmark) => [bookmark.turnId, bookmark.displayLabel]));
-  const pack = (room: number) => packWorkshopRecallReadWindow(read.ranges, read.header.timezone, room, options.detail, named, marks);
+  const pack = (room: number) => packWorkshopRecallReadWindow(read.ranges, read.header.timezone, room, options.detail, named, marks, read.header.openTab ? read.header.sessionId : undefined);
   // Text that fits the read's budget packs whole within one character more,
   // and packing is greedy, so a window that holds every entry there is the
   // complete text. Otherwise the need is "more than the budget", and nothing

@@ -53,6 +53,8 @@ export function runWorkshopRecallTabs(
         tabCount: result.tabs.length,
         otherTabs: otherTabs(result),
         notLoaded: result.notLoaded,
+        // The tabs the text names, for a go-to link to a tab alone (T6).
+        tabIds: result.tabs.slice(0, shown).flatMap((tab) => tab.kind === 'open' ? [tab.header.sessionId] : []),
         truncated: shown < result.tabs.length,
         characters: content.length
       }
