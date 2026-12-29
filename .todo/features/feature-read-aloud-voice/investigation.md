@@ -174,6 +174,6 @@ Eleven calls, $0.40. [Every figure](evidence/listening-calls.md). **Ran.**
 
 - **Voxtral's MP3 has no length in it.** The player read 407 seconds for 417. The host should measure the length itself, and the slider will be slightly out on such files.
 - **A slower reading costs more on Gemini:** the rhythm notes added 38% to that call.
-- **Okey's pick:** Eleven v4 Turbo, George. It lists no `instructions`, but [ElevenLabs' guides](https://elevenlabs.io/blog/how-to-add-pauses-in-ai-voiceover) say v4 acts on `[pause]` marks and capitals (**reported**). OpenRouter lists audio tags for v4, v4 Turbo and v3, and a sample on its v4 page uses `[pause]` (**read**). Not tried on v4 Turbo yet.
+- **Okey's pick:** Eleven v4 Turbo, George. It lists no `instructions`, but [ElevenLabs' guides](https://elevenlabs.io/blog/how-to-add-pauses-in-ai-voiceover) say v4 acts on `[pause]` marks and capitals (**reported**). OpenRouter lists audio tags for v4, v4 Turbo and v3, and a sample on its v4 page uses `[pause]` (**read**). **Tried on v4 Turbo on 2026-12-29: the marks work.** All seven marked places got a longer silence, twice out of twice ([figures](evidence/listening-calls.md)).
 - **Eleven's limit is in doubt:** the catalog says 100,000 characters, its own model page says 10,000. Both are above 1,500 words.
 - **Still open:** what happens to a bracketed word (calls 6 and 8 have a "[sic]" after the first "thought Alice").
