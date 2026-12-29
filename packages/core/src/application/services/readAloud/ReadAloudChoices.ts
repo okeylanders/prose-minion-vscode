@@ -1,0 +1,63 @@
+/**
+ * The writer's voice model, and per model the last voice, the favourites and
+ * the recent ones (ADR 2026-12-29 D8). The model is an ordinary setting; the
+ * voices are this machine's own state.
+ */
+import type { GlobalStateStore, SettingsStore } from '@/platform';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { READ_ALOUD_MODEL_SETTING, READ_ALOUD_START } from '@shared/constants/readAloud';
+
+const STATE_KEY = 'proseMinion.readAloud.voices';
+
+interface ModelVoices {
+  readonly last?: string;
+  readonly favourites: readonly string[];
+  readonly recent: readonly string[];
+}
+
+const names = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item !== '') : [];
+
+export class ReadAloudChoices {
+  constructor(private readonly settings: Pick<SettingsStore, 'get' | 'update'>, private readonly state: GlobalStateStore) {}
+
+  model(): string {
+    const chosen = this.settings.get<unknown>(READ_ALOUD_MODEL_SETTING.section, READ_ALOUD_MODEL_SETTING.key);
+    return typeof chosen === 'string' && chosen.trim() ? chosen.trim() : READ_ALOUD_START.model;
+  }
+
+  /** The voice last used with a model, or the starting one on the starting model. */
+  voice(model: string): string | undefined {
+    return this.voices(model).last ?? (model === READ_ALOUD_START.model ? READ_ALOUD_START.voice : undefined);
+  }
+
+  voices(model: string): ModelVoices {
+    const held = this.all()[model] as Partial<Record<keyof ModelVoices, unknown>> | undefined;
+    return {
+      ...(typeof held?.last === 'string' && held.last && { last: held.last }), favourites: names(held?.favourites), recent: names(held?.recent)
+    };
+  }
+
+  async chooseModel(model: string): Promise<void> {
+    await this.settings.update(READ_ALOUD_MODEL_SETTING.section, READ_ALOUD_MODEL_SETTING.key, model);
+  }
+
+  async chooseVoice(model: string, voice: string): Promise<void> {
+    const held = this.voices(model);
+    await this.keep(model, { ...held, last: voice, recent: [voice, ...held.recent.filter(name => name !== voice)].slice(0, PROMPT_BUDGETS.readAloud.recentVoices) });
+  }
+
+  async favourite(model: string, voice: string, on: boolean): Promise<void> {
+    const held = this.voices(model);
+    const others = held.favourites.filter(name => name !== voice);
+    await this.keep(model, { ...held, favourites: on ? [...others, voice] : others });
+  }
+
+  private all(): Record<string, unknown> {
+    const held = this.state.get<unknown>(STATE_KEY);
+    return typeof held === 'object' && held !== null && !Array.isArray(held) ? held as Record<string, unknown> : {};
+  }
+
+  private async keep(model: string, voices: ModelVoices): Promise<void> {
+    await this.state.update(STATE_KEY, { ...this.all(), [model]: voices });
+  }
+}

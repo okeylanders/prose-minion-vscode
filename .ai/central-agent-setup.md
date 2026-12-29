@@ -502,6 +502,7 @@ useMessageRouter({
 | useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab’s Scansion Report, using the frozen passage and its recorded first file line |
 | useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Rhythm reading ("Listen" until 2.22): price and run a reading of a measured passage, stop it and link claims to sentences |
 | useReadAloud | ReadAloudRoute (in CadenceRoute; + `ReadAloudService`, `ReadAloudAudioStore`) | Read aloud: price and generate a measured passage's audio, stop, check and delete it |
+| useReadAloudVoices | ReadAloudVoiceRoute (in ReadAloudRoute; + `ReadAloudChoices`) | The voice model and voice: lists, prices, favourites and paid samples |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
 | useSearch | SearchHandler | Word search |
@@ -2904,7 +2905,7 @@ The Cadence tab sends `CADENCE_SCANSION_REPORT` with a measurement id and contex
 
 ### Read aloud
 
-Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice model, its price, kept audio or a player. `boundaries.test.ts` holds that only `extension.ts` builds the four window-owned pieces (`SpeechCatalog`, `OpenRouterSpeechClient`, `ReadAloudService`, `ReadAloudAudioStore`).
+Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice model, its price, kept audio or a player. `boundaries.test.ts` holds that only `extension.ts` builds the window-owned pieces (`SpeechCatalog`, `OpenRouterSpeechClient`, `ReadAloudService`, `ReadAloudAudioStore`, `ReadAloudChoices`).
 
 - **One press, one call, no retry.** A second try could be a second charge. `run` prices again first, from a fresh read of the model's routes. A different `planKey` sends nothing. A new entry point goes through `plan` and `run`.
 - **The plain endpoint only.** Never `output_delivery` or a job: both keep the audio at OpenRouter for a day. `provider.only` names routes at the price shown, and `zdr` is sent wherever such a route is listed. If none of those is up, refuse; never fall back to a route that may keep the text.
@@ -2912,6 +2913,10 @@ Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice
 - **`spokenText` says what is sent.** It drops syntax and unwraps brackets, and never rewords. Each stretch maps back to the passage.
 - **Audio lives in the extension's storage** (`FolderStorage`, which names files and never paths), never in the project. Its record holds a fingerprint of the text, never the text. MP3 or WAV: desktop VS Code can't play Opus. The host reads the length from the file.
 - **The real charge comes later** (D11), by the call's generation id, for stopped and failed calls too. It replaces the unknown one and is counted once (`charged`). Its words are #88's, through `readAloudCost`. An upstream charge of 0 on the writer's own key is no figure.
+- **The voice model is a setting, the voices are this machine's** (D8). `ReadAloudChoices` keeps `proseMinion.readAloud.model`, and per model the last voice, favourites and recent ones in global state. It is no chat scope: `ModelScope` and `ModelBrowserModal` know nothing of it. `ReadAloudVoiceRoute` keeps only a listed model or voice.
+- **A sample is a paid call like any other:** `plan` with `sample`, then `run`, at the price its button showed. It holds off every other paid call, is kept apart (`keptSamples`), and plays only from a press.
+- **A voice has the name its id plainly holds** (`speechVoiceName`), and a language filter only when the ids carry one. Draw the list a page at a time: a model can have 500 voices.
+- **Retention is three words, never two.** `none`, `flagged` (kept only if a safety check flags it) and `may`. A new provider's rule goes in `SpeechCatalog`.
 - **`media-src` is the webview's own source and nothing more,** and only a surface with a player gets the audio folder in `localResourceRoots` and `uiActions.audio`. Tests pin both.
 - **`ReadAloudPlayer` never starts by itself** and names nothing about reading aloud. VS Code refuses a `play()` no press asked for.
 - **Rhythm reading and Read aloud hold each other off,** and both hold off Measure and pronunciation edits. A closed view lets its paid call finish: the audio is found again by its text when the passage is measured.

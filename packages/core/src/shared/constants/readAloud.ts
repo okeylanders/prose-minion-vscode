@@ -4,7 +4,4 @@
  */
 export const READ_ALOUD_START = { model: 'elevenlabs/eleven-v4-turbo', voice: 'george' } as const;
 
-/** "george" reads "George"; an id with structure of its own is shown as it is. */
-export function readAloudVoiceName(voice: string): string {
-  return /^[a-z]+$/.test(voice) ? voice[0].toUpperCase() + voice.slice(1) : voice;
-}
+export const READ_ALOUD_MODEL_SETTING = { section: 'proseMinion', key: 'readAloud.model' } as const;

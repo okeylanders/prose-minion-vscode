@@ -1,0 +1,150 @@
+import * as React from 'react';
+import {
+  MessageType, type ReadAloudChosenMessage, type ReadAloudFailure, type ReadAloudModelsMessage, type ReadAloudModelsPayload,
+  type ReadAloudSampleResultMessage, type ReadAloudVoicesMessage, type ReadAloudVoicesPayload, type ReadAloudWebviewToExtensionMessage
+} from '@messages';
+
+export type VoiceModels = { status: 'loading' | 'unavailable' } | Extract<ReadAloudModelsPayload, { status: 'ready' }>;
+export type VoiceList = { status: 'loading' | 'unavailable' } | Extract<ReadAloudVoicesPayload, { status: 'ready' }>;
+
+export interface ReadAloudVoicesState {
+  /** Undefined until a list was asked for. */
+  models: VoiceModels | undefined;
+  /** The chosen model's name, known without the browser open. */
+  modelName: string | undefined;
+  voiceList: VoiceList | undefined;
+  /** The voice whose sample is being made. */
+  sampling: string | undefined;
+  /** Why the last sample didn't come. Nothing is tried again by itself. */
+  sampleTrouble: { voice: string; reason: ReadAloudFailure | 'unavailable' | 'priceChanged' } | undefined;
+  notSaved: boolean;
+}
+
+export interface ReadAloudVoicesActions {
+  loadModels(): void;
+  loadVoices(): void;
+  chooseModel(modelId: string): void;
+  chooseVoice(voice: string): void;
+  setFavourite(voice: string, on: boolean): void;
+  makeSample(voice: string): void;
+  isSampling(): boolean;
+  handleModels(message: ReadAloudModelsMessage): void;
+  handleVoices(message: ReadAloudVoicesMessage): void;
+  handleChosen(message: ReadAloudChosenMessage): void;
+  handleSample(message: ReadAloudSampleResultMessage): void;
+}
+
+/** The model is a setting and the voices are the host's own state. */
+export type ReadAloudVoicesPersistence = Record<string, never>;
+export type UseReadAloudVoicesReturn = ReadAloudVoicesState & ReadAloudVoicesActions & { persistedState: ReadAloudVoicesPersistence };
+
+export type ReadAloudPost = <T extends ReadAloudWebviewToExtensionMessage['type']>(
+  type: T, payload: Extract<ReadAloudWebviewToExtensionMessage, { type: T }>['payload']) => void;
+
+interface Options {
+  readonly post: ReadAloudPost;
+  readonly nextId: () => string;
+  readonly snapshotId?: string;
+  readonly canStart: (snapshotId: string) => boolean;
+  /** The model or voice changed: the price on screen is for another choice. */
+  readonly onChosen: () => void;
+}
+
+export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen }: Options): UseReadAloudVoicesReturn {
+  const [models, setModels] = React.useState<VoiceModels>();
+  const [modelName, setModelName] = React.useState<string>();
+  const [voiceList, setVoiceList] = React.useState<VoiceList>();
+  const [sampling, setSampling] = React.useState<string>();
+  const [sampleTrouble, setTrouble] = React.useState<ReadAloudVoicesState['sampleTrouble']>();
+  const [notSaved, setNotSaved] = React.useState(false);
+  const modelsRequest = React.useRef<string>();
+  const voicesRequest = React.useRef<string>();
+  const sampleRequest = React.useRef<string>();
+  const list = React.useRef<VoiceList>();
+  list.current = voiceList;
+  const isSampling = React.useCallback(() => sampleRequest.current !== undefined, []);
+
+  const loadModels = React.useCallback(() => {
+    modelsRequest.current = nextId();
+    setModels(current => current?.status === 'ready' ? current : { status: 'loading' });
+    post(MessageType.READ_ALOUD_MODELS_REQUEST, { requestId: modelsRequest.current, ...(snapshotId && { snapshotId }) });
+  }, [nextId, post, snapshotId]);
+
+  const loadVoices = React.useCallback(() => {
+    if (!snapshotId) { return; }
+    voicesRequest.current = nextId();
+    setTrouble(undefined);
+    setVoiceList({ status: 'loading' });
+    post(MessageType.READ_ALOUD_VOICES_REQUEST, { requestId: voicesRequest.current, snapshotId });
+  }, [nextId, post, snapshotId]);
+
+  const handleModels = React.useCallback(({ payload }: ReadAloudModelsMessage) => {
+    if (payload.requestId !== modelsRequest.current) { return; }
+    modelsRequest.current = undefined;
+    setModelName(payload.selectedName);
+    setModels(payload.status === 'ready' ? payload : { status: 'unavailable' });
+  }, []);
+  const handleVoices = React.useCallback(({ payload }: ReadAloudVoicesMessage) => {
+    if (payload.requestId !== voicesRequest.current) { return; }
+    voicesRequest.current = undefined;
+    setVoiceList(payload.status === 'ready' ? payload : { status: 'unavailable' });
+  }, []);
+
+  const change = React.useCallback((update: (held: Extract<VoiceList, { status: 'ready' }>) => VoiceList) =>
+    setVoiceList(current => current?.status === 'ready' ? update(current) : current), []);
+
+  const chooseModel = React.useCallback((modelId: string) => {
+    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'model', modelId });
+  }, [nextId, post]);
+  const chooseVoice = React.useCallback((voice: string) => {
+    if (list.current?.status !== 'ready') { return; }
+    const { modelId } = list.current;
+    change(held => ({ ...held, selected: voice }));
+    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'voice', modelId, voice });
+  }, [change, nextId, post]);
+  const setFavourite = React.useCallback((voice: string, on: boolean) => {
+    if (list.current?.status !== 'ready') { return; }
+    const { modelId } = list.current;
+    change(held => ({ ...held, favourites: on ? [...held.favourites, voice] : held.favourites.filter(name => name !== voice) }));
+    post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'favourite', modelId, voice, on });
+  }, [change, nextId, post]);
+
+  const handleChosen = React.useCallback(({ payload }: ReadAloudChosenMessage) => {
+    setNotSaved(!payload.saved);
+    if (payload.kind === 'favourite') { return; }
+    if (payload.kind === 'model') {
+      setVoiceList(undefined);
+      loadModels();
+    }
+    onChosen();
+  }, [loadModels, onChosen]);
+
+  const makeSample = React.useCallback((voice: string) => {
+    if (!snapshotId || sampleRequest.current || list.current?.status !== 'ready' || !canStart(snapshotId)) { return; }
+    sampleRequest.current = nextId();
+    setSampling(voice);
+    setTrouble(undefined);
+    post(MessageType.READ_ALOUD_SAMPLE, { requestId: sampleRequest.current, snapshotId, modelId: list.current.modelId, voice });
+  }, [snapshotId, canStart, nextId, post]);
+
+  const handleSample = React.useCallback(({ payload }: ReadAloudSampleResultMessage) => {
+    if (payload.requestId !== sampleRequest.current) { return; }
+    sampleRequest.current = undefined;
+    setSampling(undefined);
+    if (payload.status === 'ready') {
+      change(held => held.modelId === payload.modelId
+        ? { ...held, samples: [...held.samples.filter(({ voice }) => voice !== payload.voice), payload.sample] } : held);
+    } else if (payload.status === 'priceChanged') {
+      const { sampleUsd, modelId } = payload;
+      change(held => held.modelId === modelId ? { ...held, sampleUsd } : held);
+      setTrouble({ voice: payload.voice, reason: 'priceChanged' });
+    } else {
+      setTrouble({ voice: payload.voice, reason: payload.reason });
+    }
+  }, [change]);
+
+  return {
+    models, modelName, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample,
+    isSampling, handleModels, handleVoices, handleChosen, handleSample, persistedState: {}
+  };
+}

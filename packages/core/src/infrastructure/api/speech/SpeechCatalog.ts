@@ -12,9 +12,14 @@ import type { SpeechAudioFormat } from './speechAudio';
 const BASE_URL = 'https://openrouter.ai/api/v1';
 const TIMEOUT_MS = 8_000;
 
+/** What OpenRouter's list says of the text: kept nowhere, kept only if a safety check flags it, or perhaps kept. */
+export type SpeechRetention = 'none' | 'flagged' | 'may';
+
 export interface SpeechModel {
   readonly id: string;
   readonly name: string;
+  /** With its maker, as OpenRouter lists it. */
+  readonly fullName: string;
   readonly voices: readonly string[];
   readonly format: SpeechAudioFormat;
   readonly maxCharacters?: number;
@@ -24,8 +29,7 @@ export interface SpeechModel {
   readonly timings: boolean;
   readonly unit: SpeechPriceUnit;
   readonly rates: SpeechRates;
-  /** OpenRouter lists a route that keeps nothing. */
-  readonly zeroRetention: boolean;
+  readonly retention: SpeechRetention;
 }
 
 /** Where a request may go, and what it costs there. */
@@ -76,10 +80,14 @@ const shortName = (name: string): string => name.replace(/^[^:]{1,40}:\s+/, '');
 export function readSpeechListing(speech: unknown, priced: unknown, keepNothing: unknown): Listing {
   const prices = new Map(list(record(priced).data).map(record).map(row => [row.id, ratesOf(row.pricing)]));
   const zero = new Map<string, Set<string>>();
+  const clean = new Set<string>();
   for (const row of list(record(keepNothing).data).map(record)) {
     const id = text(row.model_id);
     const tag = text(row.tag);
-    if (id && tag) { zero.set(id, (zero.get(id) ?? new Set()).add(tag)); }
+    if (id && tag) {
+      zero.set(id, (zero.get(id) ?? new Set()).add(tag));
+      if (row.safety_retention !== true) { clean.add(id); }
+    }
   }
   const models: SpeechModel[] = [];
   const routes = new Map<string, Array<{ tag: string; maxCharacters?: number; formats: readonly string[] }>>();
@@ -92,9 +100,10 @@ export function readSpeechListing(speech: unknown, priced: unknown, keepNothing:
     const unit = speechPriceUnit(rates);
     if (unit === 'second' || (facts.maxCharacters ?? Infinity) < PROMPT_BUDGETS.readAloud.minimumModelCharacters) { continue; }
     models.push({
-      id, name: shortName(text(row.name) ?? id), voices: facts.voices, format,
+      id, name: shortName(text(row.name) ?? id), fullName: text(row.name) ?? id, voices: facts.voices, format,
       ...(facts.maxCharacters && { maxCharacters: facts.maxCharacters }),
-      instructions: facts.instructions, timings: facts.timings, unit, rates, zeroRetention: zero.has(id)
+      instructions: facts.instructions, timings: facts.timings, unit, rates,
+      retention: clean.has(id) ? 'none' : zero.has(id) ? 'flagged' : 'may'
     });
     routes.set(id, list(row.endpoints).map(record).flatMap(endpoint => {
       const tag = text(endpoint.provider_slug);

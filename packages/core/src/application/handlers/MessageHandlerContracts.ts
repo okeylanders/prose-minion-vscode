@@ -193,6 +193,8 @@ export interface CoreServices {
   cadenceListen: CadenceListenService;
   /** A voice model reads a passage (ADR 2026-12-29). Built in `extension.ts`; no handler constructs it. */
   readAloud: import('@/application/services/readAloud/ReadAloudService').ReadAloudService;
+  /** The writer's voice model and voices, one for the window. */
+  readAloudChoices: import('@/application/services/readAloud/ReadAloudChoices').ReadAloudChoices;
   styleFlagsService: StyleFlagsService;
   wordFrequencyService: WordFrequencyService;
   wordSearchService: WordSearchService;
@@ -345,6 +347,7 @@ export type WindowServices = Pick<CoreServices,
   | 'cadencePronunciations'
   | 'cadenceListen'
   | 'readAloud'
+  | 'readAloudChoices'
   | 'styleFlagsService'
   | 'wordFrequencyService'
   | 'wordSearchService'

@@ -21,13 +21,17 @@ export interface ReadAloudRequest {
   /** The passage as it stood when it was frozen. */
   readonly passage: string;
   readonly model: string;
-  readonly voice: string;
+  /** Absent when none was chosen yet for this model: its first listed one is used, and shown before the press. */
+  readonly voice?: string;
+  /** A trial of a voice on the passage's first sentence. */
+  readonly sample?: true;
 }
 
 export interface ReadAloudPlan {
   readonly planKey: string;
   readonly request: ReadAloudRequest;
   readonly model: SpeechModel;
+  readonly voice: string;
   readonly route: SpeechRoute;
   /** Exactly what is sent. */
   readonly text: string;
@@ -57,7 +61,7 @@ interface Ports {
   readonly catalog: Pick<SpeechCatalog, 'models' | 'route'>;
   readonly client: Pick<OpenRouterSpeechClient, 'speak' | 'cost'>;
   readonly keys: ReadAloudKeys;
-  readonly store: Pick<ReadAloudAudioStore, 'save' | 'find' | 'has' | 'delete' | 'recordCost'>;
+  readonly store: Pick<ReadAloudAudioStore, 'save' | 'made' | 'has' | 'delete' | 'recordCost'>;
   /** Told once of each call whose charge OpenRouter reported: the window's count, and the balance. */
   readonly charged: (call: InferenceCallEvidence) => void;
   readonly log: LogSink;
@@ -87,7 +91,8 @@ export class ReadAloudService {
     if (!models) { return refused({ reason: 'noList' }); }
     const model = models.find(({ id }) => id === request.model);
     if (!model) { return refused({ reason: 'modelGone' }); }
-    if (!model.voices.includes(request.voice)) { return refused({ reason: 'voiceGone', modelName: model.name }); }
+    const voice = request.voice ?? model.voices[0];
+    if (!model.voices.includes(voice)) { return refused({ reason: 'voiceGone', modelName: model.name }); }
     const seconds = words / bounds.wordsPerMinute * 60;
     const priced = (rates: SpeechRoute['rates']) => estimateSpeechUsd({ modelId: model.id, text, seconds, rates });
     const route = await this.ports.catalog.route(model, priced);
@@ -96,9 +101,9 @@ export class ReadAloudService {
       return refused({ reason: 'modelLimit', characters: text.length, limit: route.maxCharacters });
     }
     const usd = priced(route.rates);
-    const planKey = sha256(JSON.stringify([model.id, request.voice, model.format, text, route, usd ?? null]));
+    const planKey = sha256(JSON.stringify([model.id, voice, model.format, text, route, usd ?? null]));
     return { status: 'ready', plan: Object.freeze({
-      planKey, request, model, route, text, words, seconds, ...(usd !== undefined && { usd })
+      planKey, request, model, voice, route, text, words, seconds, ...(usd !== undefined && { usd })
     }) };
   }
 
@@ -122,9 +127,9 @@ export class ReadAloudService {
       fingerprint = apiKeyFingerprint(await this.ports.keys.getApiKey());
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
       if (again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
-      const { model, request, route, text } = plan;
+      const { model, voice, route, text } = plan;
       const reply = await this.ports.client.speak(
-        { model: model.id, voice: request.voice, text, format: model.format, route }, controller.signal);
+        { model: model.id, voice, text, format: model.format, route }, controller.signal);
       const asked = reply.generationId;
       const cost = (audioId?: string) => asked ? { cost: this.settleCost(asked, audioId) } : {};
       if (keyChanged) { return outcome = { status: 'failed', reason: 'keyChanged' }; }
@@ -133,7 +138,7 @@ export class ReadAloudService {
       bytes = reply.bytes.length;
       try {
         const audio = await this.ports.store.save(reply.bytes, model.format, {
-          textSha256: sha256(text), model: model.id, modelName: model.name, voice: request.voice,
+          textSha256: sha256(text), model: model.id, modelName: model.name, voice, ...(plan.request.sample && { sample: true as const }),
           words: plan.words, seconds: reply.seconds, expectedSeconds: plan.seconds
         });
         return outcome = { status: 'ready', audio, ...cost(audio.id) };
@@ -163,9 +168,24 @@ export class ReadAloudService {
     return undefined;
   }
 
-  /** The newest audio made from exactly this passage. */
-  find(passage: string): Promise<StoredAudio | undefined> {
-    return this.ports.store.find(sha256(spokenText(passage).text));
+  /** The newest reading made from exactly this passage. */
+  async find(passage: string): Promise<StoredAudio | undefined> {
+    return (await this.ports.store.made(sha256(spokenText(passage).text)))[0];
+  }
+
+  /** The kept samples of this sentence on one model. Hearing one again is free. */
+  async samples(sentence: string, model: string): Promise<readonly StoredAudio[]> {
+    return (await this.ports.store.made(sha256(spokenText(sentence).text), true)).filter(audio => audio.model === model);
+  }
+
+  /** The models offered, or undefined when OpenRouter's lists can't be read. */
+  models(): Promise<readonly SpeechModel[] | undefined> { return this.ports.catalog.models(); }
+
+  /** A passage as it would be sent: its length decides which models can read it. */
+  measure(passage: string): { readonly text: string; readonly words: number; readonly seconds: number } {
+    const { text } = spokenText(passage);
+    const words = countWords(text);
+    return { text, words, seconds: words / bounds.wordsPerMinute * 60 };
   }
 
   has(audioId: string): Promise<boolean> { return this.ports.store.has(audioId); }

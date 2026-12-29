@@ -59,6 +59,10 @@ export interface PromptBudgets {
     silenceMs: number;
     replyBytes: number;
     keptReadings: number;
+    /** Voice samples, counted apart from readings. */
+    keptSamples: number;
+    sampleCharacters: number;
+    recentVoices: number;
     keptBytes: number;
   }>;
   readonly workshopMeasure: Readonly<{
@@ -1139,7 +1143,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   },
   readAloud: {
     passageWords: 1500, minimumModelCharacters: 1000, wordsPerMinute: 190, earlyEndShare: 0.6,
-    silenceMs: 120_000, replyBytes: 64 * 1024 * 1024, keptReadings: 20, keptBytes: 300 * 1024 * 1024
+    silenceMs: 120_000, replyBytes: 64 * 1024 * 1024, keptReadings: 20, keptSamples: 40, sampleCharacters: 200, recentVoices: 5, keptBytes: 300 * 1024 * 1024
   },
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,

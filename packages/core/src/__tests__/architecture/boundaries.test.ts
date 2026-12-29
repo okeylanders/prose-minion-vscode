@@ -3324,7 +3324,7 @@ describe('architectural boundaries', () => {
     expect(constructions(/\bnew\s+AIResourceManager\s*\(/)).toEqual([]);
     // A voice model answers with sound, not chat (ADR 2026-12-29 D2): one client of its own, built at the root,
     // and one route per view, built where the measures it reads are.
-    for (const owned of ['OpenRouterSpeechClient', 'SpeechCatalog', 'ReadAloudService', 'ReadAloudAudioStore']) {
+    for (const owned of ['OpenRouterSpeechClient', 'SpeechCatalog', 'ReadAloudService', 'ReadAloudAudioStore', 'ReadAloudChoices']) {
       expect(constructions(new RegExp(`\\bnew\\s+${owned}\\s*\\(`))).toEqual([]);
     }
     expect(constructions(/\bnew\s+ReadAloudRoute\s*\(/)).toEqual(['application/handlers/domain/CadenceRoute.ts']);

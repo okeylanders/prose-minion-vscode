@@ -54,6 +54,12 @@
 | --- | --- | --- | --- |
 | proseMinion.cadenceModel | string | "" | **Cadence model (Rhythm reading)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Rhythm reading. |
 
+## Setting read aloud model
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.readAloud.model | string | "elevenlabs/eleven-v4-turbo" | **Voice model (Read aloud)** reads a measured passage in **Metrics → Cadence**. Choose it there or in Prose Minion's Settings, where each voice model shows its price and whether it may keep your text. Enter an OpenRouter speech model ID. |
+
 ## Setting helper model
 
 | Key | Type | Default | Description |

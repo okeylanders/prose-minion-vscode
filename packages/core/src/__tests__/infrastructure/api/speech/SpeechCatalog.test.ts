@@ -17,10 +17,10 @@ it('offers 41 of the 56 models, each with voices, MP3 or WAV, and a price it can
     expect(ids).not.toContain(left);
   }
   expect(listing.models.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')).toMatchObject({
-    name: 'Eleven v4 Turbo', format: 'mp3', maxCharacters: 100_000, unit: 'character', zeroRetention: true, instructions: false
+    name: 'Eleven v4 Turbo', format: 'mp3', maxCharacters: 100_000, unit: 'character', retention: 'none', fullName: 'ElevenLabs: Eleven v4 Turbo', instructions: false
   });
   expect(listing.models.find(({ id }) => id === 'google/gemini-3.8-flash-tts')).toMatchObject({ format: 'wav', instructions: true });
-  expect(listing.models.find(({ id }) => id === 'x-ai/grok-voice-tts-1.0')?.zeroRetention).toBe(false);
+  expect(listing.models.find(({ id }) => id === 'x-ai/grok-voice-tts-1.0')?.retention).toBe('may');
 });
 
 it('sends no key, keeps only a successful read, and shares one in flight', async () => {

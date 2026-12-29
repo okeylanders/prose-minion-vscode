@@ -1,11 +1,13 @@
 import * as React from 'react';
 import type { ReadAloudFailure, ReadAloudRefusal } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { readAloudVoiceName } from '@shared/constants/readAloud';
+import { speechVoiceName } from '@shared/utils/speechVoiceName';
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 import type { UseCadenceReturn } from '@hooks/domain/useCadence';
 import type { ReadAloudState } from '@hooks/domain/useReadAloud';
 import { ReadAloudPlayer, type ReadAloudPlayerHandle } from '../../shared/ReadAloudPlayer';
+import { VoiceModelPicker } from '../../shared/voices/VoiceModelBrowser';
+import { VoicePickerModal } from '../../shared/voices/VoicePickerModal';
 import { spokenPrice } from './CadenceListenPanel';
 
 const failures: Record<ReadAloudFailure, string> = {
@@ -27,12 +29,12 @@ function refusalWords(refusal: ReadAloudRefusal): string {
   switch (refusal.reason) {
     case 'noKey': return 'Add an OpenRouter key in Settings to use Read aloud.';
     case 'noList': return 'The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Rhythm reading and Scansion Report work as they did.';
-    case 'modelGone': return 'The chosen voice model isn’t in OpenRouter’s list now. Nothing was sent.';
-    case 'voiceGone': return `${refusal.modelName} doesn’t list the chosen voice now. Nothing was sent.`;
+    case 'modelGone': return 'The chosen voice model isn’t in OpenRouter’s list now. Choose another.';
+    case 'voiceGone': return `${refusal.modelName} doesn’t list the chosen voice now. Choose another.`;
     case 'nothingToRead': return 'There are no words to read aloud in this passage.';
     case 'expired': return 'This measurement is unavailable. Measure again.';
     case 'tooLong': return `Read aloud reads a passage of up to about ${number(PROMPT_BUDGETS.readAloud.passageWords)} words. This one is about ${number(refusal.words)}. Measured covers the whole passage. Select a shorter passage to hear it.`;
-    case 'modelLimit': return `This voice model reads up to ${number(refusal.limit)} characters at a time. This passage is ${number(refusal.characters)}. Select a shorter passage.`;
+    case 'modelLimit': return `This voice model reads up to ${number(refusal.limit)} characters at a time. This passage is ${number(refusal.characters)}. Choose another voice model, or select a shorter passage.`;
   }
 }
 
@@ -59,8 +61,10 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
   const player = React.useRef<ReadAloudPlayerHandle>(null);
   const generate = React.useRef<HTMLButtonElement>(null);
   const panel = React.useRef<HTMLElement>(null);
+  const voiceId = React.useId();
   const reasonId = React.useId();
   const sourceId = React.useId();
+  const [choosing, setChoosing] = React.useState<'model' | 'voice'>();
   const running = run !== 'idle';
 
   // On opening, find out whether the file is still there.
@@ -87,7 +91,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
     <ReadAloudPlayer ref={player} key={audio.audioId} label="Read-aloud audio" src={audio.url} seconds={audio.seconds}
       position={readAloud.position} onPosition={readAloud.setPosition} onUnplayable={() => checkAudio(true)}>
       <p className="pm-audio-facts"><b>{audio.sourceLabel.replace(/ · [\d,]+ words? selected$/, '')}</b><br />
-        {readAloudVoiceName(audio.voice)} · {audio.modelName}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
+        {speechVoiceName(audio.voice).name} · {audio.modelName}{audio.cost.status === 'known' ? ` · ${audio.cost.text}` : audio.cost.status === 'unreported' ? ' · cost not reported' : ''}</p>
     </ReadAloudPlayer>
     {audio.expectedSeconds !== undefined && <p className="pm-audio-note"><b>This may stop before the end.</b> The passage should take {aboutLength(audio.expectedSeconds)}, and this audio is {aboutLength(audio.seconds)}. The voice model may have stopped early.</p>}
     {readAloud.audioTrouble && <p className="pm-ps-refusal pm-cad-alert" role="alert">{readAloud.audioTrouble === 'notDeleted'
@@ -109,6 +113,8 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
   const reason = running ? (run === 'stopping' ? 'Stopping…' : 'Generating audio…')
     : estimate.status === 'refused' ? refusalWords(estimate)
       : cadence.writingPronunciation ? 'Saving the project pronunciation list…' : pricing ? 'Pricing…' : '';
+  const { choice } = readAloud;
+  const voice = choice?.voice && speechVoiceName(choice.voice).name;
   const words = measurement.source.words;
   const sentences = measurement.sentences.length;
   const spoken = priced && !running ? `Generate audio. ${priced.usd === undefined ? 'No listed price' : priced.usd === 0 ? 'Free' : spokenPrice(priced.usd)}, one call to ${priced.modelName}.` : 'Generate audio';
@@ -120,7 +126,16 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
     {playerPart}
     {showForm && <>
       {!audio && hint}
-      {priced && <p className="pm-audio-facts">{priced.modelName} · {readAloudVoiceName(priced.voice)}</p>}
+      {choice && !(estimate.status === 'refused' && estimate.reason === 'noList') && <>
+        <VoiceModelPicker voices={readAloud.voices} name={choice.modelName} disabled={running}
+          open={choosing === 'model'} onOpen={open => setChoosing(open ? 'model' : undefined)} />
+        {choice.voices !== undefined && <div className="pm-voice-field"><span id={voiceId}>Voice</span>
+          {choice.voices === 1 && voice ? <p className="pm-voice-only">{voice}</p>
+            : <button type="button" className="pm-voice-pick" aria-haspopup="dialog" aria-label={`Voice. ${voice ?? 'None chosen'}. ${number(choice.voices)} voices`} disabled={running}
+              onClick={() => { readAloud.voices.loadVoices(); setChoosing('voice'); }}>
+              <span>{voice ?? 'Choose a voice'} <small>{number(choice.voices)} voices</small></span><span aria-hidden="true">⌄</span></button>}</div>}
+        {choosing === 'voice' && <VoicePickerModal voices={readAloud.voices} onClose={() => setChoosing(undefined)} />}
+      </>}
       {running && <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>
         <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div>}
       {ending?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[ending.reason]}</p>}
@@ -141,6 +156,8 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
           onClick={() => { if (!reason && priced) { readAloud.generate(); } }}>Generate audio</button>
         {running && <button type="button" className="btn btn-secondary" aria-disabled={run === 'stopping'}
           onClick={() => { if (run === 'running') { readAloud.stop(); } }}>Stop</button>}
+        {estimate.status === 'refused' && (estimate.reason === 'modelLimit' || estimate.reason === 'modelGone') &&
+          <button type="button" className="btn btn-secondary" onClick={() => { readAloud.voices.loadModels(); setChoosing('model'); }}>Choose another model</button>}
         {estimate.status === 'refused' && estimate.reason === 'noList' &&
           <button type="button" className="btn btn-secondary" onClick={readAloud.checkPrice}>Check again</button>}
       </div>

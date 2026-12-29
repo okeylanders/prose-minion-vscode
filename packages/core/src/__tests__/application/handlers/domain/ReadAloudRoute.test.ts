@@ -1,5 +1,7 @@
 import type { ReadAloudOutcome, ReadAloudPlan } from '@/application/services/readAloud/ReadAloudService';
+import { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
 import { ReadAloudRoute, readAloudCost, type ReadAloudPort } from '@/application/handlers/domain/ReadAloudRoute';
+import { createFakeGlobalState, createFakeSettings } from '../../../mocks/platform';
 import { MessageRouter } from '@/application/handlers/MessageRouter';
 import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import type { StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
@@ -8,7 +10,7 @@ import { MessageType, type ExtensionToWebviewMessage, type WebviewToExtensionMes
 
 const audio: StoredAudio = { id: '0f0e0d0c-0000-4000-8000-000000000000', format: 'mp3', createdAt: 1, textSha256: 'a', model: 'm', modelName: 'Eleven v4 Turbo',
   voice: 'george', words: 58, seconds: 18, expectedSeconds: 18 };
-const plan = { planKey: 'plan-1', request: { passage: 'Alice sat.', ...READ_ALOUD_START }, text: 'Alice sat.', words: 2, seconds: 1, usd: 0.01,
+const plan = { planKey: 'plan-1', voice: 'george', request: { passage: 'Alice sat.', ...READ_ALOUD_START }, text: 'Alice sat.', words: 2, seconds: 1, usd: 0.01,
   model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan;
 
 function setup() {
@@ -18,13 +20,16 @@ function setup() {
     run: jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal) => new Promise<ReadAloudOutcome>(done => { finish = done; })),
     find: jest.fn(async (): Promise<StoredAudio | undefined> => undefined),
     has: jest.fn(async (): Promise<boolean> => true),
-    delete: jest.fn(async () => {})
+    delete: jest.fn(async () => {}),
+    models: jest.fn(async () => []), samples: jest.fn(async () => []), measure: jest.fn(() => ({ text: 'Alice sat.', words: 2, seconds: 1 }))
   } satisfies ReadAloudPort;
   const record = { text: 'Alice sat.', textIdentity: 'text-1', source: { label: 'alice-ch3.md · lines 12–18 · 58 words selected' } } as unknown as CadenceSnapshotRecord;
   const sent: ExtensionToWebviewMessage[] = [];
   const router = new MessageRouter();
   let idle = true;
-  const route = new ReadAloudRoute(service, { lookup: id => id === 'snap' ? record : undefined },
+  const route = new ReadAloudRoute(service,
+    new ReadAloudChoices(createFakeSettings(), createFakeGlobalState()),
+    { lookup: id => id === 'snap' ? record : undefined },
     { audioUrl: name => `webview://${name}`, remote: false }, async message => { sent.push(message); }, () => idle);
   route.registerRoutes(router);
   route.setSnapshot('snap');
@@ -41,7 +46,8 @@ it('prices the frozen passage on the starting voice, and says so without its tex
   expect(service.plan).toHaveBeenCalledWith({ passage: 'Alice sat.', model: 'elevenlabs/eleven-v4-turbo', voice: 'george' });
   expect(sent).toHaveLength(1);
   expect(last(sent)).toEqual({ requestId: 'p1', snapshotId: 'snap', status: 'ready', planKey: 'plan-1', modelName: 'Eleven v4 Turbo', voice: 'george',
-    seconds: 1, characters: 10, byLength: false, usd: 0.01, remote: false });
+    seconds: 1, characters: 10, byLength: false, usd: 0.01, remote: false,
+    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'elevenlabs/eleven-v4-turbo', voice: 'george' } });
   expect(service.run).not.toHaveBeenCalled();
 });
 

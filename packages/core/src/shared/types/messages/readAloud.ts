@@ -33,8 +33,63 @@ export type ReadAloudRunPayload = ReadAloudPlanPayload & { planKey: string; runI
 export type ReadAloudStopPayload = ReadAloudPlanPayload & { runId: string };
 export type ReadAloudAudioRequestPayload = { requestId: string; audioId: string; action: 'check' | 'delete' };
 
+/** The writer's model and voice, named as well as the lists allow. */
+export interface ReadAloudChoice {
+  readonly modelId: string;
+  readonly modelName: string;
+  /** Absent when the model isn't listed now. */
+  readonly voices?: number;
+  readonly voice?: string;
+}
+
+/** One voice model in the browser. Rates and prices are the host's words. */
+export interface ReadAloudModelView {
+  readonly id: string;
+  /** "ElevenLabs: Eleven v4 Turbo". */
+  readonly name: string;
+  readonly voices: number;
+  readonly maxCharacters?: number;
+  readonly retention: 'none' | 'flagged' | 'may';
+  readonly rate: string;
+  /** For the measured passage, when there is one and a price can be worked out. */
+  readonly usd?: number;
+  /** Takes the measured passage in one call. */
+  readonly fits: boolean;
+}
+export type ReadAloudModelsRequestPayload = { requestId: string; snapshotId?: string };
+export type ReadAloudModelsPayload = { requestId: string; selected: string; selectedName: string } & (
+  | { status: 'unavailable' }
+  | { status: 'ready'; models: readonly ReadAloudModelView[]; passage?: { words: number; characters: number } }
+);
+export type ReadAloudVoicesRequestPayload = { requestId: string; snapshotId: string };
+/** A sample of a voice already made, which plays for nothing. */
+export interface ReadAloudSampleView { readonly voice: string; readonly url: string; readonly seconds: number }
+export type ReadAloudVoicesPayload = { requestId: string; snapshotId: string } & (
+  | { status: 'unavailable' }
+  | {
+    status: 'ready'; modelId: string; modelName: string; voices: readonly string[]; selected: string;
+    favourites: readonly string[]; recent: readonly string[];
+    /** What one new sample costs. Absent when no price is listed. */
+    sampleUsd?: number;
+    samples: readonly ReadAloudSampleView[];
+  }
+);
+export type ReadAloudChoosePayload = { requestId: string; modelId: string } & (
+  | { kind: 'model' }
+  | { kind: 'voice'; voice: string }
+  | { kind: 'favourite'; voice: string; on: boolean }
+);
+/** The model or voice changed, here or in Settings (`requestId` null). */
+export type ReadAloudChosenPayload = { requestId: string | null; kind: 'model' | 'voice' | 'favourite'; saved: boolean };
+export type ReadAloudSamplePayload = { requestId: string; snapshotId: string; modelId: string; voice: string };
+export type ReadAloudSampleResultPayload = ReadAloudSamplePayload & (
+  | { status: 'ready'; sample: ReadAloudSampleView }
+  | { status: 'failed'; reason: ReadAloudFailure | 'unavailable' }
+  | { status: 'priceChanged'; sampleUsd?: number }
+);
+
 /** `remote` says the extension, and so its storage, is on another machine (Remote or WSL). */
-export type ReadAloudEstimatePayload = ReadAloudPlanPayload & { remote: boolean } & (
+export type ReadAloudEstimatePayload = ReadAloudPlanPayload & { remote: boolean; choice: ReadAloudChoice } & (
   | {
     status: 'ready'; planKey: string; modelName: string; voice: string; seconds: number; characters: number;
     usd?: number;
@@ -65,5 +120,16 @@ export type ReadAloudResultMessage = Envelope<MessageType.READ_ALOUD_RESULT, Rea
 export type ReadAloudCostMessage = Envelope<MessageType.READ_ALOUD_COST, ReadAloudCostPayload>;
 export type ReadAloudAudioStateMessage = Envelope<MessageType.READ_ALOUD_AUDIO_STATE, ReadAloudAudioStatePayload>;
 
-export type ReadAloudWebviewToExtensionMessage = ReadAloudPlanMessage | ReadAloudRunMessage | ReadAloudStopMessage | ReadAloudAudioRequestMessage;
-export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudCostMessage | ReadAloudAudioStateMessage;
+export type ReadAloudModelsRequestMessage = Envelope<MessageType.READ_ALOUD_MODELS_REQUEST, ReadAloudModelsRequestPayload>;
+export type ReadAloudModelsMessage = Envelope<MessageType.READ_ALOUD_MODELS, ReadAloudModelsPayload>;
+export type ReadAloudVoicesRequestMessage = Envelope<MessageType.READ_ALOUD_VOICES_REQUEST, ReadAloudVoicesRequestPayload>;
+export type ReadAloudVoicesMessage = Envelope<MessageType.READ_ALOUD_VOICES, ReadAloudVoicesPayload>;
+export type ReadAloudChooseMessage = Envelope<MessageType.READ_ALOUD_CHOOSE, ReadAloudChoosePayload>;
+export type ReadAloudChosenMessage = Envelope<MessageType.READ_ALOUD_CHOSEN, ReadAloudChosenPayload>;
+export type ReadAloudSampleMessage = Envelope<MessageType.READ_ALOUD_SAMPLE, ReadAloudSamplePayload>;
+export type ReadAloudSampleResultMessage = Envelope<MessageType.READ_ALOUD_SAMPLE_RESULT, ReadAloudSampleResultPayload>;
+
+export type ReadAloudWebviewToExtensionMessage = ReadAloudPlanMessage | ReadAloudRunMessage | ReadAloudStopMessage | ReadAloudAudioRequestMessage
+  | ReadAloudModelsRequestMessage | ReadAloudVoicesRequestMessage | ReadAloudChooseMessage | ReadAloudSampleMessage;
+export type ReadAloudExtensionToWebviewMessage = ReadAloudEstimateMessage | ReadAloudFoundMessage | ReadAloudResultMessage | ReadAloudCostMessage | ReadAloudAudioStateMessage
+  | ReadAloudModelsMessage | ReadAloudVoicesMessage | ReadAloudChosenMessage | ReadAloudSampleResultMessage;
