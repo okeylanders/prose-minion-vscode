@@ -209,7 +209,7 @@ const cadence = (panel, { open = true, hint = '' } = {}) => `
       <p class="pm-cad-source-line">${SOURCE}</p>
       <div class="pm-ps-actions pm-cad-source-actions has-four">
         <button type="button" class="btn btn-primary">Measure again</button>
-        <button type="button" class="btn btn-secondary" aria-expanded="false">Listen</button>
+        <button type="button" class="btn btn-secondary" aria-expanded="false">Rhythm reading</button>
         <button type="button" class="btn btn-secondary">Scansion Report</button>
         <button type="button" class="btn btn-secondary" aria-expanded="${open}">Read aloud</button>
       </div>
@@ -263,7 +263,7 @@ const SIDEBAR = [
   ['s3', '3 · The player', cadence(`${player({ focus: true, facts: FACTS })}${actions(btn('Generate again…'), btn('Delete audio'))}`)],
   ['s4', '4 · The rhythm switch: on, and for a model that can’t use it', cadence(`${HINT}${picker('Gemini 3.8 Flash TTS')}${voice('Kore', false, '30 voices')}${estimate('< $0.01 · 1 call')}${rhythm('on')}${GENERATE}<hr style="width:100%;border:0;border-top:1px solid var(--pm-border-2);margin:16px 0">${picker('Voxtral Mini TTS 3.1')}${voice('Paul, neutral', false, '66 voices')}${estimate('< $0.01 · 1 call')}${rhythm('off')}${GENERATE}`)],
   ['s5', '5 · Over the limit', cadence(`${form()}<p class="pm-ps-refusal" role="alert">Read aloud reads a passage of up to about 1,500 words. This one is about 4,812. Measured covers the whole passage. Select a shorter passage to hear it.</p>${actions(btn('Generate audio', { primary: true, off: true, focus: true }))}`)],
-  ['s6', '6 · The list of voice models can’t be loaded', cadence(`${HINT}<p class="pm-ps-refusal" role="alert">The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Listen and Scansion Report work as they did.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Check again'))}`)],
+  ['s6', '6 · The list of voice models can’t be loaded', cadence(`${HINT}<p class="pm-ps-refusal" role="alert">The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Rhythm reading and Scansion Report work as they did.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Check again'))}`)],
   ['s7', '7 · The audio file is no longer available', cadence(`<div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed. Generate it again to listen.</div>${estimate()}${rhythm('on')}${GENERATE}`)],
   ['s8', '8 · Failed', cadence(`${form()}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${rhythm('clear')}${GENERATE}`)],
   ['s14', '14 · The price line, for each kind of price', `<div class="pm-cad-panel"><div class="input-container pm-cad-source"><section>
