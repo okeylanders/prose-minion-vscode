@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-03
 **Updated:** 2026-12-28, for OpenRouter's voice models and today's product ([what changed](#what-changed-on-2026-12-28))
-**Status:** Approved by Okey on 2026-12-03, with every recommendation in its questions table. On 2026-12-29 Okey chose the starting voice and the rhythm switch. The other 2026-12-28 changes are proposed. No product code.
+**Status:** Approved by Okey on 2026-12-03, with every recommendation in its questions table. On 2026-12-29 Okey chose the starting voice and the rhythm switch. Okey also agreed to the rename and to listing the models that may keep text. No product code.
 **Feature:** [README](README.md) (#61). [Investigation](investigation.md), [draft ADR](adr-draft.md), [plan](plan.md).
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets.
 
@@ -12,6 +12,7 @@
 |---|---|---|
 | The voice is a native select | **A button that opens a voice list:** search, favourites, recent, a sample of each voice | 14 of the 41 models offered have more than 30 voices, and two have about 500 |
 | The rhythm checkbox sits under the voice | **It sits right above Generate,** in the panel and on the card, and is a setting | Okey, 2026-12-29, after hearing the test calls: "The rhythm makes a big difference and sounds nice (surface the setting where the generate button is)" |
+| A button called Listen | **Rhythm reading.** Where this page says Listen, it means that tool by its old name | Okey, 2026-12-29 |
 | No starting voice | **Eleven v4 Turbo, George** | Okey, 2026-12-29: "it sounds very good right out of the gate" |
 | "No voice model is available with your OpenRouter key" | "The list of voice models couldn't be loaded from OpenRouter" | The list is public, so the only thing that can go wrong is reading it |
 | One price line | One for each kind of price ([state 14](#14-the-price-line-for-each-kind-of-price)) | Some models charge by the character, some by the length of the audio |
@@ -212,8 +213,8 @@ When the model's own limit is the lower one, see
 ![The list can't be loaded](assets/06-no-model-list.png)
 
 > The list of voice models couldn't be loaded from OpenRouter, so there is
-> nothing to read with yet. Measure, Listen and Scansion Report work as they
-> did.
+> nothing to read with yet. Measure, Rhythm reading and Scansion Report work as
+> they did.
 
 - **Check again** reads the list once more.
 - No picker or voice is drawn: there is nothing to pick.
@@ -457,7 +458,7 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
 
 | # | Question | Decision |
 |---|---|---|
-| Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Keep "Read aloud" for audio, and rename Listen before 2.18 ships if you can:** "Rhythm reading" would free the listening word for the thing you hear. If Listen stays, each panel's first line carries the difference, as drawn. |
+| Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Listen becomes "Rhythm reading"** (Okey, 2026-12-29). It shipped as Listen; the pictures show the new name. |
 | Q2 (V2) | Where does the audio live? | **The extension's workspace storage,** as the note leans. Each surface says "kept on this computer, outside your project". |
 | Q3 | How long is audio kept? | **Until the writer deletes it, with a cap:** keep the newest 20 files per workspace and remove the oldest past that. The "no longer available" state already covers a removed file. |
 | Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** and remembered as a setting (Okey, 2026-12-29: "a setting for the user to turn on/off"). |

@@ -36,13 +36,10 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 - **Start on Eleven v4 Turbo, George.** "It sounds very good right out of the gate."
 - **Build the rhythm option,** as a setting shown where Generate is. "The rhythm makes a big difference and sounds nice."
 - **On Eleven, pauses with weight** on the stressed words (recording 13).
+- **Rename "Listen" to "Rhythm reading".** "Yes to both."
+- **List the 11 voice models that may keep your text,** marked "may keep the text". "Yes to both."
 
-**Questions still open**
-
-| # | Question | My recommendation |
-|---|---|---|
-| 1 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. | **Yes, in the same release.** |
-| 2 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text".** Eleven keeps nothing. |
+Nothing is left to decide before the build.
 
 Everything else you decided on December 3 stands.
 
@@ -126,9 +123,9 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ![A persona's card](assets/09-card-request.png)
 
-### Slice 6: Rename Listen (small, if you say yes)
+### Slice 6: Rename Listen to Rhythm reading (small)
 
-**Scope:** labels, help and the panel's words. Settings and saved data keep their names.
+**Scope:** the button, the panel's name and lines, the empty Analysis tab's hint, the refusals and failures, the model picker's label, the Settings row, help. Settings keys, messages and saved data keep their names.
 
 **If 2.22 has to be smaller,** ship slices 1 to 4. The card is the natural cut.
 
