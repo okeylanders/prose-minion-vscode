@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { ReadAloudAudioView, ReadAloudFailure, ReadAloudRefusal } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { READ_ALOUD_KEEPS } from '@shared/constants/readAloud';
 import { speechVoiceName } from '@shared/utils/speechVoiceName';
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 import type { UseCadenceReturn } from '@hooks/domain/useCadence';
@@ -59,12 +60,18 @@ export function readAloudAnnouncement({ run, phase, arrivals, audio, ending, end
 const keptOn = (remote: boolean | undefined): string => remote ? 'on the remote machine' : 'on this computer';
 
 /** Read aloud in the Cadence tool (ADR 2026-12-29): the price, one press, then the player. */
-export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseCadenceReturn; measuredSourceLabel: string | undefined }) => {
+export const ReadAloudPanel = ({ cadence, measuredSourceLabel, pressedOpen }: {
+  cadence: UseCadenceReturn;
+  measuredSourceLabel: string | undefined;
+  /** Set by the press that opened the panel, and cleared once what it opened is in view. */
+  pressedOpen: React.MutableRefObject<boolean>;
+}) => {
   const { measurement, readAloud } = cadence;
   const { estimate, run, phase, ending, audio, audioGone, checkAudio, arrivals } = readAloud;
   const player = React.useRef<ReadAloudPlayerHandle>(null);
   const generate = React.useRef<HTMLButtonElement>(null);
   const panel = React.useRef<HTMLElement>(null);
+  const outcome = React.useRef<HTMLDivElement>(null);
   const voiceId = React.useId();
   const reasonId = React.useId();
   const sourceId = React.useId();
@@ -76,14 +83,25 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
   const seen = React.useRef(arrivals);
   const hadAudio = React.useRef(!!audio);
   const wasRunning = React.useRef(running);
+  const hadEnding = React.useRef(ending);
   React.useLayoutEffect(() => {
     const within = !document.activeElement || document.activeElement === document.body || !!panel.current?.contains(document.activeElement);
     if (seen.current !== arrivals) { if (within) { player.current?.focus(); } }
     else if (within && ((hadAudio.current && !audio) || (wasRunning.current && !running))) { generate.current?.focus(); }
+    if (within && (running !== wasRunning.current || (ending && ending !== hadEnding.current))) { outcome.current?.scrollIntoView?.({ block: 'nearest' }); }
+    hadEnding.current = ending;
     seen.current = arrivals;
     hadAudio.current = !!audio;
     wasRunning.current = running;
-  }, [arrivals, audio, running]);
+  }, [arrivals, audio, ending, running]);
+
+  // In a sidebar the panel opens below what can be seen. It comes into view on the press, and once more when the price has made it taller.
+  const filled = !measurement || (!!audio && !audioGone) || estimate.status === 'ready' || estimate.status === 'refused';
+  React.useLayoutEffect(() => {
+    if (!pressedOpen.current) { return; }
+    pressedOpen.current = !filled;
+    panel.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [filled, pressedOpen]);
 
   const hint = <p className="pm-cad-hint">A voice model reads the measured passage aloud.
     {readAloud.remote !== undefined && ` The audio is kept ${keptOn(readAloud.remote)}, outside your project.`}</p>;
@@ -140,13 +158,6 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
               <span>{voice ?? 'Choose a voice'} <small>{number(choice.voices)} voices</small></span><span aria-hidden="true">⌄</span></button>}</div>}
         {choosing === 'voice' && <VoicePickerModal voices={readAloud.voices} onClose={() => setChoosing(undefined)} />}
       </>}
-      {running && <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>
-        <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div>}
-      {ending?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[ending.reason]}</p>}
-      {ending?.status === 'failed' && readAloud.endingCost && <p className="pm-audio-note" role="status">{wasCharged(readAloud.endingCost)}</p>}
-      {ending?.status === 'stopped' && <p className="pm-ps-refusal">{readAloud.endingCost
-        ? `Stopped. No audio was kept. ${wasCharged(readAloud.endingCost)}` : STOPPED}</p>}
-      {ending?.status === 'priceChanged' && <p className="pm-ps-refusal">The price or your API key changed. Check the price, then generate the audio.</p>}
       {!running && reason && <p id={reasonId} role={estimate.status === 'refused' ? 'alert' : undefined}
         className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {priced && !running && <div className="pm-ps-estimate">
@@ -154,8 +165,9 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
           : priced.usd === 0 ? 'Free' : formatApproximateUsd(priced.usd)} · ${priced.calls === 1 ? '1 call' : '2 calls'}`}</p>
         <p className="pm-ps-meta" id={sourceId}>
           <span>{priced.byLength ? `By the length of the audio, on ${priced.modelName}. A slower reading costs more.` : `By the character: ${number(priced.characters)} characters on ${priced.modelName}.`}</span><br />
-          <span>Reads the passage as measured: {number(sentences)} {sentences === 1 ? 'sentence' : 'sentences'}, {number(words)} {words === 1 ? 'word' : 'words'}, {aboutLength(priced.seconds)} of audio.</span><br />
-          {priced.mayKeepText && <><span>The provider may keep the text it is sent.</span><br /></>}
+          {priced.leftOut ? <span>Reads {number(Math.max(0, words - priced.leftOut))} of the {number(words)} measured words, {aboutLength(priced.seconds)} of audio. Front matter, code, comments, footnotes and hidden link addresses aren’t read.</span>
+            : <span>Reads the passage as measured: {number(sentences)} {sentences === 1 ? 'sentence' : 'sentences'}, {number(words)} {words === 1 ? 'word' : 'words'}, {aboutLength(priced.seconds)} of audio.</span>}<br />
+          {priced.keeps && <><span>{READ_ALOUD_KEEPS[priced.keeps]}</span><br /></>}
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
       {choice?.voices !== undefined && <ReadAloudDirectionControls direction={choice.direction} voices={readAloud.voices} locked={running} />}
       <div className="pm-ps-actions pm-cad-confirm-actions">
@@ -167,6 +179,16 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
           <button type="button" className="btn btn-secondary" onClick={() => { readAloud.voices.loadModels(); setChoosing('model'); }}>Choose another model</button>}
         {estimate.status === 'refused' && (estimate.reason === 'noList' || estimate.reason === 'keyChanging' || estimate.reason === 'noRoute') &&
           <button type="button" className="btn btn-secondary" onClick={readAloud.checkPrice}>Check again</button>}
+      </div>
+      {/* Beside the press that caused it: in a sidebar the lines above the choices are out of sight. */}
+      <div ref={outcome}>
+        {running && <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>
+          <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div>}
+        {ending?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[ending.reason]}</p>}
+        {ending?.status === 'failed' && readAloud.endingCost && <p className="pm-audio-note" role="status">{wasCharged(readAloud.endingCost)}</p>}
+        {ending?.status === 'stopped' && <p className="pm-ps-refusal">{readAloud.endingCost
+          ? `Stopped. No audio was kept. ${wasCharged(readAloud.endingCost)}` : STOPPED}</p>}
+        {ending?.status === 'priceChanged' && <p className="pm-ps-refusal">The price or your API key changed. Check the price, then generate the audio.</p>}
       </div>
     </>}
   </section>;

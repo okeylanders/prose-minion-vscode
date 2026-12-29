@@ -10,7 +10,7 @@ it.each<[string, Partial<ReadAloudApproval>]>([
   ['who pays', { account: 'z' }], ['the model', { model: 'z' }], ['the format', { format: 'wav' }], ['the words', { text: 'Alice stood.' }],
   ['what is sent', { sent: { text: 'Alice sat.' } }], ['the note', { sent: { ...approval.sent, instructions: 'Slowly.' } }], ['the price', { usd: 0.02 }], ['having a price', { usd: undefined }],
   ['where it may go', { route: { ...approval.route, only: ['elevenlabs', 'other'] } }], ['who may keep it', { route: { ...approval.route, zeroRetention: false } }],
-  ['the rate', { route: { ...approval.route, rates: { prompt: 0.00005, completion: 0 } } }], ['the rhythm', { rhythm: { key: 'z' } }], ['the words picked', { rhythm: { key: 'r', picks: [] } }],
+  ['what its safety checks may keep', { keeps: 'flagged' }], ['the rate', { route: { ...approval.route, rates: { prompt: 0.00005, completion: 0 } } }], ['the rhythm', { rhythm: { key: 'z' } }], ['the words picked', { rhythm: { key: 'r', picks: [] } }],
   ['the pick’s model', { pick: { ...approval.pick!, model: 'z' } }], ['the pick’s thinking', { pick: { ...approval.pick!, ask: { maxTokens: 99 } } }], ['having a pick', { pick: undefined }]
 ])('is another approval when %s changes, for a reading and a sample', (_what, change) => {
   expect(sameApproval(approval, { ...approval, ...change })).toBe(false);

@@ -72,7 +72,8 @@ A model is offered when it can read a manuscript and the host can say what it is
 ### D5. Plan and run
 
 - A caller hands over frozen text, never a path. Cadence's comes from `CadenceSnapshots.lookup`. A card's is read by the host.
-- **The text sent is what should be spoken.** One pure function takes out front matter, code, comments, link addresses and Markdown marks, and unwraps square brackets, which several models act out. It keeps a map back to the passage, for following the words later. Nothing is reworded.
+- **The text sent is what should be spoken.** One pure function takes out front matter, code, comments, hidden link addresses and Markdown marks, and unwraps square brackets, which several models act out. It keeps a map back to the passage, for following the words later. Nothing is reworded.
+- **Prose that only looks like Markdown is read** (added in the release review, #541): a `---` on the first line is front matter only when `key:` lines follow it, a bracketed name before a message is a name, and a year that opens a paragraph is a year. An address written out in the prose is read. When some measured words still won't be said, the panel gives both counts beside the price.
 - Bounds live in `PROMPT_BUDGETS.readAloud`: 1,500 words, or the model's own limit when lower.
 - One reading at a time in the sidebar. In a room it takes the room's one paid slot.
 - **One approval** (`readAloudApproval.ts`). Everything the writer was shown when they pressed is one object: the account, model, voice, format, routes with their rates and retention, the words, what is sent, the rhythm and report, the word-picking call, and the price. The plan key is its name. A reading, a sample, the word picking and the voice call after it are each sent from it, and compared with it with nothing awaited before the send. A sample may differ in its voice only, since one price is shown for the whole list.

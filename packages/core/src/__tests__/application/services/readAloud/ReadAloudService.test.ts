@@ -442,3 +442,17 @@ it.each([
   const { seconds } = setup().service.measure(text);
   expect(Math.abs(seconds - heard) / heard).toBeLessThan(0.1);
 });
+
+it('says how many words of the passage won’t be read, and nothing when every one will', async () => {
+  const { priced } = setup();
+  expect((await priced()).leftOut).toBe(0);
+  expect((await priced({ passage: '# The Hall\n\n- Alice&nbsp;sat &mdash; at *last*.\n\n***' })).leftOut).toBe(0);
+  expect((await priced({ passage: '---\ntitle: The Hall\n---\n\nAlice sat.\n\n<!-- cut this -->' })).leftOut).toBe(5);
+});
+
+it('says who may keep the text, and what a safety check flags', async () => {
+  const { priced } = setup();
+  expect((await priced()).keeps).toBeUndefined();
+  const gemini = await priced({ model: 'google/gemini-3.8-flash-tts', voice: undefined });
+  expect([gemini.route.zeroRetention, gemini.keeps]).toEqual([true, 'flagged']);
+});

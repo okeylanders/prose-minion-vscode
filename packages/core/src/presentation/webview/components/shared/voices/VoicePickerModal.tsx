@@ -3,6 +3,7 @@ import type { UseReadAloudVoicesReturn } from '@hooks/domain/useReadAloudVoices'
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 import { foldSearchText } from '@shared/utils/foldedTextSearch';
 import { speechVoiceName } from '@shared/utils/speechVoiceName';
+import { announcePlaying, yieldToOthers } from '@utils/audioPlayback';
 import { VoiceBrowserShell } from './VoiceBrowserShell';
 
 const PAGE = 50;
@@ -48,7 +49,13 @@ export const VoicePickerModal: React.FC<{ voices: UseReadAloudVoicesReturn; onCl
     const { name, language } = speechVoiceName(id);
     return { id, name, ...(language && { language }), search: foldSearchText(`${name} ${id} ${language ? languageName(language) : ''}`) };
   }), [ids]);
-  React.useEffect(() => () => sound.current?.pause(), []);
+  const listed = !!ready;
+  React.useEffect(() => {
+    const element = sound.current;
+    if (!element) { return; }
+    const release = yieldToOthers(element);
+    return () => { release(); element.pause(); };
+  }, [listed]);
 
   if (!ready) {
     return <VoiceBrowserShell label="Choose a voice" eyebrow="Read aloud" title="Choose a voice" subtitle="" onClose={onClose}
@@ -103,7 +110,7 @@ export const VoicePickerModal: React.FC<{ voices: UseReadAloudVoicesReturn; onCl
         : others.length ? [{ id: 'others', label: `${others.length} more languages`, count: others.reduce((sum, [, count]) => sum + count, 0) }] : [])
     ]} filter={filter} onFilter={id => { setFilter(id); resetList(); }}
     foot={<a href={`https://openrouter.ai/${ready.modelId}`} target="_blank" rel="noopener">Free examples of this model on openrouter.ai ↗</a>}>
-    <audio ref={sound} onPause={() => setPlaying(undefined)} onEnded={() => setPlaying(undefined)}
+    <audio ref={sound} onPlay={event => announcePlaying(event.currentTarget)} onPause={() => setPlaying(undefined)} onEnded={() => setPlaying(undefined)}
       onError={() => { if (playing !== undefined) { setPlaying(undefined); voices.loseSample(playing); } }} />
     <div className="pm-voice-said" role="status">{sampling ? `Making a sample of ${speechVoiceName(sampling).name}…`
       : sampleTrouble ? `${speechVoiceName(sampleTrouble.voice).name}: ${troubles[sampleTrouble.reason]}` : voices.notSaved ? 'That choice couldn’t be saved.' : ''}</div>

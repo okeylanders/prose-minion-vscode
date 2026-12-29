@@ -55,9 +55,9 @@ it('prices the frozen passage on the starting voice, and says so without its tex
 
 it('says when no route keeps nothing', async () => {
   const { service, sent, price } = setup();
-  service.plan.mockResolvedValue({ status: 'ready', plan: { ...plan, route: { ...plan.route, zeroRetention: false } } });
+  service.plan.mockResolvedValue({ status: 'ready', plan: { ...plan, keeps: 'may', leftOut: 3 } });
   await price();
-  expect(last(sent)).toMatchObject({ mayKeepText: true });
+  expect(last(sent)).toMatchObject({ keeps: 'may', leftOut: 3 });
 });
 
 it('finds a reading of the same passage before pricing another', async () => {

@@ -4,6 +4,7 @@
  * by itself, and names nothing about what it plays.
  */
 import * as React from 'react';
+import { announcePlaying, yieldToOthers } from '@utils/audioPlayback';
 import { Icon } from './Icon';
 
 export interface ReadAloudPlayerHandle { focus(): void }
@@ -53,7 +54,9 @@ export const ReadAloudPlayer = React.forwardRef<ReadAloudPlayerHandle, ReadAloud
 
     React.useLayoutEffect(() => {
       const element = audio.current;
+      const release = element && yieldToOthers(element);
       return () => {
+        release?.();
         // Leaving the page would end the sound anyway. The place is kept for coming back.
         element?.pause();
         report.current?.(latest.current);
@@ -88,7 +91,7 @@ export const ReadAloudPlayer = React.forwardRef<ReadAloudPlayerHandle, ReadAloud
       <audio ref={audio} src={src} preload="metadata"
         onLoadedMetadata={() => { if (start.current > 0 && audio.current) { audio.current.currentTime = start.current; start.current = 0; } }}
         onTimeUpdate={event => { if (start.current === 0) { moved(event.currentTarget.currentTime); } }}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onPlay={event => { setPlaying(true); announcePlaying(event.currentTarget); }} onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); moved(seconds); }}
         onError={() => { setPlaying(false); onUnplayable(); }} />
       <div className="pm-audio-row">

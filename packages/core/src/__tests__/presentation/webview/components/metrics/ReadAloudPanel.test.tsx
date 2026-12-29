@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import * as React from 'react';
+import { announcePlaying } from '@utils/audioPlayback';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   MessageType, type CadenceDrawingView, type ReadAloudAudioView, type ReadAloudCost, type ReadAloudEstimatePayload, type ReadAloudFailure, type ReadAloudRefusal
@@ -93,8 +94,21 @@ it('says beside the price when the provider may keep the text, and only then', (
   const other = setup();
   other.measure();
   other.open();
-  other.answer({ mayKeepText: true });
+  other.answer({ keeps: 'may' });
   expect(described(button(/^Generate audio\./))).toContain('The provider may keep the text it is sent.');
+});
+
+it('says when the provider may keep what its safety checks flag', () => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.answer({ keeps: 'flagged' });
+  expect(described(button(/^Generate audio\./))).toContain('The provider may keep text its safety checks flag.');
+});
+
+it('says when some of the measured words won’t be read', () => {
+  const kit = setup();
+  kit.measure(); kit.open(); kit.answer({ leftOut: 8 });
+  expect(described(button(/^Generate audio\./))).toMatch(/Reads 50 of the 58 measured words, about 18 seconds of audio\. Front matter, code/);
+  expect(described(button(/^Generate audio\./))).not.toContain('as measured');
 });
 
 it('shows the price, what is sent and where it is kept, and sends only a plan’s name', () => {
@@ -452,4 +466,48 @@ describe('how it is to be read', () => {
     expect(screen.queryByRole('radio')).toBeNull();
     expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
   });
+});
+
+it('says what became of a press after the button that was pressed, not above the choices', () => {
+  const kit = ready();
+  const follows = (words: string | RegExp) => !!(button(/^Generate audio/).compareDocumentPosition(panel().getByText(words)) & Node.DOCUMENT_POSITION_FOLLOWING);
+  kit.press();
+  expect(follows('Generating audio…')).toBe(true);
+  kit.done({ status: 'failed', reason: 'provider' }); kit.answer();
+  expect(follows(/^The audio didn’t come back/)).toBe(true);
+  kit.press(); kit.done({ status: 'stopped' }); kit.answer();
+  expect(follows(/^Stopped\./)).toBe(true);
+  kit.press(); kit.done({ status: 'priceChanged' }); kit.answer();
+  expect(follows(/^The price or your API key changed\./)).toBe(true);
+});
+
+it('comes into view when it is pressed open, and again once the price fills it, but never by itself', () => {
+  const seen: (string | null)[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.getAttribute('aria-label')); };
+  try {
+    const kit = setup();
+    kit.measure();
+    expect(seen).toEqual([]);
+    kit.open();
+    expect(seen).toEqual(['Read aloud']);
+    kit.answer();
+    expect(seen).toEqual(['Read aloud', 'Read aloud']);
+    kit.chosen('voice');
+    kit.answer();
+    kit.show(false);
+    kit.show(true);
+    kit.open();
+    expect(seen).toHaveLength(2);
+  } finally {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  }
+});
+
+it('pauses for another player in the window, and only for another', () => {
+  listening();
+  fireEvent.click(button('Play'));
+  expect(button('Pause')).toBeTruthy();
+  const sample = document.createElement('audio');
+  act(() => announcePlaying(sample));
+  expect(button('Play')).toBeTruthy();
 });
