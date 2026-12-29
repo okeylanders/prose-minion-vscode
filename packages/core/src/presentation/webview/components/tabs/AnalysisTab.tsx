@@ -13,6 +13,7 @@ import { StreamingContent } from '../shared/StreamingContent';
 import { Icon } from '../shared/Icon';
 import { ProjectResourcePickerModal } from '@components/fulltab/ProjectResourcePickerModal';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { reportNotSavedLine } from '@shared/constants/reportNotSavedWords';
 import { WorkshopLauncher } from './WorkshopLauncher';
 import type { SavedReportsController } from '@hooks/domain/useSavedReports';
 import { ActiveFileReports, SavedReportsBrowser, SavedReportsButton } from './SavedReportsBrowser';
@@ -59,7 +60,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   externalSubmission,
   onOwnSubmission
 }) => {
-  const { selectedText: text, excerptSource, sourceChoices } = selection;
+  const { selectedText: text, excerptSource, sourceChoices, reload } = selection;
   const wholeFileSource = selection.excerptIsWholeFile ? excerptSource : undefined;
   const reportButton = savedReports && <SavedReportsButton reports={savedReports} />;
   const picker = selection.filePicker;
@@ -86,6 +87,8 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     if (externalSubmission) { setSubmission(externalSubmission); }
   }, [externalSubmission, setSubmission]);
 
+  const analysisBusy = analysis.loading || analysis.isStreaming || reload.waiting.analysis;
+  const contextBusy = context.loading || context.isStreaming || reload.waiting.context;
   const canCopyAnalysis = Boolean(analysis.result && analysis.result.trim().length > 0);
   const canSaveAnalysis = Boolean(
     analysis.result && analysis.result.trim().length > 0 && (analysis.toolName || submission?.toolName)
@@ -96,26 +99,28 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       return;
     }
 
-    analysis.setLoading(true);
-    onOwnSubmission?.();
+    selection.runOnExcerpt('analysis', (excerpt, source) => {
+      analysis.setLoading(true);
+      onOwnSubmission?.();
 
-    setSubmission({
-      toolName: 'dialogue_analysis',
-      excerpt: text,
-      context: context.contextText,
-      excerptSource
-    });
+      setSubmission({
+        toolName: 'dialogue_analysis',
+        excerpt,
+        context: context.contextText,
+        excerptSource: source
+      });
 
-    vscode.postMessage({
-      type: MessageType.ANALYZE_DIALOGUE,
-      source: 'webview.analysis.tab',
-      payload: {
-        text,
-        contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
-        excerptSource,
-        focus
-      },
-      timestamp: Date.now()
+      vscode.postMessage({
+        type: MessageType.ANALYZE_DIALOGUE,
+        source: 'webview.analysis.tab',
+        payload: {
+          text: excerpt,
+          contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
+          excerptSource: source,
+          focus
+        },
+        timestamp: Date.now()
+      });
     });
   };
 
@@ -124,26 +129,28 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       return;
     }
 
-    analysis.setLoading(true);
-    onOwnSubmission?.();
+    selection.runOnExcerpt('analysis', (excerpt, source) => {
+      analysis.setLoading(true);
+      onOwnSubmission?.();
 
-    setSubmission({
-      toolName: `writing_tools_${focus}`,
-      excerpt: text,
-      context: context.contextText,
-      excerptSource
-    });
+      setSubmission({
+        toolName: `writing_tools_${focus}`,
+        excerpt,
+        context: context.contextText,
+        excerptSource: source
+      });
 
-    vscode.postMessage({
-      type: MessageType.ANALYZE_WRITING_TOOLS,
-      source: 'webview.analysis.tab',
-      payload: {
-        text,
-        contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
-        excerptSource,
-        focus
-      },
-      timestamp: Date.now()
+      vscode.postMessage({
+        type: MessageType.ANALYZE_WRITING_TOOLS,
+        source: 'webview.analysis.tab',
+        payload: {
+          text: excerpt,
+          contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
+          excerptSource: source,
+          focus
+        },
+        timestamp: Date.now()
+      });
     });
   };
 
@@ -152,25 +159,27 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       return;
     }
 
-    analysis.setLoading(true);
-    onOwnSubmission?.();
+    selection.runOnExcerpt('analysis', (excerpt, source) => {
+      analysis.setLoading(true);
+      onOwnSubmission?.();
 
-    setSubmission({
-      toolName: 'prose_analysis',
-      excerpt: text,
-      context: context.contextText,
-      excerptSource
-    });
+      setSubmission({
+        toolName: 'prose_analysis',
+        excerpt,
+        context: context.contextText,
+        excerptSource: source
+      });
 
-    vscode.postMessage({
-      type: MessageType.ANALYZE_PROSE,
-      source: 'webview.analysis.tab',
-      payload: {
-        text,
-        contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
-        excerptSource
-      },
-      timestamp: Date.now()
+      vscode.postMessage({
+        type: MessageType.ANALYZE_PROSE,
+        source: 'webview.analysis.tab',
+        payload: {
+          text: excerpt,
+          contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
+          excerptSource: source
+        },
+        timestamp: Date.now()
+      });
     });
   };
 
@@ -197,11 +206,11 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       return;
     }
 
-    context.requestContext({
-      excerpt: text,
+    selection.runOnExcerpt('context', (excerpt, source) => context.requestContext({
+      excerpt,
       existingContext: context.contextText,
-      excerptSource
-    });
+      excerptSource: source
+    }));
   };
 
   const handlePasteExcerpt = React.useCallback(() => {
@@ -343,6 +352,11 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             onPick={picker.pick} onExplore={picker.explore} onClose={picker.close} />
         </div>}
         {picker?.notice && <p role="status" className="excerpt-meta">{picker.notice}</p>}
+        {reload.notice && <p role="status" className="excerpt-meta">{reload.notice}</p>}
+        {reload.slow && <div className="excerpt-meta assistant-excerpt-source">
+          <span role="status">Reloading the file…</span>
+          <button type="button" className="icon-button" aria-label="Stop reloading the file" title="Stop" onClick={reload.stop}>×</button>
+        </div>}
         {savedReports && !excerptSource && <ActiveFileReports reports={savedReports} />}
         {savedReports?.notice && !savedReports.open && <p role="status" className="excerpt-meta">{savedReports.notice}</p>}
         {excerptSource && !wholeFileSource && (
@@ -397,11 +411,11 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             <button
               className="context-assist-button"
               onClick={handleGenerateContext}
-              disabled={context.loading || context.isStreaming || !text.trim()}
+              disabled={contextBusy || !text.trim()}
               title="Let the context assistant build a briefing"
               aria-label="Generate context with assistant"
             >
-              {context.loading || context.isStreaming ? (
+              {contextBusy ? (
                 <div className="spinner spinner-small"></div>
               ) : (
                 <Icon name="bot" size={16} />
@@ -524,7 +538,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             <button
               className="btn ghost all-tools-button"
               onClick={() => setShowAllTools(true)}
-              disabled={!text.trim() || analysis.loading || analysis.isStreaming}
+              disabled={!text.trim() || analysisBusy}
               title="Browse every writing tool"
             >
               <Icon name="grid" size={14} /> All tools
@@ -535,28 +549,28 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
           <button
             className="action-button primary"
             onClick={() => handleAnalyzeDialogue('both')}
-            disabled={!text.trim() || analysis.loading || analysis.isStreaming}
+            disabled={!text.trim() || analysisBusy}
           >
             <Icon name="dialogue" size={15} /> Dialogue &amp; Beats
           </button>
           <button
             className="action-button primary"
             onClick={handleAnalyzeProse}
-            disabled={!text.trim() || analysis.loading || analysis.isStreaming}
+            disabled={!text.trim() || analysisBusy}
           >
             <Icon name="pen" size={15} /> Prose
           </button>
           <button
             className="action-button primary"
             onClick={() => handleAnalyzeWritingTools('gestures')}
-            disabled={!text.trim() || analysis.loading || analysis.isStreaming}
+            disabled={!text.trim() || analysisBusy}
           >
             <Icon name="hand" size={15} /> Gestures
           </button>
           <button
             className="action-button more-tools-wide"
             onClick={() => setShowAllTools(true)}
-            disabled={!text.trim() || analysis.loading || analysis.isStreaming}
+            disabled={!text.trim() || analysisBusy}
             title="Browse every writing tool"
           >
             <Icon name="grid" size={15} /> More Tools
@@ -566,7 +580,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
 
       <AllToolsModal
         open={showAllTools}
-        disabled={!text.trim() || analysis.loading || analysis.isStreaming}
+        disabled={!text.trim() || analysisBusy}
         onClose={() => setShowAllTools(false)}
         onDialogue={handleAnalyzeDialogue}
         onProse={handleAnalyzeProse}
@@ -618,6 +632,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
               <Icon name="save" size={14} />
             </button>
           </div>
+          {analysis.reportNotSaved && <p role="status" className="report-not-saved">{reportNotSavedLine(analysis.reportNotSaved)}</p>}
           <ErrorBoundary
             fallback={<pre className="markdown-fallback">{markdownContent}</pre>}
             onError={(error) => {

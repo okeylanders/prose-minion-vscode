@@ -87,6 +87,57 @@ describe('whole Assistant excerpt file', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('reloads the chosen file as it is saved now, by the exact URI it issued, with no catalog', async () => {
+    const {service, fs, catalogs} = setup();
+    fs.readFile = async () => Buffer.from('Alice wrote back.');
+    fs.stat = async file => ({type: file === chosen.fsPath ? FileType.File : FileType.Directory, size: 17, ctime: 1, mtime: 2});
+    expect(await service.answer({action:'reload',uri:chosen.uri})).toEqual({kind:'file',text:'Alice wrote back.',
+      source:{uri:chosen.uri,displayPath:'scene.md',wholeFile:true,startLine:1,endLine:1}});
+    expect(catalogs.openCatalog).not.toHaveBeenCalled();
+  });
+
+  it('says when the open file has unsaved changes, for Choose file and a reload alike', async () => {
+    const {roots, fs, catalogs, shell} = setup();
+    const hasUnsavedChanges = jest.fn((uri: string) => uri === chosen.uri);
+    const service = new AssistantExcerptFiles(catalogs, createFakeWorkspace({workspaceFolders: () => roots}), fs, shell, hasUnsavedChanges);
+    expect(await service.answer({action:'reload',uri:chosen.uri})).toMatchObject({kind:'file',unsaved:true});
+    expect(await service.answer({action:'explore'})).toMatchObject({kind:'file',unsaved:true});
+    hasUnsavedChanges.mockReturnValue(false);
+    expect(await service.answer({action:'reload',uri:chosen.uri})).not.toHaveProperty('unsaved');
+  });
+
+  it('refuses a reload it can’t make, with the reason and the way on, and reads nothing for a URI it would never issue', async () => {
+    const {service, fs, roots} = setup();
+    const read = jest.spyOn(fs, 'readFile');
+    const refusal = async (uri: unknown) => {
+      const answer = await service.answer({action:'reload',uri: uri as string});
+      if (answer.kind !== 'refused') { throw Error(answer.kind); }
+      expect(answer.message).toMatch(/so nothing was sent\. .+ To run on the text shown here, clear the file with ×\.$/);
+      return answer.message;
+    };
+    for (const uri of [undefined, 7, '', 'untitled:scene', 'https://novel/scene.md', 'file://server/novel/scene.md',
+      'file:///novel/../novel/scene.md', 'file:///novel/%2e%2e/novel/scene.md', 'file:///novel/scene%2Fpart.md',
+      'file:///novel/scene.md?x', 'file:///novel/scene.md#x', 'file:///elsewhere/scene.md']) {
+      expect(await refusal(uri)).not.toContain('/');
+    }
+    expect(await refusal('file:///novel/gone.md')).toContain('Couldn’t reload gone.md, so nothing was sent. It may have been moved, renamed or deleted.');
+    expect(read).not.toHaveBeenCalled();
+    const size = (bytes: number) => { fs.stat = async file => ({type: file === chosen.fsPath ? FileType.File : FileType.Directory, size: bytes, ctime: 1, mtime: 1}); };
+    const holds = (bytes: Uint8Array) => { size(bytes.length); read.mockResolvedValue(bytes); };
+    holds(Buffer.from([0xff, 0xfe, 0x41]));
+    expect(await refusal(chosen.uri)).toContain('It isn’t plain text now.');
+    holds(Buffer.from(' \n'));
+    expect(await refusal(chosen.uri)).toContain('It’s empty now.');
+    size(9);
+    expect(await refusal(chosen.uri)).toContain('Try again.');
+    size(PROMPT_BUDGETS.sourceDocument.bytes + 1);
+    expect(await refusal(chosen.uri)).toContain('more text than the excerpt can fit now');
+    holds(Buffer.from('tea '.repeat(PROMPT_BUDGETS.assistantExcerptFind.excerptCharacters / 4 + 1)));
+    expect(await refusal(chosen.uri)).toContain('25,001 words now');
+    roots.length = 0;
+    expect(await refusal(chosen.uri)).toContain('open workspace folder');
+  });
+
   it('searches the configured catalog by content and opens the system dialog at the workspace folder', async () => {
     const {service, shell} = setup();
     expect(await service.answer({action:'search',query:'letter'})).toMatchObject({kind:'search',results:{matches:[{group:'chapters',path:'scene.md'}]}});

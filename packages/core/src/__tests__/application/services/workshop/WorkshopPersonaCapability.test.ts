@@ -274,6 +274,19 @@ describe('WorkshopPersonaCapability', () => {
     expect(reports.completed).toHaveBeenCalledTimes(outcome === 'adopted' ? 1 : 0);
   });
 
+  it('puts the reason for an unsaved report on its own turn, and never in what the persona reads', async () => {
+    const reports = { workshop: jest.fn().mockResolvedValue({ notSaved: 'text-mismatch' }),
+      completed: jest.fn().mockResolvedValue({ kind: 'not-saved', reason: 'text-mismatch' }) };
+    const record = jest.spyOn(session, 'recordReportNotSaved').mockReturnValue(true);
+    const prepared = await capability(undefined, undefined, reports).prepareEvidence(inheritedAnalysisRequest);
+    const settled = prepared.settle();
+    events.sessionChanged.mockClear();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(record.mock.calls).toEqual([[session.readRoomRevision(), 'analysis-turn', 'text-mismatch']]);
+    expect(events.sessionChanged).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(settled)).not.toMatch(/not.?saved|mismatch/i);
+  });
+
   it('checks the active run after provenance verification and before paying', async () => {
     const reports = { workshop: jest.fn().mockImplementation(async () => {
       session.abandonRun('host-request');

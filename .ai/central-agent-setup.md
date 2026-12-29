@@ -2793,6 +2793,11 @@ An unmatched native paste and the Paste button’s clipboard fallback ask the ho
 
 **Choose file** uses the shared project picker and a host-owned workspace file dialog. A configured choice sends only the file key. The host checks it against the current catalog. Both paths require a workspace text file and share the bounded, strict UTF-8 read. Success replaces the text and records inclusive lines from 1. A refusal, dismissal or stale answer preserves the previous excerpt and source. The 100,000-character limit applies to the complete file.
 
+**A run reads a chosen file again first** ([ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D4b). Every analysis and Generate context in the Assistant goes through `useSelection`'s `runOnExcerpt`, never straight to `postMessage` with the held text. For an unedited whole file (`excerptIsWholeFile`) it asks the host to `reload` on Choose file's route and sends the run from that answer, with its text and source. Any other excerpt runs as it stands.
+- An analysis and a context brief each wait for their own read. Whatever moves the excerpt on (an edit, another source, ×, Paste, a pick) calls `dropRuns`, and so does Stop: nothing is sent. A new way to change the excerpt calls it too.
+- The host reads only a URI that is exactly what it would issue for the path (`AssistantExcerptFiles.reload`), by Choose file's checked read. A refusal says why and sends nothing.
+- `DocumentEditor.hasUnsavedChanges` lets both doors say that unsaved editor changes are left out.
+
 Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
 ### Saved reports
@@ -2846,6 +2851,19 @@ queued work even when the Workshop checkpoint fails.
   - While automatic saving is off the sidebar says so, with **Open
     setting** (`savesAutomatically`, the `saving` push; D4a). A finished
     analysis that is not saved logs one closed reason (`NotSaved`).
+- **An unsaved report says why, beside its result** (D4b). `capture` returns
+  the reason in place of a capture (`ReportNotSaved`), `completed` turns it
+  into an outcome, and `reportNotSavedReason` decides what the writer hears:
+  nothing for text with no file (`no-source`) or a host line in a report's
+  place. The words are `shared/constants/reportNotSavedWords.ts`, one phrase a
+  reason, for both surfaces. Never write them again elsewhere.
+  - The sidebar takes `ANALYSIS_REPORT_NOT_SAVED` by request id, only for the
+    result on screen, and keeps it with that result.
+  - The Workshop saves through `saveWorkshopReport` alone, for a persona's
+    run and the writer's own Tools run, and only once the room adopted the
+    report. The reason is `reportNotSaved` on the report's turn (optional,
+    exact, forward-only; a reason's key is a saved format), omitted from
+    export and recall and never told to a persona.
 
 ### Private saved records in Workshop
 

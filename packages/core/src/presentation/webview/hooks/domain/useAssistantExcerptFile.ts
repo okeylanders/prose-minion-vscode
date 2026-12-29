@@ -3,6 +3,7 @@ import { MessageType, type AssistantExcerptFileAction, type AssistantExcerptFile
   type AssistantExcerptCatalogEntry, type AssistantExcerptSource, type ConfiguredResourceRef,
   type ConfiguredResourceSearchResults } from '@messages';
 import { useVSCodeApi } from '../useVSCodeApi';
+import { EXCERPT_UNSAVED_CHANGES } from './useAssistantExcerptReload';
 
 /** Catalog, search and full-file replies have independent lifetimes. Picking a row closes the
  * modal immediately, but its selection still owns the pending read until the next writer action. */
@@ -63,7 +64,10 @@ export function useAssistantExcerptFile(onRead: () => void, adopt: (text: string
       if (payload.kind === 'refused') { setNotice(payload.message); }
     } else if (pending.current.file === payload.requestId) {
       invalidateRead();
-      if (payload.kind === 'file') { adopt(payload.text, payload.source); }
+      if (payload.kind === 'file') {
+        adopt(payload.text, payload.source);
+        if (payload.unsaved) { setNotice(EXCERPT_UNSAVED_CHANGES); }
+      }
       if (payload.kind === 'refused') { setNotice(payload.message); }
     }
   };

@@ -4,12 +4,13 @@
 
 import * as React from 'react';
 import { useAssistantExcerptFile } from './useAssistantExcerptFile';
+import { useAssistantExcerptReload, type ExcerptRun, type ExcerptRunKind } from './useAssistantExcerptReload';
 import { useVSCodeApi } from '../useVSCodeApi';
 import { usePersistedState } from '../usePersistence';
 import { MessageType, SelectionTarget, TabId } from '@shared/types';
 import { countWords } from '@/utils/textUtils';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import type { AssistantExcerptSourceResultMessage, AssistantExcerptSource, SelectionDataMessage, SelectionUpdatedMessage } from '@messages';
+import type { AssistantExcerptFileReplyMessage, AssistantExcerptSourceResultMessage, AssistantExcerptSource, SelectionDataMessage, SelectionUpdatedMessage } from '@messages';
 
 export interface DictionaryInjection {
   word?: string;
@@ -28,6 +29,8 @@ export interface SelectionPersistence {
 
 export interface SelectionState extends SelectionPersistence {
   filePicker: ReturnType<typeof useAssistantExcerptFile>;
+  /** The runs waiting for the chosen file's current text, and what became of the last reload. */
+  reload: Pick<ReturnType<typeof useAssistantExcerptReload>, 'waiting' | 'slow' | 'notice' | 'stop'>;
   dictionaryInjection: DictionaryInjection | null;
   findingSource: boolean;
   /** The excerpt is a whole file chosen through Choose file, unedited. Read from its source, so it survives a restart. */
@@ -44,6 +47,8 @@ export interface SelectionActions {
   handleDictionaryInjectionHandled: () => void;
   setSelectedText: (text: string) => void;
   clearExcerptSource: () => void;
+  /** Sends a run on the excerpt. A chosen file is read again first, and the run gets that text (ADR 2026-12-15 D4b). */
+  runOnExcerpt: (kind: ExcerptRunKind, run: ExcerptRun) => void;
   handleFoundSource: (message: AssistantExcerptSourceResultMessage) => void;
   chooseFoundSource: (place?: AssistantExcerptSource) => void;
 }
@@ -138,7 +143,14 @@ export const useSelection = (): UseSelectionReturn => {
     if (sourceChoices) { adopt(sourceChoices.requestId, place, place ? 'chosen' : 'none'); }
   };
 
+  const reload = useAssistantExcerptReload(selectedText, (text, source) => {
+    setText(text);
+    // The same file keeps its report reference, so its saved reports don't rebind at every run.
+    setExcerptSource(held => ({ ...source, ...(held?.reportSourceRef && { reportSourceRef: held.reportSourceRef }) }));
+  });
+  const { drop: dropRuns } = reload;
   const filePicker = useAssistantExcerptFile(() => {
+    dropRuns();
     pending.current = undefined;
     resetSearch();
   }, (text, source) => {
@@ -150,11 +162,12 @@ export const useSelection = (): UseSelectionReturn => {
 
   const clearExcerptSource = React.useCallback(() => {
     invalidateRead();
+    dropRuns();
     pending.current = undefined;
     setExcerptSource(undefined);
     setSourceFound(false);
     resetSearch();
-  }, [resetSearch, invalidateRead]);
+  }, [resetSearch, invalidateRead, dropRuns]);
 
   const setSelectedText = React.useCallback((text: string) => {
     invalidateRead();
@@ -165,10 +178,11 @@ export const useSelection = (): UseSelectionReturn => {
     }
     if (!text.trim()) { clearExcerptSource(); }
     else if (text !== selectedText) {
+      dropRuns();
       setExcerptSource(source => source?.startLine !== undefined && source.lineLayoutVerified !== false
         ? { ...source, lineLayoutVerified: false } : source);
     }
-  }, [clearExcerptSource, resetSearch, invalidateRead, selectedText]);
+  }, [clearExcerptSource, resetSearch, invalidateRead, dropRuns, selectedText]);
 
   const handleSelectionUpdated = React.useCallback(
     ({ payload }: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => {
@@ -221,7 +235,7 @@ export const useSelection = (): UseSelectionReturn => {
       }
     }, [clearExcerptSource, startSearch]);
 
-  const requestSelection = React.useCallback(
+  const askForSelection = React.useCallback(
     (target: SelectionTarget, completeExcerpt?: string) => {
       let requestId: string | undefined;
       if (target === 'assistant_excerpt' || target === 'assistant_excerpt_verify') {
@@ -238,15 +252,31 @@ export const useSelection = (): UseSelectionReturn => {
       });
     }, [vscode, resetSearch, invalidateRead]);
 
+  const requestSelection = React.useCallback((target: SelectionTarget) => {
+    if (target === 'assistant_excerpt') { dropRuns(); }
+    askForSelection(target);
+  }, [askForSelection, dropRuns]);
+
   const requestSelectionVerify = React.useCallback((completeExcerpt: string) => {
     clearExcerptSource();
-    requestSelection('assistant_excerpt_verify', completeExcerpt);
-  }, [clearExcerptSource, requestSelection]);
+    askForSelection('assistant_excerpt_verify', completeExcerpt);
+  }, [clearExcerptSource, askForSelection]);
 
   const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);
 
+  const runOnExcerpt = (kind: ExcerptRunKind, run: ExcerptRun) => {
+    if (reload.waiting[kind]) { return; }
+    if (excerptIsWholeFile && excerptSource) { reload.start(kind, excerptSource.uri, run); return; }
+    dropRuns(); // Nothing waits for an excerpt that isn't a file. This clears the last reload's note.
+    run(selectedText, excerptSource);
+  };
+  // Choose file and the reload share one route. A waiting run's answer is never the picker's.
+  const handleFileReply = (message: AssistantExcerptFileReplyMessage) => {
+    if (!reload.handleReply(message)) { filePicker.handleReply(message); }
+  };
+
   return {
-    filePicker, selectedText, excerptSource, reportSourceRef: selectedSource?.reportSourceRef, sourceFound, excerptIsWholeFile, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
+    filePicker: { ...filePicker, handleReply: handleFileReply }, reload, runOnExcerpt, selectedText, excerptSource, reportSourceRef: selectedSource?.reportSourceRef, sourceFound, excerptIsWholeFile, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
     handleSelectionUpdated, handleSelectionData, requestSelection, requestSelectionVerify,
     handleDictionaryInjectionHandled, setSelectedText, clearExcerptSource,
     persistedState: { selectedText, excerptSource: selectedSource, ...(sourceFound && { sourceFound }) }

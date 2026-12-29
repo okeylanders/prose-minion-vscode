@@ -33,6 +33,22 @@ const assistantTurn = (content: string): WorkshopTurn => ({
   excerptVersion: 1
 });
 
+describe('a report that wasn’t saved (ADR 2026-12-15 D4b)', () => {
+  const props = { quickActionToolId: 'prose' as const, onQuickAction: jest.fn(), onTalkDirectly: jest.fn(), onCopy: jest.fn(), onSave: jest.fn() };
+  it('says so and why outside the folded card, for the writer’s run and a persona’s', () => {
+    const line = 'Report not saved: the text isn’t an exact copy of what’s in the file now.';
+    const turn = { ...assistantTurn('A measured pause.'), reportNotSaved: 'text-mismatch' as const };
+    const { rerender } = render(<WorkshopTurnBubble turn={turn} {...props} />);
+    expect(screen.getByText(line)).toBeTruthy();
+    rerender(<WorkshopTurnBubble {...props} turn={{ ...turn, capability: {
+      operation: 'analysis.run', status: 'success', requestSummary: 'Prose', requestedByPersonaId: 'jill', invokedBy: { kind: 'host' }
+    } }} />);
+    expect(screen.getByText(line).closest('details')).toBeNull();
+    rerender(<WorkshopTurnBubble turn={assistantTurn('A measured pause.')} {...props} />);
+    expect(screen.queryByText(/not saved/)).toBeNull();
+  });
+});
+
 describe('parseVariations', () => {
   it('parses the prompted three-variation markdown shape', () => {
     const parsed = parseVariations(`Intro text.

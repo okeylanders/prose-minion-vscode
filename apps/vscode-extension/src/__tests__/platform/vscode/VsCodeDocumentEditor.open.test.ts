@@ -92,6 +92,18 @@ describe('VsCodeDocumentEditor.peekBounded', () => {
   });
 });
 
+describe('VsCodeDocumentEditor.hasUnsavedChanges', () => {
+  it('is true only for an open document with unsaved changes', () => {
+    const editor = new VsCodeDocumentEditor({ appendLine: jest.fn() } as never);
+    workspace.textDocuments = [];
+    expect(editor.hasUnsavedChanges(URI)).toBe(false);
+    for (const [isDirty, isClosed, unsaved] of [[true, false, true], [false, false, false], [true, true, false]]) {
+      workspace.textDocuments = [{ ...document(), isDirty, isClosed } as FakeDocument];
+      expect(editor.hasUnsavedChanges(URI)).toBe(unsaved);
+    }
+  });
+});
+
 describe('VsCodeDocumentEditor.peek', () => {
   it('reads an open document and loads nothing', async () => {
     workspace.openTextDocument.mockReset();

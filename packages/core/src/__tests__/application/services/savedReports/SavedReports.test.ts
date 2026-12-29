@@ -9,7 +9,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
 import { AnalysisHandler } from '@/application/handlers/domain/AnalysisHandler';
-import { SavedReports, type ReportStandings } from '@/application/services/savedReports/SavedReports';
+import { SavedReports, reportNotSavedReason, type ReportAttempt, type ReportCapture, type ReportStandings } from '@/application/services/savedReports/SavedReports';
 import { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
 import { reportDigest } from '@/infrastructure/storage/SavedReportCodec';
 import { SavedReportFileSystem } from '@/__tests__/mocks/SavedReportFileSystem';
@@ -55,6 +55,12 @@ function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
     }
   };
   return { reports, analyze, fileSystem, run, live, settings, shell, send, write, handler, editor, log };
+}
+
+/** A capture that can become a report. */
+function kept(attempt: ReportAttempt): ReportCapture {
+  if ('notSaved' in attempt) { throw new Error(attempt.notSaved); }
+  return attempt;
 }
 
 describe('file report provenance and adoption', () => {
@@ -137,7 +143,7 @@ describe('file report provenance and adoption', () => {
     const { reports, write } = setup();
     const selection = 'read.\r\nThen';
     const captured = await reports.assistant('fresh', source, selection);
-    expect(captured?.provenance.selection).toEqual({ startLine: 1, endLine: 2, startCharacter: 6, length: selection.length });
+    expect(kept(captured).provenance.selection).toEqual({ startLine: 1, endLine: 2, startCharacter: 6, length: selection.length });
     await reports.completed(captured, reply);
     write('Alice read.\r\nThen the sky cleared.');
     expect((await reports.list(path))?.entries[0].standing).toBe('current');
@@ -146,7 +152,7 @@ describe('file report provenance and adoption', () => {
     write('Alice read.\r\nWhen the sky cleared.');
     expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
     write('Alice Alice');
-    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toHaveProperty('notSaved');
   });
 
   it('retains a select-all range while whole-file picks and configured paths track the complete file', async () => {
@@ -172,7 +178,7 @@ describe('file report provenance and adoption', () => {
       const result = await stat(file);
       return file === path ? { ...result, size: PROMPT_BUDGETS.fileExcerpt.bytes + 1 } : result;
     });
-    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toHaveProperty('notSaved');
     expect(live).not.toHaveBeenCalled();
     expect(fileSystem.readFileCalls).toEqual([]);
   });
@@ -180,11 +186,11 @@ describe('file report provenance and adoption', () => {
   it('skips an oversized dirty buffer even if the small saved file matches the selection', async () => {
     const { reports, live } = setup();
     live.mockReturnValue('too-large');
-    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toHaveProperty('notSaved');
     expect(live).toHaveBeenCalledWith(uri, PROMPT_BUDGETS.fileExcerpt.bytes);
     expect(await reports.workshop('fresh', 'Alice', 'inherit', {
       ...excerpt, text: 'Alice', source: { kind: 'editor-selection', sourceUri: uri, relativePath: 'Alice.md', startLine: 1, endLine: 1 }
-    })).toBeUndefined();
+    })).toEqual({ notSaved: 'source-unavailable' });
   });
 
   it('verifies live unsaved text but compares it to the saved source on read', async () => {
@@ -240,7 +246,7 @@ describe('file report provenance and adoption', () => {
       workspace, fileSystem, settings, editor: createFakeEditorContext(), shell: createFakeShellService(),
       log: { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
     }, () => undefined);
-    expect(await reports.assistant('prose', source, text)).toBeUndefined();
+    expect(await reports.assistant('prose', source, text)).toHaveProperty('notSaved');
     expect(capability).not.toHaveBeenCalled();
     expect(await reports.count(path)).toBe(1);
     const row = (await reports.list(path))!.entries[0];
@@ -285,36 +291,36 @@ describe('file report provenance and adoption', () => {
     const { reports, write, live, fileSystem } = setup();
     write('Alice read.');
     const range = { ...source, endLine: 1 };
-    expect(await reports.assistant('fresh', { ...range, lineLayoutVerified: false }, 'Alice')).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...range, lineLayoutVerified: false }, 'Alice')).toHaveProperty('notSaved');
     for (const prefix of ['sub/../', 'sub/%2E%2e/', 'sub/%2e./', './', '../novel/', '%2f']) {
-      expect(await reports.assistant('fresh', { ...range, uri: 'file:///novel/' + prefix + 'Alice.md' }, 'Alice')).toBeUndefined();
+      expect(await reports.assistant('fresh', { ...range, uri: 'file:///novel/' + prefix + 'Alice.md' }, 'Alice')).toHaveProperty('notSaved');
     }
     expect(fileSystem.readFileCalls).toEqual([]);
-    expect((await reports.assistant('fresh', range, 'Alice'))?.provenance.selection).toMatchObject({ startCharacter: 0 });
+    expect(kept(await reports.assistant('fresh', range, 'Alice')).provenance.selection).toMatchObject({ startCharacter: 0 });
     live.mockReturnValue({ text: 'Alice read. Alice read.' });
-    expect(await reports.assistant('fresh', range, 'Alice')).toBeUndefined();
+    expect(await reports.assistant('fresh', range, 'Alice')).toHaveProperty('notSaved');
     live.mockReturnValue({ text: 'Preface Alice read.' });
     const picker = await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice read.');
-    expect(picker?.provenance).toEqual({ sha256: reportDigest('Alice read.') });
-    expect(await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice')).toBeUndefined();
+    expect(kept(picker).provenance).toEqual({ sha256: reportDigest('Alice read.') });
+    expect(await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice')).toHaveProperty('notSaved');
   });
 
   it('requires a verified file and excludes supplied, manual, modified, prepended and sourceless input', async () => {
     const { reports, fileSystem } = setup();
-    expect(await reports.assistant('fresh', undefined, text)).toBeUndefined();
-    expect(await reports.assistant('fresh', { ...source, uri: 'file:///outside.md' }, text)).toBeUndefined();
-    expect(await reports.assistant('fresh', { ...source, uri: 'untitled:Alice' }, text)).toBeUndefined();
-    expect(await reports.workshop('fresh', text, 'replace', excerpt)).toBeUndefined();
-    expect(await reports.workshop('fresh', text, 'prepend', excerpt)).toBeUndefined();
-    expect(await reports.workshop('fresh', text, 'inherit', { ...excerpt, source: { kind: 'manual' } })).toBeUndefined();
-    expect(await reports.workshop('fresh', 'Alice', 'inherit', excerpt)).toBeUndefined();
+    expect(await reports.assistant('fresh', undefined, text)).toHaveProperty('notSaved');
+    expect(await reports.assistant('fresh', { ...source, uri: 'file:///outside.md' }, text)).toHaveProperty('notSaved');
+    expect(await reports.assistant('fresh', { ...source, uri: 'untitled:Alice' }, text)).toHaveProperty('notSaved');
+    expect(await reports.workshop('fresh', text, 'replace', excerpt)).toHaveProperty('notSaved');
+    expect(await reports.workshop('fresh', text, 'prepend', excerpt)).toHaveProperty('notSaved');
+    expect(await reports.workshop('fresh', text, 'inherit', { ...excerpt, source: { kind: 'manual' } })).toHaveProperty('notSaved');
+    expect(await reports.workshop('fresh', 'Alice', 'inherit', excerpt)).toHaveProperty('notSaved');
     expect(fileSystem.readFileCalls).toEqual([]);
-    expect(await reports.assistant('fresh', source, 'Alice read. Then she paused.')).toBeUndefined();
+    expect(await reports.assistant('fresh', source, 'Alice read. Then she paused.')).toHaveProperty('notSaved');
   });
 
   it('charges no extra file read for a configured report and never falls back when its identity is absent', async () => {
     const { reports, fileSystem } = setup();
-    expect(await reports.workshop('fresh', text, 'inherit', excerpt, {})).toBeUndefined();
+    expect(await reports.workshop('fresh', text, 'inherit', excerpt, {})).toHaveProperty('notSaved');
     const captured = await reports.workshop('fresh', text, 'inherit', excerpt, { absolutePath: path });
     await reports.completed(captured, reply);
     expect(fileSystem.readFileCalls).not.toContain(path);
@@ -341,7 +347,9 @@ describe('file report provenance and adoption', () => {
       { replySource: 'host-fallback' as const },
       // A reply that was all thinking: the host's line at the ceiling is never a report.
       { replySource: 'host-fallback' as const, finishReason: 'length', content: noReplyAtCeilingNotice({ outputTokens: 18_000, reasoningTokens: 18_000 }) }, { content: '' }, { model: undefined }]) {
-      expect(await reports.completed(capture, { ...reply, ...invalid })).toBeUndefined();
+      // Only a partial report is something the writer was due to have saved. The rest are the host's own words.
+      expect(reportNotSavedReason(await reports.completed(capture, { ...reply, ...invalid })))
+        .toBe('finishReason' in invalid && !('replySource' in invalid) ? 'result-incomplete' : undefined);
     }
     run.mockImplementationOnce(async () => { handler.dispose(); return reply; });
     await analyze('fresh');
@@ -353,7 +361,7 @@ describe('file report provenance and adoption', () => {
     const capture = origin === 'assistant' ? await reports.assistant('fresh', source, text)
       : await reports.workshop('fresh', text, 'inherit', excerpt);
     for (const finishReason of ['content_filter', 'error', 'cancelled', 'tool_calls']) {
-      expect(await reports.completed(capture, { ...reply, finishReason })).toBeUndefined();
+      expect(await reports.completed(capture, { ...reply, finishReason })).toEqual({ kind: 'not-saved', reason: 'result-incomplete' });
     }
     await reports.completed(capture, { ...reply, finishReason: 'stop',
       usage: { ...reply.usage!, requestCount: 2, costUsd: 0.02 },
@@ -372,9 +380,9 @@ describe('file report provenance and adoption', () => {
     await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', true);
     const capture = await reports.assistant('prose', source, text);
     settings.getUserValue = jest.fn().mockReturnValue(false);
-    expect(await reports.assistant('prose', source, text)).toBeUndefined();
-    expect(await reports.workshop('fresh', text, 'inherit', excerpt, { absolutePath: path })).toBeUndefined();
-    expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn' });
+    expect(await reports.assistant('prose', source, text)).toHaveProperty('notSaved');
+    expect(await reports.workshop('fresh', text, 'inherit', excerpt, { absolutePath: path })).toHaveProperty('notSaved');
+    expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn', reason: 'saving-off' });
     expect(fileSystem.files.size).toBe(1);
   });
 
@@ -382,8 +390,8 @@ describe('file report provenance and adoption', () => {
     const { reports, settings, fileSystem } = setup();
     const capture = await reports.assistant('prose', source, text);
     await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
-    expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn' });
-    expect(await reports.assistant('prose', source, text)).toBeUndefined();
+    expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn', reason: 'saving-off' });
+    expect(await reports.assistant('prose', source, text)).toHaveProperty('notSaved');
     expect(fileSystem.files.size).toBe(1);
   });
 
@@ -407,6 +415,38 @@ describe('file report provenance and adoption', () => {
     expect(lines()).toEqual([line('result-incomplete'), line('no-source'), line('no-source', 'workshop'), line('text-mismatch'),
       line('saving-off'), line('saving-off')]);
     expect(lines().join()).not.toMatch(/Alice|novel|file:/);
+  });
+
+  it('gives the writer one reason per unsaved report, and none for text with no file or a host line', async () => {
+    const { reports, analyze, send, write, run, fileSystem } = setup();
+    const said = async (attempt: ReportAttempt, result = reply) => reportNotSavedReason(await reports.completed(attempt, result));
+    expect(await said(await reports.assistant('fresh', source, text))).toBeUndefined();
+    expect(await said(await reports.assistant('fresh', undefined, 'Pasted.'))).toBeUndefined();
+    expect(await said(await reports.workshop('fresh', text, 'replace', excerpt))).toBeUndefined();
+    expect(await said(await reports.workshop('fresh', text, 'inherit', { ...excerpt, source: { kind: 'manual' } }))).toBeUndefined();
+    expect(await said(await reports.assistant('fresh', { ...source, lineLayoutVerified: false }, text))).toBe('text-mismatch');
+    expect(await said(await reports.workshop('fresh', text, 'inherit', { ...excerpt, truncation: { originalWords: 9, keptWords: 5 } } as never)))
+      .toBe('excerpt-cut');
+    write('Alice read on.');
+    expect(await said(await reports.workshop('fresh', text, 'inherit', excerpt))).toBe('text-mismatch');
+    expect(await said(await reports.assistant('fresh', { ...source, wholeFile: true }, text), { ...reply, hostRefusal: true })).toBeUndefined();
+
+    // The handler sends the reason after the result, naming its run. A saved report sends nothing.
+    await analyze('fresh');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const sent = send.mock.calls.map(([message]) => message);
+    const { requestId } = sent.find(message => message.type === MessageType.STREAM_COMPLETE).payload;
+    expect(sent.at(-1)).toMatchObject({ type: MessageType.ANALYSIS_REPORT_NOT_SAVED, payload: { requestId, reason: 'text-mismatch' } });
+    fileSystem.files.delete(path);
+    await analyze('fresh');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(send.mock.calls.at(-1)?.[0].payload.reason).toBe('source-unavailable');
+    write(text);
+    send.mockClear();
+    await analyze('fresh');
+    await reports.list(path);
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls.map(([message]) => message.type)).not.toContain(MessageType.ANALYSIS_REPORT_NOT_SAVED);
   });
 
   it('opens the setting, and names it when the host cannot', async () => {
@@ -441,7 +481,7 @@ describe('file report provenance and adoption', () => {
     expect((await reports.open(path, row.id))?.standing).toBe('current');
     expect(await reports.delete(path, row.id, row.revision)).toBe(true);
     live.mockReturnValue('too-large');
-    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toHaveProperty('notSaved');
     expect(selected).not.toHaveBeenCalled();
   });
 

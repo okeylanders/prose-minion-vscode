@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { AssistantExcerptSource, WorkshopExcerpt, WorkshopToolId } from '@messages';
 import type { WorkshopAnalysisInputMode } from '@shared/types/workshopCapabilities';
 import type { AnalysisResult } from '@/domain/models/AnalysisResult';
+import type { ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import { FileType, type Platform } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
@@ -21,8 +22,8 @@ import { reportStanding, verifyReportText, type ReportProvenance } from './Saved
 export type ReportStandings = Map<string, ReturnType<typeof reportStanding>>;
 
 type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell' | 'log'>;
-/** Why a finished analysis has no saved report. Closed, for the log: never a path, a tool's text or an error. */
-type NotSaved = 'saving-off' | 'no-source' | 'source-unavailable' | 'text-mismatch' | 'result-incomplete';
+/** Closed, for the log: never a path, a tool's text or an error. `no-source` is text with no file, which the writer isn't told. */
+type NotSaved = Exclude<ReportNotSavedReason, 'save-failed'> | 'no-source';
 export const SAVED_REPORTS_SETTING = { section: 'proseMinion', key: 'reports.saveAutomatically' } as const;
 type Origin = SavedReportDraft['origin'];
 export interface ReportCapture {
@@ -30,6 +31,17 @@ export interface ReportCapture {
   readonly provenance: ReportProvenance;
   readonly toolId: WorkshopToolId;
   readonly origin: Origin;
+}
+
+/** A capture that can't become a report, with its reason. The writer hears it once the analysis finishes. */
+export interface ReportNotSaved { readonly notSaved: NotSaved }
+export type ReportAttempt = ReportCapture | ReportNotSaved;
+type ReportOutcome = Exclude<ReportSave, { kind: 'withdrawn' }> | { kind: 'withdrawn' | 'not-saved'; reason: NotSaved };
+
+/** What the writer is told of an outcome (D4b). Nothing for a saved report, or for text with no file. */
+export function reportNotSavedReason(outcome: ReportOutcome | undefined): ReportNotSavedReason | undefined {
+  if (outcome?.kind === 'failed') { return 'save-failed'; }
+  return outcome && 'reason' in outcome && outcome.reason !== 'no-source' ? outcome.reason : undefined;
 }
 
 interface Source {
@@ -106,10 +118,10 @@ export class SavedReports {
     }
   }
 
-  private notSaved(origin: Origin, reason: NotSaved): undefined {
+  private notSaved(origin: Origin, reason: NotSaved): ReportNotSaved {
     try { this.ports.log.appendLine(`[SavedReports] origin=${origin} outcome=not-saved reason=${reason}`); }
     catch { /* The output closed during a drain. */ }
-    return undefined;
+    return { notSaved: reason };
   }
 
   private async inspect(file: string) {
@@ -224,7 +236,7 @@ export class SavedReports {
   private async capture(
     toolId: WorkshopToolId, origin: Origin, source: Source, text: string, mode: 'auto' | 'file' | 'selection',
     savedFile = false
-  ): Promise<ReportCapture | undefined> {
+  ): Promise<ReportAttempt> {
     const unavailable = () => this.notSaved(origin, 'source-unavailable');
     try {
       if (!this.enabled()) { return this.notSaved(origin, 'saving-off'); }
@@ -245,18 +257,20 @@ export class SavedReports {
   async assistant(
     toolId: WorkshopToolId, source: Omit<AssistantExcerptSource, 'uri'> & { uri?: string } | undefined, text: string,
     measured?: ReturnType<CadenceSnapshots['reportSource']>
-  ) {
+  ): Promise<ReportAttempt> {
     if (measured) {
       return this.capture(toolId, 'assistant', measured, text, measured.choice === 'selection' ? 'selection' : 'file');
     }
-    if (!source?.uri || source.lineLayoutVerified === false) { return this.notSaved('assistant', 'no-source'); }
+    if (!source?.uri) { return this.notSaved('assistant', 'no-source'); }
+    // The writer edited it in the box, or a search found it by its words alone.
+    if (source.lineLayoutVerified === false) { return this.notSaved('assistant', 'text-mismatch'); }
     const { uri, startLine, endLine, wholeFile } = source;
     // An editor selection can cover the complete buffer. Later appends still fall outside that span.
     const mode = wholeFile ? 'file' : startLine !== undefined && endLine !== undefined ? 'selection' : 'auto';
     return this.capture(toolId, 'assistant', { uri, startLine, endLine }, text, mode, wholeFile);
   }
 
-  async workshop(toolId: WorkshopToolId, text: string, mode: WorkshopAnalysisInputMode, excerpt?: WorkshopExcerpt, configured?: { absolutePath?: string }) {
+  async workshop(toolId: WorkshopToolId, text: string, mode: WorkshopAnalysisInputMode, excerpt?: WorkshopExcerpt, configured?: { absolutePath?: string }): Promise<ReportAttempt> {
     if (mode !== 'inherit') { return this.notSaved('workshop', 'no-source'); }
     if (configured) {
       if (!this.enabled()) { return this.notSaved('workshop', 'saving-off'); }
@@ -267,9 +281,9 @@ export class SavedReports {
       return address && provenance ? { address, toolId, origin: 'workshop' as const, provenance }
         : this.notSaved('workshop', 'source-unavailable');
     }
-    if (!excerpt || excerpt.truncation || excerpt.text !== text || excerpt.source.kind === 'manual') {
-      return this.notSaved('workshop', 'no-source');
-    }
+    if (!excerpt || excerpt.source.kind === 'manual') { return this.notSaved('workshop', 'no-source'); }
+    if (excerpt.truncation) { return this.notSaved('workshop', 'excerpt-cut'); }
+    if (excerpt.text !== text) { return this.notSaved('workshop', 'text-mismatch'); }
     const { source } = excerpt;
     const selection = source.kind === 'editor-selection';
     return this.capture(toolId, 'workshop', {
@@ -278,11 +292,14 @@ export class SavedReports {
   }
 
   /** Only an adopted result calls this. Queue synchronously so shutdown can drain the accepted write. */
-  async completed(capture: ReportCapture | undefined, result: AnalysisResult): Promise<ReportSave | undefined> {
+  async completed(capture: ReportAttempt | undefined, result: AnalysisResult): Promise<ReportOutcome | undefined> {
     if (!capture) { return undefined; }
-    if (!result.model || result.replySource !== 'provider' || result.hostRefusal
-      || (result.finishReason !== undefined && result.finishReason !== 'stop') || !result.content.trim()) {
-      return this.notSaved(capture.origin, 'result-incomplete');
+    // The host's own words stand where a report would be, so there was nothing to save.
+    const noReport = !result.model || result.replySource !== 'provider' || result.hostRefusal || !result.content.trim();
+    if ('notSaved' in capture) { return noReport ? undefined : { kind: 'not-saved', reason: capture.notSaved }; }
+    if (noReport || !result.model || (result.finishReason !== undefined && result.finishReason !== 'stop')) {
+      const { notSaved: reason } = this.notSaved(capture.origin, 'result-incomplete');
+      return noReport ? undefined : { kind: 'not-saved', reason };
     }
     const { origin, toolId, address, provenance } = capture;
     const usage = result.usage?.isEstimate ? undefined : result.usage;
@@ -310,10 +327,10 @@ export class SavedReports {
     } catch { outcome = { kind: 'failed' }; }
     if (outcome.kind === 'withdrawn') {
       // Turned off during the run, or the workspace or its storage changed under it.
-      this.notSaved(origin, origin === 'batch' || this.enabled() ? 'source-unavailable' : 'saving-off');
-    } else {
-      this.notify({ reason: outcome.kind === 'failed' ? 'save-failed' : 'saved', address });
+      const { notSaved: reason } = this.notSaved(origin, origin === 'batch' || this.enabled() ? 'source-unavailable' : 'saving-off');
+      return { kind: 'withdrawn', reason };
     }
+    this.notify({ reason: outcome.kind === 'failed' ? 'save-failed' : 'saved', address });
     if (origin !== 'batch') {
       if (outcome.kind === 'failed') {
         void this.ports.shell.showWarningMessage('Couldn’t save this report. The result is still available.').catch(() => undefined);

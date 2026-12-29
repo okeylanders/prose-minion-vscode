@@ -317,7 +317,8 @@ export class MessageHandler {
       this.platform.globalState,
       this.uiActions,
       this.services.assistantExcerptFinder,
-      new AssistantExcerptFiles(workshopContextIntakeService, this.platform.workspace, this.platform.fileSystem, this.platform.shell)
+      new AssistantExcerptFiles(workshopContextIntakeService, this.platform.workspace, this.platform.fileSystem, this.platform.shell,
+        uri => this.platform.documents.hasUnsavedChanges?.(uri) === true)
     );
 
     this.fileOperationsHandler = new FileOperationsHandler(
