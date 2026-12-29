@@ -117,6 +117,12 @@ export class ReadAloudRoute {
     this.revoke();
   }
 
+  /** An abandoned measure leaves the last one on screen. The view never lost it, so it is told to price it again. */
+  restoreSnapshot(id: string | undefined): void {
+    this.setSnapshot(id);
+    if (id) { this.chosen('rhythm'); }
+  }
+
   dispose(): void {
     this.disposed = true;
     this.unsubscribe();

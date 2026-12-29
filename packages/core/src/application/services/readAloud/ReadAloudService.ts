@@ -159,7 +159,7 @@ export class ReadAloudService {
       modelId: model.id, text: sent.text, notes: sent.instructions, seconds: rhythm ? seconds * bounds.rhythm.lengthShare : seconds, rates
     });
     const route = await this.ports.catalog.route(model, priced);
-    if (!route) { return refused({ reason: 'noList' }); }
+    if (!route) { return refused({ reason: 'noRoute', modelName: model.name }); }
     const characters = sent.text.length;
     if (route.maxCharacters !== undefined && characters > route.maxCharacters) {
       return refused({ reason: 'modelLimit', characters, limit: route.maxCharacters });

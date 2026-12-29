@@ -5,6 +5,8 @@ import type { ReadAloudPlan, ReadAloudService } from '@/application/services/rea
 import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import { spokenText } from '@/application/services/readAloud/spokenText';
+import { proseSentenceSpans } from '@/tools/measure/passageProseStats';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isReadAloudRhythm } from '@shared/constants/readAloud';
 import { formatUsd } from '@shared/utils/inferenceCost';
@@ -30,9 +32,10 @@ export function speechRateWords({ unit, rates }: Pick<SpeechModel, 'unit' | 'rat
   }
 }
 
-/** The passage's first sentence, cut at a word when it runs long: this voice, these words. */
-export function sampleSentence({ sentences }: Pick<CadenceSnapshotRecord, 'sentences'>): string {
-  const first = sentences.find(({ words }) => words.length > 0)?.text ?? '';
+/** The first sentence that is said, cut at a word when it runs long: this voice, these words. Front matter and marks are gone before it is cut. */
+export function sampleSentence({ text: passage }: Pick<CadenceSnapshotRecord, 'text'>): string {
+  const { text } = spokenText(passage);
+  const first = proseSentenceSpans(text).map(({ start, end }) => text.slice(start, end)).find(sentence => /[\p{L}\p{N}]/u.test(sentence)) ?? '';
   const limit = PROMPT_BUDGETS.readAloud.sampleCharacters;
   if (first.length <= limit) { return first; }
   const cut = first.slice(0, limit);
