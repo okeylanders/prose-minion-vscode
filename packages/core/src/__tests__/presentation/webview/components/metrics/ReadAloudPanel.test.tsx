@@ -206,6 +206,28 @@ it('keeps each late charge with its own call', () => {
   expect(panel().getByRole('group', { name: 'Read-aloud audio' }).textContent).toContain('cost $0.0129');
 });
 
+it('gives the audio still shown its charge after a newer call has failed', () => {
+  const kit = listening();
+  const heard = kit.last(MessageType.READ_ALOUD_RUN).runId;
+  fireEvent.click(button('Generate again…')); kit.answer();
+  kit.press(); kit.done({ status: 'failed', reason: 'provider' }); kit.answer();
+  expect(kit.last(MessageType.READ_ALOUD_RUN).runId).not.toBe(heard);
+  act(() => kit.lateCost(heard, { status: 'known', text: 'cost $0.0129' }));
+  expect(panel().getByRole('group', { name: 'Read-aloud audio' }).textContent).toContain('cost $0.0129');
+  expect(panel().queryByText(/It cost/)).toBeNull();
+});
+
+it('never shows the first stopped call’s charge under the second', () => {
+  const kit = ready();
+  kit.press(); kit.done({ status: 'stopped' }); kit.answer();
+  const first = kit.last(MessageType.READ_ALOUD_RUN).runId;
+  kit.press(); kit.done({ status: 'stopped' }); kit.answer();
+  act(() => kit.lateCost(first, { status: 'known', text: 'cost $0.0980' }));
+  expect(panel().queryByText(/0\.0980/)).toBeNull();
+  kit.cost({ status: 'known', text: 'cost $0.0110' });
+  expect(panel().getByText('Stopped. No audio was kept. It cost $0.0110.')).toBeTruthy();
+});
+
 it('says when the audio may have stopped early', () => {
   const kit = ready();
   kit.press();
@@ -341,7 +363,7 @@ it('says when no route reads with the chosen model, and offers another model or 
   const kit = setup();
   kit.measure(); kit.open();
   kit.refuse({ reason: 'noRoute', modelName: 'Eleven v4 Turbo' });
-  expect(described(button(/^Generate audio/))).toContain('OpenRouter has no working route to Eleven v4 Turbo right now.');
+  expect(described(button(/^Generate audio/))).toContain('No working route to Eleven v4 Turbo could be found');
   expect(button('Choose another model')).toBeTruthy();
   const plans = kit.sent(MessageType.READ_ALOUD_PLAN).length;
   fireEvent.click(button('Check again'));

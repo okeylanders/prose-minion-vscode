@@ -14,6 +14,7 @@ it.each([
   ['quotes, lists and breaks', '> A *bold*\n> stroke\n\n- one\n- two\n\n***\n\nDone.', 'A bold\nstroke\n\none\n\ntwo\n\nDone.'],
   ['an escaped mark', 'Five stars\\*, said Alice.', 'Five stars, said Alice.'],
   ['characters written by name or number', 'Caf&eacute;&nbsp;&mdash; &#8220;Oh&#x2026;&#8221; &amp; &nosuch;', 'Café — “Oh…” & &nosuch;'],
+  ['a bracket written by number, as a written one', 'He read &#91;whispers&#x5D; Alice.', 'He read whispers Alice.'],
   ['nothing for a line that only holds space open', 'Alice sat.\n\n&nbsp;\n\nShe rose.', 'Alice sat.\n\nShe rose.'],
   ['indented prose', '    Alice was tired.', '    Alice was tired.'],
   ['plain prose, untouched', '“Oh dear — oh dear!” It’s late…\r\nHe ran.', '“Oh dear — oh dear!” It’s late…\nHe ran.']

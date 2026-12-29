@@ -60,9 +60,10 @@ const NAMED: Readonly<Record<string, string>> = {
 };
 const REFERENCE = /&(?:#\d{1,8}|#[xX][\da-fA-F]{1,7}|[A-Za-z]{2,8});/g;
 
+/** A square bracket is left out however it's written: a voice may act out what stands inside. */
 function named(reference: string): string {
   const name = reference.slice(1, -1);
-  if (name.startsWith('#')) { return decodeXmlCharacterReferences(reference.replace('#X', '#x')).replace(/\u00a0/g, ' '); }
+  if (name.startsWith('#')) { return decodeXmlCharacterReferences(reference.replace('#X', '#x')).replace(/\u00a0/g, ' ').replace(/[[\]]/g, ''); }
   const lower = NAMED[name] === undefined && /^[A-Z][a-z]+$/.test(name) ? NAMED[name.toLowerCase()]?.toUpperCase() : undefined;
   return NAMED[name] ?? lower ?? reference;
 }

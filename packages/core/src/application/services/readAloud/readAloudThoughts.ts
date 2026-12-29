@@ -9,8 +9,8 @@ import type { SpokenPlace, SpokenText } from './spokenText';
 /** Ends like a sentence, a closing mark after it or not. */
 const WHOLE_LINE = /[.?!…—–-]["”’')\]]*$/;
 
-/** Where a sentence can begin: at the start, on a new line, or after one that ended. */
-const AFTER_ONE = /(?:^|[.?!…]["”’')\]]*\s+|\n\s*)["“‘'([]*$/;
+/** Where a sentence can begin: at the start, in a new paragraph, or after one that ended. A row's end inside a sentence isn't one. */
+const AFTER_ONE = /(?:^|[.?!…]["”’')\]]*\s+|\n[^\S\n]*\n\s*)["“‘'([]*$/;
 /** Or led in, by a mark or by thinking: "Alice thought *I shall be late!*" The line then has its own capital. */
 const LED_IN = /(?:[,:—–-]\s*|\b(?:thought|thinks?|thinking|wonder(?:s|ed|ing)?|(?:told|asked) (?:my|your|him|her|them)sel(?:f|ves))\s+)["“‘'([]*$/i;
 const CAPITAL = /^["“‘'([]*\p{Lu}/u;

@@ -33,7 +33,7 @@ function refusalWords(refusal: ReadAloudRefusal): string {
     case 'keyChanging': return 'Your API key just changed, and not everything uses the new one yet. Check again in a moment.';
     case 'noList': return 'The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Rhythm reading and Scansion Report work as they did.';
     case 'modelGone': return 'The chosen voice model isn’t in OpenRouter’s list now. Choose another.';
-    case 'noRoute': return `OpenRouter has no working route to ${refusal.modelName} right now. Choose another voice model, or check again in a moment.`;
+    case 'noRoute': return `No working route to ${refusal.modelName} could be found at OpenRouter right now. Choose another voice model, or check again in a moment.`;
     case 'voiceGone': return `${refusal.modelName} doesn’t list the chosen voice now. Choose another.`;
     case 'nothingToRead': return 'There are no words to read aloud in this passage.';
     case 'expired': return 'This measurement is unavailable. Measure again.';

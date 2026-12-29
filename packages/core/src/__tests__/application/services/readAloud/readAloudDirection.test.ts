@@ -26,7 +26,7 @@ it.each([
 
 it.each([
   ['a title', 'She was reading *Through the Looking-Glass* again.'], ['a stressed word', 'It was *very* late.'],
-  ['a stressed word that ends its sentence', 'The key was *hers.* And what was *that?*'], ['a title that ends in a mark', 'She had read *Which Way Now?* twice.'],
+  ['a stressed word that ends its sentence', 'The key was *hers.* And what was *that?*'], ['a stressed word that starts a row', 'The key was\n*hers.*'], ['a title that ends in a mark', 'She had read *Which Way Now?* twice.'],
   ['a stressed word after a comma', 'It was late, *very.*'], ['bold', '**Drink me.**'], ['a word someone stresses aloud', '“I said *no!*” cried the Queen.'],
   ['sums', '2 * 3 * 4. That is 24.'], ['a name with lines in it', 'the file alice_ch_3. was open'], ['code', '`*never.*`'], ['an escaped star', '\\*Not this.\\*']
 ])('hears none in %s', (_name, passage) => { expect(thoughtsIn(passage)).toEqual([]); });
