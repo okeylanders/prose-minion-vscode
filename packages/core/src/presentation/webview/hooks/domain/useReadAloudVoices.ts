@@ -137,11 +137,12 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
   const handleChosen = React.useCallback(({ payload }: ReadAloudChosenMessage) => {
     setNotSaved(!payload.saved);
     if (payload.kind === 'favourite') { return; }
-    if (payload.kind === 'model') { setVoiceList(undefined); }
+    // Another model has other voices. A list that was asked for, and may be open, is asked for again.
+    if (payload.kind === 'model') { if (list.current) { loadVoices(); } }
     // A change made elsewhere, or one that wasn't saved, is read back.
     if (payload.kind !== 'voice') { loadModels(); }
     onChosen();
-  }, [loadModels, onChosen]);
+  }, [loadModels, loadVoices, onChosen]);
 
   const makeSample = React.useCallback((voice: string) => {
     if (!snapshotId || sampleRequest.current || list.current?.status !== 'ready' || !canStart(snapshotId)) { return; }

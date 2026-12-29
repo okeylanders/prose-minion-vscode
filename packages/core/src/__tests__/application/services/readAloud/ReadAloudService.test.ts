@@ -9,6 +9,7 @@ const passage = 'Alice was beginning to get _very_ tired of sitting by her siste
 const SPEECH = 'https://openrouter.ai/api/v1/audio/speech';
 const live = () => new AbortController().signal;
 
+const pickApproval = { model: 'small/model', account: 'helper-account', systemMessage: 'Pick.', userMessage: 'Words.', ask: { maxTokens: 100 } };
 const spent = { calls: 1, openRouter: { usd: 0.003, unknownCalls: 0 } };
 
 function setup() {
@@ -25,7 +26,7 @@ function setup() {
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
   const { folder, files } = memoryFolder();
   const helper = {
-    estimate: jest.fn(async () => ({ model: 'small/model', usd: 0.002 } as { model: string; usd?: number })),
+    estimate: jest.fn(async () => ({ model: 'small/model', usd: 0.002, approval: pickApproval } as { model: string; usd?: number; approval: unknown })),
     run: jest.fn(async (..._asked: unknown[]) => ({ kind: 'drafted', value: { words: [2] }, charges: spent } as unknown))
   };
   const service = new ReadAloudService({ helper: helper as never, catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
@@ -248,7 +249,7 @@ describe('with the measured rhythm', () => {
     expect(plan).toMatchObject({ calls: 2, text: plain, characters: marked.length });
     expect(plan.usd).toBeCloseTo(marked.length * 0.00004 + 0.002, 10);
     expect(plan.planKey).not.toBe((await kit.priced()).planKey);
-    kit.helper.estimate.mockResolvedValue({ model: 'small/model' });
+    kit.helper.estimate.mockResolvedValue({ model: 'small/model', approval: pickApproval });
     expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 2, unpriced: 'helper' });
     kit.helper.estimate.mockResolvedValue(undefined as never);
     expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 1, usd: expect.any(Number) });
@@ -303,7 +304,7 @@ describe('with the measured rhythm', () => {
     const plan = await kit.priced({ direction: { measure } });
     kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'not-approved' });
     expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
-    expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ approved: { model: 'small/model', account: plan.account } });
+    expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ approved: pickApproval });
     expect(kit.speak).not.toHaveBeenCalled();
   });
 
@@ -347,6 +348,17 @@ describe('with the measured rhythm', () => {
     kit.helper.run.mockImplementation(async () => { kit.setKey('key-two'); return { kind: 'drafted', value: { words: [2] }, charges: spent }; });
     expect(await kit.service.run(await kit.priced({ direction: { measure } }), live())).toMatchObject({ status: 'failed', reason: 'keyChanged' });
     expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('goes on after the pick though the voice’s price rose meanwhile: the pick is paid for, and the route stays the approved one', async () => {
+    const kit = setup();
+    const plan = await kit.priced({ direction: { measure } });
+    kit.helper.run.mockImplementation(async () => {
+      kit.lists.endpoints['elevenlabs/eleven-v4-turbo'].data.endpoints[0].pricing.prompt = '0.00008';
+      return { kind: 'drafted', value: { words: [2] }, charges: spent };
+    });
+    expect((await kit.service.run(plan, live())).status).toBe('ready');
+    expect(JSON.parse(kit.speak.mock.calls[0][0].body as string)).toMatchObject({ model: plan.approval.model, provider: { only: plan.approval.route.only, zdr: true } });
   });
 
   it('counts the marks against the model’s own limit', async () => {

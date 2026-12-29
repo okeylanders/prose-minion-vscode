@@ -146,6 +146,23 @@ it('makes no sample on another account at the same price until it is shown again
   expect(await sample({ offerId: answer.newOfferId })).toMatchObject({ status: 'ready' });
 });
 
+it('makes no sample by another provider at the same price until it is shown again', async () => {
+  const { send, list, sample, speak, lists } = setup();
+  const kokoro = 'hexgrad/kokoro-82m';
+  (lists.zdr as { data: object[] }).data = ['deepinfra/us', 'together'].map(tag => ({ model_id: kokoro, tag, safety_retention: false }));
+  const [first, second] = lists.endpoints[kokoro].data.endpoints;
+  second.pricing = first.pricing;
+  second.status = -1;
+  await send(MessageType.READ_ALOUD_CHOOSE, { kind: 'model', modelId: kokoro });
+  const { sampleUsd, voices } = await list() as { sampleUsd: number; voices: string[] };
+  [first.status, second.status] = [-1, 0];
+  const answer = await sample({ modelId: kokoro, voice: voices[1] });
+  expect(answer).toMatchObject({ status: 'priceChanged', sampleUsd });
+  expect(speak).not.toHaveBeenCalled();
+  expect(await sample({ modelId: kokoro, voice: voices[1], offerId: answer.newOfferId })).toMatchObject({ status: 'ready' });
+  expect(JSON.parse(speak.mock.calls[0][0].body as string).provider).toEqual({ only: ['together'], zdr: true });
+});
+
 it('refuses a press on an older list’s price, whichever list answered last', async () => {
   const { send, sent, sample, speak } = setup();
   await Promise.all(['one', 'two'].map(requestId => send(MessageType.READ_ALOUD_VOICES_REQUEST, { requestId })));
