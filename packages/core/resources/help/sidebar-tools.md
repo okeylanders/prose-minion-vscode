@@ -64,9 +64,9 @@ In Metrics choose **Word Frequency** to see the most common words. The Word Freq
 
 ## Cadence
 
-Open **Metrics → Cadence** and choose **Selection** or **Active File**. **Measure** and **Listen** sit side by side beneath the source. Press **Measure** to count syllables and map stress locally for free. Cadence accepts up to 64 KiB of UTF-8 text, including unsaved edits. For a longer file, select a chapter or shorter passage. The source line follows the editor. **Measured** shows the sentences and IDs from your last measurement.
+Open **Metrics → Cadence** and choose **Selection** or **Active File**. **Measure** and **Rhythm reading** sit side by side beneath the source. Press **Measure** to count syllables and map stress locally for free. Cadence accepts up to 64 KiB of UTF-8 text, including unsaved edits. For a longer file, select a chapter or shorter passage. The source line follows the editor. **Measured** shows the sentences and IDs from your last measurement.
 
-To request a model reading, expand **Listen** in the source box. If you open it before measuring, it prompts you to measure first. For passages up to 1,500 words, check the **Cadence model (Listen)**, estimated price and the sentence and word counts for the passage you will send. Opening the quote is free. The estimate includes the passage, its measures, the expected visible reply and any expected reasoning tokens. Listen uses both the word count and the sentence count to estimate how much room the reading will need. The final charge depends on the tokens the model uses. The model follows the Workshop model by default. Choose a different model here or in Settings, including after a completed, stopped or failed reading. The price updates before the next **Start reading** press. Choose **Same as Workshop** to follow the Workshop model again.
+To request a model reading, expand **Rhythm reading** in the source box. It was called Listen before 2.22. If you open it before measuring, it prompts you to measure first. For passages up to 1,500 words, check the **Cadence model (Rhythm reading)**, estimated price and the sentence and word counts for the passage you will send. Opening the quote is free. The estimate includes the passage, its measures, the expected visible reply and any expected reasoning tokens. The final charge depends on the tokens the model uses. The model follows the Workshop model by default. Choose a different model here or in Settings. The price updates before the next **Start reading** press. Choose **Same as Workshop** to follow the Workshop model again.
 
 Check the **Measured source** filename and line range or whole-file scope beside the confirmation. This stays tied to the last measurement when you change the editor selection or active file. Press **Start reading** to send the measured passage and its measures in one paid call using your OpenRouter key. You can proceed when the model has no listed price. If the price changes, review the new estimate before pressing again. **Stop** interrupts a reading in progress. A call already sent may still be charged.
 
@@ -84,7 +84,7 @@ Under **Detailed findings**, each claim connects a measured feature to a moment 
 
 After a measurement, **Scansion Report** runs [Scansion](#scansion) on that passage.
 
-Reloading the window clears the measurement and reading. Cadence remembers your source choice and four overlay switches. Saved pronunciations and the Cadence model (Listen) setting stay in Settings.
+Reloading the window clears the measurement and reading. Cadence remembers your source choice and four overlay switches. Saved pronunciations and the Cadence model (Rhythm reading) setting stay in Settings.
 
 ## Craft Steering
 
@@ -104,7 +104,7 @@ After the model’s prose, Prose Minion adds a note if the reading appears to st
 
 A Scansion report reads up to 2,000 words. For a longer passage, select one scene. If the passage is too long, has no sentences, or cannot be measured, Scansion explains why before making a model call.
 
-For a short, linked reading of a measured passage, use **Listen** in [Cadence](#cadence). For sound and sentence-to-sentence movement without measurements, use [Craft Steering](#craft-steering).
+For a short, linked reading of a measured passage, use **Rhythm reading** in [Cadence](#cadence). For sound and sentence-to-sentence movement without measurements, use [Craft Steering](#craft-steering).
 
 ## Restraint & Resonance
 

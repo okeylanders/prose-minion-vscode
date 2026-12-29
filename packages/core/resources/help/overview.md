@@ -54,7 +54,7 @@ The Workshop startup tour opens again after this update, with the 2.19.0 pages f
 
 ## What's new in 2.18.0
 
-Open **Metrics → Cadence** and press **Measure** to see a passage's stress, sags, consonant pileups, breaths and twin sentences, counted locally for free. **Listen** shows a price, then asks a model whether the rhythm serves the moment. **Scansion** in Writing Tools, or **Scansion Report** on the Cadence tab, measures a passage first and writes a full report that opens with a quick diagnostic and cites file lines when it knows them. A Workshop persona can measure your prose too: word frequency, style flags, sentence lengths, word search and cadence, run locally.
+Open **Metrics → Cadence** and press **Measure** to see a passage's stress, sags, consonant pileups, breaths and twin sentences, counted locally for free. **Rhythm reading** shows a price, then asks a model whether the rhythm serves the moment. **Scansion** in Writing Tools, or **Scansion Report** on the Cadence tab, measures a passage first and writes a full report that opens with a quick diagnostic and cites file lines when it knows them. A Workshop persona can measure your prose too: word frequency, style flags, sentence lengths, word search and cadence, run locally.
 
 **Save session** starts with a name built from the excerpt's file, the host persona and the day the room started, and the helper can suggest a few words for the middle and draft the topics. Each session can carry a summary of its topics and the changes it made. **Sessions → To-dos…** and **Sessions → Reactions…** open one screen with **Bookmarks…**, listing every to-do and every reacted message across your sessions.
 

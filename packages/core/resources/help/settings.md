@@ -52,7 +52,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.cadenceModel | string | "" | **Cadence model (Listen)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen. |
+| proseMinion.cadenceModel | string | "" | **Cadence model (Rhythm reading)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Rhythm reading. |
 
 ## Setting helper model
 

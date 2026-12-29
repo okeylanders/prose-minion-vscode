@@ -31,7 +31,7 @@ export const MODEL_FOLLOW_COPY: Readonly<Record<FollowingModelScope, ModelFollow
   },
   cadence: {
     label: 'Same as Workshop',
-    description: 'Listen follows the Workshop’s model when it changes. Pick a model to use it for Listen.'
+    description: 'Rhythm reading follows the Workshop’s model when it changes. Pick a model to use it for Rhythm reading.'
   },
   helper: {
     label: 'Same as Proofread',

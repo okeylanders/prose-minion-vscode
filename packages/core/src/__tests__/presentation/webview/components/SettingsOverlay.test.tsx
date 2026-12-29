@@ -190,16 +190,16 @@ describe('SettingsOverlay', () => {
 
     it('locks the Cadence model picker during an active Listen without locking other model settings', () => {
       renderOverlay({ cadenceRunning: true });
-      expect(picker('Cadence model (Listen)').hasAttribute('disabled')).toBe(true);
+      expect(picker('Cadence model (Rhythm reading)').hasAttribute('disabled')).toBe(true);
       expect(picker('Assistant Model').hasAttribute('disabled')).toBe(false);
     });
 
-    it('shows the Cadence model (Listen) following Workshop and sends picks and resets on the cadence scope', () => {
+    it('shows the Cadence model (Rhythm reading) following Workshop and sends picks and resets on the cadence scope', () => {
       const { onModelChange, onFollowModel } = renderOverlay({
         modelOptions, modelSelections: { assistant: WORKSHOP, cadence: WORKSHOP }, followingModelScopes: ['cadence']
       });
-      expect(picker('Cadence model (Listen)').textContent).toBe('Same as Workshop (Workshop placeholder)');
-      const dialog = openPicker('Cadence model (Listen)');
+      expect(picker('Cadence model (Rhythm reading)').textContent).toBe('Same as Workshop (Workshop placeholder)');
+      const dialog = openPicker('Cadence model (Rhythm reading)');
       expect(dialog.getByRole('button', { name: /^Same as Workshop/ }).getAttribute('aria-pressed')).toBe('true');
       fireEvent.click(dialog.getByRole('button', { name: /^Lightbox placeholder/ }));
       expect(onModelChange).toHaveBeenCalledWith('cadence', LIGHTBOX);

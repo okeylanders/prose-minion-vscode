@@ -385,7 +385,7 @@
         "proseMinion.cadenceModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "**Cadence model (Listen)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen.",
+          "markdownDescription": "**Cadence model (Rhythm reading)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Rhythm reading.",
           "order": 5.62
         },
         "proseMinion.helperModel": {
