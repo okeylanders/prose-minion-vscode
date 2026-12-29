@@ -182,8 +182,8 @@ const voice = (name, inline, about = 'as listed') => `<div class="pm-voice-field
   <button type="button" class="pm-voice-pick" aria-haspopup="dialog"><span>${name} <small>${about}</small></span><span aria-hidden="true">⌄</span></button></div>`;
 
 const rhythm = (state) => state === 'off'
-  ? `<div class="pm-voice-rhythm" aria-disabled="true"><input type="checkbox" aria-disabled="true" aria-labelledby="rl" aria-describedby="rn" class="focus-demo"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Not available: this voice model doesn’t take reading instructions. Choose another voice model to try it.</small></span></div>`
-  : `<div class="pm-voice-rhythm"><input type="checkbox" ${state === 'on' ? 'checked' : ''} aria-labelledby="rl" aria-describedby="rn"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Tells the voice model where the breaths fall and which words carry the stress. It may not follow them.</small></span></div>`;
+  ? `<div class="pm-voice-rhythm" aria-disabled="true"><input type="checkbox" aria-disabled="true" aria-labelledby="rl" aria-describedby="rn" class="focus-demo"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do.</small></span></div>`
+  : `<div class="pm-voice-rhythm"><input type="checkbox" ${state === 'on' ? 'checked' : ''} aria-labelledby="rl" aria-describedby="rn"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Adds pauses where the measured breaths fall, and weight to the stressed words. It may not follow them exactly.</small></span></div>`;
 
 const player = ({ at = '0:07', of = '0:18', share = 39, playing = false, facts, focus }) => `
   <div class="pm-audio" role="group" aria-label="Read-aloud audio">
@@ -225,7 +225,7 @@ const btn = (label, { primary, off, focus } = {}) => `<button type="button" clas
 const MODEL = 'Eleven v4 Turbo';
 const form = (extra = '') => `${HINT}${picker(MODEL)}${voice('George', false, '21 voices')}${extra}`;
 const GENERATE = actions(btn('Generate audio', { primary: true }));
-const FACTS = `<b>${MEASURED}</b><br>George · Eleven v4 Turbo · cost $0.0129`;
+const FACTS = `<b>${MEASURED}</b><br>George · Eleven v4 Turbo · measured rhythm · cost $0.0129`;
 
 /* The voice-model browser: the shared model browser, fed by the speech catalog. */
 const card = (name, cost, unit, badges, about, selected) => `<button type="button" class="tm-card mb-card ${selected ? 'selected' : ''}" style="min-height:0">
@@ -258,14 +258,14 @@ const MANY = dialog('Deepgram Flux', 'Choose a voice', 'A sample reads your pass
 const LONG = 'Reads 96 sentences, 1,480 words, about 8 minutes of audio.';
 
 const SIDEBAR = [
-  ['s1', '1 · Read aloud, priced before anything is sent', cadence(`${form()}${estimate()}${GENERATE}`)],
-  ['s2', '2 · Generating', cadence(`${form()}<div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>${actions(btn('Generate audio', { primary: true, off: true }), btn('Stop'))}`, { hint: '<p class="pm-cad-hint">Wait for the audio, or Stop.</p>' })],
+  ['s1', '1 · Read aloud, priced before anything is sent', cadence(`${form()}${estimate()}${rhythm('clear')}${GENERATE}`)],
+  ['s2', '2 · Generating', cadence(`${form()}${rhythm('on')}<div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>${actions(btn('Generate audio', { primary: true, off: true }), btn('Stop'))}`, { hint: '<p class="pm-cad-hint">Wait for the audio, or Stop.</p>' })],
   ['s3', '3 · The player', cadence(`${player({ focus: true, facts: FACTS })}${actions(btn('Generate again…'), btn('Delete audio'))}`)],
-  ['s4', '4 · Later, if it proves itself: the rhythm checkbox, for a model that takes instructions and one that doesn’t', cadence(`${HINT}${picker('Gemini 3.8 Flash TTS')}${voice('Kore', false, '30 voices')}${rhythm('on')}<hr style="width:100%;border:0;border-top:1px solid var(--pm-border-2);margin:16px 0">${picker(MODEL)}${voice('George', false, '21 voices')}${rhythm('off')}`)],
+  ['s4', '4 · The rhythm switch: on, and for a model that can’t use it', cadence(`${HINT}${picker('Gemini 3.8 Flash TTS')}${voice('Kore', false, '30 voices')}${estimate('< $0.01 · 1 call')}${rhythm('on')}${GENERATE}<hr style="width:100%;border:0;border-top:1px solid var(--pm-border-2);margin:16px 0">${picker('Voxtral Mini TTS 3.1')}${voice('Paul, neutral', false, '66 voices')}${estimate('< $0.01 · 1 call')}${rhythm('off')}${GENERATE}`)],
   ['s5', '5 · Over the limit', cadence(`${form()}<p class="pm-ps-refusal" role="alert">Read aloud reads a passage of up to about 1,500 words. This one is about 4,812. Measured covers the whole passage. Select a shorter passage to hear it.</p>${actions(btn('Generate audio', { primary: true, off: true, focus: true }))}`)],
   ['s6', '6 · The list of voice models can’t be loaded', cadence(`${HINT}<p class="pm-ps-refusal" role="alert">The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Listen and Scansion Report work as they did.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Check again'))}`)],
-  ['s7', '7 · The audio file is no longer available', cadence(`<div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed. Generate it again to listen.</div>${estimate()}${GENERATE}`)],
-  ['s8', '8 · Failed', cadence(`${form()}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${GENERATE}`)],
+  ['s7', '7 · The audio file is no longer available', cadence(`<div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed. Generate it again to listen.</div>${estimate()}${rhythm('on')}${GENERATE}`)],
+  ['s8', '8 · Failed', cadence(`${form()}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${rhythm('clear')}${GENERATE}`)],
   ['s14', '14 · The price line, for each kind of price', `<div class="pm-cad-panel"><div class="input-container pm-cad-source"><section>
     ${price('≈ $0.33 · 1 call', `By the character: 8,204 characters on Eleven v4 Turbo.<br>${LONG}`)}
     ${price('≈ $0.11 · 1 call', `By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.<br>${LONG}`)}
@@ -294,7 +294,7 @@ const sb = (label, { off, focus } = {}) => `<button type="button" class="setting
 const CARDS = [
   ['c1', '9 · A persona’s request: what, the voice, the price, Generate', cardShell(`
     <div class="pm-cps-applied">${voice('George', true, '21 voices')}</div>
-    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div></div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div>${rhythm('clear')}</div>
     <div class="pm-cps-actions">${sb('Generate')}${sb('Cancel')}</div>`)],
   ['c2', '10 · Generating', cardShell(`
     <div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>

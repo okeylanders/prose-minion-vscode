@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-03
 **Updated:** 2026-12-28, for OpenRouter's voice models and today's product ([what changed](#what-changed-on-2026-12-28))
-**Status:** Approved by Okey on 2026-12-03, with every recommendation in its questions table. The 2026-12-28 changes are proposed and wait for Okey. No product code.
+**Status:** Approved by Okey on 2026-12-03, with every recommendation in its questions table. On 2026-12-29 Okey chose the starting voice and the rhythm switch. The other 2026-12-28 changes are proposed. No product code.
 **Feature:** [README](README.md) (#61). [Investigation](investigation.md), [draft ADR](adr-draft.md), [plan](plan.md).
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets.
 
@@ -11,7 +11,8 @@
 | Was | Now | Why |
 |---|---|---|
 | The voice is a native select | **A button that opens a voice list:** search, favourites, recent, a sample of each voice | 14 of the 41 models offered have more than 30 voices, and two have about 500 |
-| The rhythm checkbox is in the panel and on the card | **Proposed: left out of the first release.** Its drawing stays, as [state 4](#4-later-if-it-proves-itself-the-rhythm-checkbox) | Few models take instructions. Test calls show they change the pauses; whether for the better is **for Okey to hear** ([plan](plan.md), question 2) |
+| The rhythm checkbox sits under the voice | **It sits right above Generate,** in the panel and on the card, and is a setting | Okey, 2026-12-29, after hearing the test calls: "The rhythm makes a big difference and sounds nice (surface the setting where the generate button is)" |
+| No starting voice | **Eleven v4 Turbo, George** | Okey, 2026-12-29: "it sounds very good right out of the gate" |
 | "No voice model is available with your OpenRouter key" | "The list of voice models couldn't be loaded from OpenRouter" | The list is public, so the only thing that can go wrong is reading it |
 | One price line | One for each kind of price ([state 14](#14-the-price-line-for-each-kind-of-price)) | Some models charge by the character, some by the length of the audio |
 | No real cost shown | The player says what it cost | #88, and OpenRouter can be asked afterwards |
@@ -86,6 +87,8 @@ checked this table again on `main` on 2026-12-28.
 | Price line | ≈ $0.01 · 1 call |
 | What is sent | Reads the passage as measured: 7 sentences, 58 words, about 18 seconds of audio. |
 | Source | Measured source: **alice-ch3.md · lines 12–18** |
+| Switch, right above the button | **Read with the measured rhythm** |
+| Its note | Adds pauses where the measured breaths fall, and weight to the stressed words. It may not follow them exactly. |
 | Button | **Generate audio** |
 | Its accessible name | Generate audio. About 1 cent, one call to Eleven v4 Turbo. |
 
@@ -124,7 +127,7 @@ Each image holds four frames: 300px and 440px wide, dark and light.
 | Stopped | Stopped. No audio was kept. The call may still be charged in full. |
 | Once OpenRouter reports it | Stopped. No audio was kept. It cost $0.0980. |
 
-The model and voice are locked while it runs.
+The model, voice and rhythm switch are locked while it runs.
 
 ### 3. The player
 
@@ -137,7 +140,7 @@ The model and voice are locked while it runs.
 | Slider | "Position", with a value text of "7 seconds of 18" |
 | Time | 0:07 / 0:18 |
 | Facts, line one | **alice-ch3.md · lines 12–18** |
-| Facts, line two | George · Eleven v4 Turbo · cost $0.0129 |
+| Facts, line two | George · Eleven v4 Turbo · measured rhythm · cost $0.0129 |
 | While the cost is awaited | George · Eleven v4 Turbo |
 | If OpenRouter doesn't report it | … · cost not reported |
 | On the writer's own provider key | … · then #88's words for who billed it |
@@ -158,17 +161,30 @@ The model and voice are locked while it runs.
   tab. It keeps playing when the whole sidebar is hidden. Closing or reloading
   the window ends it.
 
-### 4. Later, if it proves itself: the rhythm checkbox
+### 4. The rhythm switch
 
-![The rhythm checkbox, for later](assets/04-rhythm-later.png)
+![The rhythm switch](assets/04-rhythm.png)
 
-Not in the first release, if Okey agrees. The upper half is a model that takes
-instructions. The lower half is one that doesn't.
+- **It sits right above Generate audio,** in the panel and on the card, so it
+  is the last thing seen before the press.
+- **It is a setting,** `proseMinion.readAloud.rhythm`, off until the writer
+  turns it on, then remembered everywhere. The switch and Settings change the
+  same one.
+- **Turning it on prices again.** A slower reading costs more on Gemini, and
+  pause marks are charged as characters on ElevenLabs.
+- **The writer's text never changes.** Marks go only into the copy that is
+  sent.
+- **The player says when it was used:** "measured rhythm".
+- **The pictures assume Eleven v4 Turbo can carry it,** which two test calls
+  still have to show ([plan](plan.md#two-more-calls-if-you-say-yes)). If it
+  can't, Eleven gets the second form below, and the line names Gemini alone.
+
+For a model that can't take the rhythm:
 
 | Part | Words |
 |---|---|
 | Label | Read with the measured rhythm |
-| Reason | Not available: this voice model doesn't take reading instructions. Choose another voice model to try it. |
+| Reason | Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do. |
 
 - It is `aria-disabled`, not `disabled`: it takes focus and a screen reader
   reads it. The reason replaces the note and is its description.
@@ -321,6 +337,7 @@ results. Each image holds a 380px and a 620px thread, dark and light.
 | The passage | Its first sentences and its last, with an ellipsis between |
 | Where | Where: alice-ch3.md, lines 12–18 · 58 words |
 | Voice | The same button and voice list as the sidebar's |
+| Rhythm | The same switch, right above Generate |
 | Price | 1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio |
 | Under it | The price covers the audio. Jill doesn't hear it, and nothing is sent until you press Generate. |
 | Under that | The audio is kept on this computer, outside your project and this session's file. |
@@ -328,9 +345,9 @@ results. Each image holds a 380px and a 620px thread, dark and light.
 
 - **The persona says what to read, never how.** The trailer names the
   excerpt (whole, or a passage quoted from it) or a configured file's lines.
-  It can't name a voice or a model (Q9).
-- **The voice starts from the writer's own choice,** the one the sidebar
-  remembers.
+  It can't name a voice, a model or the rhythm (Q9).
+- **The voice and the rhythm switch start from the writer's own choices,** the
+  ones the sidebar remembers.
 - **While the price is worked out** the price lines read "Working out the
   price…", as the search card's do.
 - **Cancel** leaves "Cancelled.", as the search card does.
@@ -386,6 +403,7 @@ is a second read-aloud in one reply is dropped and counted, never shown.
 | What | Where | Kept |
 |---|---|---|
 | The voice model | The panel's picker, and a row in the Settings overlay's models (`proseMinion.readAloud.model`) | A setting |
+| The rhythm | The switch above Generate, on the panel and a pending card, and a Settings row | A setting, off at first |
 | The voice | The voice list, from the panel or a pending card | Per model, across windows, with favourites and recent |
 
 A card never changes the model. Its price line names the model, and the
@@ -422,8 +440,8 @@ sidebar or Settings is where to change it.
 - **Playback announces nothing.** The time is not a live region. The
   slider's value text gives the position when asked.
 - **Disabled controls stay focusable,** each with its reason as its
-  description: Generate audio (over the limit, no list, pricing), and
-  Read aloud while generating.
+  description: Generate audio (over the limit, no list, pricing), the
+  rhythm switch, and Read aloud while generating.
 - **Not color alone:** Play and Pause differ by icon and name; a favourite is
   a filled star with a pressed state; failure has its words.
 - **The voice list** is a dialog that takes and returns focus. A sample button
@@ -442,7 +460,7 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
 | Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Keep "Read aloud" for audio, and rename Listen before 2.18 ships if you can:** "Rhythm reading" would free the listening word for the thing you hear. If Listen stays, each panel's first line carries the difference, as drawn. |
 | Q2 (V2) | Where does the audio live? | **The extension's workspace storage,** as the note leans. Each surface says "kept on this computer, outside your project". |
 | Q3 | How long is audio kept? | **Until the writer deletes it, with a cap:** keep the newest 20 files per workspace and remove the oldest past that. The "no longer available" state already covers a removed file. |
-| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** remembered per window. *2026-12-28: test calls show it changes a reading. Built only if Okey likes how it sounds.* |
+| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** and remembered as a setting (Okey, 2026-12-29: "a setting for the user to turn on/off"). |
 | Q5 (V3) | How long can a reading be? | **About 1,500 words (roughly ten minutes), or the model's own limit when lower.** A whole chapter is 25 minutes or more of audio and a real charge for a first build. This differs from the note's lean. |
 | Q6 (V5) | Does a persona's request need the writer's press? | **Yes, always.** |
 | Q7 | Does the audio play as soon as it arrives? | **No.** Focus goes to Play. Sound that starts by itself talks over a screen reader and surprises anyone in a quiet room. |
@@ -460,7 +478,7 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
   `assets/cadence-as-built.css`, a copy of Cadence's sheet from `main` on
   2026-12-28. Only the rules under "PROPOSED" are new: the voice button and
   list, the four-button grid, the player, its note and the "no longer
-  available" box. The rhythm row is there for state 4.
+  available" box. The rhythm switch is new too.
 - `assets/render.js` renders one PNG per state at 2x, or only the
   states named after it. `--sheet` adds a
   full-page sheet, which git ignores.
