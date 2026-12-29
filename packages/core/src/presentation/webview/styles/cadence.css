@@ -36,9 +36,9 @@
 .pm-cad-source-rest { color: var(--pm-muted); }
 .pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
 
-/* The free measure and the Listen disclosure share the source they act on.
+/* The free measure and the Rhythm reading disclosure share the source they act on.
    Scansion Report joins them on one row when the panel is wide enough;
-   otherwise Measure and Listen share the first row and Scansion Report spans
+   otherwise Measure and Rhythm reading share the first row and Scansion Report spans
    the second, never a half-width orphan (2.19 design patches, item 2B). */
 .pm-cad-panel .pm-cad-source {
   container: pm-cad-source / inline-size;
@@ -61,11 +61,10 @@
   border-color: var(--pm-primary);
 }
 .pm-cad-source-actions > [data-cadence-scansion] { flex-basis: 100%; }
-/* 312px holds the three labels on one line each (111 + 56 + 121 px and two
-   8px gaps, measured by the 2.19 evidence harness, plus room for rounding);
-   past it each button keeps its own width and the row's spare room is shared.
-   A 376px sidebar is the first that fits. */
-@container pm-cad-source (min-width: 312px) {
+/* 368px holds the three labels on one line each, with two 8px gaps and room
+   for rounding; past it each button keeps its own width and the row's spare
+   room is shared. */
+@container pm-cad-source (min-width: 368px) {
   .pm-cad-source-actions > .btn,
   .pm-cad-source-actions > [data-cadence-scansion] { flex: 1 1 auto; }
 }
@@ -253,7 +252,7 @@
 .pm-cad-s.is-lit { border-left: 3px solid var(--pm-primary); background: color-mix(in srgb, var(--pm-primary) 11%, transparent); }
 .pm-cad-s.is-lit .pm-cad-id, .pm-cad-claim.is-lit .pm-cad-id { background: var(--pm-primary); border-color: var(--pm-primary); color: var(--pm-primary-text); }
 
-/* Listen. */
+/* Rhythm reading (called Listen until 2.22). */
 .pm-cad-listen .model-selector { margin: 10px 0 0; }
 .pm-cad-omissions { margin: 4px 0 10px; font: 12px/1.45 var(--pm-sans); color: var(--pm-muted); overflow-wrap: anywhere; }
 .pm-cad-omissions summary { cursor: pointer; color: var(--pm-text); }

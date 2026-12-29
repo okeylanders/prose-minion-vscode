@@ -132,7 +132,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
     previousLit.current = lit;
     const cited = lit && !cadence.earlierReading ? reading?.claims[lit - 1]?.sentences.map(shortId) : undefined;
     let message = '';
-    if (readingActive) { message = cadence.listenRun === 'stopping' ? 'Stopping.' : 'Listening.'; }
+    if (readingActive) { message = cadence.listenRun === 'stopping' ? 'Stopping.' : 'Reading the rhythm.'; }
     else if (cadence.listenResult?.status === 'failed') { /* The visible alert announces the failure. */ }
     else if (cited?.length) { message = `Claim ${lit}. Showing ${cited.length === 1 ? 'sentence' : 'sentences'} ${cited.join(', ')}.`; }
     else if (earlierNotice) { message = earlierNotice; }
@@ -166,7 +166,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
     busy={cadence.editing} reading={readingActive} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
   const skippedEntries = project ? project.storedCount - project.entries.length : 0;
   const refreshRequired = actionNotice?.status === 'refreshRequired';
-  let analysisHint = estimateOpen ? 'The analysis will appear here after a reading.' : 'Open Listen to price and start a reading.';
+  let analysisHint = estimateOpen ? 'The analysis will appear here after a reading.' : 'Open Rhythm reading to price and start a reading.';
   if (readingActive) { analysisHint = 'The reading will appear here.'; }
   else if (currentResult?.status === 'failed') { analysisHint = 'The last request returned no reading.'; }
   else if (currentResult?.status === 'stopped') { analysisHint = 'The reading was stopped.'; }
@@ -190,7 +190,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
         {cadence.measuring ? 'Measuring…' : measurement || refreshRequired ? 'Measure again' : 'Measure'}</button>
         {modelsSettings && <button type="button" className="btn btn-secondary" aria-expanded={estimateOpen} aria-controls={estimateId}
           aria-disabled={readingActive} aria-describedby={readingActive ? hintId + '-reading' : undefined}
-          onClick={() => { if (!readingActive) { setEstimateOpen(open => !open); } }}>Listen</button>}
+          onClick={() => { if (!readingActive) { setEstimateOpen(open => !open); } }}>Rhythm reading</button>}
         {scansion && measurement && <button type="button" data-cadence-scansion className="btn btn-secondary" aria-disabled={!scansion.canRun}
           aria-describedby={hintId + '-scansion'} onClick={() => { if (scansion.canRun) { scansion.run(); } }}>Scansion Report</button>}
         {scansion && measurement && <span id={hintId + '-scansion'} hidden>{scansion.busy
