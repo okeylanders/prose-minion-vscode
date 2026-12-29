@@ -1,6 +1,7 @@
 import type { ReadAloudOutcome, ReadAloudPlan } from '@/application/services/readAloud/ReadAloudService';
 import { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
-import { ReadAloudRoute, readAloudCost, type ReadAloudPort } from '@/application/handlers/domain/ReadAloudRoute';
+import { ReadAloudRoute, type ReadAloudPort } from '@/application/handlers/domain/ReadAloudRoute';
+import { readAloudCost } from '@/application/services/readAloud/readAloudPricing';
 import { createFakeGlobalState, createFakeSettings } from '../../../mocks/platform';
 import { MessageRouter } from '@/application/handlers/MessageRouter';
 import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';

@@ -110,8 +110,9 @@ function asProse(passage: string): string {
   let text = passage;
   const end = markdownFrontMatterEnd(passage);
   if (end > 0) {
-    const [first = '', ...rest] = passage.slice(0, end).trimEnd().split(/\r?\n/).slice(1, -1);
-    if (!KEY_LINE.test(first) || !rest.every(line => !line.trim() || KEY_LINE.test(line) || YAML_LINE.test(line))) { text = `***${text.slice(3)}`; }
+    const lines = passage.slice(0, end).trimEnd().split(/\r?\n/).slice(1, -1).filter(line => line.trim());
+    const first = lines.find(line => !line.startsWith('#'));
+    if (first === undefined || !KEY_LINE.test(first) || !lines.every(line => KEY_LINE.test(line) || YAML_LINE.test(line))) { text = `***${text.slice(3)}`; }
   }
   text = text.replace(DEFINITION, (line, lead: string, label: string, target: string) => ADDRESS.test(target) ? line : `${lead}${SAID_NOTHING}${label}]:${target}`);
   const numbers = [...text.matchAll(NUMBERED)].map(match => Number(match[2]));
@@ -134,7 +135,7 @@ const SILENT: readonly RegExp[] = [
   /\\(?=[!-/:-@[-`{-~\n])/g, // A backslash that escapes a mark.
   /[[\]\uFDD0]/g,
   // Never between two digits: 2*3*4 is a sum.
-  /(?<!\d)\*+(?=\S)|(?<=\S)\*+(?!\d)/g,
+  /(?<![\d*])\*+(?=\S)|(?<=\S)\*+(?![\d*])/g,
   /(?<![\p{L}\p{N}_])_+(?=\S)|(?<=\S)_+(?![\p{L}\p{N}_])/gu,
   /~~/g
 ];

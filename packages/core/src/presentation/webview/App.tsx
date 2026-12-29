@@ -19,6 +19,7 @@ import { TabErrorFallback } from './components/shared/TabErrorFallback';
 import { TabId, MessageType } from '@shared/types';
 
 // Infrastructure hooks
+import { useAudioPlayback } from './hooks/useAudioPlayback';
 import { useVSCodeApi } from './hooks/useVSCodeApi';
 import { usePersistence } from './hooks/usePersistence';
 import { useAppMessageRouter } from './hooks/useAppMessageRouter';
@@ -54,6 +55,7 @@ import { VSCodeAPI } from './types/vscode';
 
 export const App: React.FC = () => {
   const vscode: VSCodeAPI = useVSCodeApi();
+  useAudioPlayback(vscode);
 
   // Domain hooks
   const analysis = useAnalysis();

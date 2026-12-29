@@ -42,10 +42,12 @@ import {
   workshopEditOfferForWebview,
   workshopFileEditProposalForWebview,
   type WorkshopReportBatchCard,
+  type WorkshopReadAloudCard,
   type WorkshopDraftEditCard,
   type WorkshopEditOfferStatus,
   type WorkshopTurn
 } from '@messages';
+import { workshopReadAloudCard } from '../readAloud/WorkshopReadAloudRecords';
 import { workshopEditOfferStatus } from './WorkshopEditOfferStatus';
 import {
   workshopCategorySearchRequestForWebview,
@@ -73,6 +75,8 @@ export interface WorkshopEditOfferRoomView {
   readonly liveSessionId?: () => string | undefined;
   /** Only a dispatched run can survive closing this window (ADR 2026-11-19 D30). */
   readonly runningReportBatch?: (turnId: string) => WorkshopReportBatchCard['running'];
+  /** What this window is doing for a read-aloud card, and its audio's address here (ADR 2026-12-29 D7, D10). */
+  readonly readAloud?: (turn: WorkshopTurn) => WorkshopReadAloudCard | undefined;
   readonly runningDraftEdit?: (turnId: string) => WorkshopDraftEditCard['running'];
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): searching it, or holding its result. */
   readonly passageSearch?: (turnId: string) => WorkshopPassageSearchWindowCard | undefined;
@@ -95,17 +99,18 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     };
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
-    && !turn.draftEditRun && !turn.reportBatch && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
+    && !turn.draftEditRun && !turn.reportBatch && !turn.readAloudRequest && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
     && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames && !turn.nextPrompt && !turn.inferenceCalls?.length) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
-    draftEditRun, reportBatch, passageSearchRequest: _card, passageSearchDelivery: _receipt,
+    draftEditRun, reportBatch, readAloudRequest, readAloudAudio: _audio, readAloudCard: _staleReadAloud, passageSearchRequest: _card, passageSearchDelivery: _receipt,
     categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt,
     trailerWarningDismissed: _dismissed, trailerWarning: _staleView, costView: _staleCost, droppedTrailerFrames: _frames, nextPrompt, ...rest
   } = turn;
   const batch = reportBatch && room?.runningReportBatch?.(turn.id);
+  const readAloudCard = readAloudRequest && (room?.readAloud?.(turn) ?? workshopReadAloudCard(readAloudRequest));
   const running = draftEditRun && room?.runningDraftEdit?.(turn.id);
   const suggestion = nextPrompt && room?.nextPromptOpen !== false ? workshopNextPromptForWebview(nextPrompt.text) : undefined;
   const trailerWarning = workshopTrailerWarningView(turn, room);
@@ -124,6 +129,7 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     ...(trailerWarning ? { trailerWarning } : {}),
     ...(costView ? { costView } : {}),
     ...(suggestion ? { nextPrompt: { text: suggestion } } : {}),
+    ...(readAloudCard ? { readAloudCard } : {}),
     ...(reportBatch ? { reportBatch: {
       ...reportBatch, ...(batch && { running: batch }),
       ...(reportBatch.receipt?.charges && { receipt: {

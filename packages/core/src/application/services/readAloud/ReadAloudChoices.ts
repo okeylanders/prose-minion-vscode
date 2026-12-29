@@ -3,7 +3,7 @@
  * the recent ones (ADR 2026-12-29 D8). The model is an ordinary setting; the
  * voices are this machine's own state.
  */
-import type { GlobalStateStore, SettingsStore } from '@/platform';
+import type { GlobalStateStore, PlatformDisposable, SettingsStore } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { READ_ALOUD_MODEL_SETTING, READ_ALOUD_RHYTHM_SETTING, READ_ALOUD_START, READ_ALOUD_THOUGHTS_SETTING, isReadAloudRhythm, type ReadAloudRhythmChoice } from '@shared/constants/readAloud';
 
@@ -18,7 +18,15 @@ interface ModelVoices {
 const names = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item !== '') : [];
 
 export class ReadAloudChoices {
+  private readonly voiceListeners = new Set<() => void>();
+
   constructor(private readonly settings: Pick<SettingsStore, 'get' | 'update'>, private readonly state: GlobalStateStore) {}
+
+  /** The voice isn't a setting, so nothing else tells the other views of a new one. */
+  onVoiceChosen(listener: () => void): PlatformDisposable {
+    this.voiceListeners.add(listener);
+    return { dispose: () => { this.voiceListeners.delete(listener); } };
+  }
 
   model(): string {
     const chosen = this.settings.get<unknown>(READ_ALOUD_MODEL_SETTING.section, READ_ALOUD_MODEL_SETTING.key);
@@ -62,6 +70,7 @@ export class ReadAloudChoices {
   async chooseVoice(model: string, voice: string): Promise<void> {
     const held = this.voices(model);
     await this.keep(model, { ...held, last: voice, recent: [voice, ...held.recent.filter(name => name !== voice)].slice(0, PROMPT_BUDGETS.readAloud.recentVoices) });
+    for (const listener of [...this.voiceListeners]) { listener(); }
   }
 
   async favourite(model: string, voice: string, on: boolean): Promise<void> {

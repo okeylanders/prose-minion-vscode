@@ -4,7 +4,7 @@ export interface WorkshopPaidRunRoom {
   openRoomInstance(): number;
 }
 
-export type WorkshopPaidRunKind = 'passage-search' | 'category-search' | 'draft-edit' | 'saved-reports';
+export type WorkshopPaidRunKind = 'passage-search' | 'category-search' | 'draft-edit' | 'saved-reports' | 'read-aloud' | 'voice-sample';
 
 export interface WorkshopPaidRun {
   readonly id: number;

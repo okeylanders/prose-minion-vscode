@@ -106,6 +106,7 @@ export class MessageHandler {
   private readonly disposeProcessedUsageResetListener: () => void;
   private readonly disposeDictionaryStatusListener: () => void;
   private readonly disposeSearchStatusListener: () => void;
+  private readonly playback?: { playing(): void; dispose(): void };
   private readonly disposeModelCapabilitiesListener?: () => void;
   private readonly disposeCatalogListener?: () => void;
   private readonly disposeBalanceListener: () => void;
@@ -263,8 +264,13 @@ export class MessageHandler {
       textSourceResolver,
       { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, listen: services.cadenceListen,
         shell: platform.shell, editor: platform.editor,
-        readAloud: uiActions.audio && { service: services.readAloud, choices: services.readAloudChoices, reports: services.savedReports, host: uiActions.audio } }
+        // In a Workshop tab the voices and the player belong to a persona's card.
+        readAloud: room ? undefined : uiActions.audio && { service: services.readAloud, choices: services.readAloudChoices, reports: services.savedReports, host: uiActions.audio } }
     );
+
+    // Only one player sounds at a time in a window.
+    this.playback = uiActions.audio && services.readAloudPlayback.join(() =>
+      void this.postMessage({ type: MessageType.READ_ALOUD_PAUSE, source: 'extension.audio', payload: {}, timestamp: Date.now() }));
 
     this.disposeSearchStatusListener = categorySearchService.addStatusListener(
       this.sendSearchStatus.bind(this)
@@ -418,7 +424,9 @@ export class MessageHandler {
         room.draftEditRunStarter,
         room.reportBatch,
         room.projectFileCreateService,
-        room.savedReports
+        room.savedReports,
+        this.uiActions.audio && { service: services.readAloud, choices: services.readAloudChoices, reports: services.savedReports, host: this.uiActions.audio,
+          measures: services.cadenceSnapshots, files: room.readAloudFiles }
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
@@ -488,6 +496,7 @@ export class MessageHandler {
     this.dictionaryHandler.registerRoutes(this.router);
     this.contextHandler.registerRoutes(this.router);
     this.metricsHandler.registerRoutes(this.router);
+    if (this.playback) { this.router.register(MessageType.READ_ALOUD_PLAYING, async () => { this.playback?.playing(); }); }
     this.searchHandler.registerRoutes(this.router);
     this.configurationHandler.registerRoutes(this.router);
     this.router.register(MessageType.REQUEST_TOKEN_USAGE, async () => this.postWindowTokenUsage());
@@ -803,7 +812,7 @@ export class MessageHandler {
 
     // Send SETTINGS_DATA when any settings change (from VS Code settings panel)
     // This ensures Settings Overlay reflects changes made outside the webview
-    if (affects('proseMinion.readAloud')) { this.metricsHandler.readAloudSettingsChanged(); }
+    if (affects('proseMinion.readAloud')) { this.metricsHandler.readAloudSettingsChanged(); this.workshopHandler?.readAloudSettingsChanged(); }
     const shouldBroadcastGeneral = this.shouldBroadcastGeneralSettings(affects);
     const shouldBroadcastWordSearch = this.shouldBroadcastWordSearchSettings(affects);
     const shouldBroadcastWordFreq = this.shouldBroadcastWordFrequencySettings(affects);
@@ -1030,6 +1039,7 @@ export class MessageHandler {
       this.disposeDictionaryStatusListener();
       this.dictionaryHandler.dispose();
       this.disposeSearchStatusListener();
+      this.playback?.dispose();
       this.searchHandler.dispose();
       this.metricsHandler.dispose();
       this.uiHandler.dispose();

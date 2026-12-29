@@ -85,6 +85,12 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'unknown-tool': 'the batch named an unknown Assistant tool',
   'repeated-tool': 'the batch repeated an Assistant tool',
   'whole-file-required': 'a batch needs a complete pinned file or configured files',
+  'extra-reading': 'one reply may ask for one passage to be read aloud',
+  'quote-not-found': 'the passage it quoted is not in the excerpt word for word',
+  'quote-ambiguous': 'the passage it quoted is in the excerpt more than once. Quote more of it',
+  'lines-not-found': 'the file does not have the lines it named',
+  'nothing-to-read': 'there are no words to read aloud there',
+  'file-unreadable': 'the file it named could not be read just then',
   'extra-run': 'one reply may ask for one Draft Edit run',
   'pasted-excerpt': 'a pasted excerpt has no file to run on',
   'excerpt-unreadable': 'the excerpt’s file could not be verified',
@@ -243,6 +249,11 @@ export function workshopTrailerOutcomeLines(
     const { cards, dropped } = outcomes.reportBatch;
     const parts = [...(cards ? ['shown as a card for the writer to price and run'] : []), ...dropped.map(droppedFor)];
     lines.push(`Your last reply’s report batch requests — ${parts.join(', ')}.`);
+  }
+  if (outcomes.readAloud) {
+    const { cards, dropped } = outcomes.readAloud;
+    const parts = [...(cards ? ['shown as a card for the writer to price and generate'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply’s read aloud requests — ${parts.join(', ')}.`);
   }
   if (outcomes.todos) {
     const parts = [...todoParts(outcomes.todos.changes, todoRows), ...outcomes.todos.dropped.map(droppedFor)];

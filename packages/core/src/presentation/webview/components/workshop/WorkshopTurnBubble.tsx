@@ -13,8 +13,10 @@
 
 import { reportNotSavedLine } from '@shared/constants/reportNotSavedWords';
 import { WorkshopDraftEditCard } from './draftEdit/WorkshopDraftEditCard';
+import { WorkshopReadAloudCard } from './readAloud/WorkshopReadAloudCard';
 import { WorkshopReportBatchCard } from './reportBatch/WorkshopReportBatchCard';
 import type { WorkshopDraftEditControls } from '@hooks/domain/workshop/useWorkshopDraftEdit';
+import type { WorkshopReadAloudControls } from '@hooks/domain/workshop/useWorkshopReadAloud';
 import type { WorkshopReportBatchControls } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { WorkshopTurnImages, type WorkshopTurnImageControls } from '@components/workshop/WorkshopTurnImages';
 import { WorkshopRoomSearchResults, type WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
@@ -138,6 +140,7 @@ interface WorkshopTurnBubbleProps {
   /** A priced flag request in this room (ADR 2026-11-19 D29). */
   draftEdit?: WorkshopDraftEditControls;
   reportBatch?: WorkshopReportBatchControls;
+  readAloud?: WorkshopReadAloudControls;
   /** A persona's passage-search card: its price, Run and results (ADR 2026-11-20 D19). */
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
@@ -449,7 +452,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   onToggleBookmark,
   modelLabel = workshopRawModelId,
   memory,
-  fileEdits, todoReceipt, locationsProposal, draftEdit, reportBatch, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
+  fileEdits, todoReceipt, locationsProposal, draftEdit, reportBatch, readAloud, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
   reactions,
   editOffers,
   trailerWarning,
@@ -851,6 +854,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
       {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
       {draftEdit && turn.draftEditRun && <WorkshopDraftEditCard turn={turn} controls={draftEdit} />}
+      {readAloud && turn.readAloudCard && <WorkshopReadAloudCard turn={turn} controls={readAloud} />}
       {reportBatch && turn.reportBatch && <WorkshopReportBatchCard turn={turn} controls={reportBatch} />}
       {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
       {/* A trailer-only Try again's cards land in the reply that asked for them (ADR 2026-12-04 D6); each stays its own turn's. */}
@@ -862,6 +866,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           {todoReceipt && <WorkshopTodoReceipt turn={answer} controls={todoReceipt} />}
           {locationsProposal && answer.locationsProposal && <WorkshopLocationsProposalCard turn={answer} controls={locationsProposal} />}
           {draftEdit && answer.draftEditRun && <WorkshopDraftEditCard turn={answer} controls={draftEdit} />}
+          {readAloud && answer.readAloudCard && <WorkshopReadAloudCard turn={answer} controls={readAloud} />}
           {reportBatch && answer.reportBatch && <WorkshopReportBatchCard turn={answer} controls={reportBatch} />}
           {passageSearch && (answer.passageSearchRequest || answer.categorySearchRequest) && <WorkshopPaidSearchCard turn={answer} controls={passageSearch} />}
         </div>

@@ -4,8 +4,8 @@
  * by itself, and names nothing about what it plays.
  */
 import * as React from 'react';
+import { Icon } from '../Icon';
 import { announcePlaying, yieldToOthers } from '@utils/audioPlayback';
-import { Icon } from './Icon';
 
 export interface ReadAloudPlayerHandle { focus(): void }
 
@@ -54,9 +54,9 @@ export const ReadAloudPlayer = React.forwardRef<ReadAloudPlayerHandle, ReadAloud
 
     React.useLayoutEffect(() => {
       const element = audio.current;
-      const release = element && yieldToOthers(element);
+      const leave = element && yieldToOthers(element);
       return () => {
-        release?.();
+        leave?.();
         // Leaving the page would end the sound anyway. The place is kept for coming back.
         element?.pause();
         report.current?.(latest.current);

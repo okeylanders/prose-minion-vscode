@@ -48,6 +48,7 @@
 | If the model list loads but the chosen model has no working route, the panel names the model and offers "Choose another model" and "Check again". | The writer can see what's wrong and fix it there. |
 | A `---` on the first line is front matter only when `key:` lines follow. | A selection can start at a scene break, and its first scene must be read. |
 | When some measured words won't be read, the panel gives both counts before the press. | The writer sees what's left out before paying. |
+| When a provider may keep text its safety checks flag, the price says so. | The list of models already did. |
 
 ## Paid calls
 

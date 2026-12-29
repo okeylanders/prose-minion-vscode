@@ -146,7 +146,7 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_REPORT_BATCH_CANCEL)).toBe(true);
     // The Reports tab's one request route (ADR 2026-12-15 addendum R2).
     expect(router.hasHandler(MessageType.WORKSHOP_REPORT_BROWSER_REQUEST)).toBe(true);
-    expect(router.handlerCount).toBe(142);
+    expect(router.handlerCount).toBe(148);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {

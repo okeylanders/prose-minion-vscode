@@ -94,6 +94,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
   /** Either paid call holds the measures it was priced from. */
   const waiting = readingActive || audioActive;
   const readAloudPressed = React.useRef(false);
+  const estimatePressed = React.useRef(false);
   const previousReading = React.useRef(reading);
   const lastResultControl = React.useRef<HTMLElement>();
   React.useLayoutEffect(() => {
@@ -201,7 +202,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
         {cadence.measuring ? 'Measuring…' : measurement || refreshRequired ? 'Measure again' : 'Measure'}</button>
         {modelsSettings && <button type="button" className="btn btn-secondary" aria-expanded={estimateOpen} aria-controls={estimateId}
           aria-disabled={waiting} aria-describedby={waiting ? hintId + '-reading' : undefined}
-          onClick={() => { if (!waiting) { setEstimateOpen(!estimateOpen); readAloud.setOpen(false); } }}>Rhythm reading</button>}
+          onClick={() => { if (!waiting) { estimatePressed.current = !estimateOpen; setEstimateOpen(!estimateOpen); readAloud.setOpen(false); } }}>Rhythm reading</button>}
         {scansion && measurement && <button type="button" data-cadence-scansion className="btn btn-secondary" aria-disabled={!scansion.canRun}
           aria-describedby={hintId + '-scansion'} onClick={() => { if (scansion.canRun) { scansion.run(); } }}>Scansion Report</button>}
         {scansion && measurement && <span id={hintId + '-scansion'} hidden>{scansion.busy
@@ -217,7 +218,7 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}
       {refusal && <p className="pm-ps-refusal" role="alert">{refusal.message}</p>}
       {modelsSettings && <div id={estimateId} hidden={!estimateOpen}>
-        {estimateOpen && <CadenceListenPanel cadence={cadence} models={modelsSettings} measuredSourceLabel={measuredSourceLabel} />}
+        {estimateOpen && <CadenceListenPanel pressedOpen={estimatePressed} cadence={cadence} models={modelsSettings} measuredSourceLabel={measuredSourceLabel} />}
       </div>}
       {modelsSettings && <div id={readAloudId} hidden={!readAloud.open}>
         {readAloud.open && <ReadAloudPanel pressedOpen={readAloudPressed} cadence={cadence} measuredSourceLabel={measuredSourceLabel} />}

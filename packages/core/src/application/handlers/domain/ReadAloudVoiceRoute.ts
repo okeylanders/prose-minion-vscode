@@ -2,7 +2,7 @@ import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAlou
 import { randomUUID } from 'node:crypto';
 import { sameForAnyVoice, type ReadAloudApproval } from '@/application/services/readAloud/readAloudApproval';
 import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
-import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { spokenText } from '@/application/services/readAloud/spokenText';
@@ -12,10 +12,25 @@ import { isReadAloudRhythm } from '@shared/constants/readAloud';
 import { formatUsd } from '@shared/utils/inferenceCost';
 import { estimateSpeechUsd } from '@shared/utils/speechPrice';
 import {
-  MessageType, type ReadAloudChooseMessage, type ReadAloudExtensionToWebviewMessage, type ReadAloudModelView, type ReadAloudModelsRequestMessage,
+  MessageType, type ReadAloudChooseMessage, type ReadAloudChosenPayload, type ReadAloudExtensionToWebviewMessage, type ReadAloudModelView, type ReadAloudModelsRequestMessage,
   type ReadAloudSampleMessage, type ReadAloudSampleResultPayload, type ReadAloudSampleView, type ReadAloudVoicesRequestMessage
 } from '@messages';
 import type { MessageRouter } from '../MessageRouter';
+
+/** A passage a voice is chosen for: its first sentence is what a sample says. */
+export interface ReadAloudVoicePassages {
+  lookup(id: string): Pick<CadenceSnapshotRecord, 'text' | 'sentences'> | undefined;
+  /** For a passage that can change or go away after its price was shown. A frozen one has no need of it. Undefined when it can't be held now. */
+  hold?(id: string): ReadAloudPassageHold | undefined;
+}
+
+export interface ReadAloudPassageHold {
+  /** Aborted when the passage's owner lets go of it. */
+  readonly signal: AbortSignal;
+  /** Read again: does it still say what was priced? */
+  stands(): Promise<boolean>;
+  release(): void;
+}
 
 export type ReadAloudVoicePort = Pick<ReadAloudService, 'plan' | 'run' | 'models' | 'measure' | 'samples'>;
 
@@ -46,17 +61,49 @@ export function sampleSentence({ text: passage }: Pick<CadenceSnapshotRecord, 't
 export class ReadAloudVoiceRoute {
   private offer?: { readonly id: string; readonly snapshotId: string; readonly modelId: string; readonly approval?: ReadAloudApproval; readonly usd?: number };
   private sampling = false;
+  private announced: string;
+  /** This view is choosing a voice itself, and is answered on its own. */
+  private choosingVoice = false;
+  private readonly voiceChosen: { dispose(): void };
 
   constructor(
     private readonly service: ReadAloudVoicePort,
     private readonly choices: ReadAloudChoices,
-    private readonly snapshots: Pick<CadenceSnapshots, 'lookup'>,
+    private readonly snapshots: ReadAloudVoicePassages,
     private readonly audioUrl: (fileName: string) => string | undefined,
     private readonly send: (message: ReadAloudExtensionToWebviewMessage) => void,
     private readonly canStart: () => boolean,
     /** Heard before anything is awaited, so no older price outlives the choice. */
     private readonly onChoosing: () => void
-  ) {}
+  ) {
+    this.announced = this.settings();
+    this.voiceChosen = choices.onVoiceChosen(() => { if (!this.choosingVoice) { this.settingsChanged(); } });
+  }
+
+  dispose(): void { this.voiceChosen.dispose(); }
+
+  private settings(): string {
+    const model = this.choices.model();
+    return JSON.stringify([model, this.choices.voice(model), this.choices.rhythm(), this.choices.thoughts()]);
+  }
+
+  /** The model, the voice or the direction was chosen somewhere else. The view prices again. */
+  settingsChanged(): void {
+    if (this.settings() === this.announced) { return; }
+    this.onChoosing();
+    this.chosen({ requestId: null, kind: 'model', saved: true });
+  }
+
+  /** What a passage can be read with changed, though no choice did. */
+  directionChanged(): void {
+    this.onChoosing();
+    this.chosen({ requestId: null, kind: 'rhythm', saved: true });
+  }
+
+  private chosen(payload: ReadAloudChosenPayload): void {
+    this.announced = this.settings();
+    this.reply(MessageType.READ_ALOUD_CHOSEN, payload);
+  }
 
   private offered(snapshotId: string, modelId: string, plan: ReadAloudPlan | undefined) {
     const usd = plan?.usd;
@@ -137,7 +184,7 @@ export class ReadAloudVoiceRoute {
       if (payload.kind === 'rhythm' && !isReadAloudRhythm(payload.rhythm)) { return; }
       const choice = payload.kind === 'rhythm' ? this.choices.chooseRhythm(payload.rhythm) : this.choices.chooseThoughts(payload.on === true);
       const kept = await choice.then(() => true, () => false);
-      this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId: payload.requestId, kind: payload.kind, saved: kept });
+      this.chosen({ requestId: payload.requestId, kind: payload.kind, saved: kept });
       return;
     }
     if (!validId(payload.modelId) || !['model', 'voice', 'favourite'].includes(payload.kind) ||
@@ -149,14 +196,17 @@ export class ReadAloudVoiceRoute {
     if (model && (payload.kind === 'model' || model.voices.includes(payload.voice))) {
       try {
         if (payload.kind === 'model') { await this.choices.chooseModel(modelId); }
-        else if (payload.kind === 'voice') { await this.choices.chooseVoice(modelId, payload.voice); }
+        else if (payload.kind === 'voice') {
+          this.choosingVoice = true;
+          await this.choices.chooseVoice(modelId, payload.voice).finally(() => { this.choosingVoice = false; });
+        }
         else { await this.choices.favourite(modelId, payload.voice, payload.on === true); }
         saved = true;
       } catch {
         // Settings can refuse a write. The view is told nothing changed.
       }
     }
-    this.reply(MessageType.READ_ALOUD_CHOSEN, { requestId, kind, saved });
+    this.chosen({ requestId, kind, saved });
   }
 
   private async sample({ payload }: ReadAloudSampleMessage): Promise<void> {
@@ -175,7 +225,10 @@ export class ReadAloudVoiceRoute {
       answer({ status: 'priceChanged', newOfferId: offer.id, ...(offer.usd !== undefined && { sampleUsd: offer.usd }) });
       return;
     }
+    const hold = this.snapshots.hold?.(snapshotId);
+    if (this.snapshots.hold && !hold) { answer({ status: 'failed', reason: 'unavailable' }); return; }
     this.sampling = true;
+    const signal = hold?.signal ?? new AbortController().signal;
     try {
       const sentence = sampleSentence(record);
       const kept = (await this.service.samples(sentence, modelId).catch(() => [])).find(audio => audio.voice === voice);
@@ -188,17 +241,19 @@ export class ReadAloudVoiceRoute {
         answer({ status: 'priceChanged', newOfferId: id, ...(usd !== undefined && { sampleUsd: usd }) });
       };
       if (!offer.approval || !sameForAnyVoice(offer.approval, priced.plan.approval)) { renew(); return; }
-      const outcome = await this.service.run(priced.plan, new AbortController().signal);
+      if (signal.aborted) { answer({ status: 'failed', reason: 'unavailable' }); return; }
+      const outcome = await this.service.run(priced.plan, signal, undefined, hold && (() => hold.stands()));
       if (outcome.status === 'ready') {
         const made = this.sampleView(outcome.audio);
         answer(made ? { status: 'ready', sample: made } : { status: 'failed', reason: 'notSaved' });
       } else {
         if (outcome.status === 'priceChanged') { renew(); return; }
-        answer({ status: 'failed', reason: outcome.status === 'failed' ? outcome.reason : 'provider' });
+        answer({ status: 'failed', reason: outcome.status === 'failed' ? outcome.reason : outcome.status === 'changed' ? 'unavailable' : 'provider' });
       }
     } catch {
       answer({ status: 'failed', reason: 'provider' });
     } finally {
+      hold?.release();
       this.sampling = false;
     }
   }

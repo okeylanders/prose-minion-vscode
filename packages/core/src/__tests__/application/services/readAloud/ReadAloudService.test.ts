@@ -24,7 +24,9 @@ function setup() {
     String(input).includes('/generation?id=gen-1') ? cost() : String(input) === SPEECH ? speak(init!) : listsOnly(String(input), lists) ?? new Response(null, { status: 404 }));
   let key: string | undefined = 'key-one';
   let changed = () => {};
-  const keys = { getApiKey: async () => key, onDidChange: (listener: () => void) => { changed = listener; return { dispose: () => { changed = () => {}; } }; } };
+  let reads = 0;
+  let slow: { at: number; wait: () => Promise<void> } | undefined;
+  const keys = { getApiKey: async () => { if (slow && ++reads === slow.at) { await slow.wait(); } return key; }, onDidChange: (listener: () => void) => { changed = listener; return { dispose: () => { changed = () => {}; } }; } };
   const lines: string[] = [];
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
   const { folder, files } = memoryFolder();
@@ -40,7 +42,9 @@ function setup() {
     if (estimate.status !== 'ready') { throw new Error(estimate.refusal.reason); }
     return estimate.plan;
   };
-  return { helper, cost, charged, service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
+  /** Holds the nth read of the key from now. */
+  const holdKey = (at: number, wait: () => Promise<void>) => { reads = 0; slow = { at, wait }; };
+  return { holdKey, helper, cost, charged, service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
 }
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -221,13 +225,14 @@ it('is a reading of these words said this way: the same words in italics are ano
   expect(await other.find(slanted.replace('sat', '*sat*'))).toBeDefined();
 });
 
+const at = (word: string) => ({ start: passage.indexOf(word), end: passage.indexOf(word) + word.length });
+// "very" stands inside emphasis in the passage, and is said without it.
+const measure = [{
+  words: [['Alice', '10'], ['very', '10'], ['tired', '10'], ['of', '0'], ['sitting', '10']].map(([word, stress]) => ({ ...at(word), stress })),
+  breaths: [{ start: 0, end: at('tired').end, syllables: 12 }, { start: at('of').start, end: passage.length, syllables: 11 }], sags: [], pileups: []
+}];
+
 describe('with the measured rhythm', () => {
-  const at = (word: string) => ({ start: passage.indexOf(word), end: passage.indexOf(word) + word.length });
-  // "very" stands inside emphasis in the passage, and is said without it.
-  const measure = [{
-    words: [['Alice', '10'], ['very', '10'], ['tired', '10'], ['of', '0'], ['sitting', '10']].map(([word, stress]) => ({ ...at(word), stress })),
-    breaths: [{ start: 0, end: at('tired').end, syllables: 12 }, { start: at('of').start, end: passage.length, syllables: 11 }], sags: [], pileups: []
-  }];
   const plain = passage.replace(/_/g, '');
   const marked = plain.replace('tired', 'tired [pause]');
   const body = (kit: ReturnType<typeof setup>) => JSON.parse(kit.speak.mock.calls.at(-1)![0].body as string) as Record<string, unknown>;
@@ -309,6 +314,27 @@ describe('with the measured rhythm', () => {
     kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'not-approved' });
     expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
     expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ approved: pickApproval });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t read a passage that changed while its words were picked, and says what the pick cost', async () => {
+    const kit = setup();
+    let standing = true;
+    kit.helper.run.mockImplementation(async () => { standing = false; return { kind: 'drafted', value: { words: [2] }, charges: spent }; });
+    const outcome = await kit.service.run(await kit.priced({ direction: { measure } }), live(), undefined, async () => standing);
+    expect(outcome.status).toBe('changed');
+    expect(await outcome.cost).toEqual(spent);
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('hands the check to the pick too, which is sent the passage’s words', async () => {
+    const kit = setup();
+    let standing = true;
+    kit.helper.run.mockImplementation(async (...asked) => {
+      standing = false;
+      return await (asked[2] as { stands: () => Promise<boolean> }).stands() ? { kind: 'drafted', value: { words: [2] } } : { kind: 'failed', reason: 'not-approved' };
+    });
+    expect(await kit.service.run(await kit.priced({ direction: { measure } }), live(), undefined, async () => standing)).toEqual({ status: 'changed' });
     expect(kit.speak).not.toHaveBeenCalled();
   });
 
@@ -455,4 +481,74 @@ it('says who may keep the text, and what a safety check flags', async () => {
   expect((await priced()).keeps).toBeUndefined();
   const gemini = await priced({ model: 'google/gemini-3.8-flash-tts', voice: undefined });
   expect([gemini.route.zeroRetention, gemini.keeps]).toEqual([true, 'flagged']);
+});
+
+describe('a passage that can change under the press', () => {
+  /** Real service, real wait: the key's read is held open past the moment the passage was read again. */
+  function held() {
+    const kit = setup();
+    let standing = true;
+    const reread = jest.fn(async () => standing);
+    return { ...kit, reread, change: () => { standing = false; } };
+  }
+
+  it('is read again right before the call, and sent while it stands', async () => {
+    const { service, speak, priced, reread } = held();
+    expect(await service.run(await priced(), live(), undefined, reread)).toMatchObject({ status: 'ready' });
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledTimes(1);
+  });
+
+  it('is never sent once it changed while the price was read again', async () => {
+    const { service, speak, priced, reread, change, fetched } = held();
+    const plan = await priced();
+    const answer = fetched.getMockImplementation()!;
+    fetched.mockImplementation(async (input, init) => { if (String(input).endsWith('/endpoints')) { change(); } return answer(input, init); });
+    expect(await service.run(plan, live(), undefined, reread)).toEqual({ status: 'changed' });
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('is never sent once it changed while the key was read, however quick that was', async () => {
+    const { service, speak, priced, reread, change, holdKey } = held();
+    const plan = await priced();
+    holdKey(2, async () => { change(); });
+    expect(await service.run(plan, live(), undefined, reread)).toEqual({ status: 'changed' });
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('is never said once it changed while the key was read after the words were picked', async () => {
+    const { service, speak, priced, reread, change, holdKey, helper } = held();
+    const plan = await priced({ direction: { measure } });
+    holdKey(3, async () => { change(); });
+    expect(await service.run(plan, live(), undefined, reread)).toMatchObject({ status: 'changed', cost: expect.any(Promise) });
+    expect(helper.run).toHaveBeenCalledTimes(1);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('is sent on a machine where the key is always slow to read', async () => {
+    const kit = held();
+    const plan = await kit.priced({ direction: { measure } });
+    const clock = jest.spyOn(Date, 'now');
+    let now = 0;
+    clock.mockImplementation(() => now += 1_000);
+    expect(await kit.service.run(plan, live(), undefined, kit.reread)).toMatchObject({ status: 'ready' });
+    expect(kit.speak).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not sent on a key that changed while it was read again, nor said after the pick', async () => {
+    for (const direction of [undefined, { measure }]) {
+      const { service, speak, priced, setKey } = setup();
+      const plan = await priced({ direction });
+      let reads = 0;
+      const outcome = await service.run(plan, live(), undefined, async () => { if (++reads === (direction ? 2 : 1)) { setKey('key-two'); } return true; });
+      expect(outcome).toMatchObject(direction ? { status: 'failed', reason: 'keyChanged' } : { status: 'priceChanged' });
+      expect(speak).not.toHaveBeenCalled();
+    }
+  });
+
+  it('can’t be read again: nothing is sent', async () => {
+    const { service, speak, priced } = held();
+    expect(await service.run(await priced(), live(), undefined, async () => { throw new Error('/secret/path'); })).toEqual({ status: 'changed' });
+    expect(speak).not.toHaveBeenCalled();
+  });
 });

@@ -67,6 +67,9 @@ import { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHi
 import { WorkshopHighlightPromptModal } from './components/workshop/WorkshopHighlightPromptModal';
 import { useWorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import { useWorkshopDraftEdit } from '@hooks/domain/workshop/useWorkshopDraftEdit';
+import { useWorkshopReadAloud } from '@hooks/domain/workshop/useWorkshopReadAloud';
+import { useAudioPlayback } from '@hooks/useAudioPlayback';
+import { VoicePickerModal } from '@components/shared/voices/VoicePickerModal';
 import { useWorkshopReportBatch } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { useWorkshopPassageSearchControls } from '@components/workshop/passageSearch/useWorkshopPassageSearchControls';
 import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorkshopNamedSessionRecovery';
@@ -817,6 +820,10 @@ export const WorkshopApp: React.FC = () => {
   const reportBatchControls = useWorkshopReportBatch({
     roomKey, roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined, locked: roomMutationLocked
   });
+  const readAloudControls = useWorkshopReadAloud({
+    roomKey, roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined, locked: roomMutationLocked
+  });
+  useAudioPlayback(vscode);
   const passageSearchControls = useWorkshopPassageSearchControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   // A new object each render would re-render every memoized bubble on each streamed token (PR #449 P2-2).
   const turnImageControls = React.useMemo<WorkshopTurnImageControls>(() => ({
@@ -1828,6 +1835,7 @@ export const WorkshopApp: React.FC = () => {
             onHighlightAction={onHighlightAction}
             draftEdit={draftEditControls}
             reportBatch={reportBatchControls}
+            readAloud={readAloudControls}
             passageSearch={passageSearchControls}
             reactions={reactionControls}
             editOffers={editOfferControls}
@@ -2103,6 +2111,8 @@ export const WorkshopApp: React.FC = () => {
       )}
       <WorkshopPastedTextSheet pasted={pastedText} locked={roomMutationLocked} />
       <WorkshopImageViewer viewer={imageViewer} />
+      {readAloudControls.choosingFor !== undefined &&
+        <VoicePickerModal voices={readAloudControls.voices} onClose={() => readAloudControls.chooseVoice(undefined)} />}
       <WorkshopToolsModal
         open={toolsModalOpen}
         activeToolId={workshop.selectedToolId}

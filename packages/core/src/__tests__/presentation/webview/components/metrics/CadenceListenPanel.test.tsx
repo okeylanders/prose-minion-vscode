@@ -98,6 +98,21 @@ it('names the effective Workshop model on the inline trigger and keeps the follo
   expect(within(dialog).getByRole('button', { name: /Same as Workshop \(Claude Sonnet 5\)/ }).getAttribute('aria-pressed')).toBe('true');
 });
 
+it('brings Rhythm reading into view on the press that opens it, and once more with its price', () => {
+  const seen: (string | null)[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.getAttribute('aria-label')); };
+  try {
+    const ui = setup();
+    fireEvent.click(button('Rhythm reading'));
+    ui.price(0.01);
+    ui.price(0.02);
+    fireEvent.click(button('Rhythm reading'));
+    expect(seen).toEqual(['Rhythm reading', 'Rhythm reading']);
+  } finally {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  }
+});
+
 it('opens Rhythm reading beside Measure before measuring without sending or scanning the passage', () => {
   const ui = setup(2, [], false);
   const measure = button('Measure');
