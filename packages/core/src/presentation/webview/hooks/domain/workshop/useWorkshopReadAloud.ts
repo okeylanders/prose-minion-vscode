@@ -168,7 +168,7 @@ export function useWorkshopReadAloud({ roomKey, roomRevision, locked }: { roomKe
       set(turnId, { ...held, stopping: true });
       post('stop', turnId, nextId(), { runRequestId });
     },
-    generateAgain: turnId => set(turnId, { ...current.current.cards.get(turnId), again: true }),
+    generateAgain: turnId => set(turnId, { ...current.current.cards.get(turnId), message: undefined, again: true }),
     deleteAudio: (turnId, audioId) => press('delete', turnId, { audioId }),
     checkAudio,
     chooseVoice: setChoosingFor

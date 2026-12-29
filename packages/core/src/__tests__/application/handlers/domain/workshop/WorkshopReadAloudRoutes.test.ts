@@ -167,6 +167,22 @@ it.each([
   await running;
 });
 
+it('never offers the price the service just turned down', async () => {
+  const { now, run, press, price, last, finish } = await setup();
+  const quote = await price();
+  const running = press(T.run, quote);
+  await settle();
+  now.usd = 0.5;
+  finish({ status: 'priceChanged' });
+  await running;
+  const renewed = last() as Extract<WorkshopReadAloudAnswer, { outcome: 'price-changed' }>;
+  expect(renewed).toMatchObject({ outcome: 'price-changed', estimate: { usd: 0.5 } });
+  void press(T.run, { planKey: (renewed.estimate as { planKey: string }).planKey });
+  await settle();
+  expect(run).toHaveBeenCalledTimes(2);
+  finish({ status: 'stopped' });
+});
+
 it('refuses a press with no price shown, or for another room', async () => {
   const { run, press, last, answers } = await setup();
   await press(T.run, { planKey: 'guessed' });

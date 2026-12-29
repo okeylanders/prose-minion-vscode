@@ -105,6 +105,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
         <p className="pm-audio-facts">{audioFacts(audio)} · kept {keptOn(card.remote)}</p>
       </ReadAloudPlayer>
       <ReadAloudEndedEarly audio={audio} />
+      {!showForm && message !== undefined && <p className="pm-ra-alert" role="alert">{message}</p>}
       {trouble && <p className="pm-ra-alert" role="alert">{trouble === 'not-deleted' ? READ_ALOUD_NOT_DELETED : READ_ALOUD_UNPLAYABLE}</p>}
     </>}
     {showForm && <>

@@ -283,11 +283,16 @@ export class WorkshopReadAloudHandler {
       if (priced === 'unreadable') { settled = { action, outcome: 'refused', message: UNREADABLE }; return; }
       if (persistence.isSessionOperationPending()) { settled = { action, outcome: 'refused', message: BUSY }; return; }
       const { plan } = priced;
-      const reprice = () => {
-        if (plan) { this.offers.set(turnId, plan.planKey); }
-        settled = { action, outcome: 'price-changed', estimate: priced.estimate };
+      // What was just turned down is never offered as the new price.
+      const reprice = async () => {
+        const next = await this.price(turnId, request, ports);
+        if (!owns()) { return; }
+        if (next === 'changed') { settled = { action, outcome: 'changed' }; return; }
+        if (next === 'unreadable') { settled = { action, outcome: 'refused', message: UNREADABLE }; return; }
+        if (next.plan) { this.offers.set(turnId, next.plan.planKey); }
+        settled = { action, outcome: 'price-changed', estimate: next.estimate };
       };
-      if (!plan || choosing !== this.choosing || !planKey || offered !== planKey || plan.planKey !== planKey) { reprice(); return; }
+      if (!plan || choosing !== this.choosing || !planKey || offered !== planKey || plan.planKey !== planKey) { await reprice(); return; }
       let unreadable = false;
       const outcome = await ports.service.run(plan, signal, progress, this.stillStands(turnId, ports, () => { unreadable = true; }));
       const kept = outcome.status === 'ready' ? outcome.audio : undefined;
@@ -299,7 +304,7 @@ export class WorkshopReadAloudHandler {
         this.room.session.settleReadAloudAudio(turnId, reference(kept));
         persistence.markDirty('Read aloud audio');
       }
-      if (outcome.status === 'priceChanged') { reprice(); }
+      if (outcome.status === 'priceChanged') { await reprice(); }
       else if (outcome.status === 'changed' && unreadable) { settled = { action, outcome: 'refused', message: UNREADABLE }; }
       else { settled = outcome.status === 'failed' ? { action, outcome: 'failed', reason: outcome.reason } : { action, outcome: outcome.status }; }
     } catch {

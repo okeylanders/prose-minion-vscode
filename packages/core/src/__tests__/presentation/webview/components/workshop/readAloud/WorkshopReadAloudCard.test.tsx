@@ -106,6 +106,16 @@ it('plays what arrives, with focus on Play, and offers it again or deletes it', 
   expect(text()).toContain('Working out the price…');
 });
 
+it('says why a delete was refused beside the player, and prices again when asked', () => {
+  render(<Room value={{ ...card, audio }} />);
+  fireEvent.click(button('Delete audio'));
+  answer(last(MessageType.WORKSHOP_READ_ALOUD_DELETE), { action: 'delete', outcome: 'refused', message: 'Wait for the current operation to finish.' });
+  expect(screen.getByRole('alert').textContent).toBe('Wait for the current operation to finish.');
+  fireEvent.click(button('Generate again…'));
+  expect(posted(MessageType.WORKSHOP_READ_ALOUD_ESTIMATE)).toHaveLength(1);
+  expect(text()).not.toContain('Wait for the current operation');
+});
+
 it('says when the audio is gone, and prices another', () => {
   render(<Room value={{ ...card, audio }} />);
   expect(posted(MessageType.WORKSHOP_READ_ALOUD_ESTIMATE)).toHaveLength(0);
