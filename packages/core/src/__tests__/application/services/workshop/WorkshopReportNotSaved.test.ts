@@ -72,6 +72,29 @@ describe('a tool the writer runs from the Workshop', () => {
     expect(posted(MessageType.STREAM_COMPLETE).map(each => each.payload.cancelled)).toEqual([true]);
   });
 
+  it('saves nothing for a run that returned no report, and says nothing about it', async () => {
+    const { run, reports, service, session } = await room();
+    service.analyzeProse.mockImplementationOnce(async () => ({
+      toolName: 'prose_analysis', content: 'The model spent it all thinking.', timestamp: new Date(), replySource: 'host-fallback', finishReason: 'length'
+    }) as never);
+    const completed = jest.spyOn(reports, 'completed');
+    await run();
+    expect(completed).not.toHaveBeenCalled();
+    expect(session.readRoomLedger().some(turn => turn.reportNotSaved)).toBe(false);
+  });
+
+  it('saves nothing for a report the room no longer waits for', async () => {
+    const { run, reports, service, session, report, posted } = await room();
+    const answer = service.analyzeProse.getMockImplementation()!;
+    service.analyzeProse.mockImplementationOnce(async (...input) => {
+      session.abandonRun(posted(MessageType.STREAM_STARTED)[0].payload.requestId);
+      return answer(...input);
+    });
+    await run();
+    expect((await reports.list(path))?.total).toBe(0);
+    expect(report()).toBeUndefined();
+  });
+
   it('leaves another room’s turn alone when a save settles late', async () => {
     const { run, session, report } = await room();
     await run();
@@ -96,7 +119,7 @@ describe('the field in a session file (ADR 2026-07-30)', () => {
     report.reportNotSaved = 'text-mismatch';
     expect(parseWorkshopPersistedSession(saved)).toEqual(saved);
     expect(decodeWorkshopPersistedSessionCheckpoint(saved).session.workshop.turns).toEqual(turns);
-    for (const bad of ['', 'no-source', 'toString', true, { reason: 'text-mismatch' }]) {
+    for (const bad of ['', 'no-source', 'saving-off', 'toString', true, { reason: 'text-mismatch' }]) {
       report.reportNotSaved = bad as never;
       expect(() => parseWorkshopPersistedSession(saved)).toThrow(/reportNotSaved/);
     }

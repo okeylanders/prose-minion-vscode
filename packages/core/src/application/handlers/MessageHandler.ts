@@ -761,6 +761,7 @@ export class MessageHandler {
     // Automatic report saving (ADR 2026-12-15 D4a): the sidebar says so while it is off.
     if (affects(`${SAVED_REPORTS_SETTING.section}.${SAVED_REPORTS_SETTING.key}`)) {
       this.savedReportsHandler?.savingChanged();
+      this.workshopHandler?.reportSavingChanged();
     }
 
     if (affects(`proseMinion.${MODEL_RUN_PREFERENCES_KEY}`)) {

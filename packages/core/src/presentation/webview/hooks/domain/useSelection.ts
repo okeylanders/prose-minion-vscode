@@ -154,6 +154,8 @@ export const useSelection = (): UseSelectionReturn => {
     pending.current = undefined;
     resetSearch();
   }, (text, source) => {
+    // The writer's choice wins over a run pressed while its file was still being read.
+    dropRuns();
     setText(text);
     setExcerptSource(source);
     setSourceFound(false);
@@ -266,8 +268,10 @@ export const useSelection = (): UseSelectionReturn => {
 
   const runOnExcerpt = (kind: ExcerptRunKind, run: ExcerptRun) => {
     if (reload.waiting[kind]) { return; }
+    // What either door said of an earlier read isn't about this run.
+    filePicker.clearNotice();
+    reload.clearNotice();
     if (excerptIsWholeFile && excerptSource) { reload.start(kind, excerptSource.uri, run); return; }
-    dropRuns(); // Nothing waits for an excerpt that isn't a file. This clears the last reload's note.
     run(selectedText, excerptSource);
   };
   // Choose file and the reload share one route. A waiting run's answer is never the picker's.

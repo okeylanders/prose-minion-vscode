@@ -418,7 +418,7 @@ describe('file report provenance and adoption', () => {
   });
 
   it('gives the writer one reason per unsaved report, and none for text with no file or a host line', async () => {
-    const { reports, analyze, send, write, run, fileSystem } = setup();
+    const { reports, analyze, send, write, run, fileSystem, settings } = setup();
     const said = async (attempt: ReportAttempt, result = reply) => reportNotSavedReason(await reports.completed(attempt, result));
     expect(await said(await reports.assistant('fresh', source, text))).toBeUndefined();
     expect(await said(await reports.assistant('fresh', undefined, 'Pasted.'))).toBeUndefined();
@@ -427,6 +427,13 @@ describe('file report provenance and adoption', () => {
     expect(await said(await reports.assistant('fresh', { ...source, lineLayoutVerified: false }, text))).toBe('text-mismatch');
     expect(await said(await reports.workshop('fresh', text, 'inherit', { ...excerpt, truncation: { originalWords: 9, keptWords: 5 } } as never)))
       .toBe('excerpt-cut');
+    // An untitled document has an address and no file.
+    expect(await said(await reports.assistant('fresh', { ...source, uri: 'untitled:Untitled-1' }, text))).toBeUndefined();
+    // A pin keeps a byte-order mark that reading the file drops.
+    write('\uFEFF' + text);
+    expect(await said(await reports.workshop('fresh', '\uFEFF' + text, 'inherit', { ...excerpt, text: '\uFEFF' + text }))).toBeUndefined();
+    expect((await reports.list(path, true))?.entries.map(row => [row.origin, row.standing]).sort())
+      .toEqual([['assistant', 'current'], ['workshop', 'current']]);
     write('Alice read on.');
     expect(await said(await reports.workshop('fresh', text, 'inherit', excerpt))).toBe('text-mismatch');
     expect(await said(await reports.assistant('fresh', { ...source, wholeFile: true }, text), { ...reply, hostRefusal: true })).toBeUndefined();
@@ -444,8 +451,11 @@ describe('file report provenance and adoption', () => {
     write(text);
     send.mockClear();
     await analyze('fresh');
+    // The writer turned saving off, so no result repeats it.
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+    await analyze('fresh');
     await reports.list(path);
-    expect(run).toHaveBeenCalledTimes(3);
+    expect(run).toHaveBeenCalledTimes(4);
     expect(send.mock.calls.map(([message]) => message.type)).not.toContain(MessageType.ANALYSIS_REPORT_NOT_SAVED);
   });
 

@@ -80,6 +80,8 @@ export type WorkshopReportBrowserAction =
   | { action: 'page'; walkKey: string | null }
   | { action: 'open' | 'delete'; walkKey: string; id: string; revision: string }
   | { action: 'open-file'; walkKey: string; fileKey: string }
+  /** Shows the automatic-saving setting in the host's settings. No reply: a change arrives as `saving`. */
+  | { action: 'open-setting' }
   /** Report text, on the host (addendum R8). `continueFrom` carries on from where an earlier search stopped. */
   | { action: 'search'; walkKey: string; query: string; continueFrom?: string }
   /** Stops the page and the search in flight, or only the one `only` names. */
@@ -120,6 +122,8 @@ export type WorkshopReportBrowserResult =
     coverage: WorkshopReportCoverage;
     durability: 'project' | 'session';
     sessionReason?: WorkshopReportSessionReason;
+    /** Automatic saving is off (D4b), so only a batch's Run adds reports. */
+    savingOff?: true;
   }
   | {
     kind: 'open';
@@ -151,6 +155,7 @@ export type WorkshopReportBrowserResult =
 export type WorkshopReportBrowserReply =
   | (WorkshopReportBrowserResult & { requestId: string })
   /** Not correlated. `workspace` expires the walk; the others leave it as read and offer Refresh. */
+  | { kind: 'saving'; off: boolean }
   | { kind: 'refresh'; reason: 'workspace' | 'saved' | 'deleted-elsewhere' };
 
 export interface WorkshopReportBrowserReplyMessage extends MessageEnvelope<WorkshopReportBrowserReply> {

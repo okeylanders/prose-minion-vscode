@@ -22,8 +22,8 @@ import { reportStanding, verifyReportText, type ReportProvenance } from './Saved
 export type ReportStandings = Map<string, ReturnType<typeof reportStanding>>;
 
 type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell' | 'log'>;
-/** Closed, for the log: never a path, a tool's text or an error. `no-source` is text with no file, which the writer isn't told. */
-type NotSaved = Exclude<ReportNotSavedReason, 'save-failed'> | 'no-source';
+/** Closed, for the log: never a path, a tool's text or an error. `no-source` is text with no file. */
+type NotSaved = Exclude<ReportNotSavedReason, 'save-failed'> | 'no-source' | 'saving-off';
 export const SAVED_REPORTS_SETTING = { section: 'proseMinion', key: 'reports.saveAutomatically' } as const;
 type Origin = SavedReportDraft['origin'];
 export interface ReportCapture {
@@ -38,10 +38,14 @@ export interface ReportNotSaved { readonly notSaved: NotSaved }
 export type ReportAttempt = ReportCapture | ReportNotSaved;
 type ReportOutcome = Exclude<ReportSave, { kind: 'withdrawn' }> | { kind: 'withdrawn' | 'not-saved'; reason: NotSaved };
 
-/** What the writer is told of an outcome (D4b). Nothing for a saved report, or for text with no file. */
+/**
+ * What the writer is told of an outcome (D4b). Nothing for a saved report, for text with no file, or while the
+ * writer has saving off: that is said once, where reports are listed.
+ */
 export function reportNotSavedReason(outcome: ReportOutcome | undefined): ReportNotSavedReason | undefined {
   if (outcome?.kind === 'failed') { return 'save-failed'; }
-  return outcome && 'reason' in outcome && outcome.reason !== 'no-source' ? outcome.reason : undefined;
+  if (!outcome || !('reason' in outcome) || outcome.reason === 'no-source' || outcome.reason === 'saving-off') { return undefined; }
+  return outcome.reason;
 }
 
 interface Source {
@@ -240,6 +244,8 @@ export class SavedReports {
     const unavailable = () => this.notSaved(origin, 'source-unavailable');
     try {
       if (!this.enabled()) { return this.notSaved(origin, 'saving-off'); }
+      // A document never saved has an address in the editor, and no file.
+      if (/^untitled:/i.test(source.uri)) { return this.notSaved(origin, 'no-source'); }
       const absolute = this.sourcePath(source.uri);
       if (!absolute) { return unavailable(); }
       const address = this.store.address(absolute);
@@ -288,7 +294,8 @@ export class SavedReports {
     const selection = source.kind === 'editor-selection';
     return this.capture(toolId, 'workshop', {
       uri: source.sourceUri, ...(selection && { startLine: source.startLine, endLine: source.endLine })
-    }, text, selection ? 'selection' : 'file', !selection);
+      // A pin keeps the file's byte-order mark. Reading the file for the check drops it.
+    }, text.replace(/^\uFEFF/, ''), selection ? 'selection' : 'file', !selection);
   }
 
   /** Only an adopted result calls this. Queue synchronously so shutdown can drain the accepted write. */

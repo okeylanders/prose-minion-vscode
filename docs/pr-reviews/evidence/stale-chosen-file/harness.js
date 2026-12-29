@@ -39,7 +39,7 @@ const post = (page, type, payload) => page.evaluate((m) => window.postMessage(m,
 const REPORT = '### The door\n\nThe pause before she opens it does its work. Let the garden arrive a beat later.';
 const report = (id, extra) => ({ id, role: 'assistant', kind: 'tool_run', participant: 'tool', artifact: 'tool_report', toolId: 'prose', toolLabel: 'Prose',
   reportTurnId: id, content: REPORT, timestamp: 2, excerptVersion: 1, reportNotSaved: 'text-mismatch', ...extra });
-const TURNS = [report('turn-1'), report('turn-2', { toolId: 'fresh', toolLabel: 'Fresh', reportNotSaved: 'saving-off', capability: {
+const TURNS = [report('turn-1'), report('turn-2', { toolId: 'fresh', toolLabel: 'Fresh', reportNotSaved: 'result-incomplete', capability: {
   operation: 'analysis.run', status: 'success', requestSummary: 'Fresh', requestedByPersonaId: 'jill', invokedBy: { kind: 'host' } } })];
 const SESSION = {
   session: {

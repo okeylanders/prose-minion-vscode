@@ -41,13 +41,14 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
       timestamp: Date.now(), payload: { action: 'reload', uri, requestId } });
   };
 
-  /** Ends every waiting run unsent, and any earlier note with it. */
+  /** Ends every waiting run unsent. One edit or paste can call this more than once, so its own note outlasts the next call. */
   const drop = React.useCallback((said = EXCERPT_MOVED_ON) => {
     const waited = !!pending.current.analysis || !!pending.current.context;
     pending.current = {};
-    setNotice(waited ? said : '');
+    setNotice(earlier => waited ? said : earlier === EXCERPT_MOVED_ON ? earlier : '');
     if (waited) { sync(); }
   }, [sync]);
+  const clearNotice = React.useCallback(() => setNotice(''), []);
   const stop = React.useCallback(() => drop('Stopped. Nothing was sent.'), [drop]);
 
   /** False when the answer isn't one a run waits for. */
@@ -71,5 +72,5 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
     return true;
   };
 
-  return { waiting, slow: active && slow, notice, start, drop, stop, handleReply };
+  return { waiting, slow: active && slow, notice, start, drop, clearNotice, stop, handleReply };
 }

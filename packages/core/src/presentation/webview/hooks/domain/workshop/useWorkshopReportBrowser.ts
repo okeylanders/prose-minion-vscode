@@ -74,6 +74,8 @@ export interface WorkshopReportBrowserState {
   coverage?: WorkshopReportCoverage;
   durability?: 'project' | 'session';
   sessionReason?: WorkshopReportSessionReason;
+  /** Automatic saving is off: finished analyses aren't adding reports. */
+  savingOff: boolean;
   loading: boolean;
   error?: string;
   /** A report was saved or deleted elsewhere since the walk began: Refresh reads again. */
@@ -92,6 +94,7 @@ export interface WorkshopReportBrowserState {
 
 export interface WorkshopReportBrowserActions {
   openBrowser: () => void;
+  openSavingSetting: () => void;
   closeBrowser: () => void;
   loadMore: () => void;
   refresh: () => void;
@@ -146,6 +149,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
   const [coverage, setCoverage] = React.useState<WorkshopReportCoverage | undefined>(undefined);
   const [durability, setDurability] = React.useState<'project' | 'session' | undefined>(undefined);
   const [sessionReason, setSessionReason] = React.useState<WorkshopReportSessionReason | undefined>(undefined);
+  const [savingOff, setSavingOff] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>(undefined);
   const [refreshOffered, setRefreshOffered] = React.useState(false);
@@ -378,6 +382,10 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
       }
       return;
     }
+    if (reply.kind === 'saving') {
+      setSavingOff(reply.off);
+      return;
+    }
     const entry = pending.current.get(reply.requestId);
     if (!entry) {
       return;
@@ -425,6 +433,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
         setCoverage(reply.coverage);
         setDurability(reply.durability);
         setSessionReason(reply.sessionReason);
+        setSavingOff(!!reply.savingOff);
         setLoading(false);
         return;
       case 'open':
@@ -469,6 +478,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     ...(coverage ? { coverage } : {}),
     ...(durability ? { durability } : {}),
     ...(sessionReason ? { sessionReason } : {}),
+    savingOff,
     loading,
     ...(error ? { error } : {}),
     refreshOffered,
@@ -480,6 +490,7 @@ export function useWorkshopReportBrowser(): UseWorkshopReportBrowserReturn {
     sheet,
     ...(textSearch ? { textSearch } : {}),
     openBrowser,
+    openSavingSetting: () => { send({ action: 'open-setting' }); },
     closeBrowser,
     loadMore,
     refresh: () => { restarts.current = 0; readFromStart(); },

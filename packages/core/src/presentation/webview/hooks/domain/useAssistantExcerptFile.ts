@@ -27,6 +27,7 @@ export function useAssistantExcerptFile(onRead: () => void, adopt: (text: string
     delete pending.current.file;
     setNotice('');
   }, []);
+  const clearNotice = React.useCallback(() => setNotice(''), []);
   const clearSearch = React.useCallback(() => {
     delete pending.current.search;
     setResults(null);
@@ -71,5 +72,5 @@ export function useAssistantExcerptFile(onRead: () => void, adopt: (text: string
       if (payload.kind === 'refused') { setNotice(payload.message); }
     }
   };
-  return {isOpen, catalog, unreadable, results, notice, open, close, search, clearSearch, pick, explore, handleReply, invalidateRead};
+  return {isOpen, catalog, unreadable, results, notice, open, close, search, clearSearch, pick, explore, handleReply, invalidateRead, clearNotice};
 }

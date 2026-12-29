@@ -45,7 +45,8 @@ function setup(state: Record<string, unknown> | undefined = chosen) {
   const workspace = createFakeWorkspace({ workspaceFolders: () => [{ name: 'Novel', path: '/novel' }] });
   const settings = createFakeSettings();
   const log = { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() };
-  const shell = createFakeShellService({ pickFile: async () => ({ fsPath: path, uri }) });
+  const picked = { path };
+  const shell = createFakeShellService({ pickFile: async () => ({ fsPath: picked.path, uri: 'file://' + picked.path }) });
   const editor = createFakeEditorContext();
   const unsaved = { value: false };
   const reports = new SavedReports(new SavedReportStore(fileSystem, workspace, log), { editor, fileSystem, shell, settings, workspace, log }, () => undefined);
@@ -78,7 +79,7 @@ function setup(state: Record<string, unknown> | undefined = chosen) {
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const box = () => screen.getByPlaceholderText<HTMLTextAreaElement>(/Select text in your editor/);
   const ui = render(<App />);
-  return { fileSystem, write, vscode, run, brief, reports, settings, log, unsaved, deliver, press, box, ui };
+  return { fileSystem, write, vscode, run, brief, reports, settings, log, unsaved, picked, deliver, press, box, ui };
 }
 
 afterEach(cleanup);
@@ -189,8 +190,10 @@ it.each([
   press('Prose');
   press('Generate context with assistant');
   act_(box());
-  expect(screen.getByText(/nothing was sent/)).toBeTruthy();
   await deliver();
+  // The box and a second keystroke each report the change again. The note stays.
+  if (held !== before) { fireEvent.change(box(), { target: { value: held + '!' } }); fireEvent.change(box(), { target: { value: held } }); }
+  expect(screen.getByText('The excerpt changed before the run started, so nothing was sent.')).toBeTruthy();
   expect(run).not.toHaveBeenCalled();
   expect(brief).not.toHaveBeenCalled();
   expect(box().value).toBe(held);
@@ -213,6 +216,34 @@ it('offers Stop on a slow reload, and sends nothing after it', async () => {
   expect(box().value).toBe(before);
 });
 
+it('sends one run for a second press while the reload is out', async () => {
+  const { write, run, deliver, press, vscode } = setup();
+  await deliver();
+  write(after);
+  press('Prose');
+  press('Prose');
+  press('Dialogue & Beats');
+  await deliver();
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(vscode.postMessage.mock.calls.filter(([message]) => message.payload?.action === 'reload')).toHaveLength(1);
+});
+
+it('keeps a file chosen while a run on the last one was waiting, and sends nothing', async () => {
+  const { fileSystem, run, deliver, press, box, vscode, picked } = setup();
+  await deliver();
+  const next = '/novel/chapters/alice-ch4.md';
+  fileSystem.files.set(next, new TextEncoder().encode('The garden was empty.'));
+  picked.path = next;
+  press('Choose file for the excerpt');
+  fireEvent.click(screen.getByRole('button', { name: /Explore project folders/ }));
+  press('Prose');
+  await deliver();
+  expect(run).not.toHaveBeenCalled();
+  expect(box().value).toBe('The garden was empty.');
+  expect(vscode.setState.mock.calls.at(-1)?.[0].excerptSource.displayPath).toBe('chapters/alice-ch4.md');
+  expect(screen.getByText(/nothing was sent/)).toBeTruthy();
+});
+
 it('runs the analysis and the context brief from their own reads', async () => {
   const { write, run, brief, deliver, press } = setup();
   await deliver();
@@ -231,27 +262,38 @@ it('says so when the editor holds unsaved changes, and when the file moves on af
   press('Prose');
   await deliver();
   expect(screen.getByText('Unsaved changes in the editor aren’t included.')).toBeTruthy();
+  // Choose file says it too. A run then says it once, or not at all.
+  press('Choose file for the excerpt');
+  fireEvent.click(screen.getByRole('button', { name: /Explore project folders/ }));
+  await deliver();
+  expect(screen.getAllByText('Unsaved changes in the editor aren’t included.')).toHaveLength(1);
+  press('Prose');
+  await deliver();
+  expect(screen.getAllByText('Unsaved changes in the editor aren’t included.')).toHaveLength(1);
   unsaved.value = false;
   const assistant = reports.assistant.bind(reports);
   jest.spyOn(reports, 'assistant').mockImplementationOnce((...input) => { write('Alice left.'); return assistant(...input); });
   press('Prose');
   await deliver();
-  expect(run.mock.calls.map(([text]) => text)).toEqual([before, before]);
+  expect(run.mock.calls.map(([text]) => text)).toEqual([before, before, before]);
+  expect(screen.queryByText(/Unsaved changes/)).toBeNull();
   expect(screen.getByText(/Report not saved: the text isn’t an exact copy/)).toBeTruthy();
 });
 
 it('keeps the not-saved line with its result across a restart, and drops it at the next run', async () => {
   const first = setup();
   await first.deliver();
-  await first.settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+  fireEvent.change(first.box(), { target: { value: before + ' She knocked.' } });
   first.press('Prose');
   await first.deliver();
-  expect(screen.getByText('Report not saved: automatic saving is off.')).toBeTruthy();
+  expect(screen.getByText(/Report not saved: the text isn’t an exact copy/)).toBeTruthy();
   const remembered = first.vscode.setState.mock.calls.at(-1)?.[0];
   first.ui.unmount();
   const second = setup(remembered);
-  expect(screen.getByText('Report not saved: automatic saving is off.')).toBeTruthy();
+  expect(screen.getByText(/Report not saved: the text isn’t an exact copy/)).toBeTruthy();
   await second.deliver();
+  second.write(before + ' She knocked.');
+  second.press('Clear excerpt source');
   second.press('Prose');
   await second.deliver();
   expect(second.run).toHaveBeenCalledTimes(1);

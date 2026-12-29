@@ -288,7 +288,8 @@ why automatic saving had stopped.
   the reload is an honest "not saved".
 - An edit, another excerpt, a cleared source or Stop before the answer drops
   the run. Nothing is sent, and a late answer changes nothing. Each of the
-  two kinds of run (an analysis, a context brief) waits for its own read.
+  two kinds of run (an analysis, a context brief) waits for its own read. A
+  file still being chosen when a run is pressed wins too, once it arrives.
 - A file that can't be read, or is empty, sends nothing. The sidebar says why
   and keeps the text, and × still lets the writer run on it.
 - A changed file is said in one line. So are unsaved editor changes, which a
@@ -300,12 +301,20 @@ why automatic saving had stopped.
   phrase per reason from one table
   (`shared/constants/reportNotSavedWords.ts`), in the sidebar and the
   Workshop alike. A failed save is one of the reasons.
-- Text with no file to save against (pasted, typed, or supplied by a persona)
+- Automatic saving being off isn't said beside each result: the writer turned
+  it off. The sidebar says it once (D4a), and so does the Workshop's Reports
+  tab now, with **Open setting**. The tab's page answer carries `savingOff`
+  and a change of the setting posts `saving`, which leaves the list as read.
+- Text with no file to save against (pasted, typed, from an untitled
+  document, or supplied by a persona)
   says nothing. Neither does a host line shown in a report's place, such as a
   missing API key: there was no report.
 - Edited text, and a found passage whose lines don't match, are
   `text-mismatch` in the log too. They were `no-source`, which reads as
   pasted text. An excerpt cut to fit is `excerpt-cut`.
+- A pinned excerpt keeps its file's byte-order mark and reading the file drops
+  it, so such a chapter's reports never matched. The check now drops it from
+  both.
 - The sidebar takes the line only for the result on screen, and keeps it with
   that result. In the Workshop it is `reportNotSaved` on the report's turn:
   optional, exact and forward-only. It isn't exported, recalled or told to a
