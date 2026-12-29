@@ -65,12 +65,13 @@ describe('transcript.tabs', () => {
   it('says what it cannot list: a tab still opening, and restored tabs VS Code has not loaded', async () => {
     const { view, quest } = await mainAndSideQuest();
     await view.addTab('Workshop · Croquet', { initialize: false });
-    view.setNotLoaded(2);
+    view.setNotLoaded('Workshop · Chapter 5.7', 'Workshop');
 
     const { content } = await list(quest);
 
     expect(content).toContain('3. “Workshop · Croquet” · still opening, so it has no id yet');
-    expect(content).toContain('2 more Workshop tabs are in this window but not loaded');
+    expect(content).toContain('2 more Workshop tabs are in this window but not loaded yet: “Workshop · Chapter 5.7”, “Workshop”. ');
+    expect(content).toContain('ask the writer to click it once, then ask you again. If its conversation was saved, you can read the saved session now');
   });
 
   it('counts tabs past its bound, and rows the window has no room for', async () => {
@@ -205,6 +206,11 @@ describe('transcript.read of an open tab', () => {
 
     expect((await list(quest)).content).toContain(main.tabId());
     expect((await read(quest, main.tabId())).content).toContain('Only the Cat.');
+    // A saved session named beside it can't be read here, and takes nothing from the tab.
+    const mixed = await quest.capability().fulfill({ capability: 'transcript.read', sessions: [{ sessionId: main.tabId() }, { sessionId: 'saved-1' }] });
+    expect(mixed.status).toBe('partial');
+    expect(mixed.content).toContain('Only the Cat.');
+    expect(mixed.content).toContain('The saved session saved-1 was not read. Session recall needs an open workspace folder.');
   });
 
   it('reads tabs and saved sessions in one call, each with its own place', async () => {
@@ -229,6 +235,56 @@ describe('transcript.read of an open tab', () => {
     const lines = (quest.log.appendLine as jest.Mock).mock.calls.join('\n');
     expect(lines).toContain('tabs listed=2 notLoaded=0');
     expect(lines).not.toMatch(/Tea party|Hatter|Dormouse|midnight/);
+  });
+});
+
+describe('a link to a message in an open tab', () => {
+  it('prints each message’s ref on a tab’s read alone, and counts it delivered to whoever read it', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const { sessionId } = await main.coordinator.saveNamed('Tea party');
+    const capability = quest.capability();
+    const tab = await capability.fulfill({ capability: 'transcript.read', sessions: [{ sessionId: main.tabId() }], last: 1 });
+
+    const reply = main.session.readRoomLedger().at(-1)!;
+    const ref = `${main.tabId()}/${reply.id}`;
+    expect(tab.content).toContain(` · message ${ref}]`);
+    expect(tab.metadata!.sessions).toEqual([expect.objectContaining({ sessionId: main.tabId(), messages: [reply.id] })]);
+    expect(capability.wasSavedRefDelivered(ref)).toBe(true);
+    expect(capability.wasSavedRefDelivered(main.tabId())).toBe(true);
+    expect(capability.wasSavedRefDelivered(`${main.tabId()}/turn-1-user-1`)).toBe(false);
+    expect(quest.capability().wasSavedRefDelivered(ref)).toBe(false);
+    expect((await read(quest, sessionId, { last: 1 })).content).not.toContain(' · message ');
+    // The list names tabs, so a link may name one alone.
+    const listing = quest.capability();
+    await listing.fulfill({ capability: 'transcript.tabs' });
+    expect([listing.wasSavedRefDelivered(main.tabId()), listing.wasSavedRefDelivered(ref)]).toEqual([true, false]);
+  });
+
+  it('keeps answering after a Save when only the link was ever asked about, as after a reload', async () => {
+    const { main, quest } = await mainAndSideQuest();
+    const { sessionId } = main.coordinator.openRoomIdentity();
+    expect(quest.recall.openTabDestination(sessionId)).toBeDefined();
+    await main.coordinator.saveNamed('Tea party');
+    expect(quest.recall.openTabDestination(sessionId)).toEqual({ roomId: main.roomId, thisTab: false });
+  });
+
+  it('comes to the tab, its saved session, or one reason, as the tab stands when asked', async () => {
+    const { view, main, quest } = await mainAndSideQuest();
+    const { sessionId } = main.coordinator.openRoomIdentity();
+    const turnId = main.session.readRoomLedger().at(-1)!.id;
+    await list(quest);
+
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'open' });
+    expect(quest.recall.openTabLink({ sessionId, turnId: 'turn-404' })).toEqual({ kind: 'dropped', reason: 'turn-not-found' });
+    expect(quest.recall.openTabDestination(sessionId)).toEqual({ roomId: main.roomId, thisTab: false });
+    expect(main.recall.openTabDestination(sessionId)).toEqual({ roomId: main.roomId, thisTab: true });
+
+    const saved = await main.coordinator.saveNamed('Tea party');
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'open', savedSessionId: saved.sessionId });
+
+    view.close(main.tab);
+    expect(quest.recall.openTabLink({ sessionId, turnId })).toEqual({ kind: 'dropped', reason: 'tab-not-open' });
+    expect(quest.recall.openTabDestination(sessionId)).toBeUndefined();
   });
 });
 

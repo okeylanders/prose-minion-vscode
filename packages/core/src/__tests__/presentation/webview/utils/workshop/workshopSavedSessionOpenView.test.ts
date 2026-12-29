@@ -33,6 +33,10 @@ const LINES: Readonly<Record<WorkshopSavedSessionOpenOutcome, { text: string; wa
     text: 'Another saved session file uses this session’s id, so it can’t be opened from here. Keep one of the files in prose-minion/sessions.',
     warn: true
   },
+  'tab-closed': {
+    text: 'That tab couldn’t be found. If it’s in this window, click it once, then try again. Otherwise look in Sessions, or under Unsaved Sessions if it was never saved.',
+    warn: true
+  },
   refused: { text: 'That link couldn’t be opened from this reply.', warn: true },
   failed: { text: `“${TITLE}” couldn’t be opened. Try again.`, warn: true }
   /* eslint-enable @typescript-eslint/naming-convention */

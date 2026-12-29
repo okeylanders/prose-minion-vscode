@@ -1338,7 +1338,8 @@ export const WorkshopApp: React.FC = () => {
     for (const [turnId, result] of savedSessionOpen.results) {
       if (result.outcome !== 'this-room' || scrolledForPress.current.has(result.requestId)) { continue; }
       scrolledForPress.current.add(result.requestId);
-      const target = threadTurns.find((turn) => turn.id === turnId)?.goToSavedSession?.turnId;
+      const reply = threadTurns.find((turn) => turn.id === turnId);
+      const target = (reply?.goToSavedSession ?? reply?.goToOpenTab)?.turnId;
       if (target) { jumpToTodoSource(target); }
     }
   }, [savedSessionOpen.results, threadTurns, jumpToTodoSource]);

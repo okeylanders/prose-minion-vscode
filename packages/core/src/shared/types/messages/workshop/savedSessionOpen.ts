@@ -18,12 +18,15 @@ import type { MessageEnvelope, MessageType } from '../base';
  *   `ambiguous-session`: no tab opened (the design's frame 7).
  * - `newer-version`: no tab opened; the file holds a field or version this
  *   build doesn't know, so updating helps and trying again doesn't.
+ * - `tab-closed`: the link named an unsaved tab, and no open tab answers to
+ *   it now (ADR 2026-10-05, amendment 2026-12-29 T6); nothing opened.
  * - `refused`: the press itself could not be read (`reason`).
  * - `failed`: the tab could not be opened.
  */
 export const WORKSHOP_SAVED_SESSION_OPEN_OUTCOMES = [
   'this-room', 'revealed', 'opened', 'turn-gone',
   'session-gone', 'session-busy', 'recovery-required', 'newer-version', 'ambiguous-session',
+  'tab-closed',
   'refused', 'failed'
 ] as const;
 export type WorkshopSavedSessionOpenOutcome = typeof WORKSHOP_SAVED_SESSION_OPEN_OUTCOMES[number];
@@ -39,7 +42,7 @@ export type WorkshopSavedSessionOpenRefusal = typeof WORKSHOP_SAVED_SESSION_OPEN
 export interface WorkshopOpenSavedSessionPayload {
   requestId: string;
   roomRevision: number;
-  /** The reply turn holding `goToSavedSession`. */
+  /** The reply turn holding `goToSavedSession` or `goToOpenTab`. */
   turnId: string;
 }
 

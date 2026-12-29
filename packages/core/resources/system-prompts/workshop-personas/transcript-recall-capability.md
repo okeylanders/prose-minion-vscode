@@ -126,7 +126,9 @@ Read an open tab by its id, copied whole from the list into `<session>`:
 </prose-minion-tool-call>
 ```
 
-A tab is read as it stands now, with messages that are not saved yet. When a reply is still being written there, the read says so. You can only read a tab; nothing you do here changes it. Its id works until the tab closes or another conversation is opened in it. After that it is refused, so list the tabs again. A restored tab the writer has not clicked yet is not loaded; the list counts those, and tells you what to ask. Everything else about reads is the same: `turns="…"`, `<detail>`, continuations and limits.
+A tab is read as it stands now, with messages that are not saved yet. When a reply is still being written there, the read says so. You can only read a tab; nothing you do here changes it. Its id works until the tab closes or another conversation is opened in it. After that it is refused, so list the tabs again. A restored tab the writer has not clicked yet is not loaded; the list names those when it can, and says what to ask the writer. If such a tab's session was saved, you can read it as a saved session. Everything else about reads is the same: `turns="…"`, `<detail>`, continuations and limits.
+
+A read of an open tab shows each message's ref in its heading, `message tab@{session id}/{turn id}`. To point the writer to one, end the reply with `<prose-minion-go-to-turn>tab@6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7</prose-minion-go-to-turn>`, copied whole; the writer presses it to see that tab at that message. For the tab itself, use its id alone, as `<prose-minion-go-to-turn>tab@6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10</prose-minion-go-to-turn>`. A reply still holds at most one Go to message control.
 
 List the to-dos saved in other sessions. Every field is optional:
 

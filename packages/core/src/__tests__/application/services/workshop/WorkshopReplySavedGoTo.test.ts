@@ -6,6 +6,7 @@
  */
 
 import type { WorkshopTurn } from '@messages';
+import type { WorkshopRecallOpenTabLink } from '@/application/services/workshop/recall/WorkshopRecallOpenTabs';
 import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
 import { parseWorkshopSavedTurnRef, workshopSavedMessageRef } from '@shared/utils/workshopSavedTurnRef';
 import { workshopTrailerOutcomeLines } from '@shared/constants/workshopTrailerOutcomeWords';
@@ -34,7 +35,7 @@ function setup() {
   function finish(
     requestId: string,
     content: string,
-    options: { delivered?: string[]; verdict?: WorkshopSavedGoToVerdict; readFor?: string; principal?: WorkshopCapabilityPrincipal } = {}
+    options: { link?: WorkshopRecallOpenTabLink; delivered?: string[]; verdict?: WorkshopSavedGoToVerdict; readFor?: string; principal?: WorkshopCapabilityPrincipal } = {}
   ) {
     const ref = options.readFor ?? content.match(/<prose-minion-go-to-turn>([^<]*)</)?.[1] ?? '';
     const saved: WorkshopReplySavedGoTo | undefined = options.verdict ? { reply: content, ref, verdict: options.verdict } : undefined;
@@ -44,6 +45,7 @@ function setup() {
         principal: options.principal ?? host, roomRevision: session.readRoomRevision(), liveSessionId: () => liveSessionId,
         wasDelivered: () => false,
         wasSavedDelivered: (candidate) => (options.delivered ?? []).includes(candidate),
+        openTabLink: () => options.link ?? { kind: 'dropped', reason: 'tab-not-open' },
         ...(saved ? { saved } : {})
       },
       result: { toolName: 'test', timestamp: new Date(54321), content, conversationId: 'host', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } },
@@ -239,6 +241,69 @@ describe('goToSavedSession persistence (ADR 2026-07-30)', () => {
     expect(parseWorkshopPersistedSession(saved)).toEqual(saved);
     // A saved mark on a side that counts no frame at all is refused.
     reply.trailerOutcomes.goTo = { kept: 0, dropped: [], saved: true };
+    expect(() => parseWorkshopPersistedSession(saved)).toThrow();
+  });
+});
+
+describe('a link to an open tab (ADR 2026-10-05, amendment 2026-12-29 T6)', () => {
+  const TAB = `tab@${SESSION}/turn-7-assistant-1`;
+  const send = (content: string, options: Parameters<ReturnType<typeof setup>['finish']>[2]): WorkshopTurn => {
+    const { session, finish } = setup();
+    session.beginPersonaMessage('run', 'Show me.');
+    return finish('run', content, options)!;
+  };
+  const linked = `There it is.\n${frame(TAB)}`;
+
+  it('keeps an unsaved tab’s link by ids, and a saved tab’s as that saved session’s', () => {
+    const unsaved = send(linked, { delivered: [TAB], link: { kind: 'open' } });
+    expect(unsaved).toMatchObject({ content: 'There it is.', goToOpenTab: { sessionId: SESSION, turnId: 'turn-7-assistant-1' } });
+    expect(unsaved.goToSavedSession).toBeUndefined();
+    expect(unsaved.trailerOutcomes!.goTo).toEqual({ kept: 1, dropped: [], tab: true });
+    expect(workshopTrailerOutcomeLines(unsaved.trailerOutcomes!)).toEqual(["Your last reply's open-tab link: 1 shown as a link to another tab."]);
+
+    const saved = send(linked, { delivered: [TAB], link: { kind: 'open', savedSessionId: 'named-1' } });
+    expect(saved.goToSavedSession).toEqual({ sessionId: 'named-1', turnId: 'turn-7-assistant-1' });
+    expect(saved.goToOpenTab).toBeUndefined();
+    expect(saved.trailerOutcomes!.goTo).toEqual({ kept: 1, dropped: [], saved: true });
+  });
+
+  it.each([
+    ['not-delivered', [], { kind: 'open' }],
+    ['tab-not-open', [TAB], undefined],
+    ['turn-not-found', [TAB], { kind: 'dropped', reason: 'turn-not-found' }]
+  ] as const)('drops a link as %s, and tells the writer it was a link to another tab', (reason, delivered, link) => {
+    const turn = send(linked, { delivered: [...delivered], ...(link ? { link } : {}) });
+    expect(turn.goToOpenTab).toBeUndefined();
+    expect(turn.trailerOutcomes!.goTo).toEqual({ kept: 0, dropped: [{ reason, count: 1 }], tab: true });
+    expect(JSON.stringify(workshopTrailerWarningText(workshopTrailerWarningView(turn)!, 'Jill'))).toContain('link to another tab');
+  });
+
+  it('says so when the link was the whole reply', () => {
+    expect(send(frame(TAB), { delivered: [TAB], link: { kind: 'open' } }).content).toBe('Pointed to another tab.');
+  });
+
+  // Named and rolling v2 files from released builds, before this field and the `tab` mark existed.
+  const prior = (suffix = '') => JSON.parse(JSON.stringify(require('../../../fixtures/workshop-session-v2-before-reply-billing' + suffix + '.json')));
+  it.each(['', '-rolling'])('reads the earlier%s session unchanged, and round-trips only ids on a persona reply', (suffix) => {
+    const saved = prior(suffix);
+    expect(JSON.stringify(saved)).not.toContain('goToOpenTab');
+    expect(decodeWorkshopPersistedSessionCheckpoint(prior(suffix)).session.workshop.turns).toEqual(saved.workshop.turns);
+    const reply = saved.workshop.turns.find((turn: WorkshopTurn) => turn.role === 'assistant' && turn.participant === 'host');
+    reply.goToOpenTab = { sessionId: SESSION, turnId: 'turn-7' };
+    reply.trailerOutcomes = { goTo: { kept: 1, dropped: [], tab: true } };
+    expect(parseWorkshopPersistedSession(saved)).toEqual(saved);
+    for (const bad of [{ sessionId: SESSION, name: 'Tea party' }, { turnId: 'turn-7' }, { sessionId: `tab@${SESSION}` }]) {
+      reply.goToOpenTab = bad;
+      expect(() => parseWorkshopPersistedSession(saved)).toThrow();
+    }
+    reply.goToOpenTab = { sessionId: SESSION };
+    expect(parseWorkshopPersistedSession(saved)).toEqual(saved);
+    for (const other of [{ goToSavedSession: { sessionId: SESSION } }, { goToTurn: { ref: `current@${SESSION}/turn-7` } }]) {
+      Object.assign(reply, other);
+      expect(() => parseWorkshopPersistedSession(saved)).toThrow('the only link on its reply');
+      Object.keys(other).forEach((field) => { delete reply[field as keyof WorkshopTurn]; });
+    }
+    reply.trailerOutcomes.goTo = { kept: 1, dropped: [], tab: true, saved: true };
     expect(() => parseWorkshopPersistedSession(saved)).toThrow();
   });
 });

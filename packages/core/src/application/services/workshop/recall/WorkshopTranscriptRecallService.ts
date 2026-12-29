@@ -27,7 +27,8 @@ import type { WorkshopCapabilityPrincipal, WorkshopRecallSessionCursor, Workshop
 import type { WorkshopLiveRoomReactions } from './WorkshopLiveRoomReactions';
 import { listWorkshopRecallReactions, workshopRecallReactionsLogLine, type WorkshopRecallReactionsListed } from './WorkshopRecallReactionQuery';
 import { NO_SAVED_READS, readOpenTabs } from './WorkshopRecallOpenTabReads';
-import type { WorkshopRecallOpenTabList, WorkshopRecallOpenTabs } from './WorkshopRecallOpenTabs';
+import type { WorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
+import type { WorkshopRecallOpenTabLink, WorkshopRecallOpenTabList, WorkshopRecallOpenTabs } from './WorkshopRecallOpenTabs';
 import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
 import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRecallRoomSearch';
 import type { LogSink } from '@/platform';
@@ -250,7 +251,7 @@ export class WorkshopTranscriptRecallService {
       this.log(`read tabs=${planned.length} read=${tabs.opened} detail=${detail}`);
       return { available: true, outcome: 'read', detail, sessions: planned.map(({ sessionId }) => tabs.reads.get(sessionId)!), bounds: NO_SAVED_READS };
     }
-    return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallReadResult> => {
+    const result = await this.withCorpus(signal, async (corpus): Promise<WorkshopRecallReadResult> => {
       // Each listed session keeps its place in the request, and its outcome pairs with it there.
       const listed = planned.flatMap(({ sessionId }, index) => {
         const summary = corpus.sessions.find((session) => session.sessionId === sessionId);
@@ -284,6 +285,16 @@ export class WorkshopTranscriptRecallService {
       );
       return { available: true, outcome: 'read', detail, sessions, bounds };
     });
+    // No single folder means no saved sessions, but the tabs were read from memory: they stand (amendment 2026-12-29 T3).
+    if (!result.available && tabs.opened > 0 && (result.reason === 'no-workspace' || result.reason === 'multi-root')) {
+      const { reason } = result;
+      this.log(`read tabs=${tabs.reads.size} read=${tabs.opened} saved=${reason} detail=${detail}`);
+      return {
+        available: true, outcome: 'read', detail, bounds: NO_SAVED_READS,
+        sessions: planned.map(({ sessionId }) => tabs.reads.get(sessionId) ?? { outcome: 'saved-unavailable', sessionId, reason })
+      };
+    }
+    return result;
   }
 
   /** This window's open Workshop tabs (amendment 2026-12-29 T1), from their rooms; no session file is read. */
@@ -291,6 +302,16 @@ export class WorkshopTranscriptRecallService {
     const result = this.tabs?.list() ?? { available: true as const, tabs: [], notLoaded: 0 };
     this.log(result.available ? `tabs listed=${result.tabs.length} notLoaded=${result.notLoaded}` : `tabs unavailable=${result.reason}`);
     return result;
+  }
+
+  /** A link to an open tab, as its reply commits (T6): the tab must be open and still show the message. */
+  openTabLink(ref: WorkshopOpenTabRef): WorkshopRecallOpenTabLink {
+    return this.tabs?.link(ref) ?? { kind: 'dropped', reason: 'tab-not-open' };
+  }
+
+  /** The tab the writer's press on such a link shows, if one answers to it now. */
+  openTabDestination(sessionId: string): { readonly roomId: string; readonly thisTab: boolean } | undefined {
+    return this.tabs?.destination(sessionId);
   }
 
   /**

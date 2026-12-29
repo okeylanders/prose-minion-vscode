@@ -72,7 +72,7 @@ export interface WorkshopTrailerOutcomesInput {
     readonly patterns: { readonly kept: number; readonly unmatched: number; readonly incomplete: number; readonly refused: number };
   };
   /** Paid-search request frames, counted separately by kind. */
-  readonly goTo?: { readonly kept: number; readonly drops: readonly WorkshopGoToDropReason[]; readonly saved?: boolean };
+  readonly goTo?: { readonly kept: number; readonly drops: readonly WorkshopGoToDropReason[]; readonly saved?: boolean; readonly tab?: boolean };
   /** The reply's next-prompt frames (addendum 2026-12-09, N5): absent when it held none. */
   readonly nextPrompt?: { readonly kept: number; readonly drops: readonly WorkshopNextPromptTrailerDropCode[] };
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
@@ -128,7 +128,7 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
   const goTo = input.goTo && {
     kept: input.goTo.kept,
     dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS),
-    ...(input.goTo.saved ? { saved: true as const } : {})
+    ...(input.goTo.saved ? { saved: true as const } : input.goTo.tab ? { tab: true as const } : {})
   };
   const nextPrompt = input.nextPrompt && {
     kept: input.nextPrompt.kept,

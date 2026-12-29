@@ -201,3 +201,43 @@ describe('savedSessionOpenVerdict', () => {
     expect(savedSessionOpenVerdict({ kind: 'live-session' })).toBe('this-room');
   });
 });
+
+describe('a link to an unsaved open tab (ADR 2026-10-05, amendment 2026-12-29 T6)', () => {
+  const linked = reply({ goToSavedSession: undefined, goToOpenTab: { sessionId: SESSION, turnId: 'turn-7' } });
+  const pressed = async (tab: { roomId: string; thisTab: boolean } | undefined, options: { gone?: boolean; shown?: boolean } = {}) => {
+    const { ports, read, openTab, posted, log } = setup({ turns: [linked] });
+    const showTab = jest.fn(() => options.shown ?? true);
+    const handler = new WorkshopSavedSessionOpenHandler({
+      ...ports, showTab,
+      read: {
+        ...ports.read,
+        openTabDestination: () => tab,
+        openTabLink: () => options.gone ? { kind: 'dropped', reason: 'turn-not-found' } : { kind: 'open' }
+      }
+    }, async (message) => { posted.push(message); }, { appendLine: (line: string) => log.push(line) } as never);
+    await handler.handleOpen({
+      type: MessageType.WORKSHOP_OPEN_SAVED_SESSION, source: 'webview.workshop', timestamp: 1,
+      payload: { requestId: 'press-1', roomRevision: 3, turnId: linked.id }
+    } as WorkshopOpenSavedSessionMessage);
+    // An unsaved tab is in no file, so none is read, and no tab is ever opened for it.
+    expect(read).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
+    return { showTab, outcome: (posted.at(-1) as { payload: { outcome: string } }).payload.outcome };
+  };
+
+  it('shows the tab that answers to it, at the message', async () => {
+    const { showTab, outcome } = await pressed({ roomId: 'room-2', thisTab: false });
+    expect(showTab).toHaveBeenCalledWith('room-2', 'turn-7');
+    expect(outcome).toBe('revealed');
+  });
+
+  it('says the message is gone, the tab is closed, or it is this tab', async () => {
+    expect((await pressed({ roomId: 'room-2', thisTab: false }, { gone: true })).outcome).toBe('turn-gone');
+    expect((await pressed({ roomId: 'room-2', thisTab: false }, { shown: false })).outcome).toBe('failed');
+    for (const [tab, expected] of [[undefined, 'tab-closed'], [{ roomId: 'room-1', thisTab: true }, 'this-room']] as const) {
+      const { showTab, outcome } = await pressed(tab);
+      expect(outcome).toBe(expected);
+      expect(showTab).not.toHaveBeenCalled();
+    }
+  });
+});

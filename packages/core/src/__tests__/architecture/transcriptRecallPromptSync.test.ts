@@ -12,6 +12,7 @@
  *   the prompt says decodes to the read it promises; bookmark forms too
  *   (ADR 2026-11-05 D2), over a real bookmarked message.
  */
+import { parseWorkshopOpenTabRef, workshopOpenTabMessageRef } from '@shared/utils/workshopOpenTabRef';
 import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { workshopRecallMessageRefPart } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import * as fs from 'fs';
@@ -192,7 +193,9 @@ describe('session-recall prompt examples, through the real codec', () => {
     expect(examples.map(([, , ref]) => ref)).toEqual([
       'current@room-id/turn-12',
       '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7',
-      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10'
+      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10',
+      'tab@6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7',
+      'tab@6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10'
     ]);
     for (const [, control, ref] of examples) {
       const controls = extractWorkshopReplyControls('Here it is.\n' + control, { memoryOpen: false });
@@ -202,6 +205,11 @@ describe('session-recall prompt examples, through the real codec', () => {
     expect(parseWorkshopSavedTurnRef(examples[1][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', turnId: 'turn-7' });
     expect(parseWorkshopSavedTurnRef(examples[2][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10' });
     expect(parseWorkshopSavedTurnRef(examples[0][2])).toBeUndefined();
+    // An open tab's two forms (amendment 2026-12-29 T6), and the ref as a read prints it.
+    expect(parseWorkshopOpenTabRef(examples[3][2])).toEqual({ sessionId: A, turnId: 'turn-7' });
+    expect(parseWorkshopOpenTabRef(examples[4][2])).toEqual({ sessionId: A });
+    expect(PROMPT).toContain('`message tab@{session id}/{turn id}`');
+    expect(workshopOpenTabMessageRef(`tab@${A}`, 'turn-7')).toBe(examples[3][2]);
   });
 
   it('names the message ref as the renderer prints it on a saved hit', () => {

@@ -1049,7 +1049,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     outputChannel,
     platform,
     {
-      revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
+      revealWorkshopRoom: (roomId, turnId) => workshopPanelProvider?.showRoom(roomId, turnId) ?? false,
       // A removed session file's Close (ADR 2026-12-09 D7): the tab closes as its X closes it.
       closeWorkshopRoom: (roomId) => workshopPanelProvider?.closeRoom(roomId) ?? false,
       // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.

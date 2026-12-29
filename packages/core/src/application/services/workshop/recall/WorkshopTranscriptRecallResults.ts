@@ -214,6 +214,9 @@ export interface WorkshopRecallReadRequest {
   readonly last?: number;
 }
 
+/** Why saved sessions alone cannot be read: the window has no single folder. Its open tabs still can. */
+export type WorkshopRecallNoFolderReason = Extract<WorkshopRecallUnavailableReason, 'no-workspace' | 'multi-root'>;
+
 /** Why an open tab's id read nothing: the asker's own tab, one still opening, or no tab that answers to it. */
 export type WorkshopRecallOpenTabUnread = 'this-tab' | 'opening' | 'not-open';
 
@@ -222,6 +225,8 @@ export type WorkshopRecallSessionRead =
   | Omit<WorkshopRecallUnknownSession, 'available'>
   /** An open tab's id that nothing was read from (amendment 2026-12-29 T2). */
   | { readonly outcome: 'tab-unavailable'; readonly sessionId: string; readonly reason: WorkshopRecallOpenTabUnread }
+  /** A saved session named beside an open tab that was read, in a window whose saved sessions cannot be. */
+  | { readonly outcome: 'saved-unavailable'; readonly sessionId: string; readonly reason: WorkshopRecallNoFolderReason }
   | { readonly outcome: 'unreadable'; readonly sessionId: string; readonly title: string }
   /** Earlier cold reads in this call spent `readSourceBytes`. */
   | { readonly outcome: 'not-read-by-byte-budget'; readonly sessionId: string; readonly title: string }
