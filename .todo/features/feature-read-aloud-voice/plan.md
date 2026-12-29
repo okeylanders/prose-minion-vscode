@@ -53,7 +53,7 @@ Everything else you decided on December 3 stands.
 | **Following the words** | The best next step: Cadence already draws every word separately. But 17 of the 41 models give timings, they come in a different reply format, and matching them to your text is real work. The audio's record keeps what this will need. | First after 2.22 |
 | **Longer passages, in parts** | Several calls, several failures, and money already spent when one breaks midway. | After following the words |
 | **Reading the Assistant's excerpt, or a chapter file** | Cadence already reads a selection or the open file. The excerpt box has no frozen copy on the host. | When you miss it |
-| **Dialogue in different voices** | Only Gemini and Fish take it, and someone must decide who is speaking. A feature of its own. | Later |
+| **Dialogue in different voices** | Only Gemini and Fish take it, and someone must decide who is speaking. A feature of its own: [#91](../feature-character-voices/README.md). | Later |
 | **Playback speed** | Small, and easy to add to a player that exists. | After you've used it |
 | **Saving the audio** | You asked that it stay out of your repository, so saving it there needs its own decision. | When you want one |
 | **A song from an excerpt (#62)** | The store and player are built so it can use them. | Later |

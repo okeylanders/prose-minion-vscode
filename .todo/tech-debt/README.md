@@ -50,6 +50,7 @@ elsewhere.
 
 | Priority | Item | Status |
 |---|---|---|
+| High | [Sidebar tools run on an old copy of a chosen file, and the report quietly isn't saved](2026-12-29-sidebar-chosen-file-goes-stale.md) (Okey) | In progress, 2.22 lane C |
 | Medium | [Settings integration tests](2025-11-06-settings-integration-tests.md) | Deferred |
 | Low | [Cadence sidebar focus and blocked-start status (G-1–G-4)](2026-12-02-cadence-sidebar-focus-and-status.md) | Deferred |
 | Low | [Cadence Listen: straight single quotes in report sections fail closed](2026-12-03-cadence-report-straight-single-quotes.md) | Open |
@@ -65,7 +66,6 @@ elsewhere.
 | Low | [App-side VS Code Jest mock](2026-06-29-app-side-vscode-jest-mock.md) | Deferred |
 | Low | [Manuscript read and boundary guard performance](2026-06-29-manuscript-read-and-boundary-guard-performance.md) | Deferred |
 | Low | [Build command gate semantics](2026-06-29-build-command-gate-semantics.md) | Deferred |
-| Low | [Workshop bounded turn packer](2026-07-14-workshop-bounded-turn-packer.md) | Deferred |
 | Medium | [Persona prompt/validator contract drift](2026-07-26-persona-prompt-validator-contract-drift.md) | Open |
 | Was critical | [Workshop god files](2026-07-25-workshop-god-files.md) | Resolved — freeze decision pending |
 | Medium | [Widget recommendation prompt assembly](2026-07-31-workshop-widget-recommendation-prompt-assembly.md) | Deferred |
