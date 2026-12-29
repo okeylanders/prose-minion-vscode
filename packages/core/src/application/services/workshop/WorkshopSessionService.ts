@@ -1756,6 +1756,7 @@ export class WorkshopSessionService {
         case 'transcript.todos': return 'transcript_todos';
         case 'transcript.bookmarks': return 'transcript_bookmarks';
         case 'transcript.reactions': return 'transcript_reactions';
+        case 'transcript.tabs': return 'transcript_tabs';
         case 'memory.catalog': return 'memory_catalog';
         case 'memory.search': return 'memory_search';
         case 'memory.read': return 'memory_read';
@@ -1979,7 +1980,8 @@ export class WorkshopSessionService {
     goToTurn?: WorkshopTurn['goToTurn'],
     goToSavedSession?: WorkshopTurn['goToSavedSession'],
     draftEditRun?: WorkshopTurn['draftEditRun'],
-    reportBatch?: WorkshopTurn['reportBatch']
+    reportBatch?: WorkshopTurn['reportBatch'],
+    goToOpenTab?: WorkshopTurn['goToOpenTab']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2113,6 +2115,10 @@ export class WorkshopSessionService {
     // A saved session's link (ADR 2026-12-04 D12): ids only, never a title.
     if ((isHost || isGuest) && goToSavedSession) {
       turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
+    }
+    // An unsaved tab's link (ADR 2026-10-05, amendment 2026-12-29 T6): ids only, never its name.
+    if ((isHost || isGuest) && goToOpenTab) {
+      turn.goToOpenTab = { sessionId: goToOpenTab.sessionId, ...(goToOpenTab.turnId ? { turnId: goToOpenTab.turnId } : {}) };
     }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     if ((isHost || isGuest) && reportBatch) { turn.reportBatch = reportBatch; }

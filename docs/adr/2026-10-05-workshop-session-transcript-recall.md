@@ -1404,6 +1404,80 @@ The release review asked for two fixes and four smaller items.
   - The store's index reader checks the size. The digest is written by saves and the backfill, and checked by the backfill; a to-do read and an exact read check the decoded session against the listed summary, not the digest.
   - Until the backfill upgrades an unverified index, an exact read that finds no match decodes every file such an index ruled out, each within `maximumExactFileBytes`. This is once per miss, and only for exact reads of a known id.
 
+## Amendment 2026-12-29 — the Workshop tabs that are open (#90)
+
+**Status:** Accepted. Okey, 2026-12-29: "put #90 in 2.22 with your leans." The leans are O1–O8 in [the note](../../.todo/features/feature-workshop-persona-sees-open-tabs/README.md).
+**Amends, beside this ADR:** [ADR 2026-12-04, trailer repair](2026-12-04-workshop-trailer-repair.md) D12 and D13 (a go-to link may name an open tab), and [ADR 2026-11-25](2026-11-25-workshop-tabs.md) (one more read crosses rooms).
+
+The writer opens a second tab for a side quest and says "look at the last few turns in the chapter 5.7 tab". A persona could not find that tab, and could not read it at all while it was unsaved, which is how a branch starts.
+
+### T1. A persona asks which tabs are open: `transcript.tabs`
+
+- **No fields.** The result lists this window's Workshop tabs: the name each tab shows, its id, saved or unsaved, host, participants, excerpt, last turn number and when it last had a message. The tab the persona is in comes first, is marked, and shows no id. The rest are newest message first. Two tabs with one name are both listed; the other facts tell them apart (O6).
+- **Nothing is added to any message.** The persona looks when the writer names another tab (O1).
+- **What it can't list, it says.** VS Code loads a restored tab only when the writer shows it. The list counts those (`notLoaded`), names them by the labels VS Code kept, for display alone, and says what fixes it: click the tab once, then ask again. A saved one is still readable from its file. A tab whose room is still opening is listed by name, without an id.
+- **Bounds.** At most `openTabs` rows, fitted to half the room left as the catalog is, with the rest counted.
+- **Other windows' tabs are not listed** (O7). A saved session open there is still read from its file.
+
+### T2. A tab's id: `tab@{session id}`
+
+- `@` is no session-id character, so a tab's id can never be read as a saved session's, and `transcript.read` takes either in `<session>`.
+- **It lives as long as the conversation in that tab.** New, Open and closing the tab end it. A Rewind keeps it.
+- **Save keeps it too.** Saving mints the session a new id. So the window remembers which room, and which open-room instance (`WorkshopOpenRoomInstance`), each id it gave out was for. An id resolves to the tab that holds that session now, or to the room it was given out for while that room's instance is the same.
+- **Anything else is refused in words:** the tab closed, or another conversation was opened in it. An id that matches two tabs is refused the same way. No id is ever pointed at another tab.
+- The persona's own tab is refused as "the conversation you are in".
+
+### T3. Reading a tab
+
+- **From the room, never its file.** The read takes the room's ledger as it stands, so a turn not yet on disk, and a tab never saved, both read (O3).
+- **One projection.** `projectWorkshopTranscriptTurn`, the rule for saved sessions, export and this family. A tab's document is built from the same parts as a saved session's. No attachment text, context body, widget payload or evidence. A private instrument exchange is marked private, as in a saved session (D4): the asking persona was never in that room, so its audience there is the one any reader of the saved file has.
+- **While a reply is being written there,** the read holds what the thread holds, and its header says a reply is still being written (O5). Streamed text is in no ledger, so none of it is read.
+- **Read only** (O8). The port returns copies. It has no method that writes, flushes, marks or notifies.
+- **The same limits as any read:** calls and characters per turn, half the window, fair shares, and continuations that name `<turns>`. One read may name tabs and saved sessions together; where saved sessions can't be read, the tabs still are.
+- **The workspace rule.** A room whose workspace changed after it loaded is not listed or read, and neither is anything asked from one. A window with no single workspace folder has no saved sessions, but its tabs are in memory, so they are listed and read.
+
+### T4. `<last>`
+
+- `<last>6</last>` reads the last six messages of every session or tab the call names (O4). It takes 1 to `lastMessages`.
+- **It counts messages:** the writer's messages, persona replies and tool reports. The one-line events among them come along uncounted. Otherwise six tool cards would be "the last six turns".
+- It cannot go beside any turn selection (`conflicting-turn-selection`). Continuations keep using `<turns>`.
+
+### T5. Who sees a result
+
+- **The list is private** to the persona that asked, as the catalog is: it is discovery.
+- **A tab read is shared with the reply that used it,** as a saved-session read is. The writer asked in this room, and the same record becomes shareable the moment that tab is saved.
+- Both are cards in the thread. A read's card names the tab and the turns.
+- A read adds a manifest row, "Past session", that says it was an open tab.
+
+### T6. A link to a message in an open tab
+
+In this release, for saved and unsaved tabs alike (O8).
+
+- **A tab read prints each message's ref:** `message tab@{session id}/{turn id}`. A saved read prints none, as before. The persona copies one, or the tab's id alone, into the go-to trailer it already has.
+- **Kept only when a result delivered it to that participant,** and only while the tab is open and still shows that message. The check needs no file, so settlement makes it in the reply's own commit.
+- **A saved tab's link is a saved-session link** (`goToSavedSession`). D13's path already shows the tab that has it, and it still works after the tab closes.
+- **An unsaved tab's link is `goToOpenTab: { sessionId, turnId? }`** on the reply: optional, exact, forward-only, ids only. A stored reply holding it beside `goToTurn` or `goToSavedSession` is refused: one link a reply.
+- **The press** is D13's route, by the reply's turn id. The host resolves the id by T2 and shows that tab at the message. If the tab is gone it answers `tab-closed`, and nothing opens.
+- **Stated limit:** what ties an unsaved tab's id to its later save is in memory. After VS Code restarts, a link to a tab that was saved since the link was made answers `tab-closed`, whose words point to Sessions.
+- **New drop reason:** `tab-not-open`. The go-to side gains `tab?: true` beside `saved`, so the warning names the right kind of link.
+
+### T7. Composition
+
+- **`WorkshopOpenTabs`** is built once per window in `extension.ts`. The panel provider tells it which tabs are attached and what each shows. Each room gets its own view of it (`forRoom`), which knows which tab is asking.
+- Recall takes a types-only port (`recall/WorkshopRecallOpenTabs`). It never imports the session service, the coordinator or the implementation.
+
+### T8. Persistence and logs
+
+- New values: the operation `transcript.tabs`, the card kind `transcript_tabs`, `goToOpenTab`, and the go-to side's `tab`. All are forward-only with no `schemaVersion` change (ADR 2026-07-30), each tested against sessions from before it.
+- Logs carry counts, ids and closed outcomes. Never a tab's name or its text.
+
+### Not taken
+
+- **Listing tabs in every message.** It costs tokens in every room, and changes with every tab opened (O1).
+- **The tab's room id as its id.** The slot outlives its conversation, so after New the same id would name something else.
+- **Reading an open saved session from its file.** It misses what is not written yet.
+- **Searching open tabs,** and their to-dos and bookmarks. A later step, if it's wanted.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**

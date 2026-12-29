@@ -16,6 +16,7 @@
  * room-frame renderer, whose output includes thread-artifact bodies (F11).
  */
 
+import { isWorkshopOpenTabId } from '@shared/utils/workshopOpenTabRef';
 import { parseWorkshopSavedTurnRef, workshopSavedMessageRef } from '@shared/utils/workshopSavedTurnRef';
 import { workshopSearchNextCall } from './WorkshopRecallPagedCursors';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -42,6 +43,7 @@ import {
   recallUnavailable,
   recallUnknownSession,
   recallUnknownSessionLine,
+  WORKSHOP_OPEN_TAB_RECALL_FRAMING,
   WORKSHOP_TRANSCRIPT_RECALL_FRAMING
 } from '@/application/services/workshop/recall/WorkshopRecallCopy';
 import type {
@@ -266,19 +268,21 @@ export function renderWorkshopRecallRead(
 /** The framing line, then, for several sessions or discussion detail, what the read is. */
 function readOpening(result: Extract<WorkshopRecallReadResult, { outcome: 'read' }>): string[] {
   const count = result.sessions.length;
+  const tabs = result.sessions.some((read) => isWorkshopOpenTabId(sessionIdOf(read)));
+  const framing = tabs ? WORKSHOP_OPEN_TAB_RECALL_FRAMING : WORKSHOP_TRANSCRIPT_RECALL_FRAMING;
   const unlisted = result.bounds.listingTruncated &&
     result.sessions.some((read) => read.outcome === 'unknown-session' && !read.liveSession);
   const listing = unlisted ? recallListingNote(true) : [];
   if (count === 1) {
     return [
-      WORKSHOP_TRANSCRIPT_RECALL_FRAMING,
+      framing,
       ...(result.detail === 'discussion' ? [`Discussion detail: ${DISCUSSION_DETAIL}.`] : []),
       ...listing
     ];
   }
   return [
-    WORKSHOP_TRANSCRIPT_RECALL_FRAMING,
-    `Read of ${count} saved sessions, in the order asked, in ${result.detail} detail` +
+    framing,
+    `Read of ${count} ${tabs ? 'conversations' : 'saved sessions'}, in the order asked, in ${result.detail} detail` +
       `${result.detail === 'discussion' ? `: ${DISCUSSION_DETAIL}` : ''}. ` +
       'Each session has an equal share of this read; one that needs less leaves the rest to the others.',
     ...listing

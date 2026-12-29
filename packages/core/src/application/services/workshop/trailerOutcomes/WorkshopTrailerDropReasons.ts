@@ -176,6 +176,9 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
     case 'catalog-unreadable':
     case 'listing-not-read':
       return 'catalog-unreadable';
+    // A link to an open tab (ADR 2026-10-05, amendment 2026-12-29 T6).
+    case 'tab-not-open':
+      return 'tab-not-open';
     default:
       return assertNever(code);
   }

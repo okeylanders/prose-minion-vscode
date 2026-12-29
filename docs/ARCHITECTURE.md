@@ -426,12 +426,13 @@ or reads `current.json`, and the live room is never in its own corpus.
 
 | Module (`application/services/workshop/`) | Job |
 |---|---|
-| `WorkshopTranscriptRecallXmlCodec` | Validates the four `transcript.*` requests and their bounds |
+| `WorkshopTranscriptRecallXmlCodec` | Validates the `transcript.*` requests and their bounds |
 | `recall/WorkshopTranscriptRecallCapability` | Per-turn sub-adapter: read limits, the window clamp, provenance, manifest rows |
 | `recall/WorkshopTranscriptRecallService` | Corpus, scope checks, the document cache, and the four queries |
 | `recall/WorkshopRecallDocument`, `WorkshopRecallDocumentLoader`, `WorkshopRecallDocumentCache` | Recall documents from saved sessions, loaded within a byte budget and cached |
 | `recall/WorkshopTranscriptRecallSearch`, `WorkshopRecallCorpusSelection` | Ranked lexical search, `<match>`, and session selection |
 | `recall/WorkshopTranscriptRecallRenderer`, `WorkshopRecallReadSection`, `WorkshopRecallReadWindow`, `WorkshopRecallTodoList` | Model-facing text and continuations |
+| `openTabs/WorkshopOpenTabs`, `recall/WorkshopRecallOpenTabs` | This window's open Workshop tabs, read from their rooms through a types-only port (`transcript.tabs`, a tab's id in `transcript.read`; [amendment 2026-12-29](adr/2026-10-05-workshop-session-transcript-recall.md)) |
 | `reads/WorkshopReadShares` | Fair shares of one read, across sessions or files (shared with `resource.read`) |
 | `reads/WorkshopReadWindowFit` | Fits a read into half the free context window (shared with `resource.read`) |
 | `recall/WorkshopRecallCopy`, `WorkshopRecallText`, `WorkshopRecallTime`, `WorkshopTranscriptRecallRequestCopy`, `WorkshopTranscriptRecallResults` | Shared copy, bounded labels, clocks, status lines, and result types |

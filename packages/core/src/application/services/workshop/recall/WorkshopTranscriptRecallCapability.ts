@@ -12,6 +12,8 @@
 import { acceptWorkshopReadDelivery, type StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
 import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
 import { isWorkshopLiveSearchHit, WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD } from '@shared/types/workshopCapabilities';
+import type { WorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
+import type { WorkshopRecallOpenTabLink } from '@/application/services/workshop/recall/WorkshopRecallOpenTabs';
 import type { LogSink } from '@/platform';
 import type { CapabilityContextWindow, CapabilityDeliveredSource } from '@orchestration/AgentRunContracts';
 import type {
@@ -24,6 +26,7 @@ import { runWorkshopRecallSearch } from '@/application/services/workshop/recall/
 import { WorkshopRecallReadOperation } from '@/application/services/workshop/recall/WorkshopRecallReadOperation';
 import { runWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodosOperation';
 import { runWorkshopRecallBookmarks } from '@/application/services/workshop/recall/WorkshopRecallBookmarksOperation';
+import { runWorkshopRecallTabs } from '@/application/services/workshop/recall/WorkshopRecallTabsOperation';
 import { runWorkshopRecallReactions } from '@/application/services/workshop/recall/WorkshopRecallReactionsOperation';
 import {
   assertNeverRecallValue,
@@ -35,8 +38,8 @@ import {
 
 export type { WorkshopTranscriptRecallTurnContext } from '@/application/services/workshop/recall/WorkshopRecallOperationResults';
 
-/** The service's six questions; satisfied by WorkshopTranscriptRecallService. */
-export type WorkshopTranscriptRecallPort = Pick<WorkshopTranscriptRecallService, 'catalog' | 'search' | 'read' | 'todos' | 'bookmarks' | 'reactions'>;
+/** The service's seven questions; satisfied by WorkshopTranscriptRecallService. */
+export type WorkshopTranscriptRecallPort = Pick<WorkshopTranscriptRecallService, 'catalog' | 'search' | 'read' | 'todos' | 'bookmarks' | 'reactions' | 'openTabs' | 'openTabLink'>;
 
 export class WorkshopTranscriptRecallCapability {
   private readonly liveSearchRefs = new Set<string>();
@@ -93,6 +96,8 @@ export class WorkshopTranscriptRecallCapability {
         return this.recorded(await runWorkshopRecallBookmarks(this.recall, this.context, request, window));
       case 'transcript.reactions':
         return this.recorded(await runWorkshopRecallReactions(this.recall, this.context, request, window));
+      case 'transcript.tabs':
+        return runWorkshopRecallTabs(this.recall, this.context, request, window);
       default:
         return assertNeverRecallValue(request);
     }
@@ -104,6 +109,11 @@ export class WorkshopTranscriptRecallCapability {
 
   wasSavedRefDelivered(ref: string): boolean {
     return workshopSavedRefDelivered(ref, this.savedRefs);
+  }
+
+  /** What a link to an open tab comes to now; the caller has checked it was delivered. */
+  openTabLink(ref: WorkshopOpenTabRef): WorkshopRecallOpenTabLink {
+    return this.recall.openTabLink(ref);
   }
 
   /** Manifest rows for what a result put in context: none for a catalog, a search, or a failure. */

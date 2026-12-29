@@ -253,7 +253,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
       .not.toContain(WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH);
 
     const grammar = fs.readFileSync(path.resolve(PROMPTS_ROOT, WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH), 'utf8');
-    for (const operation of ['transcript.catalog', 'transcript.search', 'transcript.read', 'transcript.todos', 'transcript.bookmarks', 'transcript.reactions']) {
+    for (const operation of ['transcript.catalog', 'transcript.search', 'transcript.read', 'transcript.todos', 'transcript.bookmarks', 'transcript.reactions', 'transcript.tabs']) {
       expect(grammar).toContain(`<prose-minion-tool-call name="${operation}">`);
     }
     expect(grammar).toContain('you do not remember it');
@@ -275,7 +275,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
     const sharedList = /When your reply commits, the evidence it drew on is shared with the room along with it: ([^.]+)\./
       .exec(guestBase)?.[1];
     expect(sharedList).toBeDefined();
-    expect(guestBase).toContain('Resource, saved-session and project-note catalogs and searches stay private, and so does a bookmark or reaction list that ' +
+    expect(guestBase).toContain('Resource, saved-session and project-note catalogs and searches, and the list of open tabs, stay private, and so does a bookmark or reaction list that ' +
       'holds a row from a turn the whole room could not see.');
     expect(guestBase).toContain('Reading saved reports or dictionary history stays private to the requesting persona.');
     expect(guestBase).toContain('saved-session recall');
@@ -324,6 +324,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         case 'resource.search':
         case 'transcript.catalog':
         case 'transcript.search':
+        case 'transcript.tabs':
         case 'memory.catalog':
         case 'memory.search':
         // Private in v1, the read too (ADR 2026-11-17 D16).
@@ -358,7 +359,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         expect(sharedList).toContain(phrase);
       } else {
         // Private discovery, or a whole read-only family, which the charter says stays private whole (ADR 2026-11-17 D16).
-        expect(operation).toMatch(/\.(catalog|search)$|^(lens|help)\.|^reports\.(catalog|read)$|^dictionary\.(history|entry)$|^history\.log$|^locations\.|^problems\.read$/);
+        expect(operation).toMatch(/\.(catalog|search)$|^(lens|help)\.|^reports\.(catalog|read)$|^dictionary\.(history|entry)$|^history\.log$|^locations\.|^problems\.read$|^transcript\.tabs$/);
       }
     }
   });

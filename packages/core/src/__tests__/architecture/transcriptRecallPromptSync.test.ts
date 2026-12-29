@@ -12,6 +12,7 @@
  *   the prompt says decodes to the read it promises; bookmark forms too
  *   (ADR 2026-11-05 D2), over a real bookmarked message.
  */
+import { parseWorkshopOpenTabRef, workshopOpenTabMessageRef } from '@shared/utils/workshopOpenTabRef';
 import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { workshopRecallMessageRefPart } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import * as fs from 'fs';
@@ -63,6 +64,8 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/When the size of your context window is unknown, the reads in one user turn share ([\d,]+) instead\./, [budgets.readCharacters]],
     [/One read may name at most ([\d,]+) sessions/, [budgets.readSessions]],
     [/It takes at most ([\d,]+) ranges/, [budgets.turnRanges]],
+    // `<last>` (amendment 2026-12-29 T4).
+    [/`<last>` takes ([\d,]+) to ([\d,]+) and applies to every session/, [1, budgets.lastMessages]],
     [/Each page of the catalog, a saved-session search or the to-do list covers up to the next ([\d,]+) eligible saved sessions, newest first\./,
       [budgets.sessionWindow]],
     [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. Without it, each page can cover up to ([\d,]+) sessions\./,
@@ -130,6 +133,9 @@ describe('session-recall prompt examples, through the real codec', () => {
       kind: 'request',
       request: { capability: 'transcript.read', sessions: [{ sessionId: A, turns: [{ from: 1, to: 30 }] }, { sessionId: B }] }
     },
+    { kind: 'request', request: { capability: 'transcript.read', sessions: [{ sessionId: A }], last: 6 } },
+    { kind: 'request', request: { capability: 'transcript.tabs' } },
+    { kind: 'request', request: { capability: 'transcript.read', sessions: [{ sessionId: `tab@${A}` }], last: 6 } },
     { kind: 'request', request: { capability: 'transcript.todos', status: 'open', recent: 5, match: '6.7' } },
     {
       kind: 'request',
@@ -187,7 +193,9 @@ describe('session-recall prompt examples, through the real codec', () => {
     expect(examples.map(([, , ref]) => ref)).toEqual([
       'current@room-id/turn-12',
       '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7',
-      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10'
+      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10',
+      'tab@6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7',
+      'tab@6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10'
     ]);
     for (const [, control, ref] of examples) {
       const controls = extractWorkshopReplyControls('Here it is.\n' + control, { memoryOpen: false });
@@ -197,6 +205,11 @@ describe('session-recall prompt examples, through the real codec', () => {
     expect(parseWorkshopSavedTurnRef(examples[1][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', turnId: 'turn-7' });
     expect(parseWorkshopSavedTurnRef(examples[2][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10' });
     expect(parseWorkshopSavedTurnRef(examples[0][2])).toBeUndefined();
+    // An open tab's two forms (amendment 2026-12-29 T6), and the ref as a read prints it.
+    expect(parseWorkshopOpenTabRef(examples[3][2])).toEqual({ sessionId: A, turnId: 'turn-7' });
+    expect(parseWorkshopOpenTabRef(examples[4][2])).toEqual({ sessionId: A });
+    expect(PROMPT).toContain('`message tab@{session id}/{turn id}`');
+    expect(workshopOpenTabMessageRef(`tab@${A}`, 'turn-7')).toBe(examples[3][2]);
   });
 
   it('names the message ref as the renderer prints it on a saved hit', () => {

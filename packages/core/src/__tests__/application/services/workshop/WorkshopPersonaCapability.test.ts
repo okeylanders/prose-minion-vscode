@@ -37,7 +37,9 @@ const unusedRecall: WorkshopTranscriptRecallPort = {
   read: () => Promise.reject(new Error('recall is not under test here')),
   todos: () => Promise.reject(new Error('recall is not under test here')),
   bookmarks: () => Promise.reject(new Error('recall is not under test here')),
-  reactions: () => Promise.reject(new Error('recall is not under test here'))
+  reactions: () => Promise.reject(new Error('recall is not under test here')),
+  openTabs: () => { throw new Error('recall is not under test here'); },
+  openTabLink: () => { throw new Error('recall is not under test here'); }
 };
 
 const usage = { promptTokens: 4, completionTokens: 6, totalTokens: 10, costUsd: 0.001 };

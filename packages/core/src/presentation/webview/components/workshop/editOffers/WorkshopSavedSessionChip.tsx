@@ -8,6 +8,8 @@
  * - **Pressed, it keeps its place and focus,** dashed, "Opening …"; a
  *   second press does nothing. A chip that can't act stays focusable, with
  *   its line as its description.
+ * - **An unsaved open tab's link** (ADR 2026-10-05, amendment 2026-12-29 T6)
+ *   is the same chip: "Show the other tab".
  * - **Not color alone:** opened is a check; a problem is the alert icon and
  *   the words.
  */
@@ -30,12 +32,13 @@ export function workshopSavedSessionChipParts(
   turn: WorkshopTurn,
   controls: WorkshopSavedSessionOpenControls
 ): { chip: React.ReactNode; note: React.ReactNode } | undefined {
-  const link = turn.goToSavedSession;
+  const link = turn.goToSavedSession ?? turn.goToOpenTab;
   if (!link) {
     return undefined;
   }
   const view = workshopSavedSessionChipView({
     title: controls.titleOf(link.sessionId),
+    tab: !turn.goToSavedSession,
     personaLabel: turn.personaLabel ?? '',
     atMessage: link.turnId !== undefined,
     opening: controls.opening.has(turn.id),
@@ -54,10 +57,10 @@ export function workshopSavedSessionChipParts(
       onClick={() => { if (!inert) { controls.open(turn.id); } }}
     >
       {view.state === 'opening'
-        ? <><span className="pm-ws-offer-dot" aria-hidden="true" /><span>Opening</span>
+        ? <><span className="pm-ws-offer-dot" aria-hidden="true" /><span>{view.tab ? 'Showing' : 'Opening'}</span>
           <span className="pm-ws-open-session-title">{quoted(view)}</span><span>…</span></>
-        : <><Icon name={view.state === 'opened' ? 'check' : 'external'} size={12} /><span>Open</span>
-          <span className="pm-ws-open-session-title">{quoted(view)}</span><span>in a new tab</span>
+        : <><Icon name={view.state === 'opened' ? 'check' : 'external'} size={12} /><span>{view.tab ? 'Show' : 'Open'}</span>
+          <span className="pm-ws-open-session-title">{quoted(view)}</span>{!view.tab && <span>in a new tab</span>}
           {view.atMessage && <span className="pm-ws-open-session-at">· at this message</span>}</>}
     </button>
   );

@@ -13,11 +13,16 @@
  *   and each session a catalog listed, a read delivered turns from, or a
  *   to-do list showed.
  *
+ * - **An open tab** (`tab@…`, amendment 2026-12-29 T6), the same two ways:
+ *   each message whose ref a read of the tab printed, and each tab a list
+ *   named or a read delivered turns from.
+ *
  * Only a result that succeeded, in whole or in part, delivers anything. A
  * guessed id, however well formed, is in no result.
  */
 
 import type { WorkshopCapabilityResult } from '@shared/types/workshopCapabilities';
+import { isWorkshopOpenTabId, parseWorkshopOpenTabRef, workshopOpenTabMessageRef } from '@shared/utils/workshopOpenTabRef';
 import { parseWorkshopSavedTurnRef, workshopSavedMessageRef } from '@shared/utils/workshopSavedTurnRef';
 
 export interface WorkshopDeliveredSavedRefs {
@@ -51,6 +56,15 @@ export function workshopDeliveredSavedRefs(
       }
     }
   };
+  /** An open tab's id, and the messages whose refs were printed, kept in the forms a link copies. */
+  const addTab = (tabId: unknown, turnIds: unknown): void => {
+    if (typeof tabId !== 'string' || !isWorkshopOpenTabId(tabId)) { return; }
+    sessions.push(tabId);
+    for (const turnId of Array.isArray(turnIds) ? turnIds : []) {
+      const ref = typeof turnId === 'string' ? workshopOpenTabMessageRef(tabId, turnId) : undefined;
+      if (ref) { messages.push(ref); }
+    }
+  };
   switch (operation) {
     case 'transcript.search':
       records(metadata.savedHits).forEach((hit) => add(hit.sessionId, hit.turnId));
@@ -68,7 +82,10 @@ export function workshopDeliveredSavedRefs(
     case 'transcript.read':
       records(metadata.sessions)
         .filter((session) => Array.isArray(session.delivered) && session.delivered.length > 0)
-        .forEach((session) => add(session.sessionId));
+        .forEach((session) => { add(session.sessionId); addTab(session.sessionId, session.messages); });
+      break;
+    case 'transcript.tabs':
+      (Array.isArray(metadata.tabIds) ? metadata.tabIds : []).forEach((id) => addTab(id, undefined));
       break;
     case 'transcript.todos':
       records(metadata.shown).forEach((row) => add(row.sessionId));
@@ -88,9 +105,9 @@ export function workshopDeliveredSavedRefs(
   return { messages, sessions };
 }
 
-/** Whether a saved ref is one of those delivered: a message by its exact ref, a session alone by its id. */
+/** Whether a saved ref, or an open tab's, is one of those delivered: a message by its exact ref, a session alone by its id. */
 export function workshopSavedRefDelivered(ref: string, delivered: WorkshopDeliveredSavedRefs): boolean {
-  const parsed = parseWorkshopSavedTurnRef(ref);
+  const parsed = parseWorkshopSavedTurnRef(ref) ?? parseWorkshopOpenTabRef(ref);
   return parsed !== undefined && (parsed.turnId === undefined ? delivered.sessions.includes(ref) : delivered.messages.includes(ref));
 }
 

@@ -13,6 +13,8 @@
  *   header, full or collapsed (ADR 2026-11-05 D5). The mark is this
  *   renderer's, never the shared projection's, so export and the turn
  *   preview are unchanged; it counts toward the window like any text.
+ * - A read of an open tab also prints each message's ref (amendment
+ *   2026-12-29 T6), for a go-to link to copy, and reports the turns it did.
  * - Day headers use the session's timezone; elapsed gaps get the room
  *   frames' "[N hours later]" markers; a jump to the next requested range
  *   is marked.
@@ -22,6 +24,7 @@
  */
 
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { workshopOpenTabMessageRef } from '@shared/utils/workshopOpenTabRef';
 import { countWords } from '@/utils/textUtils';
 import {
   WORKSHOP_TRANSCRIPT_WRITER_LABEL,
@@ -78,6 +81,8 @@ export interface WorkshopRecallReadWindow {
   continuation: WorkshopRecallTurnRange[];
   collapsed: WorkshopRecallCollapsedEntry[];
   truncatedEntry?: WorkshopRecallTruncatedEntry;
+  /** Turn ids of the messages whose ref was printed; empty for a saved session. */
+  messages: string[];
 }
 
 /** "38-46, 52": the `<turns>` grammar. */
@@ -90,7 +95,8 @@ export function formatWorkshopRecallTurnRanges(ranges: readonly WorkshopRecallTu
  * counting each block's separator. Only the first entry of an empty window
  * may be cut. `sessionId` is given in a read of several sessions, so each
  * collapsed report names the session its turn belongs to. `bookmarks`
- * names each bookmarked turn's label, by turn id.
+ * names each bookmarked turn's label, by turn id. `tabId` is an open tab's:
+ * its messages then carry their refs.
  */
 export function packWorkshopRecallReadWindow(
   ranges: readonly WorkshopRecallReadRange[],
@@ -98,10 +104,11 @@ export function packWorkshopRecallReadWindow(
   budget: number,
   detail: WorkshopRecallReadDetail,
   sessionId?: string,
-  bookmarks: ReadonlyMap<string, string> = new Map()
+  bookmarks: ReadonlyMap<string, string> = new Map(),
+  tabId?: string
 ): WorkshopRecallReadWindow {
   const clock = new WorkshopRecallClock(timezone);
-  const window: WorkshopRecallReadWindow = { blocks: [], delivered: [], continuation: [], collapsed: [] };
+  const window: WorkshopRecallReadWindow = { blocks: [], delivered: [], continuation: [], collapsed: [], messages: [] };
   let used = 0;
   let previous: WorkshopRecallEntry | undefined;
 
@@ -116,7 +123,8 @@ export function packWorkshopRecallReadWindow(
     for (const [index, entry] of range.entries.entries()) {
       const lead = leadIn(previous, entry, index === 0, clock);
       const report = detail === 'discussion' ? toolReport(entry.entry) : undefined;
-      const mark = bookmarkMark(bookmarks.get(entry.turnId));
+      const ref = tabId !== undefined && entry.entry.kind !== 'event' ? workshopOpenTabMessageRef(tabId, entry.turnId) : undefined;
+      const mark = bookmarkMark(bookmarks.get(entry.turnId)) + (ref ? ` · message ${ref}` : '');
       const text = report ? collapsedReport(entry.position, report, clock, sessionId, mark) : renderEntry(entry, clock, mark);
       const block = [...lead, text].join(WORKSHOP_RECALL_BLOCK_SEPARATOR);
       const cost = block.length + WORKSHOP_RECALL_BLOCK_SEPARATOR.length;
@@ -124,6 +132,7 @@ export function packWorkshopRecallReadWindow(
         window.blocks.push(block);
         used += cost;
         shown.push(entry);
+        if (ref) { window.messages.push(entry.turnId); }
         if (report) {
           window.collapsed.push({ position: entry.position, turnId: entry.turnId });
         }
@@ -147,6 +156,7 @@ export function packWorkshopRecallReadWindow(
           totalCharacters: text.length
         };
         shown.push(entry);
+        if (ref) { window.messages.push(entry.turnId); }
         previous = entry;
         // The cut entry spends the window; anything after it continues next time.
         used = budget;

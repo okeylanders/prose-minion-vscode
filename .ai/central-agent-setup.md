@@ -45,6 +45,7 @@ packages/core/src/
 │   ├── services/       # Cross-domain application services (e.g. StandardsComparisonService)
 │   │   ├── workshop/reads/     # The shared read fit: WorkshopReadWindowFit (half the room left) and WorkshopReadShares (fair shares), for session recall and `resource.read` alike; imports nothing of recall (ADR 2026-11-14 D1)
 │   │   ├── workshop/lens/      # The personas' read-only `lens.*` family: codec, renderer, copy, the per-turn capability and the installed-lens port (ADR 2026-11-17 D16–D20)
+│   │   ├── workshop/openTabs/  # This window's open Workshop tabs, read from their rooms for `transcript.tabs` and a tab's `transcript.read` (`WorkshopOpenTabs`; ADR 2026-10-05, amendment 2026-12-29)
 │   │   ├── workshop/help/      # The personas' read-only `help.*` family: `WorkshopHelpReference` (built in `extension.ts`, in `CoreServices`), codec, renderer, copy, the per-turn capability (ADR 2026-11-17 D21–D25)
 │   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15); the writer's warning, the kept frames, and Try again's aid: names, the helper's skeleton, refill and check (ADR 2026-12-04 D1, D4, D7, D8)
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
@@ -524,7 +525,7 @@ useMessageRouter({
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
-| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
+| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession` and `openTabDestination`, the panel's `openSavedWorkshopSession`) | A persona's saved-session or open-tab link opened in a tab, and a destination's landing |
 | useWorkshopSessionFileSync | WorkshopSessionFileSyncHandler (+ `WorkshopSessionFileWatch`, `WorkshopSessionFileSync`) | A tab following its session file on disk: reload, banners and their choices |
 | useWorkshopImages | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore`, `WorkshopImageStagedFiles`) | Images on the next message: Attach image…, a paste or a drop, the stage, thumbnails |
 | useWorkshopImageViewer | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore.read`, `locate`) | The image viewer: a staged or sent image, and Open in editor tab |
@@ -2176,6 +2177,17 @@ sessions:
     count it. Its card kind `transcript_reactions` is forward-only.
   - The codec is its own module (`recall/WorkshopTranscriptReactionsXmlCodec`);
     the recall codec only routes to it.
+- **Open tabs** ([ADR 2026-10-05](docs/adr/2026-10-05-workshop-session-transcript-recall.md), amendment 2026-12-29 T1–T8; #90).
+  `transcript.tabs` lists this window's Workshop tabs; `transcript.read` takes a tab's id (`tab@{session id}`) in `<session>`, beside saved ids.
+  - **From the room, never its file.** `WorkshopOpenTabs` (`openTabs/`, built once in `extension.ts` over the panel provider's `openTabs()`) reads another room's ledger through recall's types-only port `WorkshopRecallOpenTabs`, one view a room (`forRoom`). The port returns copies and has no method that changes a room; recall never imports the implementation.
+  - **The saved projection, unchanged:** the same entries, private marks and header rules as a saved session. A tab's document is built from `workshopRecallEntries`.
+  - **An id lives as long as the conversation in its tab.** It resolves by the session the tab holds, or by the room and open-room instance it was given out for, which Save (a new session id) and Rewind keep. New, Open and a close end it. No match, or two, is `not-open`, in words; never another tab.
+  - **The list is private** (`transcript.tabs` is not publishable); a tab read is shared as a saved read is.
+  - **`<last>`** reads the last N messages of every session named, events among them uncounted, and goes beside no turn selection. Continuations use `<turns>`.
+  - **What is not listed is said:** tabs still opening, and `notLoaded`, the restored tabs VS Code has not handed over.
+  - **A room whose workspace changed** neither asks nor is read; no single folder is no bar.
+  - **Links.** A tab read prints each message's ref, `message tab@…/{turn id}`, and records the turn ids. A delivered ref is kept only while the tab is open and shows the message (`openTabLink`, in the reply's commit): a saved tab's as `goToSavedSession`, an unsaved one's as `goToOpenTab` (ids only, optional and exact). The press is `WORKSHOP_OPEN_SAVED_SESSION`'s; the host shows the tab that still answers to it (`openTabDestination`, `revealWorkshopRoom(roomId, turnId)`), else `tab-closed`.
+  - **Logs** carry ids and counts, never a tab's name.
 - **Memories from bookmarks** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md) D9, D10).
   - **A saved session's turn** is saved by `WorkshopSavedTurnMemoryHandler` (`WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY`). It checks the turn only through recall's `savedTurn`, refuses `ambiguous-session`, and writes only through `WorkshopProjectMemoryHandler.saveWriterMemory`, Project Memory's own write path.
   - **A live turn outside the window** saves through `WORKSHOP_SAVE_TURN_TO_MEMORY` with `roomRevision`.

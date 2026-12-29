@@ -387,6 +387,7 @@ export class WorkshopSliceComposition {
     // A persona's saved-session link (ADR 2026-12-04 D13): a read of this room's ledger, then the panel's tab port.
     this.savedSessionOpenHandler = new WorkshopSavedSessionOpenHandler({
       session, room: sessionPersistence, read: bookmarkBrowser,
+      ...(dependencies.revealWorkshopRoom ? { showTab: dependencies.revealWorkshopRoom } : {}),
       ...(dependencies.openSavedWorkshopSession ? { openTab: dependencies.openSavedWorkshopSession } : {})
     }, postMessage, outputChannel);
     this.earlierTurnsHandler = new WorkshopEarlierTurnsHandler(
