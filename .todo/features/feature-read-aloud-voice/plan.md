@@ -35,7 +35,7 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 
 - **Start on Eleven v4 Turbo, George.** "It sounds very good right out of the gate."
 - **Build the rhythm option,** as a setting shown where Generate is. "The rhythm makes a big difference and sounds nice."
-- **On Eleven, pauses with weight** on the stressed words (recording 13).
+- **On Eleven, pauses with weight** on the stressed words (recording 13). **A model picks those words** from the measure as you press Generate.
 - **Rename "Listen" to "Rhythm reading".** "Yes to both."
 - **List the 11 voice models that may keep your text,** marked "may keep the text". "Yes to both."
 
@@ -99,13 +99,13 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ![Choosing a voice](assets/16-choose-voice.png)
 
-### Slice 4: The measured rhythm (medium)
+### Slice 4: The measured rhythm (large)
 
-**Scope:** the switch above Generate, its setting and Settings row, notes for the models that take instructions, pause marks for ElevenLabs, and the reason line for the rest.
+**Scope:** a small model that picks the words to weight from Cadence's measure, on the press (Okey, 2026-12-29); the switch above Generate, its setting and Settings row, notes for the models that take instructions, pause marks for ElevenLabs, and the reason line for the rest.
 
-**Files:** new `readAloud/readAloudRhythm.ts` (measure to rhythm) and its table; `ReadAloudService`; `ReadAloudPanel`; `package.json`; `help/`.
+**Files:** new `readAloud/readAloudRhythm.ts` (measure to rhythm) and its table; a new helper-agent task with its prompt and sync test; `ReadAloudService`; `ReadAloudPanel`; `package.json`; `help/`.
 
-**Done when** the switch off sends exactly what slice 1 sends; on, the document is untouched; the price moves with it; every offered model says yes or gives its reason.
+**Done when** the switch off sends exactly what slice 1 sends; on, the document is untouched; the price moves with it; every offered model says yes or gives its reason; the price says "2 calls"; a failed pick still gives a reading with the pauses.
 
 **You check:** a page of your own, with and without, on Eleven and on Gemini. Listen for whether the weight falls on the words you'd lean on.
 
@@ -135,7 +135,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 |---|---|
 | A model reads badly, or changes words | **Settled for the starting voice:** you picked Eleven v4 Turbo, George |
 | Eleven can't carry the rhythm | **It can,** by pause marks (recordings 12 and 13), more gently than Gemini |
-| Weight lands on the wrong words, or sounds shouted | Slice 4: a rule for picking them, about one word in eighteen as in the test, heard on a tense scene |
+| Weight lands on the wrong words, or sounds shouted | Slice 4: a small model picks them from the measure, about one word in eighteen as in the test. Heard on a tense scene before it ships |
 | A long rhythm is ignored, or slows a chapter to a crawl | Slice 4: the calls so far were 112 words |
 | A long reading drifts or stops early | **Neither stopped early,** and no steady drift was measured. Your ears, on 9 and 10. The "may stop before the end" line stays as a guard |
 | Models with no listed limit cut a long passage | **Voxtral didn't.** The same guard covers the rest |

@@ -2,7 +2,7 @@
 
 **From:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`), for Okey, 2026-12-29.
 **You are:** the lane A builder. Put your session id in your first message to Ada.
-**Okey's words:** "I think that'll be my next release. We'll use the voice models on openrouter." (2026-12-28). "Build with rhythm option as a setting for the user to turn on/off. The rhythm makes a big difference and sounds nice (surface the setting where the generate button is). I'd default to 01 Eleven 4 Turbo George" (2026-12-29).
+**Okey's words:** "I think that'll be my next release. We'll use the voice models on openrouter." (2026-12-28). "Build with rhythm option as a setting for the user to turn on/off. The rhythm makes a big difference and sounds nice (surface the setting where the generate button is). I'd default to 01 Eleven 4 Turbo George" (2026-12-29). **The go-ahead:** "Tell Ada to start the build session. I think the model will have to determine the stresses from the scansion report and translate to the voice model in flight?" (2026-12-29)
 
 ## Read first
 
@@ -27,7 +27,7 @@ Branch `epic/read-aloud` from `release/v2.22.0`.
 - **Never spend twice.** No retry anywhere. An old price sends nothing. A stopped call can still be charged in full, and the screen says so.
 - **The real cost replaces the unknown one.** Go through #88's helpers. Never "$0.00" for a call on the writer's own key.
 - **"may keep the text" is a privacy warning:** 4.5:1 in every theme, from `--pm-warning`, which the sidebar has to define. While you're there, fix the [model browser's selected filter](../../tech-debt/2026-12-28-model-browser-active-filter-contrast.md) in slice 3 and tell Ada, who archives the note.
-- **Slice 4 needs a rule for which words get weight.** Cadence marks the stress inside each word, not which words matter in a sentence. Aim for about one word in eighteen, as in the test. Okey picked "Pauses with weight" from a version whose words were chosen by hand, so what the rule picks has to be heard before it ships. Ask Okey for those calls once, together: *Alice*, and a tense scene from the public domain or invented.
+- **Slice 4: a small model picks the words to weight** (Okey, 2026-12-29; draft ADR D5a). Cadence marks the stress inside each word, not which words matter in a sentence. On the press, a new helper-agent task reads the passage and its measure, and returns word numbers only. Code checks them and writes the marks or notes, so no model can change a word of the text. Keep ADR 2026-11-05's rules for a helper task, a model that always thinks included. A rhythm reading is two calls and priced as two, and a failed pick still reads, with the pauses alone. Okey liked words chosen by hand, so what the model picks has to be heard before it ships. Ask Okey for those calls once, together: *Alice*, and a tense scene from the public domain or invented.
 - **Desktop facts, already tested on Linux (1.151.1):** Opus doesn't play, `play()` is refused without a press, and `globalStorageUri` isn't `file:`. macOS and Windows go in the live pass.
 - **Google's price is due to double on January 1.** Prices come from the live list, so nothing should be written in, help included.
 
