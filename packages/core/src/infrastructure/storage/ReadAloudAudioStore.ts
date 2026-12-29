@@ -24,6 +24,10 @@ export interface StoredAudioDetails {
   readonly seconds: number;
   /** How long it was expected to run. */
   readonly expectedSeconds: number;
+  /** A short trial of a voice, counted apart. */
+  readonly sample?: true;
+  /** Read with the measured rhythm, with a report's comments too, or with the pauses alone. */
+  readonly rhythm?: 'measured' | 'report' | 'pauses';
 }
 
 export interface StoredAudio extends StoredAudioDetails {
@@ -47,10 +51,11 @@ const isAmount = (value: unknown): value is number => typeof value === 'number' 
 function readRecord(id: string, bytes: Uint8Array): StoredAudio | undefined {
   try {
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Record<string, unknown>;
-    const { textSha256, model, modelName, voice, words, seconds, expectedSeconds, createdAt, format, charges } = value;
+    const { textSha256, model, modelName, voice, words, seconds, expectedSeconds, createdAt, format, charges, sample, rhythm } = value;
     return value.id === id && isText(textSha256) && isText(model) && isText(modelName) && isText(voice) &&
       isAmount(words) && isAmount(seconds) && isAmount(expectedSeconds) && isAmount(createdAt) && (format === 'mp3' || format === 'wav')
-      ? { id, format, createdAt, textSha256, model, modelName, voice, words, seconds, expectedSeconds,
+      ? { id, format, createdAt, textSha256, model, modelName, voice, words, seconds, expectedSeconds, ...(sample === true && { sample: true as const }),
+        ...((rhythm === 'measured' || rhythm === 'report' || rhythm === 'pauses') && { rhythm }),
         ...(charges !== undefined && !inferenceChargesFault(charges) && { charges: charges as InferenceCharges }) } : undefined;
   } catch {
     return undefined;
@@ -95,12 +100,12 @@ export class ReadAloudAudioStore {
     });
   }
 
-  /** The newest sound made from exactly this text, if it's still here. */
-  find(textSha256: string): Promise<StoredAudio | undefined> {
+  /** The sounds made from exactly this text, newest first. */
+  made(textSha256: string, sample = false): Promise<readonly StoredAudio[]> {
     return this.enqueue(async () => {
       const held = await this.held();
-      return held.map(({ audio }) => audio).filter(audio => audio.textSha256 === textSha256)
-        .sort((a, b) => b.createdAt - a.createdAt)[0];
+      return held.map(({ audio }) => audio).filter(audio => audio.textSha256 === textSha256 && (audio.sample === true) === sample)
+        .sort((a, b) => b.createdAt - a.createdAt);
     });
   }
 
@@ -158,12 +163,15 @@ export class ReadAloudAudioStore {
     const files = await this.folder.list();
     const held = (await this.held(files)).sort((a, b) =>
       Number(b.audio.id === keep) - Number(a.audio.id === keep) || b.audio.createdAt - a.audio.createdAt);
-    const { keptReadings, keptBytes } = PROMPT_BUDGETS.readAloud;
+    const { keptReadings, keptSamples, keptBytes } = PROMPT_BUDGETS.readAloud;
     const kept = new Set<string>();
+    const room = { readings: keptReadings, samples: keptSamples };
     let total = 0;
     for (const { audio, bytes } of held) {
+      const kind = audio.sample ? 'samples' : 'readings';
+      if (kept.size > 0 && (room[kind] === 0 || total + bytes > keptBytes)) { continue; }
+      room[kind]--;
       total += bytes;
-      if (kept.size > 0 && (kept.size >= keptReadings || total > keptBytes)) { break; }
       kept.add(audio.id);
     }
     const known = new Set(held.map(({ audio }) => audio.id));

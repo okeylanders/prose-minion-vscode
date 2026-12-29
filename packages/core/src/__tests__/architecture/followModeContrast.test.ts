@@ -181,6 +181,16 @@ describe('the theme’s text on follow mode’s surfaces', () => {
   });
 });
 
+describe('the sidebar’s warning colour', () => {
+  const css = read('index.css');
+  const base = /--pm-warning:\s*(#[0-9a-f]{6});/i.exec(css)?.[1] ?? '';
+  const light = block(css, 'body.vscode-light .app-container[data-pm-theme="follow"],\nbody.vscode-high-contrast-light .app-container[data-pm-theme="follow"] { --pm-warning')['--pm-warning'];
+  it.each([...Object.entries(LIGHT_THEMES).map(([name, [anchor]]) => [name, anchor, light] as const),
+    ...Object.entries(DARK_THEMES).map(([name, [anchor]]) => [name, anchor, base] as const)])('holds 4.5:1 on %s', (_name, anchor, value) => {
+    for (const rgb of Object.values(followSurfaces(hex(anchor)))) { expect(contrast(hex(value), rgb)).toBeGreaterThanOrEqual(4.5); }
+  });
+});
+
 describe('a link in rendered Markdown', () => {
   const sidebarCss = read('index.css');
   const link = /^color-mix\(in oklab, var\(--pm-accent\) (\d+)%, var\(--pm-text\)\)$/

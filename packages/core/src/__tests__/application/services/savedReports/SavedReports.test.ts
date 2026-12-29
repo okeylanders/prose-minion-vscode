@@ -79,6 +79,19 @@ describe('file report provenance and adoption', () => {
     expect(reports.workspaceVersion).toBeGreaterThan(version);
   });
 
+  it('gives the newest report of one tool on exactly one text, whatever the file holds now', async () => {
+    const { analyze, reports, write, run } = setup();
+    await analyze('scansion');
+    run.mockResolvedValue({ ...reply, content: 'A later reading.', timestamp: new Date('2026-12-16T12:00:00Z') });
+    await analyze('scansion');
+    await analyze('prose');
+    write('The text changed.');
+    expect(await reports.newestOn(uri, 'scansion', text)).toBe('A later reading.');
+    expect(await reports.newestOn(uri, 'scansion', `${text} `)).toBeUndefined();
+    expect(await reports.newestOn(uri, 'dialogue', text)).toBeUndefined();
+    expect(await reports.newestOn('untitled:Untitled-1', 'scansion', text)).toBeUndefined();
+  });
+
   it('saves each catalog id once across all three Assistant paths and retains both UI messages', async () => {
     const { analyze, reports, send } = setup();
     await Promise.all(WORKSHOP_TOOL_CATALOG.map(tool => analyze(tool.id)));

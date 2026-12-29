@@ -1,13 +1,15 @@
-import { ReadAloudService, mayHaveEndedEarly } from '@/application/services/readAloud/ReadAloudService';
+import { ReadAloudService, mayHaveEndedEarly, type ReadAloudRequest } from '@/application/services/readAloud/ReadAloudService';
 import { OpenRouterSpeechClient } from '@/infrastructure/api/speech/OpenRouterSpeechClient';
 import { SpeechCatalog } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore } from '@/infrastructure/storage/ReadAloudAudioStore';
 import { READ_ALOUD_START } from '@shared/constants/readAloud';
-import { json, listsOnly, memoryFolder, mp3, speechLists } from '../../../mocks/speech';
+import { json, listsOnly, memoryFolder, mp3, speechLists, wav } from '../../../mocks/speech';
 
 const passage = 'Alice was beginning to get _very_ tired of sitting by her sister on the bank.';
 const SPEECH = 'https://openrouter.ai/api/v1/audio/speech';
 const live = () => new AbortController().signal;
+
+const spent = { calls: 1, openRouter: { usd: 0.003, unknownCalls: 0 } };
 
 function setup() {
   const lists = JSON.parse(JSON.stringify(speechLists)) as typeof speechLists;
@@ -22,15 +24,19 @@ function setup() {
   const lines: string[] = [];
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
   const { folder, files } = memoryFolder();
-  const service = new ReadAloudService({ catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
+  const helper = {
+    estimate: jest.fn(async () => ({ model: 'small/model', usd: 0.002 } as { model: string; usd?: number })),
+    run: jest.fn(async (..._asked: unknown[]) => ({ kind: 'drafted', value: { words: [2] }, charges: spent } as unknown))
+  };
+  const service = new ReadAloudService({ helper: helper as never, catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
     store: new ReadAloudAudioStore(folder, log), log, charged }, async () => {});
   const request = { passage, ...READ_ALOUD_START };
-  const priced = async (over: Partial<typeof request> = {}) => {
+  const priced = async (over: Partial<ReadAloudRequest> = {}) => {
     const estimate = await service.plan({ ...request, ...over });
     if (estimate.status !== 'ready') { throw new Error(estimate.refusal.reason); }
     return estimate.plan;
   };
-  return { cost, charged, service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
+  return { helper, cost, charged, service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
 }
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -39,7 +45,7 @@ it('prices exactly the text it will send, and sends nothing for it', async () =>
   const plan = await priced();
   expect(plan.text).toBe(passage.replace(/_/g, ''));
   expect(plan.usd).toBeCloseTo(plan.text.length * 0.00004, 10);
-  expect(plan).toMatchObject({ words: 15, seconds: expect.closeTo(15 / 190 * 60, 6), route: { only: ['elevenlabs'], zeroRetention: true } });
+  expect(plan).toMatchObject({ words: 15, seconds: expect.closeTo(15 / 200 * 60 + 0.65, 6), route: { only: ['elevenlabs'], zeroRetention: true } });
   expect(speak).not.toHaveBeenCalled();
 });
 
@@ -194,4 +200,198 @@ describe('a key changed after the press', () => {
     expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
     expect(kit.speak).not.toHaveBeenCalled();
   });
+});
+
+it('is a reading of these words said this way: the same words in italics are another', async () => {
+  const { service, priced } = setup();
+  const [plain, slanted] = ['Alice sat up. I shall be late! She ran.', 'Alice sat up. *I shall be late!* She ran.'];
+  await service.run(await priced({ passage: plain }), live());
+  expect(await service.find(plain)).toBeDefined();
+  expect(await service.find(slanted)).toBeUndefined();
+  const { service: other, priced: price } = setup();
+  await other.run(await price({ passage: slanted, direction: { thoughts: true } }), live());
+  expect(await other.find(slanted)).toBeDefined();
+  expect(await other.find(plain)).toBeUndefined();
+  // A stressed word is not a thought, so the sound still fits.
+  expect(await other.find(slanted.replace('sat', '*sat*'))).toBeDefined();
+});
+
+describe('with the measured rhythm', () => {
+  const at = (word: string) => ({ start: passage.indexOf(word), end: passage.indexOf(word) + word.length });
+  // "very" stands inside emphasis in the passage, and is said without it.
+  const measure = [{
+    words: [['Alice', '10'], ['very', '10'], ['tired', '10'], ['of', '0'], ['sitting', '10']].map(([word, stress]) => ({ ...at(word), stress })),
+    breaths: [{ start: 0, end: at('tired').end, syllables: 12 }, { start: at('of').start, end: passage.length, syllables: 11 }], sags: [], pileups: []
+  }];
+  const plain = passage.replace(/_/g, '');
+  const marked = plain.replace('tired', 'tired [pause]');
+  const body = (kit: ReturnType<typeof setup>) => JSON.parse(kit.speak.mock.calls.at(-1)![0].body as string) as Record<string, unknown>;
+
+  it('sends exactly what it always sent when the rhythm is off, or the model can’t take one', async () => {
+    const kit = setup();
+    const off = await kit.priced();
+    expect(off).toMatchObject({ calls: 1, characters: plain.length });
+    await kit.service.run(off, live());
+    const sent = kit.speak.mock.calls[0][0].body;
+    expect(JSON.parse(sent as string)).toEqual({ model: 'elevenlabs/eleven-v4-turbo', input: plain, voice: 'george', response_format: 'mp3', provider: { only: ['elevenlabs'], zdr: true } });
+    const kokoro = { model: 'hexgrad/kokoro-82m', voice: 'af_alloy' };
+    const [without, asked] = [await kit.priced(kokoro), await kit.priced({ ...kokoro, direction: { measure, thoughts: true } })];
+    expect(asked.planKey).toBe(without.planKey);
+    expect(asked.direction).toBeUndefined();
+    expect((await kit.priced({ direction: { thoughts: true } })).planKey).toBe(off.planKey);
+    expect(kit.helper.estimate).not.toHaveBeenCalled();
+  });
+
+  it('prices both calls and the marks, and names two', async () => {
+    const kit = setup();
+    const plan = await kit.priced({ direction: { measure } });
+    expect(plan).toMatchObject({ calls: 2, text: plain, characters: marked.length });
+    expect(plan.usd).toBeCloseTo(marked.length * 0.00004 + 0.002, 10);
+    expect(plan.planKey).not.toBe((await kit.priced()).planKey);
+    kit.helper.estimate.mockResolvedValue({ model: 'small/model' });
+    expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 2, unpriced: 'helper' });
+    kit.helper.estimate.mockResolvedValue(undefined as never);
+    expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 1, usd: expect.any(Number) });
+  });
+
+  it('picks the words, then reads, and counts both charges', async () => {
+    const kit = setup();
+    kit.cost.mockResolvedValue(json({ data: { total_cost: 0.02, is_byok: false } }));
+    const phases: string[] = [];
+    const outcome = await kit.service.run(await kit.priced({ direction: { measure } }), live(), phase => phases.push(phase));
+    expect(phases).toEqual(['stresses', 'audio']);
+    expect(body(kit).input).toBe(marked.replace('very', 'VERY'));
+    expect(outcome).toMatchObject({ status: 'ready', audio: { rhythm: 'measured' } });
+    expect(await outcome.cost).toEqual({ calls: 2, openRouter: { usd: 0.023, unknownCalls: 0 } });
+    expect(kit.charged).toHaveBeenCalledTimes(1);
+    // The same words are found again, and neither the marks nor the capitals are kept or logged.
+    expect((await kit.service.find(passage))?.rhythm).toBe('measured');
+    expect([...kit.files.values()].map(({ bytes }) => new TextDecoder().decode(bytes)).join('') + kit.lines.join('\n')).not.toMatch(/VERY|\[pause\]/);
+  });
+
+  it('doesn’t pay for the same words twice', async () => {
+    const kit = setup();
+    await kit.service.run(await kit.priced({ direction: { measure } }), live());
+    const again = await kit.priced({ direction: { measure }, voice: 'adam' });
+    expect(again).toMatchObject({ calls: 1, usd: expect.closeTo(marked.length * 0.00004, 10) });
+    await kit.service.run(again, live());
+    expect(kit.helper.run).toHaveBeenCalledTimes(1);
+    expect(body(kit).input).toContain('VERY');
+  });
+
+  it.each([['rejected', { kind: 'rejected', fault: 'malformed-json', charges: spent }], ['failed', { kind: 'failed', reason: 'timeout' }]])('reads with the pauses alone when the pick is %s', async (_name, answer) => {
+    const kit = setup();
+    kit.helper.run.mockResolvedValue(answer);
+    const outcome = await kit.service.run(await kit.priced({ direction: { measure } }), live());
+    expect(body(kit).input).toBe(marked);
+    expect(outcome).toMatchObject({ status: 'ready', audio: { rhythm: 'pauses' } });
+    expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 2 });
+  });
+
+  it('writes a note for a model that takes one, and prices a slower reading', async () => {
+    const kit = setup();
+    const gemini = { model: 'google/gemini-3.8-flash-tts', voice: 'Puck' };
+    kit.speak.mockResolvedValue(new Response(wav(4)));
+    const [plainly, plan] = [await kit.priced(gemini), await kit.priced({ ...gemini, direction: { measure } })];
+    expect((plan.usd! - 0.002) / plainly.usd!).toBeGreaterThan(1.3);
+    await kit.service.run(plan, live());
+    expect(body(kit)).toMatchObject({ input: plain, instructions: 'Take a full breath after each of these words: "tired". Give extra weight to these words: "very".' });
+  });
+
+  it('sends nothing when the helper is no longer the one that was priced', async () => {
+    const kit = setup();
+    const plan = await kit.priced({ direction: { measure } });
+    kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'not-approved' });
+    expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
+    expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ approved: { model: 'small/model', account: plan.account } });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pick’s charge when the voice’s never comes', async () => {
+    const kit = setup();
+    const partly = { calls: 2, openRouter: { usd: 0.003, unknownCalls: 1 } };
+    const late = await kit.service.run(await kit.priced({ direction: { measure } }), live());
+    expect(await late.cost).toEqual(partly);
+    expect((await kit.service.find(passage))?.charges).toEqual(partly);
+    const other = setup();
+    other.speak.mockResolvedValue(new Response(mp3(200)));
+    const unnamed = await other.service.run(await other.priced({ direction: { measure } }), live());
+    expect(await unnamed.cost).toEqual(partly);
+    expect(other.cost).not.toHaveBeenCalled();
+  });
+
+  it('says a report was used when it was sent, whatever became of the pick', async () => {
+    const kit = setup();
+    kit.speak.mockResolvedValue(new Response(wav(4)));
+    kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'timeout' });
+    const report = '### 1. Quick Diagnostic';
+    const outcome = await kit.service.run(await kit.priced({ model: 'google/gemini-3.8-flash-tts', voice: 'Puck', direction: { measure, report } }), live());
+    expect(body(kit).instructions).toContain(report);
+    expect(outcome).toMatchObject({ audio: { rhythm: 'report' } });
+    kit.speak.mockResolvedValue(new Response(mp3(200)));
+    // A model that takes marks hears of it only through the picks, and there were none.
+    expect(await kit.service.run(await kit.priced({ direction: { measure, report } }), live())).toMatchObject({ audio: { rhythm: 'pauses' } });
+  });
+
+  it('never calls the voice after a Stop or another key during the pick', async () => {
+    const kit = setup();
+    const stop = new AbortController();
+    kit.helper.run.mockImplementation(async (_task, _input, options) => {
+      stop.abort();
+      expect((options as { signal: AbortSignal }).signal.aborted).toBe(true);
+      return { kind: 'failed', reason: 'cancelled', charges: spent };
+    });
+    const stopped = await kit.service.run(await kit.priced({ direction: { measure } }), stop.signal);
+    expect(stopped.status).toBe('stopped');
+    expect(await stopped.cost).toEqual(spent);
+    kit.helper.run.mockImplementation(async () => { kit.setKey('key-two'); return { kind: 'drafted', value: { words: [2] }, charges: spent }; });
+    expect(await kit.service.run(await kit.priced({ direction: { measure } }), live())).toMatchObject({ status: 'failed', reason: 'keyChanged' });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('counts the marks against the model’s own limit', async () => {
+    const { service, request, lists } = setup();
+    const eleven = (lists.speech as { data: Array<{ id: string; input_modalities: Array<Record<string, unknown>>; endpoints: Array<{ input_modalities: Array<Record<string, unknown>> }> }> }).data.find(({ id }) => id === request.model)!;
+    for (const { input_modalities: input } of [eleven, ...eleven.endpoints]) { input[0].max_characters = 1000; }
+    const long = `${passage} ${'tea '.repeat(300)}`.slice(0, 1001);
+    expect((await service.plan({ ...request, passage: long })).status).toBe('ready');
+    expect(await service.plan({ ...request, passage: long, direction: { measure } })).toMatchObject({ status: 'refused', refusal: { reason: 'modelLimit', limit: 1000 } });
+  });
+
+  it('marks a thought with no second call and no rhythm, and keeps no trace of it', async () => {
+    const kit = setup();
+    const thought = 'Alice sat up. *I shall be late!* She ran.';
+    const [plain, plan] = [await kit.priced({ passage: thought }), await kit.priced({ passage: thought, direction: { thoughts: true } })];
+    expect(plan).toMatchObject({ calls: 1, text: plain.text, characters: plain.characters + 29 });
+    const outcome = await kit.service.run(plan, live());
+    expect(body(kit).input).toBe('Alice sat up. [quietly, a private thought] I shall be late! She ran.');
+    expect(outcome).toMatchObject({ status: 'ready' });
+    expect(outcome.status === 'ready' && outcome.audio.rhythm).toBeUndefined();
+    expect(kit.helper.run).not.toHaveBeenCalled();
+  });
+
+  it('gives a report whole to a model that takes notes, priced, and to the picker for one that takes marks', async () => {
+    const report = '### 1. Quick Diagnostic\n\nS1 lands on "tired".';
+    const kit = setup();
+    kit.speak.mockResolvedValue(new Response(wav(4)));
+    const gemini = { model: 'google/gemini-3.8-flash-tts', voice: 'Puck' };
+    const [without, plan] = [await kit.priced({ ...gemini, direction: { measure } }), await kit.priced({ ...gemini, direction: { measure, report } })];
+    expect(plan.usd!).toBeGreaterThan(without.usd!);
+    expect(await kit.service.run(plan, live())).toMatchObject({ audio: { rhythm: 'report' } });
+    expect(body(kit).instructions).toMatch(/^Take a full breath .*\n\nThis is a rhythm report on this passage\. S-numbers name sentences\. Use it to direct your reading\. Do not read any of it aloud\.\n\n### 1\. Quick Diagnostic\n\nS1 lands on "tired"\.$/s);
+    expect(kit.helper.run.mock.calls[0][1]).not.toHaveProperty('report');
+    kit.speak.mockResolvedValue(new Response(mp3(200)));
+    await kit.service.run(await kit.priced({ direction: { measure, report } }), live());
+    expect(kit.helper.run.mock.calls[1][1]).toMatchObject({ report });
+    expect(body(kit)).not.toHaveProperty('instructions');
+  });
+});
+
+it.each([
+  ['narration', 112, 2, 36], ['clipped dialogue', 273, 58, 119], ['a chapter', 1445, 55, 450]
+])('reckons %s within a tenth of what was heard', (_name, words, sentences, heard) => {
+  const each = Math.floor(words / sentences);
+  const text = Array.from({ length: sentences }, (_, i) => `Tea${' tea'.repeat(each - 1 + (i < words - each * sentences ? 1 : 0))}.`).join(' ');
+  const { seconds } = setup().service.measure(text);
+  expect(Math.abs(seconds - heard) / heard).toBeLessThan(0.1);
 });

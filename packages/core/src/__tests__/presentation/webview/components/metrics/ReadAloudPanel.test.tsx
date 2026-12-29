@@ -51,9 +51,10 @@ function setup() {
   };
   const answer = (over: object = {}) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
     ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george',
+    choice: { modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', direction: { thoughts: true, rhythm: 'off', report: false } }, calls: 1,
     seconds: 18.3, characters: 300, byLength: false, usd: 0.012, ...over } as ReadAloudEstimatePayload }));
   const refuse = (refusal: ReadAloudRefusal) => act(() => cadence.readAloud.handleEstimate({ ...host, type: MessageType.READ_ALOUD_ESTIMATE, payload: {
-    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', ...refusal } }));
+    ...last(MessageType.READ_ALOUD_PLAN), remote: false, status: 'refused', choice: { modelId: 'm', modelName: 'Eleven v4 Turbo' }, ...refusal } }));
   const done = (outcome: { status: 'ready'; audio: ReadAloudAudioView } | { status: 'failed'; reason: ReadAloudFailure } | { status: 'stopped' | 'priceChanged' }) =>
     act(() => cadence.readAloud.handleResult({ ...host, type: MessageType.READ_ALOUD_RESULT, payload: { ...last(MessageType.READ_ALOUD_RUN), ...outcome } }));
   const cost = (value: ReadAloudCost) => act(() => cadence.readAloud.handleCost({ ...host, type: MessageType.READ_ALOUD_COST,
@@ -62,9 +63,13 @@ function setup() {
     type: MessageType.READ_ALOUD_AUDIO_STATE, payload: { ...last(MessageType.READ_ALOUD_AUDIO_REQUEST), state } }));
   const found = (audio = kept) => act(() => cadence.readAloud.handleFound({ ...host, type: MessageType.READ_ALOUD_FOUND,
     payload: { ...last(MessageType.READ_ALOUD_PLAN), audio } }));
+  const chosen = (kind: 'model' | 'voice' | 'rhythm') => act(() => cadence.readAloud.voices.handleChosen({ ...host, type: MessageType.READ_ALOUD_CHOSEN, payload: { requestId: 'c', kind, saved: true } }));
+  const progress = (phase: 'stresses' | 'audio') => act(() => cadence.readAloud.handleProgress({ ...host, type: MessageType.READ_ALOUD_PROGRESS, payload: { runId: last(MessageType.READ_ALOUD_RUN).runId, phase } }));
+  const voices = () => act(() => cadence.readAloud.voices.handleVoices({ ...host, type: MessageType.READ_ALOUD_VOICES, payload: { ...last(MessageType.READ_ALOUD_VOICES_REQUEST), status: 'ready',
+    modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: ['adam', 'george'], selected: 'george', favourites: [], recent: [], sampleUsd: 0.001, samples: [] } }));
   const open = () => fireEvent.click(button('Read aloud'));
   const press = () => { const generate = button(/^Generate audio/); generate.focus(); fireEvent.click(generate); };
-  return { sent, last, measure, answer, refuse, done, cost, audioState, found, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
+  return { sent, last, measure, answer, refuse, done, cost, audioState, found, chosen, progress, voices, open, press, show: (visible: boolean) => view.rerender(<Harness visible={visible} />), view };
 }
 function ready() { const kit = setup(); kit.measure(); kit.open(); kit.answer(); return kit; }
 function listening() { const kit = ready(); kit.press(); kit.done({ status: 'ready', audio: kept }); return kit; }
@@ -95,7 +100,8 @@ it('says beside the price when the provider may keep the text, and only then', (
 it('shows the price, what is sent and where it is kept, and sends only a plan’s name', () => {
   const kit = ready();
   expect(panel().getByText('≈ $0.01 · 1 call')).toBeTruthy();
-  expect(panel().getByText('Eleven v4 Turbo · George')).toBeTruthy();
+  expect(button('Voice model (Read aloud). Eleven v4 Turbo')).toBeTruthy();
+  expect(button('Voice. George. 21 voices')).toBeTruthy();
   expect(panel().getByText(/The audio is kept on this computer, outside your project\./)).toBeTruthy();
   const generate = button('Generate audio. About 1 cent, one call to Eleven v4 Turbo.');
   expect(described(generate)).toContain('1 sentence, 58 words, about 18 seconds of audio.');
@@ -108,7 +114,7 @@ it('shows the price, what is sent and where it is kept, and sends only a plan’
 
 it.each([
   [{ usd: 0 }, 'Free · 1 call', 'By the character: 300 characters on Eleven v4 Turbo.'],
-  [{ usd: undefined }, 'No price is listed for this model.', 'By the character: 300 characters on Eleven v4 Turbo.'],
+  [{ usd: undefined }, 'No price is listed for this voice model · 1 call', 'By the character: 300 characters on Eleven v4 Turbo.'],
   [{ byLength: true, modelName: 'Gemini 3.8 Flash TTS' }, '≈ $0.01 · 1 call', 'By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.']
 ])('says each kind of price: %p', (over, line, kind) => {
   const kit = setup();
@@ -282,4 +288,117 @@ it.each([
   kit.answer();
   expect(kit.sent(MessageType.READ_ALOUD_RUN)).toHaveLength(1);
   expect(button(/^Generate audio\. About/)).toBeTruthy();
+});
+
+it('offers another model when this one can’t read the passage, and prices the new choice', () => {
+  const kit = setup();
+  kit.measure();
+  kit.open();
+  kit.refuse({ reason: 'modelLimit', characters: 1200, limit: 200 });
+  expect(panel().getByText(/Choose another voice model, or select a shorter passage\./)).toBeTruthy();
+  fireEvent.click(button('Choose another model'));
+  expect(screen.getByRole('dialog', { name: 'Voice model (Read aloud) browser' })).toBeTruthy();
+  const asked = kit.sent(MessageType.READ_ALOUD_PLAN).length;
+  kit.chosen('model');
+  expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(asked + 1);
+});
+
+it('locks the model and the voice while a call is out', () => {
+  const kit = ready();
+  kit.press();
+  for (const name of [/^Voice model/, /^Voice\. George/]) { expect((button(name) as HTMLButtonElement).disabled).toBe(true); }
+});
+
+it('counts a sample being made as a paid call', () => {
+  const kit = ready();
+  fireEvent.click(button(/^Voice\. George/));
+  kit.voices();
+  fireEvent.click(button(/^Hear Adam/));
+  fireEvent.click(button('Close'));
+  kit.press();
+  expect(kit.sent(MessageType.READ_ALOUD_RUN)).toEqual([]);
+});
+
+it('shows one voice as text, with nothing to choose', () => {
+  const kit = setup();
+  kit.measure();
+  kit.open();
+  kit.answer({ choice: { modelId: 'm', modelName: 'Chatterbox Turbo', voices: 1, voice: 'default' } });
+  expect(panel().getByText('Default')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Voice\. / })).toBeNull();
+});
+
+describe('how it is to be read', () => {
+  const radio = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement;
+  const thoughts = () => screen.getByRole('checkbox', { name: /^Read italics as thoughts/ }) as HTMLInputElement;
+  const of = (direction?: object) => ({ modelId: 'elevenlabs/eleven-v4-turbo', modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', ...(direction && { direction }) });
+  const opened = (over: object) => { const kit = setup(); kit.measure(); kit.open(); kit.answer(over); return kit; };
+
+  it('starts with thoughts on and the rhythm off, and each choice is a setting that prices again', () => {
+    const kit = ready();
+    expect([thoughts().checked, radio(/^Off/).checked]).toEqual([true, true]);
+    fireEvent.click(radio(/^Measured rhythm Pauses|^Measured rhythmPauses/));
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'rhythm', rhythm: 'measured' });
+    const asked = kit.sent(MessageType.READ_ALOUD_PLAN).length;
+    kit.chosen('rhythm');
+    expect(kit.sent(MessageType.READ_ALOUD_PLAN)).toHaveLength(asked + 1);
+    kit.answer({ choice: of({ thoughts: true, rhythm: 'measured', report: false }), calls: 2 });
+    expect(panel().getByText('≈ $0.01 · 2 calls')).toBeTruthy();
+    expect(button('Generate audio. About 1 cent, two calls, the last to Eleven v4 Turbo.')).toBeTruthy();
+    fireEvent.click(thoughts());
+    expect(thoughts().checked).toBe(false);
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'thoughts', on: false });
+  });
+
+  it('can’t buy the old price between a choice and the new one', () => {
+    const kit = opened({ choice: of({ thoughts: true, rhythm: 'measured', report: false }), calls: 2 });
+    fireEvent.click(radio(/^Off/));
+    fireEvent.click(button(/^Generate audio/));
+    expect(kit.sent(MessageType.READ_ALOUD_RUN)).toEqual([]);
+    expect(described(button(/^Generate audio/))).toBe('Pricing…');
+    kit.chosen('rhythm');
+    kit.answer();
+    kit.press();
+    expect(kit.sent(MessageType.READ_ALOUD_RUN)).toHaveLength(1);
+  });
+
+  it.each([['helper', 'No price is listed for the helper model · 2 calls'], ['voice', 'No price is listed for this voice model · 2 calls']])('says both calls when the %s has no price', (unpriced, words) => {
+    opened({ calls: 2, usd: undefined, unpriced });
+    expect(panel().getByText(words)).toBeTruthy();
+  });
+
+  it('offers the report only when this passage has one', () => {
+    const kit = ready();
+    expect(described(radio(/and Scansion Report/))).toBe('There’s no Scansion Report for this passage yet.');
+    fireEvent.click(radio(/and Scansion Report/));
+    expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
+    kit.chosen('rhythm');
+    kit.answer({ choice: of({ thoughts: true, rhythm: 'off', report: true }) });
+    fireEvent.click(radio(/and Scansion Report/));
+    expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toMatchObject({ rhythm: 'measured-and-report' });
+  });
+
+  it('says which call is out, locks the choices, and says what the voice followed', () => {
+    const kit = opened({ choice: of({ thoughts: true, rhythm: 'measured', report: false }), calls: 2 });
+    kit.press();
+    kit.progress('stresses');
+    expect(panel().getByText('Finding the stresses…')).toBeTruthy();
+    fireEvent.click(radio(/^Off/));
+    fireEvent.click(thoughts());
+    expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
+    kit.progress('audio');
+    expect(panel().getByText('Generating audio…')).toBeTruthy();
+    kit.done({ status: 'ready', audio: { ...kept, rhythm: 'report' } });
+    expect(panel().getByText(/George · Eleven v4 Turbo · rhythm and report/)).toBeTruthy();
+  });
+
+  it('says one thing where a model can’t be directed', () => {
+    const kit = opened({ choice: of() });
+    const box = screen.getByRole('checkbox', { name: /^Thoughts and rhythm/ }) as HTMLInputElement;
+    expect(described(box)).toBe('Not available: this voice model can’t be directed. It reads your words as they are. Eleven v4 Turbo and Gemini can.');
+    fireEvent.click(box);
+    expect(box.checked).toBe(false);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(kit.sent(MessageType.READ_ALOUD_CHOOSE)).toEqual([]);
+  });
 });

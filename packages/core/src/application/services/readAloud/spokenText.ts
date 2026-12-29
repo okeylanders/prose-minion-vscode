@@ -19,10 +19,33 @@ export interface SpokenStretch {
   readonly length: number;
 }
 
+export interface SpokenPlace { readonly start: number; readonly end: number }
+
 export interface SpokenText {
   readonly text: string;
   readonly stretches: readonly SpokenStretch[];
+  /** The words of each run set in italics, where they stand in `text`. */
+  readonly italics: readonly SpokenPlace[];
 }
+
+/** Where a passage offset stands in the spoken text, if it is spoken at all. */
+export function spokenAt({ text, stretches }: Pick<SpokenText, 'text' | 'stretches'>, source: number): number | undefined {
+  let [low, high] = [0, stretches.length - 1];
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const { at, source: from, length } = stretches[middle];
+    if (source < from) { high = middle - 1; }
+    else if (source >= from + length) { low = middle + 1; }
+    else { return at + source - from < text.length ? at + source - from : undefined; }
+  }
+  return undefined;
+}
+
+/** One run in single marks. Bold isn't italic, and neither is a star or a line within a word. */
+const ITALICS: readonly RegExp[] = [
+  /(?<![*\\])\*(?![*\s])([^*]+)(?<![\s\\])\*(?!\*)/g,
+  /(?<![\p{L}\p{N}_\\])_(?![_\s])([^_]+)(?<![\s\\])_(?![\p{L}\p{N}_])/gu
+];
 
 interface Range { readonly start: number; readonly end: number }
 
@@ -85,6 +108,7 @@ export function spokenText(passage: string): SpokenText {
   const scopes = blocks.scopes
     .map(scope => ({ scope, start: scope.toSource(0) })).sort((a, b) => a.start - b.start);
   const stretches: SpokenStretch[] = [];
+  const slanted: SpokenPlace[] = [];
   let text = '';
   let previousEnd = 0;
   for (const { scope, start } of scopes) {
@@ -97,7 +121,20 @@ export function spokenText(passage: string): SpokenText {
       stretches.push({ at: text.length, source: scope.toSource(range.start), length: piece.length });
       text += piece;
     }
+    const inline = findMarkdownInlineRegions(scope.text);
+    for (const pattern of ITALICS) {
+      for (const match of scope.text.matchAll(pattern)) {
+        // Marks inside code or an address are only characters.
+        if (inline.some(region => match.index >= region.start && match.index < region.end)) { continue; }
+        slanted.push({ start: scope.toSource(match.index + 1), end: scope.toSource(match.index + match[1].length) });
+      }
+    }
     previousEnd = scope.toSource(scope.text.length);
   }
-  return { text: text.trimEnd(), stretches };
+  const spokenWhole = { text: text.trimEnd(), stretches };
+  const italics = slanted.sort((a, b) => a.start - b.start).flatMap(({ start, end }) => {
+    const [first, last] = [spokenAt(spokenWhole, start), spokenAt(spokenWhole, end)];
+    return first === undefined || last === undefined ? [] : [{ start: first, end: last + 1 }];
+  });
+  return { ...spokenWhole, italics };
 }

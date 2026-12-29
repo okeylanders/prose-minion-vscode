@@ -343,6 +343,16 @@ export class SavedReports {
       recoveryNeeded: listing.recoveryNeeded, durability: address.kind };
   }
 
+  /** The newest saved report of one tool on exactly this text, whatever the file holds now. */
+  async newestOn(uri: string, toolId: WorkshopToolId, text: string): Promise<string | undefined> {
+    const file = this.sourcePath(uri);
+    const address = file && this.store.address(file, this.enabled());
+    if (!address) { return undefined; }
+    const sha256 = reportDigest(text);
+    const found = (await this.store.list(address))?.entries.find(entry => entry.toolId === toolId && entry.sha256 === sha256);
+    return found && (await this.store.get(address, found.id))?.report.markdown;
+  }
+
   /** A group inventory needs counts only. Skip the manuscript read and standing calculation. */
   async count(file: string): Promise<number | undefined> {
     const address = this.store.address(file, this.enabled());

@@ -29,8 +29,9 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.CADENCE_ACTION_RESULT,
   MessageType.CADENCE_LISTEN_ESTIMATE,
   MessageType.CADENCE_LISTEN_PROGRESS,
-  MessageType.CADENCE_LISTEN_RESULT, MessageType.READ_ALOUD_ESTIMATE, MessageType.READ_ALOUD_FOUND,
-  MessageType.READ_ALOUD_RESULT, MessageType.READ_ALOUD_COST, MessageType.READ_ALOUD_AUDIO_STATE,
+  MessageType.CADENCE_LISTEN_RESULT, MessageType.READ_ALOUD_MODELS, MessageType.READ_ALOUD_VOICES, MessageType.READ_ALOUD_CHOSEN, MessageType.READ_ALOUD_SAMPLE_RESULT,
+  MessageType.READ_ALOUD_ESTIMATE, MessageType.READ_ALOUD_FOUND,
+  MessageType.READ_ALOUD_RESULT, MessageType.READ_ALOUD_PROGRESS, MessageType.READ_ALOUD_COST, MessageType.READ_ALOUD_AUDIO_STATE,
   MessageType.SEARCH_RESULT,
   MessageType.CATEGORY_SEARCH_RESULT,
   MessageType.PASSAGE_SEARCH_PLAN,
@@ -78,7 +79,8 @@ const makeDeps = () => {
     },
     cadence: { handleSource: jest.fn(), handleMeasureResult: jest.fn(), handleActionResult: jest.fn(),
       handleListenEstimate: jest.fn(), handleListenProgress: jest.fn(), handleListenResult: jest.fn(),
-      readAloud: { handleEstimate: jest.fn(), handleFound: jest.fn(), handleResult: jest.fn(), handleCost: jest.fn(), handleAudioState: jest.fn() } },
+      readAloud: { handleEstimate: jest.fn(), handleFound: jest.fn(), handleResult: jest.fn(), handleProgress: jest.fn(), handleCost: jest.fn(), handleAudioState: jest.fn(),
+        voices: { handleModels: jest.fn(), handleVoices: jest.fn(), handleChosen: jest.fn(), handleSample: jest.fn() } } },
     metrics: {
       handleMetricsResult: jest.fn(), handleActiveFile: jest.fn(), handleManuscriptGlobs: jest.fn(),
       handleChapterGlobs: jest.fn(), setLoadingForTool: jest.fn(),
@@ -148,12 +150,22 @@ describe('buildAppMessageRoutes', () => {
 
   it.each([
     [MessageType.READ_ALOUD_ESTIMATE, 'handleEstimate'], [MessageType.READ_ALOUD_FOUND, 'handleFound'],
-    [MessageType.READ_ALOUD_RESULT, 'handleResult'], [MessageType.READ_ALOUD_COST, 'handleCost'], [MessageType.READ_ALOUD_AUDIO_STATE, 'handleAudioState']
+    [MessageType.READ_ALOUD_RESULT, 'handleResult'], [MessageType.READ_ALOUD_PROGRESS, 'handleProgress'], [MessageType.READ_ALOUD_COST, 'handleCost'], [MessageType.READ_ALOUD_AUDIO_STATE, 'handleAudioState']
   ] as const)('delivers %s to Read aloud', (type, handler) => {
     const deps = makeDeps();
     const message = { type, payload: { requestId: 'pending' } };
     buildAppMessageRoutes(deps)[type]!(message as never);
     expect(deps.cadence.readAloud[handler]).toHaveBeenCalledWith(message);
+  });
+
+  it.each([
+    [MessageType.READ_ALOUD_MODELS, 'handleModels'], [MessageType.READ_ALOUD_VOICES, 'handleVoices'],
+    [MessageType.READ_ALOUD_CHOSEN, 'handleChosen'], [MessageType.READ_ALOUD_SAMPLE_RESULT, 'handleSample']
+  ] as const)('delivers %s to the voice browsers', (type, handler) => {
+    const deps = makeDeps();
+    const message = { type, payload: { requestId: 'pending' } };
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.cadence.readAloud.voices[handler]).toHaveBeenCalledWith(message);
   });
 
   it('delivers a correlated whole-file reply to the Assistant picker', () => {

@@ -17,10 +17,10 @@ it('offers 41 of the 56 models, each with voices, MP3 or WAV, and a price it can
     expect(ids).not.toContain(left);
   }
   expect(listing.models.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')).toMatchObject({
-    name: 'Eleven v4 Turbo', format: 'mp3', maxCharacters: 100_000, unit: 'character', zeroRetention: true, instructions: false
+    name: 'Eleven v4 Turbo', format: 'mp3', maxCharacters: 100_000, unit: 'character', retention: 'none', fullName: 'ElevenLabs: Eleven v4 Turbo', instructions: false
   });
   expect(listing.models.find(({ id }) => id === 'google/gemini-3.8-flash-tts')).toMatchObject({ format: 'wav', instructions: true });
-  expect(listing.models.find(({ id }) => id === 'x-ai/grok-voice-tts-1.0')?.zeroRetention).toBe(false);
+  expect(listing.models.find(({ id }) => id === 'x-ai/grok-voice-tts-1.0')?.retention).toBe('may');
 });
 
 it('sends no key, keeps only a successful read, and shares one in flight', async () => {
@@ -93,4 +93,16 @@ it.each([['prompt'], ['completion']] as const)('names the one route whose %s rat
   const catalog = new SpeechCatalog(log);
   const eleven = (await catalog.models())!.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
   expect((await catalog.route(eleven, priceOf(eleven.id)))?.only).toEqual(['elevenlabs']);
+});
+
+it('says the length every route it may use will take, not the most the model can', () => {
+  const lists = JSON.parse(JSON.stringify(speechLists)) as typeof speechLists;
+  type Row = { id: string; endpoints: Array<{ provider_slug: string; input_modalities: Array<Record<string, unknown>> }> };
+  const eleven = (lists.speech as { data: Row[] }).data.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
+  const limitOf = () => readSpeechListing(lists.speech, lists.models, lists.zdr)!.models.find(({ id }) => id === eleven.id)!.maxCharacters;
+  eleven.endpoints[0].input_modalities = [{ type: 'text', max_characters: 5_000 }];
+  expect(limitOf()).toBe(5_000);
+  // A route that isn't allowed doesn't count.
+  eleven.endpoints.push({ ...eleven.endpoints[0], provider_slug: 'elsewhere', input_modalities: [{ type: 'text', max_characters: 1_200 }] });
+  expect(limitOf()).toBe(5_000);
 });

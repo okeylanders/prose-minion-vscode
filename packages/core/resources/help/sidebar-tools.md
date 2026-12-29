@@ -88,7 +88,13 @@ Reloading the window clears the measurement and reading. Cadence remembers your 
 
 ## Read aloud
 
-A voice model reads a measured passage to you. Open **Metrics → Cadence**, press **Measure**, then open **Read aloud**. It starts on ElevenLabs' Eleven v4 Turbo, with the voice George. The panel shows an estimated price, how long the audio should be and the measured source. Nothing is sent until you press **Generate audio**, and each press is one paid call on your OpenRouter key. If the price has changed since you saw it, nothing is sent and the new price is shown.
+A voice model reads a measured passage to you. Open **Metrics → Cadence**, press **Measure**, then open **Read aloud**. It starts on ElevenLabs' Eleven v4 Turbo, with the voice George, and you can choose others. The panel shows an estimated price, how long the audio should be and the measured source. Nothing is sent until you press **Generate audio**, and each press is one paid call on your OpenRouter key. If the price has changed since you saw it, nothing is sent and the new price is shown.
+
+**Voice model (Read aloud)** opens a list of voice models. Each one shows its price for your passage, how many voices it has, the longest passage it takes and whether the provider may keep your text. **Zero retention** shows only models with a route that keeps nothing. A star after those words means the provider may still keep text its safety checks flag. The same choice is in Prose Minion's Settings and as `proseMinion.readAloud.model`. **Voice** opens that model's voices. Search them, star your favourites, or press **Sample** to hear one read your passage's first sentence. Each new sample is one paid call at the price on its button. When it's ready, press **Play sample**; playing it again is free. Each model remembers the voice you last chose, your favourites and your recent voices.
+
+Two choices sit right above **Generate audio**, and in Settings. They work with voice models that can be directed: Eleven v4, v4 Turbo and v3, Gemini and a few others. **Read italics as thoughts** (`proseMinion.readAloud.thoughts`) is on from the start. A whole sentence in italics is read quietly, as a character's thought. A title, one stressed word or a line someone says aloud is not. Turn it off if your italics are letters or songs. It costs no extra call.
+
+**Rhythm** (`proseMinion.readAloud.rhythm`) is off from the start. **Measured rhythm** adds pauses where Cadence measured a long breath, and weight to a few words. The **Helper model** picks those words first, so the price says **2 calls**. **Measured rhythm and Scansion Report** also uses the comments of a saved Scansion Report on exactly this passage, never its rewrites, and never runs a report for you. The player says which was used, or **pauses only** if the words couldn't be picked. The picks are kept until you reload the window. All of this goes only into the copy that is sent. Your text never changes.
 
 Read aloud takes up to 1,500 words, about eight minutes. It reads your words as you wrote them. Markdown marks, link addresses, comments, code blocks and front matter are left out, and square brackets are unwrapped, because some voice models act out what is inside them. Your file never changes.
 
@@ -98,9 +104,9 @@ What the call really cost appears beside the voice a few seconds after the audio
 
 **Stop** ends a call in progress and keeps no audio. The call may still be charged in full: some providers charge for the whole passage. The panel says what it cost once OpenRouter reports it. A failed call is never sent again by itself.
 
-The audio is kept on your computer, in Prose Minion's own storage. It is never in your project and never in Git. In a Remote or WSL window it is on the remote machine. The newest 20 readings are kept, up to 300 MB, and older ones are removed to make room. After you reload the window, measure the same passage again and open **Read aloud** to get its audio back. **Delete audio** removes it at once. **Generate again…** shows the price for another reading and keeps the current audio until the new one arrives.
+The audio is kept on your computer, in Prose Minion's own storage. It is never in your project and never in Git. In a Remote or WSL window it is on the remote machine. The newest 20 readings and 40 voice samples are kept, up to 300 MB, and older ones are removed to make room. After you reload the window, measure the same passage again and open **Read aloud** to get its audio back. **Delete audio** removes it at once. **Generate again…** shows the price for another reading and keeps the current audio until the new one arrives.
 
-Only the passage is sent, through OpenRouter, to the voice model. Where OpenRouter lists a route that keeps nothing, that route is the only one used.
+Only the passage is sent, through OpenRouter, to the voice model. With a rhythm on, it also goes to the helper model. Where OpenRouter lists a voice route that keeps nothing, that route is the only one used. Where it lists none, the panel says the provider may keep the text.
 
 For a written analysis of the rhythm instead of sound, use **Rhythm reading** in [Cadence](#cadence).
 

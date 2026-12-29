@@ -12,9 +12,14 @@ import type { SpeechAudioFormat } from './speechAudio';
 const BASE_URL = 'https://openrouter.ai/api/v1';
 const TIMEOUT_MS = 8_000;
 
+/** What OpenRouter's list says of the text: kept nowhere, kept only if a safety check flags it, or perhaps kept. */
+export type SpeechRetention = 'none' | 'flagged' | 'may';
+
 export interface SpeechModel {
   readonly id: string;
   readonly name: string;
+  /** With its maker, as OpenRouter lists it. */
+  readonly fullName: string;
   readonly voices: readonly string[];
   readonly format: SpeechAudioFormat;
   readonly maxCharacters?: number;
@@ -24,8 +29,7 @@ export interface SpeechModel {
   readonly timings: boolean;
   readonly unit: SpeechPriceUnit;
   readonly rates: SpeechRates;
-  /** OpenRouter lists a route that keeps nothing. */
-  readonly zeroRetention: boolean;
+  readonly retention: SpeechRetention;
 }
 
 /** Where a request may go, and what it costs there. */
@@ -78,10 +82,11 @@ const shortName = (name: string): string => name.replace(/^[^:]{1,40}:\s+/, '');
  * nothing, and must never read as that. A row that names a model and no
  * route leaves that model with none to use.
  */
-function routesThatKeepNothing(answer: unknown): Map<string, Set<string>> | undefined {
+function routesThatKeepNothing(answer: unknown): { zero: Map<string, Set<string>>; flagged: Set<string> } | undefined {
   const { data } = record(answer);
   if (!Array.isArray(data)) { return undefined; }
   const zero = new Map<string, Set<string>>();
+  const flagged = new Set<string>();
   for (const row of data.map(record)) {
     const id = text(row.model_id);
     const tag = text(row.tag);
@@ -89,14 +94,17 @@ function routesThatKeepNothing(answer: unknown): Map<string, Set<string>> | unde
     const tags = zero.get(id) ?? new Set<string>();
     if (tag) { tags.add(tag); }
     zero.set(id, tags);
+    // One route that keeps what a safety check flags is enough to say so: any of them may be used.
+    if (row.safety_retention !== undefined && row.safety_retention !== false) { flagged.add(id); }
   }
-  return zero;
+  return { zero, flagged };
 }
 
 /** Three lists as one. A model is offered only when it can read a manuscript and say what it's doing (D3). */
 export function readSpeechListing(speech: unknown, priced: unknown, keepNothing: unknown): Listing | undefined {
-  const zero = routesThatKeepNothing(keepNothing);
-  if (!zero) { return undefined; }
+  const kept = routesThatKeepNothing(keepNothing);
+  if (!kept) { return undefined; }
+  const { zero, flagged } = kept;
   const prices = new Map(list(record(priced).data).map(record).map(row => [row.id, ratesOf(row.pricing)]));
   const models: SpeechModel[] = [];
   const routes = new Map<string, Array<{ tag: string; maxCharacters?: number; formats: readonly string[] }>>();
@@ -108,16 +116,21 @@ export function readSpeechListing(speech: unknown, priced: unknown, keepNothing:
     if (!id || !rates || !format || !facts.voices.length) { continue; }
     const unit = speechPriceUnit(rates);
     if (unit === 'second' || (facts.maxCharacters ?? Infinity) < PROMPT_BUDGETS.readAloud.minimumModelCharacters) { continue; }
-    models.push({
-      id, name: shortName(text(row.name) ?? id), voices: facts.voices, format,
-      ...(facts.maxCharacters && { maxCharacters: facts.maxCharacters }),
-      instructions: facts.instructions, timings: facts.timings, unit, rates, zeroRetention: zero.has(id)
-    });
-    routes.set(id, list(row.endpoints).map(record).flatMap(endpoint => {
+    const routesOf = list(row.endpoints).map(record).flatMap(endpoint => {
       const tag = text(endpoint.provider_slug);
       const own = speechParameters(endpoint);
       return tag ? [{ tag, formats: own.formats, ...(own.maxCharacters && { maxCharacters: own.maxCharacters }) }] : [];
-    }));
+    });
+    // The lowest limit among the routes that may be used: a length this model is sure to take.
+    const allowed = routesOf.filter(route => route.formats.includes(format) && (zero.get(id)?.has(route.tag) ?? true));
+    const limits = [facts.maxCharacters, ...allowed.map(route => route.maxCharacters)].filter((limit): limit is number => limit !== undefined);
+    models.push({
+      id, name: shortName(text(row.name) ?? id), fullName: text(row.name) ?? id, voices: facts.voices, format,
+      ...(limits.length && { maxCharacters: Math.min(...limits) }),
+      instructions: facts.instructions, timings: facts.timings, unit, rates,
+      retention: flagged.has(id) ? 'flagged' : zero.has(id) ? 'none' : 'may'
+    });
+    routes.set(id, routesOf);
   }
   return { models, routes, keepNothing: zero };
 }

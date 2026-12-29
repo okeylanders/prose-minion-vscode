@@ -44,11 +44,46 @@ function drawing(words = 58) {
   return { id: 'snap', textIdentity: 'text', measurementIdentity: 'text', sentences,
     source: { choice: 'selection', fileName: 'alice-ch3.md', startLine: 12, endLine: 18, words, bytes: 300, label: `alice-ch3.md · lines 12–18 · ${words} words selected` } };
 }
-const priced = { status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george', seconds: 18.3, characters: 312, byLength: false, usd: 0.0125 };
+const priced = { status: 'ready', planKey: 'plan', modelName: 'Eleven v4 Turbo', voice: 'george', seconds: 18.3, characters: 312, calls: 1, byLength: false, usd: 0.0125 };
+
+const START = 'elevenlabs/eleven-v4-turbo';
+const choice = { modelId: START, modelName: 'Eleven v4 Turbo', voices: 21, voice: 'george', direction: { thoughts: true, rhythm: 'off', report: false } };
+const rhythmic = { ...choice, direction: { thoughts: true, rhythm: 'measured', report: false } };
+const reported = { ...choice, modelName: 'Gemini 3.8 Flash TTS', voices: 30, voice: 'Kore', direction: { thoughts: true, rhythm: 'measured-and-report', report: true } };
+const priced2 = { calls: 2, usd: 0.0139 };
+const row = (id, name, voices, maxCharacters, retention, rate, usd, fits = true) => ({ id, name, voices, ...(maxCharacters && { maxCharacters }), retention, rate, ...(usd !== undefined && { usd }), fits });
+const MODELS = [
+  row(START, 'ElevenLabs: Eleven v4 Turbo', 21, 100000, 'none', '$40 per million characters.', 0.0125),
+  row('google/gemini-3.1-flash-tts-preview', 'Google: Gemini 3.1 Flash TTS Preview', 30, undefined, 'flagged', '$20 per million audio tokens. A slower reading costs more.', 0.0092),
+  row('deepgram/aura-2', 'Deepgram: Aura-2', 90, 2000, 'none', '$30 per million characters.', 0.0094),
+  row('x-ai/grok-voice-tts-1.0', 'xAI: Grok Voice TTS 1.0', 5, 15000, 'may', '$15 per million characters.', 0.0047),
+  row('sample/unpriced-voice', 'Sample: Unpriced Voice', 1, undefined, 'none', 'No price is listed for this model.'),
+  row('sample/short-voice', 'Sample: Short Voice', 1, 200, 'none', '$10 per million characters.', 0.0031, false)
+];
+const VOICES = ['adam', 'alice', 'bella', 'bill', 'brian', 'callum', 'charlie', 'chris', 'daniel', 'eric', 'george', 'harry', 'jessica', 'laura', 'liam', 'lily', 'matilda', 'river', 'roger', 'sarah', 'will'];
+/** 502 ids in the shape the largest models use. */
+const MANY = Array.from({ length: 502 }, (_, i) => {
+  const name = ['Harper', 'Marlow', 'Tamsin', 'Oberon', 'Isolde', 'Quill', 'Rowan', 'Sable', 'Thorne', 'Umber'][i % 10] + String.fromCharCode(97 + Math.floor(i / 10) % 26) + (i >= 260 ? 'a' : '');
+  return `${['en-US', 'en-GB', 'es-ES', 'fr-FR', 'de-DE', 'ja-JP'][i % 7 % 6]}-${name}:MAI-Voice-2`;
+});
+const openPicker = async page => {
+  await page.getByRole('button', { name: /^Voice\. / }).click();
+  await page.getByRole('dialog').getByRole('searchbox').waitFor();
+};
+
 const kept = { audioId: 'a', url: AUDIO, seconds: 18, modelName: 'Eleven v4 Turbo', voice: 'george', textIdentity: 'text', sourceLabel: 'alice-ch3.md · lines 12–18 · 58 words selected', cost: { status: 'awaited' } };
 
 const STATES = {
+  '15-voice-models': { dialog: true, then: async page => { await page.getByRole('button', { name: /^Voice model/ }).click(); await page.getByText('Deepgram: Aura-2').waitFor(); } },
+  '16-voices': { dialog: true, samples: true, then: async page => { await openPicker(page); await page.getByRole('button', { name: 'Sarah' }).first().scrollIntoViewIfNeeded(); await page.locator('.pm-voice-scroll').evaluate(el => { el.scrollTop = 0; }); } },
+  '17-502-voices': { dialog: true, many: true, then: async page => { await openPicker(page); await page.getByRole('button', { name: 'Show 50 more' }).waitFor(); } },
+  '18-model-limit': { estimate: { status: 'refused', reason: 'modelLimit', characters: 312, limit: 200 }, choice: { modelId: 'sample/short-voice', modelName: 'Short Voice', voices: 1, voice: 'default' } },
   '01-priced': {},
+  '04-rhythm': { choice: rhythmic, over: priced2 },
+  '04a-report': { choice: reported, over: { ...priced2, modelName: 'Gemini 3.8 Flash TTS', byLength: true } },
+  '04b-not-directed': { choice: { modelId: 'v', modelName: 'Voxtral Mini TTS 3.1', voices: 66, voice: 'en_paul_neutral' }, over: { modelName: 'Voxtral Mini TTS 3.1', usd: 0.004 } },
+  '04c-finding': { choice: rhythmic, over: priced2, press: true, phase: 'stresses' },
+  '04d-rhythm-player': { choice: rhythmic, over: priced2, press: true, result: { status: 'ready', audio: { ...kept, rhythm: 'measured' } }, cost: { status: 'known', text: 'cost $0.0142' } },
   '02-generating': { press: true },
   '03-player': { press: true, result: { status: 'ready', audio: kept }, then: async page => {
     const slider = page.getByRole('slider', { name: 'Position' });
@@ -91,9 +126,13 @@ async function openSidebar(browser, theme, width, state) {
       case 'cadence_measure': await post('cadence_measure_result', { requestId: payload.requestId, status: 'measured', snapshot: drawing(state.words), project: { available: true, entries: [], storedCount: 0 } }); break;
       case 'read_aloud_plan':
         if (state.found) { await post('read_aloud_found', { ...payload, audio: state.found }); }
-        await post('read_aloud_estimate', { ...payload, remote: false, ...(state.estimate ?? priced) });
+        await post('read_aloud_estimate', { ...payload, remote: false, choice: state.choice ?? (state.many ? { ...choice, modelName: 'MAI Voice 2', voices: 502, voice: MANY[0] } : choice), ...(state.estimate ?? { ...priced, ...state.over }) });
         break;
-      case 'read_aloud_run': if (state.result) { await post('read_aloud_result', { ...payload, ...state.result }); await post('read_aloud_cost', { runId: payload.runId, cost: state.cost ?? { status: 'known', text: 'cost $0.0129' } }); } break;
+      case 'read_aloud_models_request': await post('read_aloud_models', { requestId: payload.requestId, status: 'ready', thoughts: true, rhythm: 'off', selected: START, selectedName: 'Eleven v4 Turbo', models: MODELS, passage: { words: 58, characters: 312 } }); break;
+      case 'read_aloud_voices_request': await post('read_aloud_voices', { ...payload, status: 'ready', modelId: START, modelName: state.many ? 'MAI Voice 2' : 'Eleven v4 Turbo',
+        voices: state.many ? MANY : VOICES, selected: state.many ? MANY[0] : 'george', favourites: state.many ? [] : ['alice', 'lily'], recent: ['george'], sampleUsd: 0.0013,
+        samples: state.samples ? [{ voice: 'george', url: AUDIO, seconds: 3 }] : [] }); break;
+      case 'read_aloud_run': if (state.phase) { await post('read_aloud_progress', { runId: payload.runId, phase: state.phase }); } if (state.result) { await post('read_aloud_result', { ...payload, ...state.result }); await post('read_aloud_cost', { runId: payload.runId, cost: state.cost ?? { status: 'known', text: 'cost $0.0129' } }); } break;
       case 'read_aloud_audio_request': await post('read_aloud_audio_state', { requestId: payload.requestId, audioId: payload.audioId, state: state.gone ? 'missing' : 'present' }); break;
     }
   });
@@ -127,7 +166,7 @@ function contrastFaults() {
   };
   const luminance = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const faults = [];
-  for (const node of document.querySelectorAll('section[aria-label="Read aloud"] *')) {
+  for (const node of document.querySelectorAll(document.querySelector('[role="dialog"]') ? '[role="dialog"] *' : 'section[aria-label="Read aloud"] *')) {
     const words = [...node.childNodes].filter(child => child.nodeType === 3).map(child => child.data.trim()).join('');
     if (!words || !node.getClientRects().length || node.closest('[aria-disabled="true"], .btn-primary')) { continue; }
     let behind = node;
@@ -157,8 +196,8 @@ function contrastFaults() {
       await page.mouse.move(0, 0);
       if (state.then) { await state.then(page); }
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-      const box = page.locator('.pm-cad-source');
-      const overflow = await box.evaluate(el => [el, ...el.querySelectorAll('*')].filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflow !== 'hidden').map(node => node.className || node.tagName));
+      const box = page.locator(state.dialog ? '.mb' : '.pm-cad-source');
+      const overflow = await box.evaluate(el => [el, ...el.querySelectorAll('*')].filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline' && getComputedStyle(node).overflow !== 'hidden').map(node => node.className || node.tagName));
       assert.deepEqual(overflow, [], `${name} ${theme} ${width}: overflow`);
       assert.deepEqual(await page.evaluate(contrastFaults), [], `${name} ${theme} ${width}: contrast`);
       assert.deepEqual(errors, []);

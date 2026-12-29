@@ -502,6 +502,7 @@ useMessageRouter({
 | useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab’s Scansion Report, using the frozen passage and its recorded first file line |
 | useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Rhythm reading ("Listen" until 2.22): price and run a reading of a measured passage, stop it and link claims to sentences |
 | useReadAloud | ReadAloudRoute (in CadenceRoute; + `ReadAloudService`, `ReadAloudAudioStore`) | Read aloud: price and generate a measured passage's audio, stop, check and delete it |
+| useReadAloudVoices | ReadAloudVoiceRoute (in ReadAloudRoute; + `ReadAloudChoices`) | The voice model and voice: lists, prices, favourites and paid samples |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
 | useSearch | SearchHandler | Word search |
@@ -2904,16 +2905,30 @@ The Cadence tab sends `CADENCE_SCANSION_REPORT` with a measurement id and contex
 
 ### Read aloud
 
-Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice model, its price, kept audio or a player. `boundaries.test.ts` holds that only `extension.ts` builds the four window-owned pieces (`SpeechCatalog`, `OpenRouterSpeechClient`, `ReadAloudService`, `ReadAloudAudioStore`).
+Follow [ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md) when touching a voice model, its price, kept audio or a player. `boundaries.test.ts` holds that only `extension.ts` builds the window-owned pieces (`SpeechCatalog`, `OpenRouterSpeechClient`, `ReadAloudService`, `ReadAloudAudioStore`, `ReadAloudChoices`).
 
 - **One press, one call, no retry.** A second try could be a second charge. `run` prices again first, from a fresh read of the model's routes. A different `planKey` sends nothing. A new entry point goes through `plan` and `run`.
 - **The plain endpoint only.** Never `output_delivery` or a job: both keep the audio at OpenRouter for a day. `provider.only` names routes at the price shown, and `zdr` is sent wherever such a route is listed. If none of those is up, refuse; never fall back to a route that may keep the text.
 - **One key, one account** (PR #528). The plan holds the fingerprint of the key it was priced on. The key that is sent is compared with it, never trusted from a change event, which can come late. The service hands the client that key, and `speak` sends before it awaits.
+- **A price dies with the choice it was for** (PR #533, #534, #536). Choosing a model, voice, thoughts or rhythm, a change in Settings, and a saved or deleted report each withdraw the offer before anything is awaited, in the view and on the host. A sample press names its `offerId`, whose terms are the account, the routes and the price. The helper is sent only on the approved model and account (`approved`). A new input to a price joins its plan's key and withdraws the offer when it changes.
+- **A kept sound is found by its words and its thoughts** (`readingIdentity`). The same words set in italics are said another way.
+- **A known charge is never dropped** because the other call's is unknown.
 - **A damaged zero-retention list is no list.** Never read a missing or malformed answer as "no such route". An empty `provider.only` is never sent.
 - **`speechPriceUnit` infers the unit** the catalog doesn't name. An unknown shape has no price, never a wrong one. Its test writes out every model of `openrouter-speech-2026-12-28.json`. No price is built in.
 - **`spokenText` says what is sent.** It drops syntax and unwraps brackets, and never rewords. Each stretch maps back to the passage.
 - **Audio lives in the extension's storage** (`FolderStorage`, which names files and never paths), never in the project. Its record holds a fingerprint of the text, never the text. MP3 or WAV: desktop VS Code can't play Opus. The host reads the length from the file.
 - **The real charge comes later** (D11), by the call's generation id, for stopped and failed calls too. It replaces the unknown one and is counted once (`charged`). Its words are #88's, through `readAloudCost`. An upstream charge of 0 on the writer's own key is no figure.
+- **The voice model is a setting, the voices are this machine's** (D8). `ReadAloudChoices` keeps `proseMinion.readAloud.model`, and per model the last voice, favourites and recent ones in global state. It is no chat scope: `ModelScope` and `ModelBrowserModal` know nothing of it. `ReadAloudVoiceRoute` keeps only a listed model or voice.
+- **A sample is a paid call like any other:** `plan` with `sample`, then `run`, at the price its button showed. It holds off every other paid call, is kept apart (`keptSamples`), and plays only from a press.
+- **A voice has the name its id plainly holds** (`speechVoiceName`), and a language filter only when the ids carry one. Draw the list a page at a time: a model can have 500 voices.
+- **Retention is three words, never two.** `none`, `flagged` (kept only if a safety check flags it) and `may`. A new provider's rule goes in `SpeechCatalog`.
+- **Direction: code writes everything the voice is told** (D5a, D5b). `readAloudDirection.ts` is pure and composes thoughts, rhythm and a report's comments, as marks in the sent copy or a note in `instructions`. Nothing a model wrote reaches the voice but a report the writer already has, and only on the third choice. Marks never reach the document, the record or a log.
+  - **Nothing to say means unchanged.** With both off, no thoughts in the passage, or a model with no carrier, the plan's key and the request are byte for byte the plain ones. A test holds it.
+  - **Thoughts are a rule, not a guess:** an italic run that ends like a sentence and isn't inside double quotes (`findThoughts`). No model, no call.
+  - **`TAKES_MARKS` is closed.** A model joins it after a test call shows it acts on marks. Notes follow the catalog's `instructions`.
+  - **Two calls, one approval.** A model only numbers the words to weight (`reading-weight`). The plan prices the pick and the voice, and both must be paid by one account. A failed pick reads with the pauses alone. Picks are kept for the window by what was asked.
+  - **A report must be of exactly this text** (`SavedReports.newestOn`, by hash), and only its sections 1 to 7 go out (`scansionCommentary`). None is ever run for it. Without one the third choice reads as the second, and the setting stays.
+- **Length counts sentences as well as words** (`secondsPerSentence`). Clipped dialogue runs far slower than narration, and the price, "about" and the ended-early check all read it.
 - **`media-src` is the webview's own source and nothing more,** and only a surface with a player gets the audio folder in `localResourceRoots` and `uiActions.audio`. Tests pin both.
 - **`ReadAloudPlayer` never starts by itself** and names nothing about reading aloud. VS Code refuses a `play()` no press asked for.
 - **Rhythm reading and Read aloud hold each other off,** and both hold off Measure and pronunciation edits. A closed view lets its paid call finish: the audio is found again by its text when the passage is measured.
@@ -5052,6 +5067,12 @@ small model job, or touching the memory sheet's automatic draft:
   `helperDrafts`. Its answer goes through the shared checker and waits for
   the writer's Apply. See **Context Path Suggestions and the `locations.*`
   Family**.
+- **The `reading-weight` task** ([ADR 2026-12-29](docs/adr/2026-12-29-read-aloud.md)
+  D5a) runs only on a Read aloud press with the rhythm on. It returns word
+  numbers and nothing else, and its caller checks each one. `estimate` prices
+  a task without a call, and every result carries `charges`, so a caller that
+  shows a price can show both. A call that was sent has a charge, unknown if
+  not reported.
 - **The `tool-call-repair` task** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
   D8, D9) runs on a Try again press and on a rejected capability call's
   correction, under

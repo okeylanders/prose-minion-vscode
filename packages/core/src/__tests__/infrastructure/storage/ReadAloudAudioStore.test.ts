@@ -20,8 +20,8 @@ it('keeps the sound beside a record that never holds the text, and finds it agai
   const kept = await store.save(sound, 'mp3', details);
   expect([...files.keys()].sort()).toEqual([`${kept.id}.json`, `${kept.id}.mp3`]);
   expect(JSON.parse(new TextDecoder().decode(files.get(`${kept.id}.json`)!.bytes))).toEqual({ ...details, id: kept.id, format: 'mp3', createdAt: 1_000 });
-  expect(await store.find('abc')).toEqual(kept);
-  expect(await store.find('other')).toBeUndefined();
+  expect((await store.made('abc'))[0]).toEqual(kept);
+  expect((await store.made('other'))[0]).toBeUndefined();
   expect(await store.has(kept.id)).toBe(true);
 });
 
@@ -30,7 +30,7 @@ it('gives the newest of two made from one text', async () => {
   await store.save(sound, 'mp3', details);
   tick();
   const second = await store.save(sound, 'wav', { ...details, voice: 'alice' });
-  expect(await store.find('abc')).toEqual(second);
+  expect((await store.made('abc'))[0]).toEqual(second);
 });
 
 it('keeps the newest files within the count', async () => {
@@ -40,6 +40,20 @@ it('keeps the newest files within the count', async () => {
   expect(files.size).toBe(PROMPT_BUDGETS.readAloud.keptReadings * 2);
   expect(await store.has(ids[1])).toBe(false);
   expect(await store.has(ids[2])).toBe(true);
+});
+
+it('counts samples of a voice apart, so trying voices never pushes out a reading', async () => {
+  const { store, tick } = setup();
+  const reading = await store.save(sound, 'mp3', details);
+  const samples: string[] = [];
+  for (let i = 0; i < PROMPT_BUDGETS.readAloud.keptSamples + 1; i++) {
+    tick();
+    samples.push((await store.save(sound, 'mp3', { ...details, voice: `voice${i}`, sample: true })).id);
+  }
+  expect(await store.has(reading.id)).toBe(true);
+  expect(await store.has(samples[0])).toBe(false);
+  expect(await store.made('abc')).toEqual([reading]);
+  expect(await store.made('abc', true)).toHaveLength(PROMPT_BUDGETS.readAloud.keptSamples);
 });
 
 it('keeps within the size too, and never drops the one just made', async () => {
@@ -60,7 +74,7 @@ it('never lists a half-written file, and clears an old one later', async () => {
   expect(files.size).toBe(0);
   files.set('0f0e0d0c-0000-4000-8000-000000000000.mp3.tmp-1', { bytes: sound, modifiedAt: 1_000 });
   files.set('0f0e0d0c-0000-4000-8000-000000000001.mp3', { bytes: sound, modifiedAt: 1_000 });
-  expect(await store.find('abc')).toBeUndefined();
+  expect((await store.made('abc'))[0]).toBeUndefined();
   await store.save(sound, 'mp3', details);
   expect(files.size).toBe(4);
   tick(2 * 60 * 60 * 1000);
@@ -74,7 +88,7 @@ it('leaves a damaged record alone and reads past it', async () => {
   const kept = await store.save(sound, 'mp3', details);
   files.set('0f0e0d0c-0000-4000-8000-000000000000.json', { bytes: new TextEncoder().encode('{'), modifiedAt: 1_000 });
   files.set('0f0e0d0c-0000-4000-8000-000000000000.mp3', { bytes: sound, modifiedAt: 1_000 });
-  expect(await store.find('abc')).toEqual(kept);
+  expect((await store.made('abc'))[0]).toEqual(kept);
 });
 
 it('adds the late cost to a kept sound, and never brings a deleted one back', async () => {
@@ -82,7 +96,7 @@ it('adds the late cost to a kept sound, and never brings a deleted one back', as
   const kept = await store.save(sound, 'mp3', details);
   const charges = { calls: 1, openRouter: { usd: 0.0237, unknownCalls: 0 } };
   await store.recordCost(kept.id, charges);
-  expect(await store.find('abc')).toEqual({ ...kept, charges });
+  expect((await store.made('abc'))[0]).toEqual({ ...kept, charges });
   await store.delete(kept.id);
   await store.recordCost(kept.id, charges);
   expect(files.size).toBe(0);
