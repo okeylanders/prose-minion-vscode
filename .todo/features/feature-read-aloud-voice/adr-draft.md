@@ -69,6 +69,20 @@ A model is offered when it can read a manuscript and the host can say what it is
 - A key change stops the run, by a fingerprint taken at the start.
 - **Ending early:** when the audio is under 60% of the expected length, the result says it may have stopped before the end.
 
+### D5a. The measured rhythm
+
+Okey, 2026-12-29: build it, as a setting shown where Generate is.
+
+- `proseMinion.readAloud.rhythm`, a boolean, off by default. The switch by Generate and the Settings row write the same key. It is read at the press and is part of the plan key.
+- **One source, two carriers.** A pure function turns the frozen measure into a rhythm: where breaths fall, which words carry stress. A closed table says how a model family takes it:
+  - **notes:** a sentence or two in `instructions`, for the 11 offered models that list it (Gemini, Inworld TTS-2, Seed TTS, Qwen);
+  - **marks:** `[pause]` in the copy that is sent, for ElevenLabs v3 and v4 (four models), which take no instructions but act on tags. **Not yet tried;** two test calls are waiting on Okey's yes;
+  - **none:** the switch is unavailable, with its reason.
+- Marks go in after the writer's own brackets are unwrapped, so only the host's marks can be acted on. They are counted in the price, and never written to the document, the session or the store's record.
+- Notes are bounded. Beyond about 40 places the rhythm keeps the longest breaths and says less, since a long list is not followed well. (To check in the slice: the test calls used 7 places in 112 words.)
+- The price for a token-priced model allows a third more audio with the rhythm on. Gemini's test ran 38% longer.
+- A card's passage has no measure of its own, so the host measures it first. Measuring is free and calls no model.
+
 ### D6. Where the audio lives
 
 - `storageUri/read-aloud/`, or `globalStorageUri/read-aloud/` in a window with no folder. Never the project (V2, Q2). Desktop's `globalStorageUri` has the scheme `vscode-userdata:`, so the store must not insist on `file:`.
@@ -89,6 +103,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 ### D8. The sidebar
 
 - A price is asked for by `requestId`. Generate names the plan key. The webview never sends text or a path, and only the pending answer is taken.
+- **It starts on `elevenlabs/eleven-v4-turbo`, voice `george`** (Okey, 2026-12-29). If the catalog ever lacks it, the panel asks for a choice and never picks another by itself.
 - `proseMinion.readAloud.model` is an ordinary setting, **not a `ModelScope`:** a scope builds a chat engine, and its choice would join every chat picker. The voice is remembered per model, with favourites and the last five, in the extension's global state.
 
 ### D9. The persona's card
@@ -104,7 +119,7 @@ A model is offered when it can read a manuscript and the host can say what it is
 Two optional, exact, forward-only fields on the reply, with no `schemaVersion` bump:
 
 - `readAloudRequest`: where, how many words and sentences, the text's fingerprint, whether cancelled;
-- `readAloudAudio`: the file's id, length, format, model, voice and charge.
+- `readAloudAudio`: the file's id, length, format, model, voice, whether the rhythm was on, and charge.
 
 No sound, no path, no passage text. An older build will refuse a session that holds them, as with earlier fields. Fixtures from before the fields, named and rolling, must keep reading. Rewind drops them with the turn. A Branch may name the same file, so deleting it shows "no longer available" in both.
 
@@ -140,6 +155,7 @@ No sound, no path, no passage text. An older build will refuse a session that ho
 ## Tests
 
 - **Price:** the rule over the saved catalog's 56 rows, with every expected unit written out; an unknown shape gives no price.
+- **Rhythm:** off sends today's request byte for byte; notes and marks for *Alice* written out; every offered model is in the table; the writer's own `[sic]` never becomes a tag.
 - **Client,** over a mocked network: no stored-link field is ever sent, no retry, the stop, the byte ceiling, and an error body never read as sound.
 - **Spoken text:** Markdown, brackets and dashes on *Alice*, with the map back.
 - **Store:** cap by count and size, a link refused, a half-written file never listed.
