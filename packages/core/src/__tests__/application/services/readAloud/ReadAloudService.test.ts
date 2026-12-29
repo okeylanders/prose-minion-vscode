@@ -28,7 +28,7 @@ function setup() {
     if (estimate.status !== 'ready') { throw new Error(estimate.refusal.reason); }
     return estimate.plan;
   };
-  return { service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); } };
+  return { service, speak, fetched, lists, files, folder, lines, request, priced, setKey: (next?: string) => { key = next; changed(); }, setKeyUnannounced: (next: string) => { key = next; } };
 }
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -140,6 +140,19 @@ describe('a key changed after the press', () => {
     const release = held(kit);
     const run = kit.service.run(plan, live());
     for (const key of keys) { kit.setKey(key); }
+    release();
+    expect(await run).toEqual({ status: 'priceChanged' });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing on a key that was read before its change was announced', async () => {
+    const kit = setup();
+    const plan = await kit.priced();
+    const release = held(kit);
+    const run = kit.service.run(plan, live());
+    // The price is read again on the first key. The next read finds another, and no event has come.
+    await new Promise(done => setTimeout(done, 5));
+    kit.setKeyUnannounced('key-two');
     release();
     expect(await run).toEqual({ status: 'priceChanged' });
     expect(kit.speak).not.toHaveBeenCalled();

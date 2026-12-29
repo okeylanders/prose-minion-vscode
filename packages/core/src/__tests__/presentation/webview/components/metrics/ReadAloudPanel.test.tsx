@@ -79,6 +79,17 @@ it('asks for no price until the panel opens, and never before a measure', () => 
   expect(kit.last(MessageType.READ_ALOUD_PLAN)).toEqual({ requestId: expect.any(String), snapshotId: 'first' });
 });
 
+it('says beside the price when the provider may keep the text, and only then', () => {
+  const kit = ready();
+  expect(panel().queryByText('The provider may keep the text it is sent.')).toBeNull();
+  kit.view.unmount();
+  const other = setup();
+  other.measure();
+  other.open();
+  other.answer({ mayKeepText: true });
+  expect(described(button(/^Generate audio\./))).toContain('The provider may keep the text it is sent.');
+});
+
 it('shows the price, what is sent and where it is kept, and sends only a plan’s name', () => {
   const kit = ready();
   expect(panel().getByText('≈ $0.01 · 1 call')).toBeTruthy();

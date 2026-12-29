@@ -118,7 +118,7 @@ export class ReadAloudRoute {
       this.offer = { snapshotId, plan };
       this.estimate({
         requestId, snapshotId, status: 'ready', planKey: plan.planKey, modelName: plan.model.name, voice: plan.request.voice,
-        seconds: plan.seconds, characters: plan.text.length, byLength: plan.model.unit === 'token',
+        seconds: plan.seconds, characters: plan.text.length, byLength: plan.model.unit === 'token', ...(!plan.route.zeroRetention && { mayKeepText: true as const }),
         ...(plan.usd !== undefined && { usd: plan.usd })
       });
     } catch {

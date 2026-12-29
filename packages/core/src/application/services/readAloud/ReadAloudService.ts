@@ -24,6 +24,8 @@ export interface ReadAloudRequest {
 
 export interface ReadAloudPlan {
   readonly planKey: string;
+  /** The account it was priced on, by its key's fingerprint. */
+  readonly account: string;
   readonly request: ReadAloudRequest;
   readonly model: SpeechModel;
   readonly route: SpeechRoute;
@@ -85,9 +87,10 @@ export class ReadAloudService {
       return refused({ reason: 'modelLimit', characters: text.length, limit: route.maxCharacters });
     }
     const usd = priced(route.rates);
-    const planKey = sha256(JSON.stringify([model.id, request.voice, model.format, text, route, usd ?? null, apiKeyFingerprint(apiKey)]));
+    const account = apiKeyFingerprint(apiKey);
+    const planKey = sha256(JSON.stringify([model.id, request.voice, model.format, text, route, usd ?? null, account]));
     return { status: 'ready', plan: Object.freeze({
-      planKey, request, model, route, text, words, seconds, ...(usd !== undefined && { usd })
+      planKey, account, request, model, route, text, words, seconds, ...(usd !== undefined && { usd })
     }) };
   }
 
@@ -115,10 +118,10 @@ export class ReadAloudService {
       const again = await this.plan(plan.request);
       const apiKey = await this.ports.keys.getApiKey();
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
-      // The plan's key names the account, so `again` was priced on the key the writer saw a price for.
-      if (keyChanged || !apiKey || again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
+      // The key read here is the one that is sent, so it is compared itself: a change can be read before it is announced.
+      if (keyChanged || !apiKey || apiKeyFingerprint(apiKey) !== plan.account || again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
       const { model, request, route, text } = plan;
-      sentOn = apiKeyFingerprint(apiKey);
+      sentOn = plan.account;
       const reply = await this.ports.client.speak(
         { model: model.id, voice: request.voice, text, format: model.format, route }, apiKey, controller.signal);
       if (keyChanged) { return outcome = { status: 'failed', reason: 'keyChanged' }; }
