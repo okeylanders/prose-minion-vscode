@@ -127,7 +127,7 @@ Of the 41 models, 21 list a limit. 9 of those are below 1,500 words (about 8,300
 
 I found no provider that promises exact stress. One Gemini user reports that style notes barely changed the pace (**reported**).
 
-**So:** not on faith. The paired test calls then showed that notes **do** change a reading's pauses and pace. Whether they change it well needs Okey's ears.
+**So:** not on faith. The paired test calls then showed that notes **do** change a reading's pauses and pace. Okey listened: "The rhythm makes a big difference and sounds nice."
 
 ## 6. The code today
 
@@ -170,8 +170,10 @@ Eleven calls, $0.40. [Every figure](evidence/listening-calls.md). **Ran.**
 | **What does Stop save?** | **On Mistral, nothing.** Stopped after two seconds, charged in full: $0.098 for 5.8 seconds of sound |
 | When is the cost known? | 7 to 13 seconds after the sound |
 | How long is the wait? | Under 15 seconds for most. Gemini took 54 before its long reading arrived |
-| **Do rhythm notes do anything?** | **Yes, to pauses and pace.** Gemini went from 12 pauses to 19 and from 37 seconds to 51. Inworld went from 5 to 12, and 31 to 38. That is one pair each, so some of it could be chance. I can't tell whether the pauses fell at the words asked for, or whether it sounds better |
+| **Do rhythm notes do anything?** | **Yes, to pauses and pace.** Gemini went from 12 pauses to 19 and from 37 seconds to 51. Inworld went from 5 to 12, and 31 to 38. That is one pair each, so some of it could be chance. I can't tell whether the pauses fell at the words asked for, but Okey says it sounds nice |
 
 - **Voxtral's MP3 has no length in it.** The player read 407 seconds for 417. The host should measure the length itself, and the slider will be slightly out on such files.
 - **A slower reading costs more on Gemini:** the rhythm notes added 38% to that call.
-- **Still open:** how each voice sounds, and what happens to a bracketed word (calls 6 and 8 have a "[sic]" after the first "thought Alice").
+- **Okey's pick:** Eleven v4 Turbo, George. It lists no `instructions`, but [ElevenLabs' guides](https://elevenlabs.io/blog/how-to-add-pauses-in-ai-voiceover) say v4 acts on `[pause]` marks and capitals (**reported**). Not tried yet.
+- **Eleven's limit is in doubt:** the catalog says 100,000 characters, its own model page says 10,000. Both are above 1,500 words.
+- **Still open:** what happens to a bracketed word (calls 6 and 8 have a "[sic]" after the first "thought Alice").
