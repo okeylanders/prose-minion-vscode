@@ -691,7 +691,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const audioStore = new ReadAloudAudioStore(new VsCodeFolderStorage(audioFolder), outputChannel);
   audioStoreForShutdown = audioStore;
   const readAloud = new ReadAloudService({
-    catalog: new SpeechCatalog(outputChannel), client: new OpenRouterSpeechClient(secretsService),
+    catalog: new SpeechCatalog(outputChannel), client: new OpenRouterSpeechClient(),
     keys: secretsService, store: audioStore, log: outputChannel
   });
   const workshopMeasures = new ProjectWorkshopMeasures(

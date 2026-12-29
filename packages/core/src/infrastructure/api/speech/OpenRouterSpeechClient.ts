@@ -4,7 +4,6 @@
  *
  * It never retries. A second try could be a second charge.
  */
-import type { ApiKeyProvider } from '@/infrastructure/account';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { readSpeechAudio, type SpeechAudioFormat } from './speechAudio';
 
@@ -40,12 +39,11 @@ function failureOf(status: number): SpeechCallFailure {
 }
 
 export class OpenRouterSpeechClient {
-  constructor(private readonly keys: ApiKeyProvider) {}
-
-  async speak(request: SpeechRequest, signal: AbortSignal): Promise<SpeechReply> {
-    const apiKey = await this.keys.getApiKey();
-    if (!apiKey) { return { status: 'failed', reason: 'noKey' }; }
+  /** Sent before anything is awaited, on the caller's key, so no other key can take its place. */
+  async speak(request: SpeechRequest, apiKey: string, signal: AbortSignal): Promise<SpeechReply> {
     if (signal.aborted) { return { status: 'stopped' }; }
+    // An empty list would let OpenRouter choose the route, and so the price and who keeps the text.
+    if (!request.route.only.length) { return { status: 'failed', reason: 'provider' }; }
     const controller = new AbortController();
     const stop = () => controller.abort();
     signal.addEventListener('abort', stop);

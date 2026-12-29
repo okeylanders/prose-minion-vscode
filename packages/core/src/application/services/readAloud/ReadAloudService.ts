@@ -70,7 +70,8 @@ export class ReadAloudService {
     const words = countWords(text);
     if (!words) { return refused({ reason: 'nothingToRead' }); }
     if (words > bounds.passageWords) { return refused({ reason: 'tooLong', words }); }
-    if (!await this.ports.keys.getApiKey()) { return refused({ reason: 'noKey' }); }
+    const apiKey = await this.ports.keys.getApiKey();
+    if (!apiKey) { return refused({ reason: 'noKey' }); }
     const models = await this.ports.catalog.models();
     if (!models) { return refused({ reason: 'noList' }); }
     const model = models.find(({ id }) => id === request.model);
@@ -84,35 +85,42 @@ export class ReadAloudService {
       return refused({ reason: 'modelLimit', characters: text.length, limit: route.maxCharacters });
     }
     const usd = priced(route.rates);
-    const planKey = sha256(JSON.stringify([model.id, request.voice, model.format, text, route, usd ?? null]));
+    const planKey = sha256(JSON.stringify([model.id, request.voice, model.format, text, route, usd ?? null, apiKeyFingerprint(apiKey)]));
     return { status: 'ready', plan: Object.freeze({
       planKey, request, model, route, text, words, seconds, ...(usd !== undefined && { usd })
     }) };
   }
 
-  /** One call at most. The price is read again first, and a changed one sends nothing. */
+  /**
+   * One call at most. The price is read again first, and a changed one sends
+   * nothing. So does a changed key: the press was for the account it was
+   * priced on. Once sent, a key put back as it was stops nothing.
+   */
   async run(plan: ReadAloudPlan, signal: AbortSignal): Promise<ReadAloudOutcome> {
     const started = Date.now();
     const controller = new AbortController();
     const stop = () => controller.abort();
     signal.addEventListener('abort', stop);
     let keyChanged = false;
-    let fingerprint: string | undefined;
+    let sentOn: string | undefined;
     const subscription = this.ports.keys.onDidChange(() => {
+      if (sentOn === undefined) { keyChanged = true; return; }
       void this.ports.keys.getApiKey().then(key => {
-        if (fingerprint !== undefined && apiKeyFingerprint(key) !== fingerprint) { keyChanged = true; stop(); }
+        if (apiKeyFingerprint(key) !== sentOn) { keyChanged = true; stop(); }
       });
     });
     let outcome: ReadAloudOutcome = { status: 'failed', reason: 'provider' };
     let bytes = 0;
     try {
       const again = await this.plan(plan.request);
-      fingerprint = apiKeyFingerprint(await this.ports.keys.getApiKey());
+      const apiKey = await this.ports.keys.getApiKey();
       if (signal.aborted) { return outcome = { status: 'stopped' }; }
-      if (again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
+      // The plan's key names the account, so `again` was priced on the key the writer saw a price for.
+      if (keyChanged || !apiKey || again.status === 'refused' || again.plan.planKey !== plan.planKey) { return outcome = { status: 'priceChanged' }; }
       const { model, request, route, text } = plan;
+      sentOn = apiKeyFingerprint(apiKey);
       const reply = await this.ports.client.speak(
-        { model: model.id, voice: request.voice, text, format: model.format, route }, controller.signal);
+        { model: model.id, voice: request.voice, text, format: model.format, route }, apiKey, controller.signal);
       if (keyChanged) { return outcome = { status: 'failed', reason: 'keyChanged' }; }
       // Sound that arrived whole is kept, even when Stop crossed it: it's paid for.
       if (reply.status !== 'audio') { return outcome = reply.status === 'stopped' ? { status: 'stopped' } : { status: 'failed', reason: reply.reason }; }

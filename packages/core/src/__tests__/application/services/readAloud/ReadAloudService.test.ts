@@ -20,7 +20,7 @@ function setup() {
   const lines: string[] = [];
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
   const { folder, files } = memoryFolder();
-  const service = new ReadAloudService({ catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(keys), keys,
+  const service = new ReadAloudService({ catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
     store: new ReadAloudAudioStore(folder, log), log });
   const request = { passage, ...READ_ALOUD_START };
   const priced = async (over: Partial<typeof request> = {}) => {
@@ -121,4 +121,35 @@ it('says when the sound came back but couldn’t be kept', async () => {
 it('calls audio under six tenths of the expected length possibly cut short', () => {
   expect(mayHaveEndedEarly({ seconds: 59, expectedSeconds: 100 })).toBe(true);
   expect(mayHaveEndedEarly({ seconds: 60, expectedSeconds: 100 })).toBe(false);
+});
+
+describe('a key changed after the press', () => {
+  const held = (kit: ReturnType<typeof setup>) => {
+    let release!: () => void;
+    const gate = new Promise<void>(done => { release = done; });
+    const answer = kit.fetched.getMockImplementation()!;
+    kit.fetched.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith('/endpoints')) { await gate; }
+      return answer(input, init);
+    });
+    return release;
+  };
+  it.each([['another', ['key-two']], ['another and back', ['key-two', 'key-one']], ['none', [undefined]]])('sends nothing: to %s while the price is read again', async (_name, keys) => {
+    const kit = setup();
+    const plan = await kit.priced();
+    const release = held(kit);
+    const run = kit.service.run(plan, live());
+    for (const key of keys) { kit.setKey(key); }
+    release();
+    expect(await run).toEqual({ status: 'priceChanged' });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the price was for another account', async () => {
+    const kit = setup();
+    const plan = await kit.priced();
+    kit.setKey('key-two');
+    expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
 });

@@ -44,7 +44,7 @@ export function aboutLength(seconds: number): string {
 export function readAloudAnnouncement({ run, arrivals, audio, ending }: ReadAloudState): string {
   if (run !== 'idle') { return run === 'stopping' ? 'Stopping.' : 'Generating audio.'; }
   if (ending?.status === 'stopped') { return STOPPED; }
-  if (ending?.status === 'priceChanged') { return 'The price changed. Check it, then generate the audio.'; }
+  if (ending?.status === 'priceChanged') { return 'The price or your API key changed. Check the price, then generate the audio.'; }
   return arrivals && audio && !ending ? `Audio ready. ${aboutLength(audio.seconds).replace('about ', '')}.` : '';
 }
 
@@ -123,7 +123,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
         <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div>}
       {ending?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[ending.reason]}</p>}
       {ending?.status === 'stopped' && <p className="pm-ps-refusal">{STOPPED}</p>}
-      {ending?.status === 'priceChanged' && <p className="pm-ps-refusal">The price changed. Check it, then generate the audio.</p>}
+      {ending?.status === 'priceChanged' && <p className="pm-ps-refusal">The price or your API key changed. Check the price, then generate the audio.</p>}
       {!running && reason && <p id={reasonId} role={estimate.status === 'refused' ? 'alert' : undefined}
         className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {priced && !running && <div className="pm-ps-estimate">
