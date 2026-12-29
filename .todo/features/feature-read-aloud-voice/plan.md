@@ -35,14 +35,14 @@ A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sa
 
 - **Start on Eleven v4 Turbo, George.** "It sounds very good right out of the gate."
 - **Build the rhythm option,** as a setting shown where Generate is. "The rhythm makes a big difference and sounds nice."
+- **On Eleven, pauses with weight** on the stressed words (recording 13).
 
 **Questions still open**
 
 | # | Question | My recommendation |
 |---|---|---|
-| 1 | **On Eleven, pauses alone (12), or pauses with weight on the stressed words (13)?** The marks work: every marked place got a longer pause. | **Whichever you prefer by ear.** If you can't tell them apart, 12: capitals could sound shouted in a tense scene. |
-| 2 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. | **Yes, in the same release.** |
-| 3 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text".** Eleven keeps nothing. |
+| 1 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. | **Yes, in the same release.** |
+| 2 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text".** Eleven keeps nothing. |
 
 Everything else you decided on December 3 stands.
 
@@ -110,7 +110,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 **Done when** the switch off sends exactly what slice 1 sends; on, the document is untouched; the price moves with it; every offered model says yes or gives its reason.
 
-**You check:** a page of your own, with and without, on Eleven and on Gemini.
+**You check:** a page of your own, with and without, on Eleven and on Gemini. Listen for whether the weight falls on the words you'd lean on.
 
 ![The rhythm switch](assets/04-rhythm.png)
 
@@ -138,6 +138,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 |---|---|
 | A model reads badly, or changes words | **Settled for the starting voice:** you picked Eleven v4 Turbo, George |
 | Eleven can't carry the rhythm | **It can,** by pause marks (recordings 12 and 13), more gently than Gemini |
+| Weight lands on the wrong words, or sounds shouted | Slice 4: a rule for picking them, about one word in eighteen as in the test, heard on a tense scene |
 | A long rhythm is ignored, or slows a chapter to a crawl | Slice 4: the calls so far were 112 words |
 | A long reading drifts or stops early | **Neither stopped early,** and no steady drift was measured. Your ears, on 9 and 10. The "may stop before the end" line stays as a guard |
 | Models with no listed limit cut a long passage | **Voxtral didn't.** The same guard covers the rest |
@@ -158,7 +159,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 | 6 | Inworld TTS-2, with a "[sic]" in the text | whether the bracket is spoken, acted or skipped |
 | 7 against 4 | Gemini, with rhythm notes | **Okey: "a big difference and sounds nice"** |
 | 8 against 6 | Inworld, with rhythm notes | the same |
-| 12 and 13 against 1 | Eleven v4 Turbo with pause marks, and with pauses and weight (2026-12-29, $0.05) | which you prefer |
+| 12 and 13 against 1 | Eleven v4 Turbo with pause marks, and with pauses and weight (2026-12-29, $0.05) | **Okey: 13, "Pauses with weight"** |
 | 9 and 10 | Gemini and Voxtral, about 8 and 7 minutes | the voice changing as it goes |
 
 Two free models could still be tried for nothing: HeyGen Turbo and Fish S3 Pro. They would be new calls, so they'd need a new yes. I don't think 2.22 needs them.
