@@ -44,7 +44,7 @@
 | V1 | Which voice model, and through which provider? | **Answered 2026-12-28: OpenRouter** (Okey). Its catalog has 56 speech models on a separate endpoint, `/api/v1/audio/speech`. 41 of them suit prose ([investigation](investigation.md)). |
 | V2 | Where does the audio file live? | The extension's workspace storage, never the project folder. |
 | V3 | How long can a reading be? | Cadence's own bound: one chapter at most (64 KiB), priced first. |
-| V4 | Rhythm guidance on by default? | Off. It's an experiment; let the writer try it. |
+| V4 | Rhythm guidance on by default? | Off. **Okey, 2026-12-29: build it as a setting, shown where Generate is.** |
 | V5 | Does a persona's request need the writer's press? | Yes, always, like the paid search cards. |
 
 ## Completion criteria
@@ -52,7 +52,7 @@
 - [ ] Cadence's Read aloud prices, generates and plays a passage. The audio never enters the session file (tests).
 - [ ] A persona's read-aloud trailer settles to a card that plays only after the writer presses Generate (tests).
 - [ ] A missing audio file says so, and offers to generate again (test).
-- [ ] The rhythm checkbox sends measure-derived instructions only when ticked (test).
+- [ ] The rhythm switch sends the measured rhythm only when it's on, and never changes the writer's text (test).
 - [ ] The help section explains reading aloud, its price, and where the audio is kept.
 
 ## Related

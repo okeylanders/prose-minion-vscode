@@ -20,7 +20,7 @@ const STATES = {
   s1: '01-priced',
   s2: '02-generating',
   s3: '03-player',
-  s4: '04-rhythm-later',
+  s4: '04-rhythm',
   s5: '05-over-the-limit',
   s6: '06-no-model-list',
   s7: '07-audio-gone',

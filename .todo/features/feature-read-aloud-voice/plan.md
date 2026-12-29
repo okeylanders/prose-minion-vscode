@@ -7,6 +7,7 @@
 **What you'd get in 2.22**
 
 - **Read aloud in Cadence.** Measure a passage, see the price, press **Generate audio**, and listen: Play, a slider, the time.
+- **The measured rhythm,** a switch right above Generate. Cadence's breaths and stresses shape the reading.
 - **A choice of 41 voice models and all their voices,** with search, favourites, and a short sample that reads your own first sentence.
 - **A persona can offer to have a passage read.** The card shows what, which voice and how much. Nothing is spent until you press Generate.
 - **What it really cost,** shown on the player afterwards.
@@ -28,16 +29,20 @@
 
 A 250-word page is about 2 cents on Voxtral and 6 on Eleven v4 Turbo. A voice sample is under a cent with most models.
 
-**What waits:** the rhythm checkbox, following the words as they're read, passages over 1,500 words, different voices for dialogue, playback speed, and saving the audio. [Why](#what-waits-and-why).
+**What waits:** following the words as they're read, passages over 1,500 words, different voices for dialogue, playback speed, and saving the audio. [Why](#what-waits-and-why).
 
-**Questions only you can answer**
+**What you decided on 2026-12-29**
+
+- **Start on Eleven v4 Turbo, George.** "It sounds very good right out of the gate."
+- **Build the rhythm option,** as a setting shown where Generate is. "The rhythm makes a big difference and sounds nice."
+
+**Questions still open**
 
 | # | Question | My recommendation |
 |---|---|---|
-| 1 | **Which voice should you start on?** The 11 test calls are made ($0.40) and you have the recordings. By the figures, all of them do the job; only your ears can choose. | **Listen to 1 to 5 and pick.** If two sound equal, take Voxtral: a third of Eleven's price, and it keeps nothing. |
-| 2 | **Does "Read with the measured rhythm" sound better?** Compare 4 with 7, and 6 with 8. The notes clearly added pauses and slowed both readings. | **If you like 7 or 8 better, build it as slice 6 of 2.22, off by default, as you first approved. If not, leave it out.** I was ready to drop it before the calls. |
-| 3 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. You leaned this way on December 3. | **Yes, in the same release.** |
-| 4 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text",** and start you on one that doesn't. |
+| 1 | **May I make two more test calls, about 5 cents?** Eleven takes no rhythm notes, but it does act on marks like `[pause]`. One call tries pauses alone, the other pauses and weight on the stressed words. | **Yes.** Without this, the switch may be unavailable on the very voice you start with. |
+| 2 | **Rename "Listen" to "Rhythm reading"?** It shipped as Listen, and it doesn't play sound. It would sit beside a button that does. | **Yes, in the same release.** |
+| 3 | **Do the voice models that may keep your text belong in the list?** OpenRouter lists no zero-retention route for 11 of the 41, xAI and MiniMax among them. | **List them, marked "may keep the text".** Eleven keeps nothing. |
 
 Everything else you decided on December 3 stands.
 
@@ -45,7 +50,6 @@ Everything else you decided on December 3 stands.
 
 | Left out of 2.22 | Why | When |
 |---|---|---|
-| **The rhythm checkbox** | The test calls show the notes change a reading. Whether for the better is your question 2. | Slice 6, or not at all |
 | **Following the words** | The best next step: Cadence already draws every word separately. But 17 of the 41 models give timings, they come in a different reply format, and matching them to your text is real work. The audio's record keeps what this will need. | First after 2.22 |
 | **Longer passages, in parts** | Several calls, several failures, and money already spent when one breaks midway. | After following the words |
 | **Reading the Assistant's excerpt, or a chapter file** | Cadence already reads a selection or the open file. The excerpt box has no frozen copy on the host. | When you miss it |
@@ -62,7 +66,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ### Slice 1: Sound out of Cadence (large)
 
-**Scope:** Read aloud in the Cadence tool with one default model and voice, shown as plain text. Price, Generate, Stop, the player, Delete, every failure line, and the ended-early note.
+**Scope:** Read aloud in the Cadence tool with one model and voice (Eleven v4 Turbo, George), shown as plain text. Price, Generate, Stop, the player, Delete, every failure line, and the ended-early note.
 
 **Files:** new `infrastructure/api/speech/`, `application/services/readAloud/`, `ReadAloudAudioStore`, `shared/utils/speechPrice.ts`, `ReadAloudRoute`, `useReadAloud`, `ReadAloudPanel`, `ReadAloudPlayer`. Changed: `CadencePanel`, `cadence.css`, `webviewHtml.ts`, the sidebar's webview options, `extension.ts`, `PROMPT_BUDGETS`, the boundary tests, `help/`, `package.json`.
 
@@ -98,7 +102,19 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ![Choosing a voice](assets/16-choose-voice.png)
 
-### Slice 4: A persona's card (large)
+### Slice 4: The measured rhythm (medium)
+
+**Scope:** the switch above Generate, its setting and Settings row, notes for the models that take instructions, marks for ElevenLabs if the two test calls sound right, and the reason line for the rest.
+
+**Files:** new `readAloud/readAloudRhythm.ts` (measure to rhythm) and its table; `ReadAloudService`; `ReadAloudPanel`; `package.json`; `help/`.
+
+**Done when** the switch off sends exactly what slice 1 sends; on, the document is untouched; the price moves with it; every offered model says yes or gives its reason.
+
+**You check:** a page of your own, with and without, on Eleven and on Gemini.
+
+![The rhythm switch](assets/04-rhythm.png)
+
+### Slice 5: A persona's card (large)
 
 **Scope:** the trailer, its settlement, the card, the two session fields, the persona's instructions, transcript and export lines.
 
@@ -110,25 +126,19 @@ In order. Each can ship alone. Sizes are small, medium or large.
 
 ![A persona's card](assets/09-card-request.png)
 
-### Slice 5: Rename Listen (small, if you say yes)
+### Slice 6: Rename Listen (small, if you say yes)
 
 **Scope:** labels, help and the panel's words. Settings and saved data keep their names.
 
-### Slice 6: Read with the measured rhythm (medium, only if you like how it sounds)
-
-**Scope:** the approved checkbox, for the 11 models that take instructions. Notes are written from the measure: where breaths fall, which words carry stress. The price allows for a slower reading on Gemini.
-
-**Done when** notes go out only when the box is ticked, and nothing in your text is changed.
-
-**You check:** one passage of your own, with and without.
-
-**If 2.22 has to be smaller,** ship slices 1 to 3. The card is the natural cut.
+**If 2.22 has to be smaller,** ship slices 1 to 4. The card is the natural cut.
 
 ## Risks
 
 | Risk | What would settle it |
 |---|---|
-| A model reads badly, or changes words | **Your ears,** on recordings 1 to 6 |
+| A model reads badly, or changes words | **Settled for the starting voice:** you picked Eleven v4 Turbo, George |
+| Eleven can't carry the rhythm | Calls 12 and 13 |
+| A long rhythm is ignored, or slows a chapter to a crawl | Slice 4: the calls so far were 112 words |
 | A long reading drifts or stops early | **Neither stopped early,** and no steady drift was measured. Your ears, on 9 and 10. The "may stop before the end" line stays as a guard |
 | Models with no listed limit cut a long passage | **Voxtral didn't.** The same guard covers the rest |
 | Stop still charges in full | **It does on Mistral.** The words say so, and the real cost follows |
@@ -138,6 +148,17 @@ In order. Each can ship alone. Sizes are small, medium or large.
 | The new security rule loosens other pages | Only the webview's own source, and only the folder on two surfaces; a test holds both |
 | Loud marks in the text get read out, or acted | The spoken-text tests, and recording 6, which has a "[sic]" in it |
 
+## Two more calls, if you say yes
+
+The same 112 words, on Eleven v4 Turbo, George. Compare both with recording 1.
+
+| # | What's sent | About | Decides |
+|---|---|---|---|
+| 12 | `[pause]` after the seven breath places | $0.03 | whether Eleven can carry the rhythm |
+| 13 | the same, with the six stressed words in capitals | $0.03 | whether weight helps, or sounds shouted |
+
+**Total: about 5 cents.** ElevenLabs' own guide suggests both, and says to test each voice (reported from a search; its site is blocked here). **If neither works,** the switch stays unavailable on Eleven and its reason line points to Gemini.
+
 ## Listening calls
 
 **Made on 2026-12-28, with Okey's yes: 11 calls, $0.40.** [Every figure](evidence/listening-calls.md), and [what they settled](investigation.md#7-what-the-test-calls-settled). All but Grok's were held to routes that keep nothing (Google may keep what its safety checks flag).
@@ -146,7 +167,7 @@ In order. Each can ship alone. Sizes are small, medium or large.
 |---|---|---|
 | 1 to 5 | Eleven v4 Turbo, Voxtral, MAI-Voice, Gemini, Grok | which you'd want to hear your own pages in |
 | 6 | Inworld TTS-2, with a "[sic]" in the text | whether the bracket is spoken, acted or skipped |
-| 7 against 4 | Gemini, with rhythm notes | better, or only slower |
+| 7 against 4 | Gemini, with rhythm notes | **Okey: "a big difference and sounds nice"** |
 | 8 against 6 | Inworld, with rhythm notes | the same |
 | 9 and 10 | Gemini and Voxtral, about 8 and 7 minutes | the voice changing as it goes |
 
