@@ -32,9 +32,13 @@ import {
 } from '@/application/services/workshop/recall/WorkshopRecallText';
 import {
   recallCount,
+  recallOpenTabState,
+  recallOpenTabUnreadLine,
+  RECALL_TAB_REPLYING,
   recallQuoted,
   recallSavedAt,
   recallScopeLine,
+  recallUnavailableReason,
   recallUnknownSessionLine
 } from '@/application/services/workshop/recall/WorkshopRecallCopy';
 import type { WorkshopRecallHeader } from '@/application/services/workshop/recall/WorkshopRecallDocument';
@@ -90,6 +94,8 @@ export interface WorkshopRecallRenderedSection {
   readonly continuation: readonly WorkshopRecallTurnRange[];
   /** Tool reports a discussion-detail read showed as one line. */
   readonly collapsed: readonly WorkshopRecallCollapsedEntry[];
+  /** Turn ids of an open tab's messages whose ref it printed. */
+  readonly messages: readonly string[];
   readonly truncatedEntry?: WorkshopRecallTruncatedEntry;
 }
 
@@ -117,7 +123,8 @@ export function prepareWorkshopRecallReadSection(
       text: recallBlock([...options.opening, noticeLine(read, options.ordinal)].join('\n'), READ_HEADER_CHARACTERS, '[notice shortened]'),
       delivered: [],
       continuation: [],
-      collapsed: []
+      collapsed: [],
+      messages: []
     };
     return { need: notice.text.length, render: () => notice };
   }
@@ -134,13 +141,14 @@ export function prepareWorkshopRecallReadSection(
       delivered: window.delivered,
       continuation: window.continuation,
       collapsed: window.collapsed,
+      messages: window.messages,
       ...(window.truncatedEntry ? { truncatedEntry: window.truncatedEntry } : {})
     };
   };
   const named = options.ordinal ? read.header.sessionId : undefined;
   // Each bookmarked turn's label, for its mark (ADR 2026-11-05 D5).
   const marks = new Map(read.bookmarks.map((bookmark) => [bookmark.turnId, bookmark.displayLabel]));
-  const pack = (room: number) => packWorkshopRecallReadWindow(read.ranges, read.header.timezone, room, options.detail, named, marks);
+  const pack = (room: number) => packWorkshopRecallReadWindow(read.ranges, read.header.timezone, room, options.detail, named, marks, read.header.openTab ? read.header.sessionId : undefined);
   // Text that fits the read's budget packs whole within one character more,
   // and packing is greedy, so a window that holds every entry there is the
   // complete text. Otherwise the need is "more than the budget", and nothing
@@ -174,6 +182,10 @@ function noticeLine(read: Exclude<WorkshopRecallSessionRead, ReadSession>, ordin
     case 'not-read-by-byte-budget':
       return `${place(ordinal)}The saved session ${recallQuoted(read.title)} (id ${recallLabel(read.sessionId)}) ` +
         'was not read: the sessions before it in this read spent its reading budget. Read it on its own.';
+    case 'saved-unavailable':
+      return `${place(ordinal)}The saved session ${recallLabel(read.sessionId)} was not read. ${recallUnavailableReason(read.reason)}`;
+    case 'tab-unavailable':
+      return `${place(ordinal)}${recallOpenTabUnreadLine(read.sessionId, read.reason)}`;
     default:
       return assertNever(read);
   }
@@ -181,10 +193,13 @@ function noticeLine(read: Exclude<WorkshopRecallSessionRead, ReadSession>, ordin
 
 function headerLines(header: WorkshopRecallHeader, options: WorkshopRecallReadSectionOptions): string[] {
   const clock = new WorkshopRecallClock(header.timezone);
+  const { openTab } = header;
   return [
-    `Session ${options.ordinal ? `${options.ordinal.index} of ${options.ordinal.count} · ` : ''}` +
+    `${openTab ? 'Open tab' : 'Session'} ${options.ordinal ? `${options.ordinal.index} of ${options.ordinal.count} · ` : ''}` +
       `${recallQuoted(header.title)} · id ${recallLabel(header.sessionId)}`,
-    `Saved ${recallSavedAt(header.savedAt, header.timezone, options.now)} · started ${clock.date(Date.parse(header.startedAt))}`,
+    `${openTab ? recallOpenTabState(header, openTab, options.now) : `Saved ${recallSavedAt(header.savedAt, header.timezone, options.now)}`}` +
+      ` · started ${clock.date(Date.parse(header.startedAt))}`,
+    ...(openTab?.replying ? [RECALL_TAB_REPLYING] : []),
     `Host ${recallLabel(header.host)} · participants ${recallLabelList(header.participants, RECALL_PARTICIPANT_CHARACTERS)}`,
     ...recallScopeLine(header.scope, header.excerptLabel)
   ];
@@ -198,6 +213,11 @@ function contextLine(header: WorkshopRecallHeader): string[] {
 
 function requestedLine(read: ReadSession): string {
   const total = read.header.turnCount;
+  if (read.last) {
+    const { asked, held } = read.last;
+    return `Requested: the last ${recallCount(asked, 'message')}${held < asked ? ` (there ${held === 1 ? 'is' : 'are'} ${held})` : ''}` +
+      `${total > 0 ? `, turns ${listedRanges(read.ranges)} of ${total}` : ''}.`;
+  }
   return read.fromStart
     ? `Requested: the whole session from turn 1 (${recallCount(total, 'turn')}).`
     : `Requested: turns ${listedRanges(read.ranges)} of ${total}.`;
@@ -219,9 +239,9 @@ function footerLines(
   if (window.delivered.length === 0 && empty.length === read.ranges.length) {
     lines.push(
       read.header.turnCount === 0
-        ? 'This session has no turns.'
+        ? `This ${read.header.openTab ? 'tab' : 'session'} has no turns.`
         : `No visible turns in ${listedRanges(empty)}; ` +
-          `this session ends at turn ${read.header.turnCount}.`
+          `this ${read.header.openTab ? 'tab' : 'session'} ends at turn ${read.header.turnCount}.`
     );
     return lines;
   }

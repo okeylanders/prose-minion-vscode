@@ -1,3 +1,4 @@
+import type { ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import type { WorkshopDrawingRefusal } from '@shared/utils/workshopDrawingPolicy';
 import type { InferenceCostView } from '@shared/utils/inferenceCost';
 import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
@@ -186,6 +187,8 @@ export const WORKSHOP_TURN_ARTIFACTS = [
   'transcript_bookmarks',
   // ADR 2026-12-04 D11: forward-only, as `transcript_bookmarks` was.
   'transcript_reactions',
+  // ADR 2026-10-05, amendment 2026-12-29: forward-only, as `transcript_reactions` was.
+  'transcript_tabs',
   'memory_catalog',
   'memory_search',
   'memory_read',
@@ -449,6 +452,8 @@ export interface WorkshopTurn {
     excerpt: WorkshopAnalysisInputProvenance;
     context: WorkshopAnalysisInputProvenance;
   };
+  /** Why this tool report has no saved copy (ADR 2026-12-15 D4b). Absent when it has one, or had no file to save against. */
+  reportNotSaved?: ReportNotSavedReason;
   /** Excerpt version this turn observed or announced. */
   excerptVersion: number;
   /** Strictly parsed actionable findings proposed by a tool report or host turn. */
@@ -589,6 +594,13 @@ export interface WorkshopTurn {
    * only; ids, never a title. The writer opens it in a tab (D13).
    */
   goToSavedSession?: { sessionId: string; turnId?: string };
+  /**
+   * A link to an unsaved tab open in this window (ADR 2026-10-05, amendment
+   * 2026-12-29 T6): the session that tab held, and its message when one was
+   * named. Host and guest replies only; ids, never the tab's name. It works
+   * while a tab still answers to it.
+   */
+  goToOpenTab?: { sessionId: string; turnId?: string };
   /**
    * A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09,
    * N4): the decoded text, within `PROMPT_BUDGETS.workshopNextPrompt`. Host

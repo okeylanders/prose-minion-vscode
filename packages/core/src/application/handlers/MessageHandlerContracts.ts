@@ -126,7 +126,8 @@ export interface WorkshopUiActions {
   workshopTray?: WorkshopLightboxTray;
   /** Capture the destination synchronously, before the source cut enters its operation queue. */
   reserveWorkshopBranch?: () => WorkshopBranchDestination;
-  revealWorkshopRoom?: (roomId: string) => boolean;
+  /** Show a room's tab, at a message when one is named (its end, with a notice, when the room no longer holds it). */
+  revealWorkshopRoom?: (roomId: string, turnId?: string) => boolean;
   /**
    * A persona's saved-session link (ADR 2026-12-04 D13; O3): show the tab
    * that holds the session, or open it in a new one, then land on its turn

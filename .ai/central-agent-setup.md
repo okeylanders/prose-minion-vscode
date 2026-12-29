@@ -45,6 +45,7 @@ packages/core/src/
 │   ├── services/       # Cross-domain application services (e.g. StandardsComparisonService)
 │   │   ├── workshop/reads/     # The shared read fit: WorkshopReadWindowFit (half the room left) and WorkshopReadShares (fair shares), for session recall and `resource.read` alike; imports nothing of recall (ADR 2026-11-14 D1)
 │   │   ├── workshop/lens/      # The personas' read-only `lens.*` family: codec, renderer, copy, the per-turn capability and the installed-lens port (ADR 2026-11-17 D16–D20)
+│   │   ├── workshop/openTabs/  # This window's open Workshop tabs, read from their rooms for `transcript.tabs` and a tab's `transcript.read` (`WorkshopOpenTabs`; ADR 2026-10-05, amendment 2026-12-29)
 │   │   ├── workshop/help/      # The personas' read-only `help.*` family: `WorkshopHelpReference` (built in `extension.ts`, in `CoreServices`), codec, renderer, copy, the per-turn capability (ADR 2026-11-17 D21–D25)
 │   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15); the writer's warning, the kept frames, and Try again's aid: names, the helper's skeleton, refill and check (ADR 2026-12-04 D1, D4, D7, D8)
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
@@ -526,7 +527,7 @@ useMessageRouter({
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
-| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
+| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession` and `openTabDestination`, the panel's `openSavedWorkshopSession`) | A persona's saved-session or open-tab link opened in a tab, and a destination's landing |
 | useWorkshopSessionFileSync | WorkshopSessionFileSyncHandler (+ `WorkshopSessionFileWatch`, `WorkshopSessionFileSync`) | A tab following its session file on disk: reload, banners and their choices |
 | useWorkshopImages | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore`, `WorkshopImageStagedFiles`) | Images on the next message: Attach image…, a paste or a drop, the stage, thumbnails |
 | useWorkshopImageViewer | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore.read`, `locate`) | The image viewer: a staged or sent image, and Open in editor tab |
@@ -2178,6 +2179,17 @@ sessions:
     count it. Its card kind `transcript_reactions` is forward-only.
   - The codec is its own module (`recall/WorkshopTranscriptReactionsXmlCodec`);
     the recall codec only routes to it.
+- **Open tabs** ([ADR 2026-10-05](docs/adr/2026-10-05-workshop-session-transcript-recall.md), amendment 2026-12-29 T1–T8; #90).
+  `transcript.tabs` lists this window's Workshop tabs; `transcript.read` takes a tab's id (`tab@{session id}`) in `<session>`, beside saved ids.
+  - **From the room, never its file.** `WorkshopOpenTabs` (`openTabs/`, built once in `extension.ts` over the panel provider's `openTabs()`) reads another room's ledger through recall's types-only port `WorkshopRecallOpenTabs`, one view a room (`forRoom`). The port returns copies and has no method that changes a room; recall never imports the implementation.
+  - **The saved projection, unchanged:** the same entries, private marks and header rules as a saved session. A tab's document is built from `workshopRecallEntries`.
+  - **An id lives as long as the conversation in its tab.** It resolves by the session the tab holds, or by the room and open-room instance it was given out for, which Save (a new session id) and Rewind keep. New, Open and a close end it. No match, or two, is `not-open`, in words; never another tab.
+  - **The list is private** (`transcript.tabs` is not publishable); a tab read is shared as a saved read is.
+  - **`<last>`** reads the last N messages of every session named, events among them uncounted, and goes beside no turn selection. Continuations use `<turns>`.
+  - **What is not listed is said:** tabs still opening, and `notLoaded`, the restored tabs VS Code has not handed over.
+  - **A room whose workspace changed** neither asks nor is read; no single folder is no bar.
+  - **Links.** A tab read prints each message's ref, `message tab@…/{turn id}`, and records the turn ids. A delivered ref is kept only while the tab is open and shows the message (`openTabLink`, in the reply's commit): a saved tab's as `goToSavedSession`, an unsaved one's as `goToOpenTab` (ids only, optional and exact). The press is `WORKSHOP_OPEN_SAVED_SESSION`'s; the host shows the tab that still answers to it (`openTabDestination`, `revealWorkshopRoom(roomId, turnId)`), else `tab-closed`.
+  - **Logs** carry ids and counts, never a tab's name.
 - **Memories from bookmarks** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md) D9, D10).
   - **A saved session's turn** is saved by `WorkshopSavedTurnMemoryHandler` (`WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY`). It checks the turn only through recall's `savedTurn`, refuses `ambiguous-session`, and writes only through `WorkshopProjectMemoryHandler.saveWriterMemory`, Project Memory's own write path.
   - **A live turn outside the window** saves through `WORKSHOP_SAVE_TURN_TO_MEMORY` with `roomRevision`.
@@ -2795,6 +2807,11 @@ An unmatched native paste and the Paste button’s clipboard fallback ask the ho
 
 **Choose file** uses the shared project picker and a host-owned workspace file dialog. A configured choice sends only the file key. The host checks it against the current catalog. Both paths require a workspace text file and share the bounded, strict UTF-8 read. Success replaces the text and records inclusive lines from 1. A refusal, dismissal or stale answer preserves the previous excerpt and source. The 100,000-character limit applies to the complete file.
 
+**A run reads a chosen file again first** ([ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D4b). Every analysis and Generate context in the Assistant goes through `useSelection`'s `runOnExcerpt`, never straight to `postMessage` with the held text. For an unedited whole file (`excerptIsWholeFile`) it asks the host to `reload` on Choose file's route and sends the run from that answer, with its text and source. Any other excerpt runs as it stands.
+- An analysis and a context brief each wait for their own read. Whatever moves the excerpt on (an edit, another source, ×, Paste, a pick) calls `dropRuns`, and so does a picked file's arrival. Stop ends the wait too. Nothing is sent. A new way to change the excerpt calls it too.
+- The host reads only a URI that is exactly what it would issue for the path (`AssistantExcerptFiles.reload`), by Choose file's checked read. A refusal says why and sends nothing.
+- `DocumentEditor.hasUnsavedChanges` lets both doors say that unsaved editor changes are left out.
+
 Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
 ### Saved reports
@@ -2848,6 +2865,20 @@ queued work even when the Workshop checkpoint fails.
   - While automatic saving is off the sidebar says so, with **Open
     setting** (`savesAutomatically`, the `saving` push; D4a). A finished
     analysis that is not saved logs one closed reason (`NotSaved`).
+- **An unsaved report says why, beside its result** (D4b). `capture` returns
+  the reason in place of a capture (`ReportNotSaved`), `completed` turns it
+  into an outcome, and `reportNotSavedReason` decides what the writer hears:
+  nothing for text with no file (`no-source`), a host line in a report's
+  place, or `saving-off`, which the sidebar and the Reports tab say once
+  (`savingOff`, the `saving` push). The words are `shared/constants/reportNotSavedWords.ts`, one phrase a
+  reason, for both surfaces. Never write them again elsewhere.
+  - The sidebar takes `ANALYSIS_REPORT_NOT_SAVED` by request id, only for the
+    result on screen, and keeps it with that result.
+  - The Workshop saves through `saveWorkshopReport` alone, for a persona's
+    run and the writer's own Tools run, and only once the room adopted the
+    report. The reason is `reportNotSaved` on the report's turn (optional,
+    exact, forward-only; a reason's key is a saved format), omitted from
+    export and recall and never told to a persona.
 
 ### Private saved records in Workshop
 

@@ -81,7 +81,9 @@ export interface RequestSelectionMessage extends MessageEnvelope<RequestSelectio
 export type AssistantExcerptFileAction =
   | { action: 'catalog' | 'explore' }
   | { action: 'search'; query: string }
-  | { action: 'pick'; fileKey: string };
+  | { action: 'pick'; fileKey: string }
+  /** A run on a chosen file asks for its text now (ADR 2026-12-15 D4b). `uri` is a claim, checked like any other. */
+  | { action: 'reload'; uri: string };
 
 export interface AssistantExcerptFileRequestMessage extends MessageEnvelope<AssistantExcerptFileAction & { requestId: string }> {
   type: MessageType.ASSISTANT_EXCERPT_FILE_REQUEST;
@@ -92,7 +94,8 @@ export type AssistantExcerptCatalogEntry = ConfiguredResourceEntry & { fileKey: 
 export type AssistantExcerptFileResult =
   | { kind: 'catalog'; entries: AssistantExcerptCatalogEntry[]; unreadable?: boolean }
   | { kind: 'search'; results: ConfiguredResourceSearchResults }
-  | { kind: 'file'; text: string; source: AssistantExcerptSource }
+  /** `unsaved`: the file is open with changes this text, read from disk, leaves out. */
+  | { kind: 'file'; text: string; source: AssistantExcerptSource; unsaved?: true }
   | { kind: 'refused'; message: string }
   | { kind: 'cancelled' };
 

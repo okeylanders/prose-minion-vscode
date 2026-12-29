@@ -50,7 +50,7 @@ import { WorkshopReportChips } from './WorkshopReportChips';
 
 export interface WorkshopReportBrowserModalProps {
   browser: Pick<UseWorkshopReportBrowserReturn,
-    'browserOpen' | 'files' | 'coverage' | 'durability' | 'sessionReason' | 'loading' | 'error' | 'refreshOffered' |
+    'savingOff' | 'openSavingSetting' | 'browserOpen' | 'files' | 'coverage' | 'durability' | 'sessionReason' | 'loading' | 'error' | 'refreshOffered' |
     'rowNotes' | 'expanded' | 'query' | 'show' | 'version' | 'setQuery' | 'setShow' | 'setVersion' | 'toggleEarlier' |
     'openReport' | 'deleteReport' | 'openFile' | 'loadMore' | 'refresh' | 'closeBrowser' | 'textSearch' | 'searchFurther'>;
   /** The screen's tab row. */
@@ -159,6 +159,12 @@ export const WorkshopReportBrowserModal: React.FC<WorkshopReportBrowserModalProp
           {session && (
             <div className="pm-ws-sessions-truncated" role="status">
               Session only. {SAVED_REPORT_SESSION_HINT[browser.sessionReason ?? 'folders']} Closing this window clears these reports.
+            </div>
+          )}
+          {browser.savingOff && (
+            <div className="pm-ws-sessions-truncated" role="status">
+              Automatic saving is off. Only a batch of reports adds to this list.{' '}
+              <button className="pm-ws-session-quiet" type="button" onClick={browser.openSavingSetting}>Open setting</button>
             </div>
           )}
           {coverageLine && <div className="pm-ws-bookmark-browser-coverage" role="status">{coverageLine}</div>}

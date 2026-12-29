@@ -116,6 +116,7 @@ export {
 export {
   WorkshopTranscriptRecallService
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
+export { WorkshopOpenTabs, type WorkshopOpenTab } from '@/application/services/workshop/openTabs/WorkshopOpenTabs';
 export { WorkshopLiveRoomSearchReader } from '@/application/services/workshop/WorkshopLiveRoomSearchReader';
 export { WorkshopLiveRoomBookmarkReader } from '@/application/services/workshop/WorkshopLiveRoomBookmarkReader';
 export { WorkshopLiveRoomReactionReader } from '@/application/services/workshop/WorkshopLiveRoomReactionReader';

@@ -720,9 +720,11 @@ describe('app-shell provider assembly', () => {
     expect(source.match(/new WorkshopLiveRoomBookmarkReader\(/g)).toHaveLength(1);
     // And its reactions the same way, last (ADR 2026-12-04 D11).
     expect(recallArgs).toMatch(
-      /liveReactions: new WorkshopLiveRoomReactionReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\)\s*\}\s*$/
+      /liveReactions: new WorkshopLiveRoomReactionReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\),\s*openTabs: workshopOpenTabs\.forRoom\(roomId, \{\s*workshopSessionService, workshopSessionPersistenceCoordinator, workshopSessionTimeService\s*\}\)\s*\}\s*$/
     );
     expect(source.match(/new WorkshopLiveRoomReactionReader\(/g)).toHaveLength(1);
+    // The window's open tabs are built once; each room gets its own view (amendment 2026-12-29 T7).
+    expect(source.match(/new WorkshopOpenTabs\(/g)).toHaveLength(1);
     expect(recallArgs).toMatch(/liveSearch: new WorkshopLiveRoomSearchReader\(\s*workshopSessionService,\s*\(\) => workshopSessionPersistenceCoordinator\.openRoomIdentity\(\)\.sessionId\s*\)/);
     expect(source.match(/new WorkshopLiveRoomSearchReader\(/g)).toHaveLength(1);
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file => file !== EXTENSION_ENTRY

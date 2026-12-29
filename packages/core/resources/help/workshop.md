@@ -4,7 +4,7 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
-Ask a persona to run an analysis such as Fresh on a chapter from your configured project files. The tool reads the whole file if it fits its limits. It can also analyze your pinned excerpt. The report still appears in the conversation. By default, a verified file or selection also gets a copy in [Saved reports](overview.md#saved-reports).
+Ask a persona to run an analysis such as Fresh on a chapter from your configured project files. The tool reads the whole file if it fits its limits. It can also analyze your pinned excerpt. The report still appears in the conversation. By default, a verified file or selection also gets a copy in [Saved reports](overview.md#saved-reports), and so does a tool you run yourself on a pinned excerpt from a file. If a report isn't saved, a line on it says why. A pinned excerpt keeps the text it was pinned with, so if you've changed the file since, choose **Re-read from file** before you run a tool.
 
 Ask your host or a guest to check saved reports before running another analysis. Name the configured chapter and ask for the latest report or an earlier version. You can also ask about a previous dictionary entry by word, definition or recorded file name. Only the participant you ask receives those records. Checking saved results adds no lookup or analysis charge. The conversation itself still uses your model.
 
@@ -195,6 +195,18 @@ When the tab has unsaved changes too, your work is saved first, as a session nam
 If the file a tab follows is deleted, a banner says **This session’s file was removed on disk.** **Save again** writes the session back where it was. If another window saves it back first, this tab reads that file instead of making a second copy. **Close** closes the tab without writing the file back; an unsaved room with anything in it is kept under **Unsaved Sessions** first. Nothing is written back or closed until you choose.
 
 While a banner shows, a message or a guest invite isn't sent: the text goes back to the composer, and the banner waits for your choice. Workshop also checks the file before each send and when the tab opens, so a change it didn't hear about is still caught. If it finds a change it can't catch up with, the message isn't sent and your text comes back; send it again in a moment. If the file changes again while a banner is up, your choice is set aside and the banner shows what is on disk now.
+
+## Ask about another open tab
+
+A persona can look at another Workshop tab you have open. Name the tab as you see it: “Look at the last few turns in the Chapter 5.7 tab.” This suits a side quest: branch or open a second tab, try something, and ask about it from either side.
+
+It works for saved and unsaved tabs. The persona reads the tab as it is at that moment, including messages that aren't saved to disk yet. If a reply is still being written there, it reads what is finished and says so. It can only read. Nothing in the other tab changes.
+
+Session Recall cards show what the persona looked up: the list of open tabs, then the tab and how many messages it read. The list stays between you and that persona. What it reads is shared with the others in the room when its reply arrives, as with a saved session. Attachments and widgets appear by name only.
+
+If two tabs have the same name, say which one you mean by its excerpt, its host or when you last used it. A tab that VS Code restored but you haven't clicked yet isn't loaded, so click it once, then ask again. If its session is saved, a persona can still read the saved version. Workshop tabs in another VS Code window aren't listed.
+
+The reply can include **Show the other tab**, with **· at this message** when it points to one. Press it to go there. When the tab holds a saved session, you see **Open "Session title" in a new tab** instead, which shows the tab that already has it. If the tab has been closed, or you opened another conversation in it, the line under the reply says so and nothing opens.
 
 ## Open a saved session a persona points to
 

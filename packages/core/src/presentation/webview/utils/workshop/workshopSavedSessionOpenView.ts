@@ -29,6 +29,8 @@ export interface WorkshopSavedSessionChipView {
   readonly titled: boolean;
   readonly atMessage: boolean;
   readonly label: string;
+  /** The link shows an unsaved tab open in this window, rather than a saved session. */
+  readonly tab: boolean;
   readonly note?: { readonly text: string; readonly warn: boolean };
 }
 
@@ -43,8 +45,13 @@ export function workshopSavedSessionChipView(input: {
   readonly personaLabel: string;
   readonly atMessage: boolean;
   readonly opening: boolean;
+  /** The reply's link names an unsaved open tab (ADR 2026-10-05, amendment 2026-12-29 T6). */
+  readonly tab?: boolean;
   readonly result?: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>;
 }): WorkshopSavedSessionChipView {
+  if (input.tab) {
+    return openTabChipView(input);
+  }
   const known = input.title?.trim();
   const title = known || FALLBACK_TITLE;
   const named = known ? `the saved session “${known}”` : FALLBACK_TITLE;
@@ -55,7 +62,40 @@ export function workshopSavedSessionChipView(input: {
   const label = state === 'opening'
     ? `Opening ${named}`
     : `Open ${named} in a new Workshop tab${input.atMessage ? `, at the message ${input.personaLabel || 'the persona'} pointed to` : ''}`;
-  return { state, title, titled: !!known, atMessage: input.atMessage, label, ...(note ? { note } : {}) };
+  return { state, title, titled: !!known, atMessage: input.atMessage, tab: false, label, ...(note ? { note } : {}) };
+}
+
+/**
+ * An open tab's chip. It names no title: the tab's name is never saved with
+ * the reply, and it can change. A closed tab's chip can be pressed again,
+ * since a restored tab loads when the writer clicks it.
+ */
+function openTabChipView(input: Parameters<typeof workshopSavedSessionChipView>[0]): WorkshopSavedSessionChipView {
+  const state: WorkshopSavedSessionChipState = input.opening ? 'opening'
+    : input.result && OPENED.has(input.result.outcome) ? 'opened' : 'ready';
+  const label = state === 'opening' ? `Showing ${OPEN_TAB_TITLE}`
+    : `Show ${OPEN_TAB_TITLE}${input.atMessage ? `, at the message ${input.personaLabel || 'the persona'} pointed to` : ''}`;
+  const note = input.result && openTabNote(input.result, input.atMessage);
+  return { state, title: OPEN_TAB_TITLE, titled: false, atMessage: input.atMessage, tab: true, label, ...(note ? { note } : {}) };
+}
+
+const OPEN_TAB_TITLE = 'the other tab';
+
+function openTabNote(
+  result: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>, atMessage: boolean
+): { text: string; warn: boolean } {
+  switch (result.outcome) {
+    case 'revealed':
+      return { text: atMessage ? 'That tab is showing the message.' : 'That tab is showing.', warn: false };
+    case 'turn-gone':
+      return { text: 'The message is no longer in that tab, so it’s shown at its end.', warn: true };
+    case 'this-room':
+      return { text: atMessage ? 'This is the tab you’re in. The message is shown above.' : 'This is the tab you’re in.', warn: false };
+    case 'failed':
+      return { text: 'That tab couldn’t be shown. Try again.', warn: true };
+    default:
+      return noteFor(result, undefined, atMessage, 'link');
+  }
 }
 
 const OPENED: ReadonlySet<string> = new Set(['opened', 'revealed', 'turn-gone', 'this-room']);
@@ -122,6 +162,12 @@ function noteFor(
       // The Bookmarks screen's own line for a shared session id.
       return {
         text: 'Another saved session file uses this session’s id, so it can’t be opened from here. Keep one of the files in prose-minion/sessions.',
+        warn: true
+      };
+    case 'tab-closed':
+      return {
+        text: 'That tab couldn’t be found. If it’s in this window, click it once, then try again. '
+          + 'Otherwise look in Sessions, or under Unsaved Sessions if it was never saved.',
         warn: true
       };
     case 'refused': {

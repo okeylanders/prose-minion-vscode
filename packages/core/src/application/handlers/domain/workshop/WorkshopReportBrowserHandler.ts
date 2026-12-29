@@ -45,7 +45,7 @@ import { SavedReportWalk } from '@/application/services/savedReports/SavedReport
 /** What the tab needs of the window's `SavedReports`. */
 export type WorkshopReportBrowserPorts = Pick<SavedReports,
   | 'browseTree' | 'snapshotTreeFolder' | 'readTreeRecord' | 'reportFile' | 'sessionLabel' | 'treeAddress'
-  | 'sessionAddress' | 'workspaceVersion' | 'openAt' | 'deleteAt' | 'openReportFile' | 'onChanged' | 'readReportBody'>;
+  | 'sessionAddress' | 'workspaceVersion' | 'openAt' | 'deleteAt' | 'openReportFile' | 'onChanged' | 'readReportBody' | 'savesAutomatically' | 'openSavingSetting'>;
 
 const LOG = '[WorkshopReportBrowserHandler]';
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -109,6 +109,7 @@ export class WorkshopReportBrowserHandler {
       if (only !== 'page') { this.searchTicket++; }
       return;
     }
+    if (action === 'open-setting') { await this.reports?.openSavingSetting(); return; }
     let result: WorkshopReportBrowserResult | undefined;
     try {
       result = !this.reports ? { kind: 'failed' }
@@ -157,7 +158,7 @@ export class WorkshopReportBrowserHandler {
     const sessionReason = walk.sessionReason;
     return {
       kind: 'page', walkKey: walk.key, files: page.files, coverage, durability: walk.durability,
-      ...(sessionReason && { sessionReason })
+      ...(sessionReason && { sessionReason }), ...(!reports.savesAutomatically && { savingOff: true as const })
     };
   }
 
@@ -256,6 +257,11 @@ export class WorkshopReportBrowserHandler {
     }
     this.log(`open-file outcome=unavailable reason=${reason}`);
     return { kind: 'file-unavailable', walkKey: walk.key, fileKey, reason };
+  }
+
+  /** The automatic-saving setting changed. The list stays as read. */
+  savingChanged(): void {
+    if (this.walk && this.reports) { this.send({ kind: 'saving', off: !this.reports.savesAutomatically }); }
   }
 
   private push(reason: 'workspace' | 'saved' | 'deleted-elsewhere'): void {

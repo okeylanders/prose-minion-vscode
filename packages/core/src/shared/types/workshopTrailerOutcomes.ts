@@ -147,7 +147,9 @@ export type WorkshopDraftEditRunTrailerDropReason = typeof WORKSHOP_DRAFT_EDIT_R
  */
 export const WORKSHOP_GO_TO_DROP_REASONS = [
   'malformed', 'cut-off', 'misplaced', 'duplicate', 'room-changed', 'turn-not-found', 'not-visible', 'not-delivered',
-  'session-not-found', 'session-unreadable', 'sessions-unavailable', 'ambiguous-session'
+  'session-not-found', 'session-unreadable', 'sessions-unavailable', 'ambiguous-session',
+  // An open tab's link (ADR 2026-10-05, amendment 2026-12-29 T6).
+  'tab-not-open'
 ] as const;
 export type WorkshopGoToDropReason = typeof WORKSHOP_GO_TO_DROP_REASONS[number];
 
@@ -249,8 +251,11 @@ export interface WorkshopHighlightTrailerOutcomes {
 
 /** A side is present only when the reply carried that kind of trailer; a reply with none has no record. */
 export interface WorkshopTrailerOutcomes {
-  /** `saved`: the frame named a saved session (ADR 2026-12-04 D12), so the warning says so. */
-  goTo?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopGoToDropReason>[]; saved?: true };
+  /**
+   * `saved`: the frame named a saved session (ADR 2026-12-04 D12), so the warning says so; `tab`: it named an
+   * open tab (ADR 2026-10-05, amendment 2026-12-29 T6). Never both.
+   */
+  goTo?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopGoToDropReason>[]; saved?: true; tab?: true };
   highlights?: WorkshopHighlightTrailerOutcomes;
   /** The reply's suggested next message (addendum 2026-12-09, N5): kept is 0 or 1. */
   nextPrompt?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopNextPromptDropReason>[] };

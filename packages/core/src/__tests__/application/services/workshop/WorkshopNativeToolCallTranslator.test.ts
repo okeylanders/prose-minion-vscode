@@ -75,6 +75,7 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
     args: { scope: 'all', reactions: ['heart', 'fire'], by: 'writer', start: 26 },
     request: { scope: 'all', reactions: ['heart', 'fire'], by: 'writer', start: 26 }
   },
+  'transcript.tabs': { args: '', request: {} },
   'memory.catalog': { args: '', request: {} },
   'memory.search': { args: { query: 'the Duchess', status: 'all' }, request: { query: 'the Duchess', status: 'all' } },
   'memory.read': { args: { memories: ['mem-0a1b2c', 'mem-3d4e5f'] }, request: { memories: ['mem-0a1b2c', 'mem-3d4e5f'] } },

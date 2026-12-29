@@ -36,7 +36,7 @@ export interface WorkshopSavedSessionDestinationRoom {
 export interface WorkshopSavedSessionDestinationPorts {
   readonly session: Pick<WorkshopSessionService, 'readRoomRevision'>;
   readonly room: WorkshopSavedSessionDestinationRoom;
-  readonly read: Pick<WorkshopBookmarkBrowserPort, 'savedSession'>;
+  readonly read: Pick<WorkshopBookmarkBrowserPort, 'savedSession' | 'openTabLink' | 'openTabDestination'>;
   /** Absent outside the Workshop panel: every open then answers `failed`. */
   readonly openTab?: WorkshopUiActions['openSavedWorkshopSession'];
 }
@@ -51,7 +51,7 @@ export interface WorkshopSavedSessionDestinationTarget {
 
 /** Outcomes the destination itself can reach; `room-changed` is the press's refusal. */
 export type WorkshopSavedSessionDestinationOutcome =
-  | Exclude<WorkshopSavedSessionOpenOutcome, 'refused'>
+  | Exclude<WorkshopSavedSessionOpenOutcome, 'refused' | 'tab-closed'>
   | 'room-changed';
 
 /**

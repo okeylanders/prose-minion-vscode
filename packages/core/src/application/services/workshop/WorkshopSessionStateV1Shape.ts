@@ -6,6 +6,7 @@ import { isWorkshopReplyPartStarts, parseWorkshopReplyParts } from '@/utils/work
  * Cross-reference and counter invariants live in the sibling integrity module.
  */
 
+import { isReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import { assertWorkshopDroppedTrailerFramesShape, assertWorkshopTrailerRetryAnswerShape, assertWorkshopTrailerRetryRequestShape } from '@/application/services/workshop/session/WorkshopTrailerRetryRecords';
 import { MODEL_SERVICE_TIERS } from '@shared/types/messages/modelRunPreferences';
 import {
@@ -677,8 +678,12 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'highlights', 'goToTurn',
       // A saved session's link (ADR 2026-12-04 D12; additive).
       'goToSavedSession',
+      // An unsaved open tab's link (ADR 2026-10-05, amendment 2026-12-29 T6; additive).
+      'goToOpenTab',
       // A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09, N4; additive).
       'nextPrompt',
+      // Why a tool report has no saved copy (ADR 2026-12-15 D4b; additive).
+      'reportNotSaved',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'draftEditRun',
@@ -817,16 +822,26 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       shapeError(at, 'a canonical current-room search ref on a persona reply');
     }
   }
-  if (turn.goToSavedSession !== undefined) {
-    const at = `${path}.goToSavedSession`;
-    const target = exactObject(turn.goToSavedSession, at, ['sessionId'], ['turnId']);
+  // A saved session's link and an unsaved open tab's have one shape: ids, on a persona reply.
+  for (const field of ['goToSavedSession', 'goToOpenTab'] as const) {
+    if (turn[field] === undefined) { continue; }
+    const at = `${path}.${field}`;
+    const target = exactObject(turn[field], at, ['sessionId'], ['turnId']);
     const ref = typeof target.sessionId === 'string' && (target.turnId === undefined || typeof target.turnId === 'string')
       ? parseWorkshopSavedTurnRef(target.turnId === undefined ? target.sessionId : `${target.sessionId}/${target.turnId}`)
       : undefined;
     if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest') || !ref
       || ref.sessionId !== target.sessionId || ref.turnId !== target.turnId) {
-      shapeError(at, 'a saved session id, and a turn id when present, on a persona reply');
+      shapeError(at, 'a session id, and a turn id when present, on a persona reply');
     }
+  }
+  // One link a reply. Only pairs with the new field are refused: no released session can hold one.
+  if (turn.goToOpenTab !== undefined && (turn.goToTurn !== undefined || turn.goToSavedSession !== undefined)) {
+    shapeError(`${path}.goToOpenTab`, 'the only link on its reply');
+  }
+  if (turn.reportNotSaved !== undefined
+    && (turn.artifact !== 'tool_report' || turn.role !== 'assistant' || !isReportNotSavedReason(turn.reportNotSaved))) {
+    shapeError(`${path}.reportNotSaved`, 'a known reason, on a tool report');
   }
   if (turn.nextPrompt !== undefined) {
     const at = `${path}.nextPrompt`;

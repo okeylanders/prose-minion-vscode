@@ -387,6 +387,7 @@ export class WorkshopSliceComposition {
     // A persona's saved-session link (ADR 2026-12-04 D13): a read of this room's ledger, then the panel's tab port.
     this.savedSessionOpenHandler = new WorkshopSavedSessionOpenHandler({
       session, room: sessionPersistence, read: bookmarkBrowser,
+      ...(dependencies.revealWorkshopRoom ? { showTab: dependencies.revealWorkshopRoom } : {}),
       ...(dependencies.openSavedWorkshopSession ? { openTab: dependencies.openSavedWorkshopSession } : {})
     }, postMessage, outputChannel);
     this.earlierTurnsHandler = new WorkshopEarlierTurnsHandler(
@@ -705,6 +706,9 @@ export class WorkshopSliceComposition {
   runningReportBatch = (turnId: string) => this.reportBatch.running(turnId);
 
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);
+
+  /** Automatic report saving changed: an open Reports tab says so (ADR 2026-12-15 D4b). */
+  reportSavingChanged(): void { this.reportBrowserHandler.savingChanged(); }
 
   /** The room's automatic saves, landed and in flight, for Save and tell me's cap (PR #201 F-04). */
   memoryAutoSavesInRoom(): number {

@@ -98,6 +98,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   'transcript.read': {
     session: { repeatable: true, plural: 'sessions', attributes: ['turns'], textKeys: ['id'] },
     turns: TEXT,
+    last: TEXT,
     detail: TEXT
   },
   'transcript.todos': { cursor: TEXT, status: TEXT, recent: TEXT, session: TEXT, match: TEXT, source: TEXT, persona: TEXT },
@@ -120,6 +121,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     by: TEXT,
     start: TEXT
   },
+  'transcript.tabs': {},
   'memory.catalog': { kind: TEXT, page: TEXT },
   'memory.search': { query: TEXT, status: TEXT },
   'memory.read': { memory: { repeatable: true, plural: 'memories' } },

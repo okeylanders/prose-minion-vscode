@@ -290,7 +290,7 @@ export interface WorkshopSliceCompositionDependencies {
   reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
-  revealWorkshopRoom?: (roomId: string) => boolean;
+  revealWorkshopRoom?: (roomId: string, turnId?: string) => boolean;
   /** A persona's saved-session link opened in a tab (ADR 2026-12-04 D13): the Workshop panel's port. */
   openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'];
   /** The window's watch on the sessions folder (ADR 2026-12-09 D2): a tab follows its session file. */

@@ -67,6 +67,19 @@ describe('useWorkshopReportBrowser', () => {
     expect(requests()).toHaveLength(count);
   });
 
+  it('follows the automatic-saving setting from a page and a push, leaving the list as read', () => {
+    const { hook, last } = setup();
+    act(() => hook.result.current.openBrowser());
+    const first = page(last().requestId, [file([row('a')])], true);
+    act(() => hook.result.current.handleReply({ ...first, payload: { ...first.payload, savingOff: true } as WorkshopReportBrowserReply }));
+    expect(hook.result.current.savingOff).toBe(true);
+    act(() => hook.result.current.openSavingSetting());
+    expect(last()).toMatchObject({ action: 'open-setting' });
+    act(() => hook.result.current.handleReply(reply({ kind: 'saving', off: false })));
+    expect(hook.result.current.savingOff).toBe(false);
+    expect(hook.result.current.files).toHaveLength(1);
+  });
+
   it('reads from the start on a workspace push or an expired answer, and offers Refresh for the others', () => {
     const { hook, last } = setup();
     act(() => hook.result.current.openBrowser());

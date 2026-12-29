@@ -173,6 +173,10 @@ export interface PromptBudgets {
     reactionFilters: number;
     reactionCharacters: number;
     reactionSnippetCharacters: number;
+    /** `transcript.tabs` (ADR 2026-10-05, amendment 2026-12-29): the open tabs one list shows. */
+    openTabs: number;
+    /** The largest `<last>` on `transcript.read`, in messages. */
+    lastMessages: number;
   }>;
   /**
    * Workshop Project Memory (ADR 2026-11-04 D11): the memory fields' bounds
@@ -1214,7 +1218,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     reactionRows: 25,
     reactionFilters: 5,
     reactionCharacters: 16_000,
-    reactionSnippetCharacters: 280
+    reactionSnippetCharacters: 280,
+    openTabs: 40,
+    lastMessages: 100
   },
   workshopProjectMemory: {
     titleCharacters: 120,

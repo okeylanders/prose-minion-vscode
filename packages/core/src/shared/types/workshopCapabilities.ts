@@ -45,6 +45,8 @@ export const WORKSHOP_CAPABILITY_OPERATIONS = [
   'transcript.bookmarks',
   // ADR 2026-12-04 D11: reacted messages, the one door to reactions.
   'transcript.reactions',
+  // ADR 2026-10-05, amendment 2026-12-29: this window's open Workshop tabs.
+  'transcript.tabs',
   'memory.catalog',
   'memory.search',
   'memory.read',
@@ -104,6 +106,7 @@ export function workshopCapabilityFamily(
     case 'transcript.todos':
     case 'transcript.bookmarks':
     case 'transcript.reactions':
+    case 'transcript.tabs':
       return 'transcript';
     case 'memory.catalog':
     case 'memory.search':
@@ -425,6 +428,7 @@ export interface WorkshopTranscriptTurnRange {
 
 /** One session a `transcript.read` names, with its own ranges; none means from turn 1. */
 export interface WorkshopTranscriptReadSession {
+  /** A saved session's id, or an open tab's (`tab@{session id}`; amendment 2026-12-29 T2). */
   sessionId: string;
   turns?: WorkshopTranscriptTurnRange[];
 }
@@ -551,10 +555,14 @@ export type WorkshopTranscriptRecallRequest =
       /** One to `readSessions`, distinct, in the order asked. */
       sessions: WorkshopTranscriptReadSession[];
       detail?: WorkshopRecallReadDetail;
+      /** The last N messages of each session named; never beside `turns` (amendment 2026-12-29 T4). */
+      last?: number;
     }
   | WorkshopTranscriptTodosRequest
   | WorkshopTranscriptBookmarksRequest
-  | WorkshopTranscriptReactionsRequest;
+  | WorkshopTranscriptReactionsRequest
+  /** The Workshop tabs open in this window (amendment 2026-12-29 T1). It takes no field. */
+  | { capability: 'transcript.tabs' };
 
 export type WorkshopCapabilityStatus =
   | 'success'

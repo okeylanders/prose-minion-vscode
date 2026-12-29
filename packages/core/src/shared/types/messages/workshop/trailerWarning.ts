@@ -40,6 +40,8 @@ export type WorkshopTrailerWarningRow =
     readonly reasons: readonly { readonly reason: WorkshopTrailerDropReason; readonly count: number }[];
     /** A go-to link that named a saved session (ADR 2026-12-04 D12): "link to a saved session". */
     readonly saved?: true;
+    /** A go-to link that named an open tab (ADR 2026-10-05, amendment 2026-12-29 T6): "link to another tab". */
+    readonly tab?: true;
   }
   | {
     readonly kind: 'highlights';

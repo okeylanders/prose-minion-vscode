@@ -70,9 +70,9 @@ export function assertWorkshopTrailerOutcomesShape(
   }
   if (outcomes.goTo !== undefined) {
     const at = `${path}.goTo`;
-    const side = exactObject(outcomes.goTo, at, ['kept', 'dropped'], ['saved']);
-    if (side.saved !== undefined && side.saved !== true) {
-      shapeError(`${at}.saved`, 'true when present');
+    const side = exactObject(outcomes.goTo, at, ['kept', 'dropped'], ['saved', 'tab']);
+    if ((side.saved !== undefined && side.saved !== true) || (side.tab !== undefined && side.tab !== true) || (side.saved && side.tab)) {
+      shapeError(at, 'saved or tab, true when present, and never both');
     }
     const kept = countAt(side.kept, `${at}.kept`, 0);
     if (kept > 1 || kept + droppedAt(side.dropped, `${at}.dropped`, WORKSHOP_GO_TO_DROP_REASONS) === 0) {
@@ -183,7 +183,7 @@ function droppedAt(value: unknown, path: string, reasons: readonly string[]): nu
 export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerOutcomes {
   return {
     ...(outcomes.goTo ? { goTo: { kept: outcomes.goTo.kept, dropped: outcomes.goTo.dropped.map(drop => ({ ...drop })),
-      ...(outcomes.goTo.saved ? { saved: true as const } : {}) } } : {}),
+      ...(outcomes.goTo.saved ? { saved: true as const } : {}), ...(outcomes.goTo.tab ? { tab: true as const } : {}) } } : {}),
     ...(outcomes.nextPrompt ? { nextPrompt: { kept: outcomes.nextPrompt.kept, dropped: outcomes.nextPrompt.dropped.map(drop => ({ ...drop })) } } : {}),
     ...(outcomes.highlights ? { highlights: { ...outcomes.highlights,
       dropped: outcomes.highlights.dropped.map((drop) => ({ ...drop })),

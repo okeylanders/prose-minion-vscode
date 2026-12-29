@@ -84,7 +84,7 @@ export class WorkshopPanelTab {
     readonly roomId: string,
     readonly panel: vscode.WebviewPanel,
     private readonly extensionUri: vscode.Uri,
-    private readonly coreServices: CoreServices,
+    readonly coreServices: CoreServices,
     roomReady: Promise<void>,
     private readonly outputChannel: vscode.OutputChannel,
     private readonly platform: Platform,
@@ -467,6 +467,12 @@ export class WorkshopPanelTab {
   /** A saved-session link's landing (D13): whether this room holds the turn, and the landing, once the webview listens. */
   holdsTurn(turnId: string): boolean { return !this.closed && !!this.messageHandler && !!this.coreServices.workshopSessionService.readRoomTurn(turnId); }
   landOnTurn(payload: WorkshopLandOnTurnPayload): void { if (!this.closed) { this.landings.land(payload, this.seedReceiver !== undefined); } }
+
+  /** Land this tab on one of its own messages; the landing names the session on screen, so a tab that moved on drops it. */
+  showTurn(turnId: string): void {
+    const { sessionId } = this.coreServices.workshopSessionPersistenceCoordinator.openRoomIdentity();
+    this.landOnTurn({ sessionId, landing: this.holdsTurn(turnId) ? { kind: 'turn', turnId } : { kind: 'turn-gone' } });
+  }
 
   roomRevision(): number | undefined {
     return this.messageHandler ? this.coreServices.workshopSessionService.readRoomRevision() : undefined;

@@ -19,6 +19,9 @@
  *   one-session read, its own `<turns>`). So a read may repeat `<detail>`
  *   when every copy agrees, and repeat the sibling `<turns>`, whose ranges
  *   merge under the same `turnRanges` cap;
+ * - a read's `<session>` may be an open tab's id (`tab@{session id}`), and
+ *   `<last>` asks for the last messages of every session named, so it goes
+ *   beside no turn selection (amendment 2026-12-29);
  * - a persona may be named by id or display label and becomes its id;
  * - `transcript.bookmarks` (ADR 2026-11-05 D2) either lists, with `<scope>`,
  *   up to `bookmarkSessionsNamed` distinct `<session>`s or a `<recent>` (not
@@ -36,6 +39,7 @@ import { decodeWorkshopCatalogCursor, decodeWorkshopSearchCursor } from './recal
 import { personaId, Refusal, TranscriptFields } from './WorkshopTranscriptRecallFields';
 import { workshopCapabilityPage } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { parseWorkshopOpenTabRef } from '@shared/utils/workshopOpenTabRef';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
 import {
   WORKSHOP_RECALL_BOOKMARK_SCOPES,
@@ -74,6 +78,8 @@ export type WorkshopTranscriptRecallInspection =
 const TURN_ITEM = /^([1-9]\d{0,5})(?:\s*-\s*([1-9]\d{0,5}))?$/;
 /** A character offset: zero, or a positive number of at most six digits. */
 const OFFSET = /^(?:0|[1-9]\d{0,5})$/;
+/** `<last>`: a positive count, bounded by `lastMessages`. */
+const LAST = /^[1-9]\d{0,5}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** What `<scope>current</scope>` refuses: they choose saved sessions. */
 const SAVED_SESSION_CHOOSERS: readonly string[] = ['recent', 'session', 'match', 'persona'];
@@ -100,7 +106,8 @@ export function isWorkshopTranscriptRecallOperation(operation: string | undefine
     operation === 'transcript.read' ||
     operation === 'transcript.todos' ||
     operation === 'transcript.bookmarks' ||
-    operation === 'transcript.reactions';
+    operation === 'transcript.reactions' ||
+    operation === 'transcript.tabs';
 }
 
 export function inspectWorkshopTranscriptRecallCall(
@@ -121,6 +128,8 @@ export function inspectWorkshopTranscriptRecallCall(
       return validator.bookmarks();
     case 'transcript.reactions':
       return inspectWorkshopTranscriptReactionsCall(call);
+    case 'transcript.tabs':
+      return validator.tabs();
     default:
       return assertNever(operation);
   }
@@ -173,14 +182,14 @@ class TranscriptRequestValidator extends TranscriptFields {
   }
 
   read(): WorkshopTranscriptRecallInspection {
-    return this.validated(['session', 'turns', 'detail'], ['session'], () => {
+    return this.validated(['session', 'turns', 'last', 'detail'], ['session'], () => {
       const named = this.call.elements.filter((element) => element.name === 'session');
       if (named.length > this.budgets.readSessions) {
         throw new Refusal('too-many-sessions', 'session');
       }
       const seen = new Set<string>();
       const sessions = named.map((element): WorkshopTranscriptReadSession => {
-        const sessionId = this.sessionId(element.value);
+        const sessionId = this.readableId(element.value);
         if (seen.has(sessionId)) {
           throw new Refusal('duplicate-session', 'session');
         }
@@ -200,6 +209,10 @@ class TranscriptRequestValidator extends TranscriptFields {
         }
         sessions[0] = { ...sessions[0], turns };
       }
+      const last = this.optional('last', (value) => ({ last: this.last(value) }));
+      if ('last' in last && sessions.some((session) => session.turns !== undefined)) {
+        throw new Refusal('conflicting-turn-selection', 'last');
+      }
       const details = [...new Set(this.values('detail').map(readDetail))];
       if (details.length > 1) {
         throw new Refusal('conflicting-detail', 'detail');
@@ -207,9 +220,36 @@ class TranscriptRequestValidator extends TranscriptFields {
       return {
         capability: 'transcript.read',
         sessions,
-        ...(details.length === 1 ? { detail: details[0] } : {})
+        ...(details.length === 1 ? { detail: details[0] } : {}),
+        ...last
       };
     });
+  }
+
+  /** The open tabs (amendment 2026-12-29 T1): the call takes no field. */
+  tabs(): WorkshopTranscriptRecallInspection {
+    return this.validated([], [], () => ({ capability: 'transcript.tabs' }));
+  }
+
+  /** A saved session's id, or an open tab's, whose session id keeps the same bound and shape. */
+  private readableId(value: string): string {
+    const tab = parseWorkshopOpenTabRef(value);
+    if (!tab) {
+      return this.sessionId(value);
+    }
+    if (tab.turnId !== undefined) {
+      throw new Refusal('invalid-session-id', 'session');
+    }
+    this.sessionId(tab.sessionId);
+    return value;
+  }
+
+  private last(value: string): number {
+    const last = LAST.test(value) ? Number(value) : Number.NaN;
+    if (!(last <= this.budgets.lastMessages)) {
+      throw new Refusal('invalid-last', 'last');
+    }
+    return last;
   }
 
   /** A list, or one bookmark's message: `<bookmark>` takes only `<from>` beside it, since its ref names its source. */

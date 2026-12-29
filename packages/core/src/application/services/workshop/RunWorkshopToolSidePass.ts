@@ -14,6 +14,8 @@ import { resolveWorkshopReplyMemory } from '@/application/services/workshop/memo
 import type { WorkshopReplyEditsContext } from '@/application/services/workshop/fileEdits/WorkshopReplyEditOffers';
 import type { WorkshopReplyTodoStatusContext } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
+import type { SavedReports } from '@/application/services/savedReports/SavedReports';
+import { saveWorkshopReport } from './WorkshopReportSave';
 import { stageWorkshopReactionRestart } from '@/application/services/workshop/reactions/WorkshopReactionDeliveryStage';
 import {
   WorkshopRoomDeliveryService,
@@ -113,7 +115,8 @@ export class RunWorkshopToolSidePass {
     private readonly capabilityFactory: WorkshopPersonaCapabilityFactory,
     private readonly outputChannel: LogSink,
     private readonly writerProfileService: WorkshopWriterProfileService,
-    private readonly webResearchEnabled: () => boolean
+    private readonly webResearchEnabled: () => boolean,
+    private readonly reports?: Pick<SavedReports, 'workshop' | 'completed'>
   ) {}
 
   async run(
@@ -139,6 +142,14 @@ export class RunWorkshopToolSidePass {
     events.status(`${personaLabel} is having ${toolLabel} look at that now…`);
 
     try {
+      const { reports } = this;
+      const roomRevision = this.session.readRoomRevision();
+      const capture = reports && await reports.workshop(toolId, excerpt.text, 'inherit', excerpt);
+      if (controller.signal.aborted) {
+        this.session.abandonRun(toolRequestId);
+        events.streamCompleted(toolRequestId, '', true);
+        return;
+      }
       const result = await this.analysisSidePass.run(toolId, excerpt, {
         signal: controller.signal,
         onToken: (token: string) => events.streamChunk(toolRequestId, token),
@@ -224,6 +235,10 @@ export class RunWorkshopToolSidePass {
       events.turnCompleted(completion.turn);
       reportAdopted = true;
       events.sessionChanged();
+      if (reports && capture) {
+        void saveWorkshopReport({ reports, capture, analysis: result, session: this.session, roomRevision,
+          turnId: completion.turn.id, sessionChanged: events.sessionChanged });
+      }
 
       const model = events.admitSynthesis();
       if (model === undefined || controller.signal.aborted) {

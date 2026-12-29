@@ -388,7 +388,7 @@ export class WorkshopRoomHandler {
     private readonly locationsProposals?: WorkshopLocationsProposalPorts,
     /** A persona's passage search (ADR 2026-11-20 D20): the engine, the listing and the report file, built in `extension.ts`. */
     passageSearch?: WorkshopPassageSearchPorts,
-    revealWorkshopRoom?: (roomId: string) => boolean,
+    revealWorkshopRoom?: (roomId: string, turnId?: string) => boolean,
     reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'],
     private readonly workshopHighlights?: WorkshopHighlightEditor,
     private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
@@ -1029,6 +1029,7 @@ export class WorkshopRoomHandler {
             liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
             wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref),
             wasSavedDelivered: ref => guestCapability.wasSavedRefDelivered(ref),
+            openTabLink: ref => guestCapability.openTabLink(ref),
             saved: await this.sliceComposition.replySavedGoTo(result.content, ref => guestCapability.wasSavedRefDelivered(ref), controller.signal)
           },
           memory: replyMemory,
@@ -1709,6 +1710,7 @@ export class WorkshopRoomHandler {
           liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
           wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref),
           wasSavedDelivered: ref => participantCapability.wasSavedRefDelivered(ref),
+          openTabLink: ref => participantCapability.openTabLink(ref),
           saved: await this.sliceComposition.replySavedGoTo(result.content, ref => participantCapability.wasSavedRefDelivered(ref), controller.signal)
         } : undefined,
         memory: replyMemory,
@@ -2120,6 +2122,9 @@ export class WorkshopRoomHandler {
     };
     void this.postMessage(message);
   }
+
+  /** Automatic report saving changed: an open Reports tab says so. */
+  reportSavingChanged(): void { this.sliceComposition.reportSavingChanged(); }
 
   refreshModelState(): void {
     if (!this.disposed) {

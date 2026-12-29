@@ -87,6 +87,16 @@ describe('WorkshopReportBrowserModal', () => {
     expect(screen.getByText(/Session only\. Remote workspaces keep reports in this window\. Closing this window clears these reports\./)).toBeTruthy();
   });
 
+  it('says once that automatic saving is off, with the way to its setting', () => {
+    const openSavingSetting = jest.fn();
+    const { rerender } = render(<WorkshopReportBrowserModal browser={browser({ savingOff: true, openSavingSetting })} />);
+    expect(screen.getByText(/Automatic saving is off\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open setting' }));
+    expect(openSavingSetting).toHaveBeenCalledTimes(1);
+    rerender(<WorkshopReportBrowserModal browser={browser()} />);
+    expect(screen.queryByText(/Automatic saving is off/)).toBeNull();
+  });
+
   it('offers Load more while files remain, and covers a name search by the files read', () => {
     const props = browser({ query: 'tea', coverage: { filesRead: 40, filesListed: 112, listingCut: false, unreadable: 0, recoveryNeeded: 0, notListed: 0, foldersUnreadable: 0, done: false } });
     render(<WorkshopReportBrowserModal browser={props} />);

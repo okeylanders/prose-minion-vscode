@@ -13,6 +13,10 @@
  *   session is read first, so one that is gone, being saved in another
  *   window, left mid-save or claimed by two files opens no tab; then the
  *   provider's reveal-or-open lands on the turn.
+ * - **A link to an unsaved open tab** (`goToOpenTab`; ADR 2026-10-05,
+ *   amendment 2026-12-29 T6) takes the same press: the tab that still answers
+ *   to it is shown at the message, and when none does, `tab-closed`: nothing
+ *   opens, and no other tab stands in.
  * - **Logs** carry the reply's turn id and the outcome, never a title.
  */
 
@@ -43,6 +47,8 @@ export interface WorkshopSavedSessionOpenRoom extends WorkshopSavedSessionDestin
 export interface WorkshopSavedSessionOpenPorts extends WorkshopSavedSessionDestinationPorts {
   readonly session: Pick<WorkshopSessionService, 'readRoomRevision' | 'readRoomTurn' | 'readRoomLedger'>;
   readonly room: WorkshopSavedSessionOpenRoom;
+  /** Show an open room's tab, at a message when named. The Workshop panel's alone. */
+  readonly showTab?: (roomId: string, turnId?: string) => boolean;
 }
 
 const REQUEST_ID_CHARACTERS = 128;
@@ -96,7 +102,22 @@ export class WorkshopSavedSessionOpenHandler {
     if (!link) {
       return 'no-link';
     }
-    return openWorkshopSavedSessionElsewhere(this.ports, { sessionId: link.sessionId, turnId: link.turnId }, roomRevision);
+    return link.kind === 'tab'
+      ? this.showOpenTab(link)
+      : openWorkshopSavedSessionElsewhere(this.ports, { sessionId: link.sessionId, turnId: link.turnId }, roomRevision);
+  }
+
+  private showOpenTab({ sessionId, turnId }: { sessionId: string; turnId?: string }): WorkshopSavedSessionOpenOutcome {
+    const { read, showTab } = this.ports;
+    const tab = read.openTabDestination?.(sessionId);
+    if (!tab) {
+      return 'tab-closed';
+    }
+    if (tab.thisTab) {
+      return 'this-room';
+    }
+    const gone = turnId !== undefined && read.openTabLink?.({ sessionId, turnId }).kind !== 'open';
+    return !showTab?.(tab.roomId, turnId) ? 'failed' : gone ? 'turn-gone' : 'revealed';
   }
 
   private answer(payload: WorkshopOpenSavedSessionResultPayload): Promise<void> {
@@ -107,6 +128,14 @@ export class WorkshopSavedSessionOpenHandler {
   }
 }
 
+/** A reply's one link that a tab answers: a saved session, or an unsaved tab open in this window. */
+export type WorkshopReplyTabLink = { readonly kind: 'saved' | 'tab'; readonly sessionId: string; readonly turnId?: string };
+
+function linkOf(turn: WorkshopTurn): WorkshopReplyTabLink | undefined {
+  return turn.goToSavedSession ? { kind: 'saved', ...turn.goToSavedSession }
+    : turn.goToOpenTab ? { kind: 'tab', ...turn.goToOpenTab } : undefined;
+}
+
 /**
  * The link a reply's chip opens: the reply's own, else that of the latest
  * trailer-only retry answer drawn into its bubble (D6), found along the
@@ -115,10 +144,11 @@ export class WorkshopSavedSessionOpenHandler {
 export function workshopSavedSessionLinkOf(
   session: Pick<WorkshopSessionService, 'readRoomTurn' | 'readRoomLedger'>,
   turnId: string
-): NonNullable<WorkshopTurn['goToSavedSession']> | undefined {
+): WorkshopReplyTabLink | undefined {
   const own = session.readRoomTurn(turnId);
-  if (!own || own.goToSavedSession) {
-    return own?.goToSavedSession;
+  const link = own && linkOf(own);
+  if (!own || link) {
+    return link;
   }
   const ledger = session.readRoomLedger();
   const byId = new Map(ledger.map((turn) => [turn.id, turn]));
@@ -133,8 +163,9 @@ export function workshopSavedSessionLinkOf(
   };
   for (let index = ledger.length - 1; index >= 0; index--) {
     const turn = ledger[index];
-    if (turn.goToSavedSession && turn.trailerRetryAnswer?.trailersOnly && rootOf(turn) === turnId) {
-      return turn.goToSavedSession;
+    const answered = turn.trailerRetryAnswer?.trailersOnly ? linkOf(turn) : undefined;
+    if (answered && rootOf(turn) === turnId) {
+      return answered;
     }
   }
   return undefined;
