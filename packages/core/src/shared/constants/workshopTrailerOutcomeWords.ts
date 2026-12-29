@@ -40,6 +40,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'turn-not-found': 'the message is no longer here',
   'not-visible': 'the message is no longer visible to you',
   'not-delivered': 'you did not receive that link in a search or recall result',
+  'tab-not-open': 'that tab was closed, or another conversation was opened in it',
   malformed: 'malformed',
   'cut-off': CUT_OFF,
   misplaced: 'not at the end of the reply',
@@ -177,10 +178,10 @@ export function workshopTrailerOutcomeLines(
 ): string[] {
   const lines: string[] = [];
   if (outcomes.goTo) {
-    const { kept, dropped } = outcomes.goTo;
-    const parts = [...(kept ? [outcomes.goTo.saved ? '1 shown as a link to open a saved session' : '1 shown as a message link'] : []),
+    const { kept, dropped, saved, tab } = outcomes.goTo;
+    const parts = [...(kept ? [saved ? '1 shown as a link to open a saved session' : tab ? '1 shown as a link to another tab' : '1 shown as a message link'] : []),
       ...dropped.map(droppedFor)];
-    lines.push(`Your last reply's ${outcomes.goTo.saved ? 'saved-session link' : 'message link'}: ${parts.join(', ')}.`);
+    lines.push(`Your last reply's ${saved ? 'saved-session link' : tab ? 'open-tab link' : 'message link'}: ${parts.join(', ')}.`);
   }
   if (outcomes.nextPrompt) {
     const { kept, dropped } = outcomes.nextPrompt;

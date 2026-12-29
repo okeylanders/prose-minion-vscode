@@ -4,7 +4,7 @@ import type { MessageEnvelope, MessageType } from './base';
 /** Why a passage can't be priced (ADR 2026-12-29 D13). Nothing was sent. */
 export type ReadAloudRefusal =
   | { readonly reason: 'noKey' | 'keyChanging' | 'noList' | 'modelGone' | 'nothingToRead' | 'expired' }
-  | { readonly reason: 'voiceGone'; readonly modelName: string }
+  | { readonly reason: 'voiceGone' | 'noRoute'; readonly modelName: string }
   | { readonly reason: 'tooLong'; readonly words: number }
   | { readonly reason: 'modelLimit'; readonly characters: number; readonly limit: number };
 

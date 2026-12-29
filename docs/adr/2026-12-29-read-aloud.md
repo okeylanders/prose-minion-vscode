@@ -111,7 +111,7 @@ Okey, 2026-12-29: build it, as a setting shown where Generate is.
 Okey, 2026-12-29, after eight readings of a page: "Thoughts only is best." Many writers set a character's thoughts in italics with no "she thought". A voice sees only the words, so the host tells it.
 
 - `proseMinion.readAloud.thoughts`, on by default. It works with the rhythm off, needs no report and calls no model.
-- **The rule, pure:** a Markdown italic run that ends like a sentence (`.`, `?`, `!`, `…` or a dash) is a thought. A title inside a sentence isn't, nor one stressed word. **Added in the build:** a run inside double quotation marks isn't either, since someone is saying it. A letter or a song in italics is misread, which is why it can be turned off.
+- **The rule, pure:** a Markdown italic run that ends like a sentence (`.`, `?`, `!`, `…` or a dash) is a thought. A title inside a sentence isn't, nor one stressed word. **Added in the build:** a run inside double quotation marks isn't either, since someone is saying it. It must also begin where a sentence can: at the start, in a new paragraph, after a sentence that ended, or led in by a comma, colon, dash or a verb of thinking and then by a capital. Without that, "The key was *hers.*" would be whispered. A letter or a song in italics is misread, which is why it can be turned off.
 - **Carriers, as in D5a.** ElevenLabs gets `[quietly, a private thought]` before each thought, as heard in the trial. Models that take instructions get a note that quotes the thoughts. A thought whose words stand elsewhere too is told apart by what comes before it. After 20 the note says "every other line set apart as a thought".
 - **Not heard yet:** a thought in the middle of a paragraph on ElevenLabs. Nothing marks the return, so the quiet could carry into the narration after it.
 
@@ -144,6 +144,7 @@ Okey, 2026-12-29, after eight readings of a page: "Thoughts only is best." Many 
 - It settles before the reply commits, through the group's own listing (`resolveConfiguredResource`). A bad one is dropped with a typed reason and joins trailer outcomes, the writer's warning and Try again.
 - Generate always waits for the writer (V5). Generate, Cancel and Delete go behind the room's gate. Price and Stop don't.
 - The text's fingerprint is checked again at the press: "The file this would read has changed."
+- A voice sample from the card says the passage's own words. So it's read again just before the call too, and is stopped when the card is cancelled or the room is replaced or closed.
 - The persona never hears whether it was generated.
 
 ### D10. Session file
@@ -174,6 +175,7 @@ No sound, no path on disk, no passage text. An excerpt's passage is kept as offs
 | What happens | What the writer sees | Kept |
 |---|---|---|
 | The model list won't load | Check again | nothing |
+| The list loaded, but no route to the model is up | Choose another model, or check again | nothing |
 | No key | Add an OpenRouter key | nothing |
 | Out of credit, or a budget is spent (402, 403) | Which one it was | nothing |
 | Rate limited (429) | Try again in a moment | nothing |

@@ -23,7 +23,7 @@ async function setup({ guest = false, reply = trailer, settings = {} as Record<s
   let finish!: (outcome: ReadAloudOutcome) => void;
   const run = jest.fn((_plan: ReadAloudPlan, _signal: AbortSignal, _onPhase?: (phase: 'stresses' | 'audio') => void) => new Promise<ReadAloudOutcome>(done => { finish = done; }));
   const service = {
-    plan: jest.fn(async (request: { passage: string; voice?: string; model: string; direction?: object }) => ({ status: 'ready' as const, plan: { planKey: JSON.stringify([request, now.usd]), voice: request.voice, request,
+    plan: jest.fn(async (request: { passage: string; voice?: string; model: string; direction?: object }) => ({ status: 'ready' as const, plan: { planKey: JSON.stringify([request, now.usd]), voice: request.voice, request, approval: { voice: request.voice, words: request.passage, usd: now.usd },
       seconds: 4, characters: 43, calls: 1, account: 'a', ...(now.usd !== undefined && { usd: now.usd }), route: { zeroRetention: true }, model: { name: 'Eleven v4 Turbo', unit: 'character' } } as unknown as ReadAloudPlan })),
     run, find: jest.fn(async () => undefined), has: jest.fn(async () => true), delete: jest.fn(async () => {}),
     models: jest.fn(async () => [{ id: MODEL, name: 'Eleven v4 Turbo', voices: ['george', 'adam'], instructions: false }] as never), samples: jest.fn(async () => []),
@@ -212,6 +212,59 @@ it('gives the voice list the passage’s own first sentence, and holds a sample 
   expect(service.run).toHaveBeenCalledTimes(calls);
   finish({ status: 'stopped' });
   await running;
+});
+
+describe('a voice sample', () => {
+  /** Priced and listed, with the look for a kept sample held open: the last wait before a sample is priced again. */
+  async function sampling() {
+    const s = await setup();
+    const { route, h, service, turn } = s;
+    await s.price();
+    await route(MessageType.READ_ALOUD_VOICES_REQUEST, { requestId: 'v', snapshotId: turn().id });
+    const { offerId } = h.posted(MessageType.READ_ALOUD_VOICES).at(-1)!.payload;
+    let look!: () => void;
+    service.samples.mockImplementation(() => new Promise(done => { look = () => done([]); }));
+    const pressed = route(MessageType.READ_ALOUD_SAMPLE, { requestId: 's', offerId, snapshotId: turn().id, modelId: MODEL, voice: 'adam' });
+    await settle();
+    const told = () => h.posted(MessageType.READ_ALOUD_SAMPLE_RESULT).at(-1)?.payload;
+    return { ...s, told, look: async () => { look(); await settle(); await settle(); }, pressed };
+  }
+
+  it('says the passage’s first sentence, for one call', async () => {
+    const { run, look, told, finish, pressed } = await sampling();
+    await look();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0][0].request).toMatchObject({ passage: 'Down, down, down.', voice: 'adam' });
+    finish({ status: 'ready', audio: { ...stored, voice: 'adam' } });
+    await pressed;
+    expect(told()).toMatchObject({ status: 'ready' });
+  });
+
+  it.each([
+    ['its file has changed', async (s: Awaited<ReturnType<typeof sampling>>) => { s.now.text = CHAPTER.replace('never', 'ever'); }],
+    ['the card is cancelled', async (s: Awaited<ReturnType<typeof sampling>>) => { await s.press(T.cancel); }],
+    ['the room is replaced', async (s: Awaited<ReturnType<typeof sampling>>) => { await s.route(MessageType.WORKSHOP_RESET_SESSION, { start: 'empty' }); }],
+    ['the tab closes', async (s: Awaited<ReturnType<typeof sampling>>) => { s.h.handler.dispose(); }]
+  ])('sends nothing once %s', async (_when, change) => {
+    const s = await sampling();
+    await change(s);
+    await s.look();
+    await s.pressed;
+    expect(s.run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the card is cancelled', async (s: Awaited<ReturnType<typeof sampling>>) => { await s.press(T.cancel); }],
+    ['the tab closes', async (s: Awaited<ReturnType<typeof sampling>>) => { s.h.handler.dispose(); }]
+  ])('is stopped on its way when %s', async (_when, change) => {
+    const s = await sampling();
+    await s.look();
+    expect(s.run).toHaveBeenCalledTimes(1);
+    await change(s);
+    expect(s.run.mock.calls[0][1].aborted).toBe(true);
+    s.finish({ status: 'stopped' });
+    await s.pressed;
+  });
 });
 
 it('ends a run with its tab, and says nothing after', async () => {

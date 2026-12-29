@@ -22,6 +22,7 @@ function refusalWords(refusal: ReadAloudRefusal): string {
     case 'keyChanging': return 'Your API key just changed, and not everything uses the new one yet. Check again in a moment.';
     case 'noList': return 'The list of voice models couldn’t be loaded from OpenRouter, so there is nothing to read with yet. Measure, Rhythm reading and Scansion Report work as they did.';
     case 'modelGone': return 'The chosen voice model isn’t in OpenRouter’s list now. Choose another.';
+    case 'noRoute': return `No working route to ${refusal.modelName} could be found at OpenRouter right now. Choose another voice model, or check again in a moment.`;
     case 'voiceGone': return `${refusal.modelName} doesn’t list the chosen voice now. Choose another.`;
     case 'nothingToRead': return 'There are no words to read aloud in this passage.';
     case 'expired': return 'This measurement is unavailable. Measure again.';
@@ -94,7 +95,7 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
   const pricing = estimate.status === 'pricing' || estimate.status === 'idle';
   const reason = running ? (run === 'stopping' ? 'Stopping…' : phase === 'stresses' ? 'Finding the stresses…' : 'Generating audio…')
     : estimate.status === 'refused' ? refusalWords(estimate)
-      : cadence.writingPronunciation ? 'Saving the project pronunciation list…' : pricing ? 'Pricing…' : '';
+      : readAloud.voices.sampling !== undefined ? 'Wait for the voice sample.' : cadence.writingPronunciation ? 'Saving the project pronunciation list…' : pricing ? 'Pricing…' : '';
   const { choice } = readAloud;
   const words = measurement.source.words;
   const sentences = measurement.sentences.length;
@@ -135,9 +136,9 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
           onClick={() => { if (!reason && priced) { readAloud.generate(); } }}>Generate audio</button>
         {running && <button type="button" className="btn btn-secondary" aria-disabled={run === 'stopping'}
           onClick={() => { if (run === 'running') { readAloud.stop(); } }}>Stop</button>}
-        {estimate.status === 'refused' && (estimate.reason === 'modelLimit' || estimate.reason === 'modelGone') &&
+        {estimate.status === 'refused' && (estimate.reason === 'modelLimit' || estimate.reason === 'modelGone' || estimate.reason === 'noRoute') &&
           <button type="button" className="btn btn-secondary" onClick={() => { readAloud.voices.loadModels(); setChoosing('model'); }}>Choose another model</button>}
-        {estimate.status === 'refused' && (estimate.reason === 'noList' || estimate.reason === 'keyChanging') &&
+        {estimate.status === 'refused' && (estimate.reason === 'noList' || estimate.reason === 'keyChanging' || estimate.reason === 'noRoute') &&
           <button type="button" className="btn btn-secondary" onClick={readAloud.checkPrice}>Check again</button>}
       </div>
     </>}

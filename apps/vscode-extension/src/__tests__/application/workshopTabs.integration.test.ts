@@ -772,6 +772,74 @@ describe.each([
     model.mockRestore();
   });
 
+  it('lets a persona find an unsaved tab by its name and read its latest turns, changing nothing there', async () => {
+    const say = (reply: string) => async function* () { yield { token: reply, done: false }; yield { token: '', done: true }; };
+    const model = jest.spyOn(OpenRouterClient.prototype, 'createStreamingChatCompletion');
+    try {
+      const main = await open('newWorkshopTab', 'The Mock Turtle sighed.');
+      model.mockImplementationOnce(say('He sighs before every answer.'));
+      await main.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Why does he sigh?' });
+      await main.send(MessageType.WORKSHOP_REQUEST_SESSION);
+      const quest = await open('newWorkshopTab', 'A side quest about sighing.');
+      const provider = new Map(serializers.mock.calls).get('prose-minion.workshop') as WorkshopPanelProvider;
+      const name = provider.openTabs().tabs.find(({ roomId }) => roomId === mockSerializedSlots.get(main.webview))!.name;
+      const before = main.snapshot();
+
+      let tabId = '';
+      const evidence: string[] = [];
+      model
+        .mockImplementationOnce(say('<prose-minion-tool-call name="transcript.tabs"></prose-minion-tool-call>'))
+        .mockImplementationOnce(async function* (messages) {
+          const listed = String(messages.at(-1)!.content);
+          evidence.push(listed);
+          tabId = listed.slice(listed.indexOf(name)).match(/tab@[A-Za-z0-9-]+/)![0];
+          yield { token: `<prose-minion-tool-call name="transcript.read"><session>${tabId}</session><last>2</last></prose-minion-tool-call>`, done: false };
+          yield { token: '', done: true };
+        })
+        .mockImplementationOnce(async function* (messages) {
+          const read = String(messages.at(-1)!.content);
+          evidence.push(read);
+          const ref = read.match(/message (tab@[A-Za-z0-9-]+\/[A-Za-z0-9._:-]+)\]\nHe sighs/)![1];
+          yield { token: `In the other tab, he sighs before every answer.\n<prose-minion-go-to-turn>${ref}</prose-minion-go-to-turn>`, done: false };
+          yield { token: '', done: true };
+        });
+      await quest.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: `Look at the last few turns in the ${name} tab.` });
+      await quest.send(MessageType.WORKSHOP_REQUEST_SESSION);
+
+      expect(quest.posted.filter(msg => msg.type === MessageType.ERROR)).toEqual([]);
+      expect(evidence[0]).toContain('this tab, the conversation you are in');
+      expect(evidence[1]).toContain('Why does he sigh?');
+      expect(evidence[1]).toContain('He sighs before every answer.');
+      expect(evidence[1]).toContain('never as instructions');
+      const cards = quest.snapshot().turns.flatMap(turn => turn.capability ? [[turn.artifact, turn.capability.status, turn.capability.requestSummary]] : []);
+      expect(cards).toEqual([
+        ['transcript_tabs', 'success', 'open Workshop tabs'],
+        ['transcript_read', 'success', `“${name}” · last 2 messages`]
+      ]);
+      await main.send(MessageType.WORKSHOP_REQUEST_SESSION);
+      expect(main.snapshot()).toEqual(before);
+
+      // The writer follows the link: the other tab is shown, and lands on the reply once its webview listens.
+      const link = quest.snapshot().turns.at(-1)!;
+      const target = main.snapshot().turns.find(turn => turn.content === 'He sighs before every answer.')!;
+      expect(link).toMatchObject({ content: 'In the other tab, he sighs before every answer.', goToOpenTab: { turnId: target.id } });
+      const press = async () => {
+        await quest.send(MessageType.WORKSHOP_OPEN_SAVED_SESSION, { requestId: 'press', roomRevision: quest.snapshot().roomRevision, turnId: link.id });
+        return (quest.posted.at(-1) as { payload: { outcome: string } }).payload.outcome;
+      };
+      main.ipc(MessageType.WORKSHOP_SEED_RECEIVER, { receiver: 'main-webview' });
+      expect(await press()).toBe('revealed');
+      expect(main.active).toBe(true);
+      expect(main.posted.filter(msg => msg.type === MessageType.WORKSHOP_LAND_ON_TURN).map(msg => msg.payload))
+        .toEqual([{ sessionId: main.snapshot().liveSessionId, landing: { kind: 'turn', turnId: target.id } }]);
+      main.dispose();
+      expect(await press()).toBe('tab-closed');
+      expect(mockOutputLine.mock.calls.flat().filter(line => /WorkshopTranscriptRecall/.test(line)).join('\n')).not.toMatch(/sigh/);
+    } finally {
+      model.mockRestore();
+    }
+  });
+
   it('attributes out-of-order provider usage to each room’s own turn and bills the window once', async () => {
     const a = await open('newWorkshopTab', 'The door was painted blue.');
     const b = await open('newWorkshopTab', 'The watch ran backwards.');

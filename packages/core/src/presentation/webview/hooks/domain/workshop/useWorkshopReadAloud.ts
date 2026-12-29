@@ -27,8 +27,8 @@ export interface WorkshopReadAloudCardState {
   readonly endingCost?: string;
   /** The run the ending above belongs to: its charge is told later. */
   readonly endedId?: string;
-  /** The file behind the audio was removed. */
-  readonly gone?: boolean;
+  /** The audio whose file was removed. Newer audio on the card is not this one. */
+  readonly gone?: string;
   readonly trouble?: 'not-deleted' | 'unplayable';
   /** The writer asked for the form again while the audio stays. */
   readonly again?: boolean;
@@ -69,7 +69,7 @@ const lasting = ({ estimate, last, ending, endingCost, endedId, gone, again, tro
 
 export function useWorkshopReadAloud({ roomKey, roomRevision, locked }: { roomKey: string; roomRevision?: number; locked: boolean }): WorkshopReadAloudControls {
   const port = useVSCodeApi();
-  const room = React.useMemo(() => ({ roomKey, roomRevision, cards: new Map<string, WorkshopReadAloudCardState>(), checks: new Map<string, { turnId: string; audioId: string; unplayable: boolean }>() }),
+  const room = React.useMemo(() => ({ roomKey, roomRevision, cards: new Map<string, WorkshopReadAloudCardState>(), checks: new Map<string, { requestId: string; audioId: string; unplayable: boolean }>() }),
     [roomKey, roomRevision]);
   const current = React.useRef(room);
   current.current = room;
@@ -120,11 +120,12 @@ export function useWorkshopReadAloud({ roomKey, roomRevision, locked }: { roomKe
     const { turnId, requestId } = payload;
     if (payload.roomRevision !== active.roomRevision) { return; }
     if (payload.action === 'check') {
-      const asked = active.checks.get(requestId);
-      active.checks.delete(requestId);
+      // Only the newest question about a card counts: an older one was about audio it no longer shows.
+      const asked = active.checks.get(turnId);
+      if (asked?.requestId !== requestId) { return; }
+      active.checks.delete(turnId);
       const state = active.cards.get(turnId);
-      if (!asked) { return; }
-      if (payload.outcome === 'missing') { set(turnId, { ...state, gone: true }); }
+      if (payload.outcome === 'missing') { set(turnId, { ...state, gone: asked.audioId }); }
       else if (payload.outcome === 'present' && asked.unplayable) { set(turnId, { ...state, trouble: 'unplayable' }); }
       return;
     }
@@ -150,7 +151,7 @@ export function useWorkshopReadAloud({ roomKey, roomRevision, locked }: { roomKe
   const checkAudio = React.useCallback((turnId: string, audioId: string, unplayable = false) => {
     if (room.roomRevision === undefined) { return; }
     const requestId = nextId();
-    room.checks.set(requestId, { turnId, audioId, unplayable });
+    room.checks.set(turnId, { requestId, audioId, unplayable });
     post('check', turnId, requestId, { audioId });
   }, [nextId, post, room]);
 

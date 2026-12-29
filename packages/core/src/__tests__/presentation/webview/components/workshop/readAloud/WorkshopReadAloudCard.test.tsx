@@ -118,6 +118,37 @@ it('says when the audio is gone, and prices another', () => {
   expect(posted(MessageType.WORKSHOP_READ_ALOUD_RUN)).toHaveLength(1);
 });
 
+it.each([['first', true], ['last', false]])('never hides new audio for the old one’s missing file, told %s', (_when, oldFirst) => {
+  const view = render(<Room value={{ ...card, audio }} />);
+  const old = last(MessageType.WORKSHOP_READ_ALOUD_CHECK);
+  view.rerender(<Room value={{ ...card, audio: { ...audio, audioId: 'two', url: 'webview://two.mp3' } }} />);
+  const fresh = last(MessageType.WORKSHOP_READ_ALOUD_CHECK);
+  expect(fresh.payload.audioId).toBe('two');
+  const told = [() => answer(old, { action: 'check', outcome: 'missing' }), () => answer(fresh, { action: 'check', outcome: 'present' })];
+  for (const tell of oldFirst ? told : told.reverse()) { tell(); }
+  expect(button('Play')).toBeTruthy();
+  expect(text()).not.toContain('no longer available');
+});
+
+it('says which machine keeps the audio, whether or not a price was ever shown', () => {
+  const view = render(<Room value={{ ...card, audio }} />);
+  expect(text()).toContain('kept on this computer');
+  view.rerender(<Room value={{ ...card, audio, remote: true }} />);
+  expect(text()).toContain('kept on the remote machine');
+  answer(last(MessageType.WORKSHOP_READ_ALOUD_CHECK), { action: 'check', outcome: 'missing' });
+  expect(text()).toContain('Its file was removed, or it was made on another computer.');
+  expect(text()).not.toContain('remote machine');
+});
+
+it('says when no route reads with the chosen model, and checks again', () => {
+  render(<Room />);
+  price({ status: 'refused', reason: 'noRoute', modelName: 'Eleven v4 Turbo', where: 'alice/03.md', opening: 'Down.', remote: false, choice: priced.choice } as WorkshopReadAloudEstimate);
+  expect(text()).toContain('No working route to Eleven v4 Turbo could be found');
+  const asked = posted(MessageType.WORKSHOP_READ_ALOUD_ESTIMATE).length;
+  fireEvent.click(button('Check again'));
+  expect(posted(MessageType.WORKSHOP_READ_ALOUD_ESTIMATE)).toHaveLength(asked + 1);
+});
+
 it('stops the run it shows, then says what it may have cost and what it did', () => {
   render(<Room />);
   price();

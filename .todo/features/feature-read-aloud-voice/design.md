@@ -88,8 +88,7 @@ checked this table again on `main` on 2026-12-28.
 | Price line | ≈ $0.01 · 1 call |
 | What is sent | Reads the passage as measured: 7 sentences, 58 words, about 18 seconds of audio. |
 | Source | Measured source: **alice-ch3.md · lines 12–18** |
-| Switch, right above the button | **Read with the measured rhythm** |
-| Its note | Adds pauses where the measured breaths fall, and weight to the stressed words. It may not follow them exactly. |
+| Right above the button | **Read italics as thoughts,** then **Rhythm:** Off, Measured rhythm, or Measured rhythm and Scansion Report ([state 4](#4-thoughts-and-rhythm)) |
 | Button | **Generate audio** |
 | Its accessible name | Generate audio. About 1 cent, one call to Eleven v4 Turbo. |
 
@@ -128,7 +127,7 @@ Each image holds four frames: 300px and 440px wide, dark and light.
 | Stopped | Stopped. No audio was kept. The call may still be charged in full. |
 | Once OpenRouter reports it | Stopped. No audio was kept. It cost $0.0980. |
 
-The model, voice and rhythm switch are locked while it runs.
+The model, voice and direction controls are locked while it runs.
 
 ### 3. The player
 
@@ -162,34 +161,39 @@ The model, voice and rhythm switch are locked while it runs.
   tab. It keeps playing when the whole sidebar is hidden. Closing or reloading
   the window ends it.
 
-### 4. The rhythm switch
+### 4. Thoughts and rhythm
 
-![The rhythm switch](assets/04-rhythm.png)
+![Thoughts and rhythm](assets/04-rhythm.png)
 
-- **It sits right above Generate audio,** in the panel and on the card, so it
-  is the last thing seen before the press.
-- **It is a setting,** `proseMinion.readAloud.rhythm`, off until the writer
-  turns it on, then remembered everywhere. The switch and Settings change the
-  same one.
-- **Turning it on prices again,** and the line says "2 calls": a small model
-  first picks the words to weight, then the voice reads. A slower reading costs more on Gemini, and
-  pause marks are charged as characters on ElevenLabs.
+Two controls sit right above Generate audio, in the panel and on the card.
+
+| Control | Words | At first |
+|---|---|---|
+| Checkbox | **Read italics as thoughts.** Whole sentences in italics are read quietly, as thoughts. Titles and single words aren't. | On |
+| Rhythm | **Off** | Chosen |
+| | **Measured rhythm.** Pauses at the measured breaths, and weight on the stressed words. | |
+| | **Measured rhythm and Scansion Report.** Also uses your report's comments. A bigger request. | |
+
+- **Both are settings,** `proseMinion.readAloud.thoughts` and
+  `proseMinion.readAloud.rhythm`, remembered everywhere.
+- **With no report for this passage,** the third choice is unavailable:
+  "There's no Scansion Report for this passage yet."
+- **Choosing a rhythm prices again,** and says "2 calls" when a small model
+  first picks the words to weight. While it runs, the line reads "Finding the
+  stresses…", then "Generating audio…".
 - **The writer's text never changes.** Marks go only into the copy that is
   sent.
-- **While it runs** the line reads "Finding the stresses…", then "Generating
-  audio…".
-- **The player says when it was used:** "measured rhythm", or "pauses only" if
-  the words couldn't be picked.
-- **Eleven v4 Turbo can carry it,** by pause marks in the copy that is sent
-  ([figures](evidence/listening-calls.md)). Its effect is gentler than
-  Gemini's.
+- **The player says what was used:** "measured rhythm", "rhythm and report",
+  or "pauses only" if the words couldn't be picked.
+- **Eleven v4 Turbo can carry all of it** by marks
+  ([figures](evidence/listening-calls.md)).
 
-For a model that can't take the rhythm:
+For a model that can't be directed:
 
 | Part | Words |
 |---|---|
-| Label | Read with the measured rhythm |
-| Reason | Not available: this voice model has no way to take the rhythm. Eleven v4 Turbo and Gemini do. |
+| Label | Thoughts and rhythm |
+| Reason | Not available: this voice model can't be directed. It reads your words as they are. Eleven v4 Turbo and Gemini can. |
 
 - It is `aria-disabled`, not `disabled`: it takes focus and a screen reader
   reads it. The reason replaces the note and is its description.
@@ -342,7 +346,7 @@ results. Each image holds a 380px and a 620px thread, dark and light.
 | The passage | Its first sentences and its last, with an ellipsis between |
 | Where | Where: alice-ch3.md, lines 12–18 · 58 words |
 | Voice | The same button and voice list as the sidebar's |
-| Rhythm | The same switch, right above Generate |
+| Direction | The same two controls, right above Generate |
 | Price | 1 call · ≈ $0.01 on Eleven v4 Turbo · about 18 seconds of audio |
 | Under it | The price covers the audio. Jill doesn't hear it, and nothing is sent until you press Generate. |
 | Under that | The audio is kept on this computer, outside your project and this session's file. |
@@ -351,7 +355,7 @@ results. Each image holds a 380px and a 620px thread, dark and light.
 - **The persona says what to read, never how.** The trailer names the
   excerpt (whole, or a passage quoted from it) or a configured file's lines.
   It can't name a voice, a model or the rhythm (Q9).
-- **The voice and the rhythm switch start from the writer's own choices,** the
+- **The voice, thoughts and rhythm start from the writer's own choices,** the
   ones the sidebar remembers.
 - **While the price is worked out** the price lines read "Working out the
   price…", as the search card's do.
@@ -408,7 +412,7 @@ is a second read-aloud in one reply is dropped and counted, never shown.
 | What | Where | Kept |
 |---|---|---|
 | The voice model | The panel's picker, and a row in the Settings overlay's models (`proseMinion.readAloud.model`) | A setting |
-| The rhythm | The switch above Generate, on the panel and a pending card, and a Settings row | A setting, off at first |
+| Thoughts and rhythm | Above Generate, on the panel and a pending card, and two Settings rows | Settings: thoughts on, rhythm off |
 | The voice | The voice list, from the panel or a pending card | Per model, across windows, with favourites and recent |
 
 A card never changes the model. Its price line names the model, and the
@@ -446,7 +450,7 @@ sidebar or Settings is where to change it.
   slider's value text gives the position when asked.
 - **Disabled controls stay focusable,** each with its reason as its
   description: Generate audio (over the limit, no list, pricing), the
-  rhythm switch, and Read aloud while generating.
+  direction controls, and Read aloud while generating.
 - **Not color alone:** Play and Pause differ by icon and name; a favourite is
   a filled star with a pressed state; failure has its words.
 - **The voice list** is a dialog that takes and returns focus. A sample button
@@ -465,7 +469,7 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
 | Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Listen becomes "Rhythm reading"** (Okey, 2026-12-29). It shipped as Listen; the pictures show the new name. |
 | Q2 (V2) | Where does the audio live? | **The extension's workspace storage,** as the note leans. Each surface says "kept on this computer, outside your project". |
 | Q3 | How long is audio kept? | **Until the writer deletes it, with a cap:** keep the newest 20 files per workspace and remove the oldest past that. The "no longer available" state already covers a removed file. |
-| Q4 (V4) | Is the rhythm checkbox on by default? | **Off,** and remembered as a setting (Okey, 2026-12-29: "a setting for the user to turn on/off"). |
+| Q4 (V4) | Is the rhythm on by default? | **Off,** one of three choices. **Reading italics as thoughts is on** (Okey, 2026-12-29: "Thoughts only is best. But, I still want the option to send measurements or measurements+scansion. Though default those to off."). |
 | Q5 (V3) | How long can a reading be? | **About 1,500 words (roughly ten minutes), or the model's own limit when lower.** A whole chapter is 25 minutes or more of audio and a real charge for a first build. This differs from the note's lean. |
 | Q6 (V5) | Does a persona's request need the writer's press? | **Yes, always.** |
 | Q7 | Does the audio play as soon as it arrives? | **No.** Focus goes to Play. Sound that starts by itself talks over a screen reader and surprises anyone in a quiet room. |
@@ -483,7 +487,7 @@ Okey, 2026-12-03: "You answered your questions (or at least gave leans on them);
   `assets/cadence-as-built.css`, a copy of Cadence's sheet from `main` on
   2026-12-28. Only the rules under "PROPOSED" are new: the voice button and
   list, the four-button grid, the player, its note and the "no longer
-  available" box. The rhythm switch is new too.
+  available" box. The direction controls are new too.
 - `assets/render.js` renders one PNG per state at 2x, or only the
   states named after it. `--sheet` adds a
   full-page sheet, which git ignores.

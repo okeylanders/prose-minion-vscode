@@ -140,7 +140,8 @@ export class CadenceRoute {
     if (this.pendingMeasure && payload.source !== this.pendingMeasure.source) {
       // The view discards the pending Measure when the writer changes its source tab.
       this.generation++;
-      this.setSnapshot(this.pendingMeasure.previous);
+      this.listen.setSnapshot(this.pendingMeasure.previous);
+      this.readAloud?.restoreSnapshot(this.pendingMeasure.previous);
       this.pendingMeasure = undefined;
     }
     this.source = { requestId: payload.requestId, source: payload.source };

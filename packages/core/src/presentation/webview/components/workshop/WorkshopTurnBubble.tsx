@@ -11,6 +11,7 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { reportNotSavedLine } from '@shared/constants/reportNotSavedWords';
 import { WorkshopDraftEditCard } from './draftEdit/WorkshopDraftEditCard';
 import { WorkshopReadAloudCard } from './readAloud/WorkshopReadAloudCard';
 import { WorkshopReportBatchCard } from './reportBatch/WorkshopReportBatchCard';
@@ -703,6 +704,9 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {tierNotice && <p className="pm-ws-turn-fallback"><Icon name="info" size={12} /> {tierNotice}</p>}
       {turn.truncated && !turn.noMessage && (
         <p className="pm-ws-turn-truncated">Response hit the max-token limit and was truncated.</p>
+      )}
+      {turn.reportNotSaved && (
+        <p className="pm-ws-turn-fallback"><Icon name="info" size={12} /> {reportNotSavedLine(turn.reportNotSaved)}</p>
       )}
       {!turn.capability && turn.analysisInputs && capabilityMetadata.length > 0 && (
         <div className="pm-ws-capability-artifact pm-ws-analysis-provenance">

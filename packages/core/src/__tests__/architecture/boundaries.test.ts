@@ -1382,6 +1382,8 @@ const WORKSHOP_RECALL_MODULES = [
   // A saved session's link (ADR 2026-12-04 D12): what a result delivered, and the exact read before the reply commits.
   'WorkshopDeliveredSavedRefs.ts',
   'WorkshopRecallSavedSession.ts',
+  // This window's open tabs (amendment 2026-12-29): a types-only port, the reads that use it, and the list.
+  'WorkshopRecallOpenTabs.ts', 'WorkshopRecallOpenTabReads.ts', 'WorkshopRecallTabsOperation.ts',
   'WorkshopRecallScopeGate.ts',
   'WorkshopRecallSearchOperation.ts',
   'WorkshopRecallText.ts',
@@ -1416,7 +1418,7 @@ const RECALL_FORBIDDEN_MODULE = /(?:^|\/)(?:WorkshopRoomFrameRenderer|WorkshopTh
  * 2026-11-05 D1): recall never imports the session aggregate, or the host's
  * side of the port, even as a type.
  */
-const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader|WorkshopLiveRoomReactionReader|WorkshopLiveRoomSearchReader)$/;
+const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader|WorkshopLiveRoomReactionReader|WorkshopLiveRoomSearchReader|WorkshopOpenTabs)$/;
 
 /**
  * Project memory's read path (ADR 2026-11-04 D10, D12, D13): capability
@@ -2273,7 +2275,7 @@ describe('architectural boundaries', () => {
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
     // The port itself is types only: it can carry no behavior into recall.
     expect(imports
-      .filter(({ file, typeOnly }) => /WorkshopLiveRoom(?:Bookmarks|Search)\.ts$/.test(file) && !typeOnly)
+      .filter(({ file, typeOnly }) => /(?:WorkshopLiveRoom(?:Bookmarks|Search)|WorkshopRecallOpenTabs)\.ts$/.test(file) && !typeOnly)
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
     expect(collectSourceFiles(SRC_ROOT).filter(file =>
       /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);

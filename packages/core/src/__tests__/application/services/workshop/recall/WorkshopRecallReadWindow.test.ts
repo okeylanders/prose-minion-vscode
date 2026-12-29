@@ -42,7 +42,8 @@ describe('packWorkshopRecallReadWindow', () => {
       blocks: [],
       delivered: [],
       continuation: [{ from: 1, to: 2 }],
-      collapsed: []
+      collapsed: [],
+      messages: []
     });
   });
 
@@ -62,7 +63,7 @@ describe('packWorkshopRecallReadWindow', () => {
     const range = rangeOf([`Opening. ${'salt '.repeat(2_000)}`]);
     const window = packWorkshopRecallReadWindow([range], 'America/Chicago', 250, 'full');
 
-    expect(window).toEqual({ blocks: [], delivered: [], continuation: [{ from: 1, to: 1 }], collapsed: [] });
+    expect(window).toEqual({ blocks: [], delivered: [], continuation: [{ from: 1, to: 1 }], collapsed: [], messages: [] });
   });
 
   it('cuts at a word boundary only when one exists near the limit', () => {

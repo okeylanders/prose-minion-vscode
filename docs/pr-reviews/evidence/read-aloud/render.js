@@ -95,6 +95,7 @@ const STATES = {
   '02b-stopped': { press: true, result: { status: 'stopped' }, cost: { status: 'known', text: 'cost $0.0980' } },
   '05-over-the-limit': { estimate: { status: 'refused', reason: 'tooLong', words: 4812 }, words: 4812 },
   '06-no-model-list': { estimate: { status: 'refused', reason: 'noList' } },
+  '06b-no-route': { estimate: { status: 'refused', reason: 'noRoute', modelName: 'Eleven v4 Turbo' } },
   '07-audio-gone': { found: kept, gone: true },
   '08-failed': { press: true, result: { status: 'failed', reason: 'provider' } },
   '19-ended-early': { press: true, result: { status: 'ready', audio: { ...kept, seconds: 252, expectedSeconds: 480 } } }

@@ -22,6 +22,7 @@
 
 import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { isWorkshopOpenTabId } from '@shared/utils/workshopOpenTabRef';
 import type { WorkshopCapabilityResult } from '@shared/types/workshopCapabilities';
 import type { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 import {
@@ -33,6 +34,9 @@ import { formatWorkshopRecallTurnRanges } from '@/application/services/workshop/
 import { recallLabel, recallLabelList } from '@/application/services/workshop/recall/WorkshopRecallText';
 import { recallCount, recallQuoted } from '@/application/services/workshop/recall/WorkshopRecallCopy';
 import {
+  workshopRecallAskedTurns,
+  workshopRecallNamedSessions,
+  workshopRecallReadUnit,
   workshopTranscriptRecallRefusedReadAdvice,
   workshopTranscriptRecallRequestSummary
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRequestCopy';
@@ -97,7 +101,7 @@ export class WorkshopRecallReadOperation {
       return { result: this.tooSmall(request, limit, minimum, window) };
     }
     this.reads += 1;
-    const result = await this.recall.read({ sessions: request.sessions, detail: request.detail }, this.context.turn.signal);
+    const result = await this.recall.read({ sessions: request.sessions, detail: request.detail, last: request.last }, this.context.turn.signal);
     throwIfRecallTurnAborted(this.context.turn.signal);
     // Below the first guess, only the window limits a read.
     // Each rendering's manifest rows, by the result the window fit keeps.
@@ -175,7 +179,7 @@ export class WorkshopRecallReadOperation {
       this.context,
       request,
       limit.by === 'context-window' ? 'recall-context-window' : 'recall-read-total',
-      `This read names ${recallCount(named, 'saved session')} and needs at least ${count(minimum)} characters ` +
+      `This read names ${recallCount(named, workshopRecallReadUnit(request.sessions))} and needs at least ${count(minimum)} characters ` +
         `(${count(minimum / Math.max(1, named))} per session), but only ${count(limit.characters)} are left: ${why}. ` +
         // The turn's total resets with the next writer message; the window does not.
         workshopTranscriptRecallRefusedReadAdvice(named, limit.by === 'context-window' ? 'unread' : 'next-turn'),
@@ -201,7 +205,7 @@ export class WorkshopRecallReadOperation {
       this.context,
       request,
       'recall-context-window',
-      `This read names ${recallCount(named, 'saved session')} and needs at least ${count(minimum)} characters ` +
+      `This read names ${recallCount(named, workshopRecallReadUnit(request.sessions))} and needs at least ${count(minimum)} characters ` +
         `(${count(minimum / Math.max(1, named))} per session), but half the room left in your context window holds ` +
         `only about ${count(characters)} characters of these sessions: the minimum read measured ` +
         `${Number.isFinite(tokens) ? count(tokens) : 'more'} tokens against ${count(half)}. ` +
@@ -240,6 +244,8 @@ export class WorkshopRecallReadOperation {
       })),
       continuation: formatWorkshopRecallTurnRanges(session.continuation.slice(0, WORKSHOP_RECALL_LISTED_RANGES)),
       collapsedReports: session.collapsed.length,
+      // An open tab's message refs, by turn, for a go-to link to be checked against (amendment 2026-12-29 T6).
+      ...(session.messages.length > 0 ? { messages: [...session.messages] } : {}),
       ...(session.truncatedEntry ? { cutTurn: session.truncatedEntry.position } : {})
     }));
     const truncated = rendered.sessions.some((session) => session.continuation.length > 0 || session.truncatedEntry) ||
@@ -251,6 +257,8 @@ export class WorkshopRecallReadOperation {
       content: rendered.content,
       metadata: {
         outcome: 'read',
+        ...(request.sessions.some(({ sessionId }) => isWorkshopOpenTabId(sessionId)) ? { openTabs: true } : {}),
+        ...(request.last !== undefined ? { last: request.last } : {}),
         detail: result.detail,
         sessionCount: read.length,
         sessionsNamed: result.sessions.length,
@@ -270,7 +278,7 @@ export class WorkshopRecallReadOperation {
       sources: rendered.sessions.flatMap((session) => {
         const title = titleOf.get(session.sessionId);
         return title !== undefined && session.delivered.length > 0
-          ? [{ kind: 'transcript' as const, label: `${recallQuoted(title)} · turns ${recallListedRanges(session.delivered)}`, sizeChars: session.characters }]
+          ? [{ kind: 'transcript' as const, label: `${isWorkshopOpenTabId(session.sessionId) ? 'Open tab ' : ''}${recallQuoted(title)} · turns ${recallListedRanges(session.delivered)}`, sizeChars: session.characters }]
           : [];
       })
     };
@@ -294,7 +302,7 @@ function readSummary(request: ReadRequest, titles: readonly string[]): string {
   }
   if (request.sessions.length === 1) {
     const turns = request.sessions[0].turns;
-    return `${recallQuoted(titles[0])}${turns ? ` · turns ${recallListedRanges(turns)}` : ''}`;
+    return `${recallQuoted(titles[0])}${turns ? ` · turns ${recallListedRanges(turns)}` : workshopRecallAskedTurns(undefined, request.last)}`;
   }
-  return `${recallCount(request.sessions.length, 'saved session')}: ${recallLabelList(titles.map(recallQuoted), 200)}`;
+  return `${workshopRecallNamedSessions(request.sessions)}${workshopRecallAskedTurns(undefined, request.last)}: ${recallLabelList(titles.map(recallQuoted), 200)}`;
 }

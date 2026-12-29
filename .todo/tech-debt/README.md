@@ -65,7 +65,6 @@ elsewhere.
 | Low | [App-side VS Code Jest mock](2026-06-29-app-side-vscode-jest-mock.md) | Deferred |
 | Low | [Manuscript read and boundary guard performance](2026-06-29-manuscript-read-and-boundary-guard-performance.md) | Deferred |
 | Low | [Build command gate semantics](2026-06-29-build-command-gate-semantics.md) | Deferred |
-| Low | [Workshop bounded turn packer](2026-07-14-workshop-bounded-turn-packer.md) | Deferred |
 | Medium | [Persona prompt/validator contract drift](2026-07-26-persona-prompt-validator-contract-drift.md) | Open |
 | Was critical | [Workshop god files](2026-07-25-workshop-god-files.md) | Resolved — freeze decision pending |
 | Medium | [Widget recommendation prompt assembly](2026-07-31-workshop-widget-recommendation-prompt-assembly.md) | Deferred |
@@ -178,6 +177,7 @@ elsewhere.
 | Low | [In a narrow tab, a saved item's buttons sit in a wide empty box](2026-12-25-narrow-saved-rows-stretch-button-box.md) (#521's evidence) | Identified |
 | Low–Medium | [Lists in rendered Markdown have no bullets or numbers](../archive/tech-debt/2026-12-28-markdown-lists-have-no-markers.md) (#523's evidence) | Resolved in 2.21.1 (#524) |
 | Low | [Checklists in rendered Markdown lose their checkboxes](2026-12-28-markdown-checklists-lose-their-boxes.md) (#524's release review) | Identified |
+| Low | [Stopping one waiting run stops the other, without saying so](2026-12-29-one-stop-ends-both-waiting-reloads.md) (#532 review) | Open |
 | Low | [In a narrow sidebar, the title overlaps the OpenRouter balance](2026-12-28-narrow-sidebar-title-overlaps-balance.md) (2.21.1 installed smoke) | Identified |
 | Low | [The model browser's selected filter is hard to read in a light sidebar](2026-12-28-model-browser-active-filter-contrast.md) (#61's design work) | Identified |
 | Medium | [Writing tools: one registry, and the Workshop's four wrong descriptions](../archive/tech-debt/2026-12-19-writing-tool-registry.md) (Okey's extensibility question, 2026-12-19) | Resolved in 2.21 by #514; archived |

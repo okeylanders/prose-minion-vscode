@@ -5,6 +5,8 @@ import type { ReadAloudPlan, ReadAloudService } from '@/application/services/rea
 import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
+import { spokenText } from '@/application/services/readAloud/spokenText';
+import { proseSentenceSpans } from '@/tools/measure/passageProseStats';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isReadAloudRhythm } from '@shared/constants/readAloud';
 import { formatUsd } from '@shared/utils/inferenceCost';
@@ -16,7 +18,19 @@ import {
 import type { MessageRouter } from '../MessageRouter';
 
 /** A passage a voice is chosen for: its first sentence is what a sample says. */
-export type ReadAloudVoicePassages = { lookup(id: string): Pick<CadenceSnapshotRecord, 'text' | 'sentences'> | undefined };
+export interface ReadAloudVoicePassages {
+  lookup(id: string): Pick<CadenceSnapshotRecord, 'text' | 'sentences'> | undefined;
+  /** For a passage that can change or go away after its price was shown. A frozen one has no need of it. */
+  hold?(id: string): ReadAloudPassageHold;
+}
+
+export interface ReadAloudPassageHold {
+  /** Aborted when the passage's owner lets go of it. */
+  readonly signal: AbortSignal;
+  /** Read again: does it still say what was priced? */
+  stands(): Promise<boolean>;
+  release(): void;
+}
 
 export type ReadAloudVoicePort = Pick<ReadAloudService, 'plan' | 'run' | 'models' | 'measure' | 'samples'>;
 
@@ -33,9 +47,10 @@ export function speechRateWords({ unit, rates }: Pick<SpeechModel, 'unit' | 'rat
   }
 }
 
-/** The passage's first sentence, cut at a word when it runs long: this voice, these words. */
-export function sampleSentence({ sentences }: Pick<CadenceSnapshotRecord, 'sentences'>): string {
-  const first = sentences.find(({ words }) => words.length > 0)?.text ?? '';
+/** The first sentence that is said, cut at a word when it runs long: this voice, these words. Front matter and marks are gone before it is cut. */
+export function sampleSentence({ text: passage }: Pick<CadenceSnapshotRecord, 'text'>): string {
+  const { text } = spokenText(passage);
+  const first = proseSentenceSpans(text).map(({ start, end }) => text.slice(start, end)).find(sentence => /[\p{L}\p{N}]/u.test(sentence)) ?? '';
   const limit = PROMPT_BUDGETS.readAloud.sampleCharacters;
   if (first.length <= limit) { return first; }
   const cut = first.slice(0, limit);
@@ -199,6 +214,8 @@ export class ReadAloudVoiceRoute {
       return;
     }
     this.sampling = true;
+    const hold = this.snapshots.hold?.(snapshotId);
+    const signal = hold?.signal ?? new AbortController().signal;
     try {
       const sentence = sampleSentence(record);
       const kept = (await this.service.samples(sentence, modelId).catch(() => [])).find(audio => audio.voice === voice);
@@ -211,7 +228,9 @@ export class ReadAloudVoiceRoute {
         answer({ status: 'priceChanged', newOfferId: id, ...(usd !== undefined && { sampleUsd: usd }) });
       };
       if (!offer.approval || !sameForAnyVoice(offer.approval, priced.plan.approval)) { renew(); return; }
-      const outcome = await this.service.run(priced.plan, new AbortController().signal);
+      // The last thing awaited before the call is prepared. The service reads the signal again as it sends.
+      if (hold && (!await hold.stands() || signal.aborted)) { answer({ status: 'failed', reason: 'unavailable' }); return; }
+      const outcome = await this.service.run(priced.plan, signal);
       if (outcome.status === 'ready') {
         const made = this.sampleView(outcome.audio);
         answer(made ? { status: 'ready', sample: made } : { status: 'failed', reason: 'notSaved' });
@@ -222,6 +241,7 @@ export class ReadAloudVoiceRoute {
     } catch {
       answer({ status: 'failed', reason: 'provider' });
     } finally {
+      hold?.release();
       this.sampling = false;
     }
   }

@@ -26,6 +26,7 @@ function refusalWords(refusal: ReadAloudRefusal): string {
     case 'keyChanging': return 'Your API key just changed, and not everything uses the new one yet. Check again in a moment.';
     case 'noList': return 'The list of voice models couldn’t be loaded from OpenRouter, so this can’t be read aloud yet.';
     case 'modelGone': return 'The chosen voice model isn’t in OpenRouter’s list now. Choose another in Settings.';
+    case 'noRoute': return `No working route to ${refusal.modelName} could be found at OpenRouter right now. Choose another in Settings, or check again in a moment.`;
     case 'voiceGone': return `${refusal.modelName} doesn’t list the chosen voice now. Choose another.`;
     case 'tooLong': return `This passage is about ${number(refusal.words)} words. Read aloud reads up to about ${number(PROMPT_BUDGETS.readAloud.passageWords)}.`;
     case 'modelLimit': return `The chosen voice model reads up to ${number(refusal.limit)} characters at a time. This passage is ${number(refusal.characters)}. Choose another in Settings.`;
@@ -38,8 +39,9 @@ function refusalWords(refusal: ReadAloudRefusal): string {
 export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; controls: WorkshopReadAloudControls }): React.ReactElement | null {
   const { id, readAloudCard: card } = turn;
   const state = controls.cards.get(id) ?? {};
-  const { estimate, ending, gone, again, trouble, message, arrivals = 0 } = state;
+  const { estimate, ending, again, trouble, message, arrivals = 0 } = state;
   const audio = card?.audio;
+  const gone = !!audio && state.gone === audio.audioId;
   const shown = estimate ?? state.last;
   const player = React.useRef<ReadAloudPlayerHandle>(null);
   const generate = React.useRef<HTMLButtonElement>(null);
@@ -47,7 +49,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
   const position = React.useRef<{ audioId: string; at: number }>();
   const reasonId = React.useId();
   const running = !!card?.running || state.action === 'run';
-  const showForm = !!card && !card.cancelled && !running && (!audio || !!gone || !!again || !!ending);
+  const showForm = !!card && !card.cancelled && !running && (!audio || gone || !!again || !!ending);
   const unpriced = showForm && !estimate && !state.action && !state.changed && message === undefined;
   useWorkshopPaidEstimate(id, unpriced && !controls.locked, controls.estimate);
 
@@ -78,7 +80,8 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
   const priced = estimate?.status === 'ready' ? estimate : undefined;
   const pricing = showForm && !estimate && !state.changed && message === undefined;
   const reason = state.changed ? `The file this would read has changed since ${persona} asked. Ask again to hear it as it stands.`
-    : refused ? refusalWords(refused) : message ?? (pricing ? 'Working out the price…' : controls.locked ? 'Wait for the room to be ready.' : '');
+    : refused ? refusalWords(refused) : message ?? (pricing ? 'Working out the price…' : controls.voices.sampling !== undefined ? 'Wait for the voice sample.'
+      : controls.locked ? 'Wait for the room to be ready.' : '');
   const runId = card.running?.requestId ?? (state.action === 'run' ? state.requestId : undefined);
   const phase = state.phase ?? card.running?.phase;
   const doing = state.stopping ? 'Stopping…' : phase === 'stresses' ? 'Finding the stresses…' : 'Generating audio…';
@@ -86,17 +89,17 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
     : priced.usd === 0 ? 'free' : formatApproximateUsd(priced.usd);
   const locked = controls.locked || !!state.action;
   const wasRefused = shown?.status === 'refused' ? shown.reason : undefined;
-  const remade = !!gone;
+  const remade = gone;
 
   return <section ref={section} className="pm-ws-read-aloud" aria-label={`Read aloud ${persona} asked for`}>
     {title}
     {audio && gone && <div className="pm-audio-gone" role="status"><b>This audio is no longer available.</b>
-      It was kept {keptOn(shown?.remote)} and has been removed, or this session was opened on another one.</div>}
+      Its file was removed, or it was made on another computer.</div>}
     {audio && !gone && <>
       <ReadAloudPlayer ref={player} key={audio.audioId} label="Read-aloud audio" src={audio.url} seconds={audio.seconds}
         position={position.current?.audioId === audio.audioId ? position.current.at : 0} onPosition={at => { position.current = { audioId: audio.audioId, at }; }}
         onUnplayable={() => checkAudio(id, audio.audioId, true)}>
-        <p className="pm-audio-facts">{audioFacts(audio)} · kept {keptOn(shown?.remote)}</p>
+        <p className="pm-audio-facts">{audioFacts(audio)} · kept {keptOn(card.remote)}</p>
       </ReadAloudPlayer>
       <ReadAloudEndedEarly audio={audio} />
       {trouble && <p className="pm-ra-alert" role="alert">{trouble === 'not-deleted' ? READ_ALOUD_NOT_DELETED : READ_ALOUD_UNPLAYABLE}</p>}
@@ -119,7 +122,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
       {priced && <>
         <p>The price covers {priced.calls === 2 ? 'both calls: one picks the words to lean on, and one is the audio' : 'the audio'}. {persona} doesn’t hear it, and nothing is sent until you press Generate.</p>
         {priced.mayKeepText && <p>The provider may keep the text it is sent.</p>}
-        <p>The audio is kept {keptOn(priced.remote)}, outside your project and this session’s file.</p>
+        <p>The audio is kept {keptOn(card.remote)}, outside your project and this session’s file.</p>
       </>}
     </>}
     <div className="pm-ra-status" role="status">{running ? doing : ending?.status === 'stopped' ? stoppedWords(state.endingCost)
@@ -132,7 +135,7 @@ export function WorkshopReadAloudCard({ turn, controls }: { turn: WorkshopTurn; 
         aria-label={priced && !reason ? `${remade ? 'Generate again' : 'Generate'}. ${priced.usd === undefined ? 'No listed price' : priced.usd === 0 ? 'Free' : spokenPrice(priced.usd)}, ${priced.calls === 2 ? 'two calls, the last' : 'one call'} to ${priced.modelName}.` : undefined}
         aria-disabled={!!reason || locked} aria-describedby={reason ? reasonId : undefined}
         onClick={() => { if (!reason && !locked) { controls.generate(id); } }}>{remade ? 'Generate again' : 'Generate'}</button>}
-      {showForm && (refused?.reason === 'noList' || refused?.reason === 'keyChanging' || message !== undefined) && <button type="button" className="settings-button" aria-disabled={locked}
+      {showForm && (refused?.reason === 'noList' || refused?.reason === 'noRoute' || refused?.reason === 'keyChanging' || message !== undefined) && <button type="button" className="settings-button" aria-disabled={locked}
         onClick={() => { if (!locked) { controls.estimate(id); } }}>Check again</button>}
       {showForm && !audio && <button type="button" className="settings-button" aria-disabled={controls.locked || state.action === 'cancel'}
         onClick={() => controls.cancel(id)}>Cancel</button>}

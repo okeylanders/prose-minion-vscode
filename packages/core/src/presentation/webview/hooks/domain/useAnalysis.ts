@@ -13,6 +13,7 @@ import { MessageType } from '@shared/types';
 import {
   type AssistantExcerptSource,
   AnalysisResultMessage,
+  AnalysisReportNotSavedMessage,
   StatusMessage,
   StreamStartedMessage,
   StreamChunkMessage,
@@ -21,6 +22,7 @@ import {
   isApiKeyNotConfiguredWarning
 } from '@messages';
 import { createCancelRequestMessage } from '@shared/streamingCancelMessages';
+import { isReportNotSavedReason, type ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 
 export interface AnalysisSubmission {
   toolName: string;
@@ -37,6 +39,8 @@ export interface AnalysisState {
   toolName: string | undefined;
   loading: boolean;
   usedGuides: string[];
+  /** Why the result on screen has no saved report. Absent when it was saved, or had no file to save against. */
+  reportNotSaved?: ReportNotSavedReason;
   tickerMessage: string;
   statusMessage: string;
   // Streaming state
@@ -53,6 +57,7 @@ export interface AnalysisState {
 export interface AnalysisActions {
   setSubmission: (submission: AnalysisSubmission) => void;
   handleAnalysisResult: (message: AnalysisResultMessage) => void;
+  handleReportNotSaved: (message: AnalysisReportNotSavedMessage) => void;
   handleStatusMessage: (message: StatusMessage, contextLoadingRef?: React.MutableRefObject<boolean>) => void;
   setLoading: (loading: boolean) => void;
   clearResult: () => void;
@@ -70,6 +75,7 @@ export interface AnalysisPersistence {
   analysisSubmission?: AnalysisSubmission;
   analysisResult: string;
   analysisToolName: string | undefined;
+  analysisReportNotSaved?: ReportNotSavedReason;
   usedGuides: string[];
   tickerMessage: string;
   statusMessage: string;
@@ -108,6 +114,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     analysisSubmission?: AnalysisSubmission;
     analysisResult?: string;
     analysisToolName?: string;
+    analysisReportNotSaved?: string;
     usedGuides?: string[];
     tickerMessage?: string;
     statusMessage?: string;
@@ -119,6 +126,12 @@ export const useAnalysis = (): UseAnalysisReturn => {
   const [submission, setSubmission] = React.useState(persisted?.analysisSubmission);
   const [toolName, setToolName] = React.useState<string | undefined>(persisted?.analysisToolName);
   const [loading, setLoadingState] = React.useState<boolean>(false);
+  const [reportNotSaved, setReportNotSaved] = React.useState(() => {
+    const reason = persisted?.analysisReportNotSaved;
+    return isReportNotSavedReason(reason) ? reason : undefined;
+  });
+  // The run whose result is on screen. Only its own save says anything beside it.
+  const finishedRequest = React.useRef<string | null>(null);
   const [usedGuides, setUsedGuides] = React.useState<string[]>(persisted?.usedGuides ?? []);
   const [tickerMessage, setTickerMessage] = React.useState<string>(persisted?.tickerMessage ?? '');
   const [statusMessage, setStatusMessage] = React.useState<string>(persisted?.statusMessage ?? '');
@@ -131,7 +144,11 @@ export const useAnalysis = (): UseAnalysisReturn => {
   const activeRequest = React.useRef<string | null>(null);
   const stoppedRequest = React.useRef<string | null>(null);
   const setLoading = React.useCallback((value: boolean) => {
-    if (value) {stoppedRequest.current = null;}
+    if (value) {
+      stoppedRequest.current = null;
+      finishedRequest.current = null;
+      setReportNotSaved(undefined);
+    }
     setLoadingState(value);
   }, []);
 
@@ -157,6 +174,12 @@ export const useAnalysis = (): UseAnalysisReturn => {
     setTickerMessage(''); // Clear ticker message
   }, []);
 
+  const handleReportNotSaved = React.useCallback(({ payload }: AnalysisReportNotSavedMessage) => {
+    if (payload.requestId === finishedRequest.current && isReportNotSavedReason(payload.reason)) {
+      setReportNotSaved(payload.reason);
+    }
+  }, []);
+
   const handleStatusMessage = React.useCallback(
     (message: StatusMessage, contextLoadingRef?: React.MutableRefObject<boolean>) => {
       const { message: statusText, tickerMessage } = message.payload;
@@ -174,6 +197,8 @@ export const useAnalysis = (): UseAnalysisReturn => {
 
   const clearResult = React.useCallback(() => {
     stoppedRequest.current = null;
+    finishedRequest.current = null;
+    setReportNotSaved(undefined);
     setResult('');
     setUsedGuides([]);
   }, []);
@@ -246,6 +271,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
 
     streaming.endStreaming();
     activeRequest.current = null;
+    finishedRequest.current = cancelled ? null : requestId;
     setCurrentRequestId(null);
     setLoading(false);
   }, [setLoading, streaming]);
@@ -272,6 +298,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     toolName,
     loading,
     usedGuides,
+    reportNotSaved,
     tickerMessage,
     statusMessage,
     // Streaming state
@@ -287,6 +314,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     // Actions
     setSubmission,
     handleAnalysisResult,
+    handleReportNotSaved,
     handleStatusMessage,
     setLoading,
     clearResult,
@@ -305,6 +333,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
       analysisResult: isApiKeyNotConfiguredWarning(result) ? '' : result,
       analysisSubmission: result && !isApiKeyNotConfiguredWarning(result) ? submission : undefined,
       analysisToolName: toolName,
+      ...(result && reportNotSaved && { analysisReportNotSaved: reportNotSaved }),
       usedGuides,
       tickerMessage,
       statusMessage,

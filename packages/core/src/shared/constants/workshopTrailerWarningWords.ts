@@ -39,6 +39,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'turn-not-found': 'the message is no longer here',
   'not-visible': "it pointed to a message that persona can't see",
   'not-delivered': "it used a link that didn't come from a search or recall result",
+  'tab-not-open': 'that tab was closed, or another conversation was opened in it',
   malformed: MALFORMED,
   'cut-off': CUT_OFF,
   misplaced: MISPLACED,
@@ -152,6 +153,9 @@ const KIND_WORDS: Readonly<Record<WorkshopTrailerWarningKind, KindWords>> = Obje
 /** A go-to link that named a saved session (ADR 2026-12-04 D12; #70's design). */
 const SAVED_SESSION_LINK_WORDS: KindWords = { one: 'link to a saved session', many: 'links to saved sessions', failed: "couldn't be shown" };
 
+/** A go-to link that named another open tab (ADR 2026-10-05, amendment 2026-12-29 T6). */
+const OPEN_TAB_LINK_WORDS: KindWords = { one: 'link to another tab', many: 'links to other tabs', failed: "couldn't be shown" };
+
 /** A memory side whose every drop is a change's reason reads as a change to a note (the design). */
 const MEMORY_CHANGE_WORDS: KindWords = { one: 'change to a memory note', many: 'changes to memory notes', failed: "couldn't be shown" };
 const MEMORY_CHANGE_REASONS: ReadonlySet<string> = new Set(WORKSHOP_MEMORY_EDIT_TRAILER_DROP_REASONS);
@@ -253,6 +257,9 @@ function kindWords(row: WorkshopTrailerWarningRow): KindWords {
   }
   if (row.kind === 'go-to' && row.saved) {
     return SAVED_SESSION_LINK_WORDS;
+  }
+  if (row.kind === 'go-to' && row.tab) {
+    return OPEN_TAB_LINK_WORDS;
   }
   return KIND_WORDS[row.kind];
 }

@@ -18,16 +18,48 @@ const outside = 'Choose a text file inside an open workspace folder.';
 const tooLong = 'This file holds more text than the excerpt can fit. Select a scene and use Paste.';
 const refused = (message: string): AssistantExcerptFileResult => ({ kind: 'refused', message });
 
+/** Why the shared read has no text. Each door says it in its own words. */
+type ReadFault = { fault: 'outside' | 'unreadable' | 'changing' | 'not-text' | 'too-large' } | { fault: 'too-long'; words: number };
+
+const wordCount = (words: number) => `about ${words.toLocaleString('en-US')} ${words === 1 ? 'word' : 'words'}`;
+
+function chooseRefusal(fault: ReadFault): string {
+  switch (fault.fault) {
+    case 'outside': return outside;
+    case 'too-large': return tooLong;
+    case 'too-long': return `This file is ${wordCount(fault.words)}, more than the excerpt holds. Select a scene and use Paste.`;
+    default: return unavailable;
+  }
+}
+
+function reloadRefusal(name: string, fault: ReadFault | { fault: 'empty' }): string {
+  const why = () => {
+    switch (fault.fault) {
+      case 'outside': return 'It isn’t in an open workspace folder.';
+      case 'unreadable': return 'It may have been moved, renamed or deleted.';
+      case 'changing': return 'It was changing while it was read. Try again.';
+      case 'not-text': return 'It isn’t plain text now.';
+      case 'too-large': return 'It holds more text than the excerpt can fit now.';
+      case 'too-long': return `It’s ${wordCount(fault.words)} now, more than the excerpt holds.`;
+      case 'empty': return 'It’s empty now.';
+    }
+  };
+  return `Couldn’t reload ${name}, so nothing was sent. ${why()} To run on the text shown here, clear the file with ×.`;
+}
+
 /** Both picker doors meet at the same checked, whole-file read. */
 export class AssistantExcerptFiles {
   constructor(
     private readonly catalogs: Pick<WorkshopContextIntakeService, 'openCatalog'>,
     private readonly workspace: Workspace,
     private readonly fs: FileSystem,
-    private readonly shell: ShellService
+    private readonly shell: ShellService,
+    /** A yes or no, so this class never holds the port that can edit a document. */
+    private readonly hasUnsavedChanges: (uri: string) => boolean = () => false
   ) {}
 
   async answer(request: AssistantExcerptFileAction): Promise<AssistantExcerptFileResult> {
+    if (request.action === 'reload') { return this.reload(request.uri); }
     try {
       if (request.action === 'explore') {
         const root = this.workspace.workspaceFolders().find(folder => !folder.nonLocal);
@@ -38,7 +70,7 @@ export class AssistantExcerptFiles {
         if (url.protocol !== 'file:' || url.host || url.search || url.hash || fileURLToPath(url) !== picked.fsPath) {
           return refused(outside);
         }
-        return await this.read(picked.fsPath);
+        return await this.choose(picked.fsPath);
       }
 
       const catalog = await this.catalogs.openCatalog('counts');
@@ -52,7 +84,7 @@ export class AssistantExcerptFiles {
           const results = await searchConfiguredResourceContent(catalog, rows, request.query, async (row, limit) => {
             try {
               const file = await this.read(row.absolutePath, limit);
-              return file.kind === 'file' ? file.text : undefined;
+              return 'fault' in file ? undefined : file.text;
             } catch { return undefined; }
           });
           if (results) { return {kind: 'search', results}; }
@@ -60,7 +92,7 @@ export class AssistantExcerptFiles {
         }
         case 'pick': {
           const selected = rows.find(row => lightboxFileKey(row.absolutePath) === request.fileKey);
-          return selected ? await this.read(selected.absolutePath) : refused('That file is no longer in your configured project folders.');
+          return selected ? await this.choose(selected.absolutePath) : refused('That file is no longer in your configured project folders.');
         }
         default:
           return refused(unavailable);
@@ -71,35 +103,59 @@ export class AssistantExcerptFiles {
     }
   }
 
+  private async choose(candidate: string): Promise<AssistantExcerptFileResult> {
+    const file = await this.read(candidate);
+    return 'fault' in file ? refused(chooseRefusal(file)) : file;
+  }
+
+  /**
+   * The chosen file as it's saved now, for the run that asked (ADR 2026-12-15 D4b). After a restart the remembered URI
+   * is all there is. It's a claim: only the exact URI this class issues for a path is read, by the same checked read.
+   */
+  private async reload(uri: unknown): Promise<AssistantExcerptFileResult> {
+    let name = 'the chosen file';
+    try {
+      const candidate = typeof uri === 'string' ? fileURLToPath(uri) : '';
+      if (!candidate || pathToFileURL(candidate).href !== uri) { return refused(reloadRefusal(name, { fault: 'outside' })); }
+      name = assistantSourceDisplayPath(path.basename(candidate)) ?? name;
+      const file = await this.read(candidate);
+      if ('fault' in file) { return refused(reloadRefusal(name, file)); }
+      return file.text.trim() ? file : refused(reloadRefusal(name, { fault: 'empty' }));
+    } catch {
+      return refused(reloadRefusal(name, { fault: 'unreadable' }));
+    }
+  }
+
   private containingFolder(candidate: string) {
     if (!path.isAbsolute(candidate) || path.normalize(candidate) !== candidate) { return undefined; }
     return this.workspace.workspaceFolders().filter(folder => !folder.nonLocal && isPathWithinRoot(folder.path, candidate))
       .sort((a, b) => b.path.length - a.path.length)[0];
   }
 
-  private async read(candidate: string, searchByteLimit?: number): Promise<AssistantExcerptFileResult> {
+  private async read(candidate: string, searchByteLimit?: number): Promise<ReadFault | Extract<AssistantExcerptFileResult, { kind: 'file' }>> {
     const root = this.containingFolder(candidate);
-    if (!root) { return refused(outside); }
+    if (!root) { return { fault: 'outside' }; }
     const relative = path.relative(root.path, candidate).split(path.sep).join('/');
     const displayPath = assistantSourceDisplayPath(this.workspace.workspaceFolders().length > 1 ? root.name + '/' + relative : relative);
-    if (!displayPath) { return refused(unavailable); }
+    if (!displayPath) { return { fault: 'unreadable' }; }
 
     const inspected = await inspectWorkspaceResource(this.fs, root.path, candidate);
     if (inspected.kind !== 'ok' || inspected.fileType !== FileType.File ||
-      !Number.isSafeInteger(inspected.sizeBytes) || inspected.sizeBytes < 0) { return refused(unavailable); }
+      !Number.isSafeInteger(inspected.sizeBytes) || inspected.sizeBytes < 0) { return { fault: 'unreadable' }; }
     const byteLimit = searchByteLimit ?? PROMPT_BUDGETS.sourceDocument.bytes;
-    if (inspected.sizeBytes > byteLimit) { return refused(tooLong); }
-    if (this.containingFolder(candidate)?.path !== root.path) { return refused(outside); }
+    if (inspected.sizeBytes > byteLimit) { return { fault: 'too-large' }; }
+    if (this.containingFolder(candidate)?.path !== root.path) { return { fault: 'outside' }; }
     const bytes = await (this.fs.readFileBounded?.(candidate, byteLimit) ?? this.fs.readFile(candidate));
-    if (bytes === 'too-large' || bytes.byteLength > byteLimit) { return refused(tooLong); }
-    if (bytes.byteLength !== inspected.sizeBytes || this.containingFolder(candidate)?.path !== root.path) { return refused(unavailable); }
-    const text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
-    if (/[\u0000-\u0008\u000b\u000e-\u001f\u007f]/u.test(text)) { return refused(unavailable); }
+    if (bytes === 'too-large' || bytes.byteLength > byteLimit) { return { fault: 'too-large' }; }
+    if (bytes.byteLength !== inspected.sizeBytes || this.containingFolder(candidate)?.path !== root.path) { return { fault: 'changing' }; }
+    let text: string;
+    try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { return { fault: 'not-text' }; }
+    if (/[\u0000-\u0008\u000b\u000e-\u001f\u007f]/u.test(text)) { return { fault: 'not-text' }; }
     if (searchByteLimit === undefined && text.length > PROMPT_BUDGETS.assistantExcerptFind.excerptCharacters) {
-      const words = countWords(text);
-      return refused(`This file is about ${words.toLocaleString('en-US')} ${words === 1 ? 'word' : 'words'}, more than the excerpt holds. Select a scene and use Paste.`);
+      return { fault: 'too-long', words: countWords(text) };
     }
-    return {kind: 'file', text, source: {uri: pathToFileURL(candidate).href, displayPath, wholeFile: true, startLine: 1,
-      endLine: 1 + (text.match(/\r\n|[\r\n]/gu)?.length ?? 0)}};
+    const { href: uri } = pathToFileURL(candidate);
+    return {kind: 'file', text, source: {uri, displayPath, wholeFile: true, startLine: 1,
+      endLine: 1 + (text.match(/\r\n|[\r\n]/gu)?.length ?? 0)}, ...(this.hasUnsavedChanges(uri) && { unsaved: true as const })};
   }
 }

@@ -9,6 +9,7 @@ import {
   Platform,
   PRIMARY_WORKSHOP_ROOM_ID,
   WorkshopExcerptSource,
+  type WorkshopOpenTab,
   WorkshopSeedOutcome,
   type WorkshopPersistedSessionV2,
   type WorkshopRoomCloseDestination,
@@ -149,6 +150,13 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     return true;
   }
 
+  /** Show a room's tab, at one of its messages when named, or at its end when the room no longer holds it. */
+  public showRoom(roomId: string, turnId?: string): boolean {
+    if (!this.revealRoom(roomId)) { return false; }
+    if (turnId !== undefined) { this.tabs.get(roomId)?.showTurn(turnId); }
+    return true;
+  }
+
   /** Close a room's tab as its X does (ADR 2026-12-09 D7 Close): the close flush and release follow. */
   public closeRoom(roomId: string): boolean {
     const tab = this.tabs.get(roomId);
@@ -162,6 +170,27 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
   /** The tab that holds a named session now, if any (ADR 2026-12-04 D13). */
   public namedSessionTab(sessionId: string): WorkshopPanelTab | undefined {
     return [...this.tabs.values()].find(tab => tab.ownsNamedSession(sessionId));
+  }
+
+  /**
+   * The tabs attached now, as each one shows itself, for a persona that asks
+   * what is open (ADR 2026-10-05, amendment 2026-12-29 T1). `notLoaded`: restored
+   * tabs VS Code has not handed over, which it does when the writer shows one.
+   */
+  public openTabs(): { tabs: WorkshopOpenTab[]; notLoaded: number; notLoadedNames?: string[] } {
+    const tabs = [...this.tabs.values()];
+    // Labels name what is not loaded, for display only: titles repeat, so none decides which tab is which.
+    const names = nativeWorkshopEditors().map(({ tab }) => tab.label);
+    const notLoaded = Math.max(0, names.length - tabs.length);
+    for (const { panel } of tabs) {
+      const at = names.indexOf(panel.title);
+      if (at >= 0) { names.splice(at, 1); }
+    }
+    return {
+      tabs: tabs.map(({ roomId, panel, coreServices }) => ({ roomId, name: panel.title, room: coreServices })),
+      notLoaded,
+      ...(notLoaded > 0 && names.length === notLoaded ? { notLoadedNames: names } : {})
+    };
   }
 
   /** Reveal the actual owner, including a restored editor whose webview has not attached yet. */

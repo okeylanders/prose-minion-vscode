@@ -28,6 +28,7 @@ describe('workshopCapabilityFamily', () => {
       ['transcript.todos', 'transcript'],
       ['transcript.bookmarks', 'transcript'],
       ['transcript.reactions', 'transcript'],
+      ['transcript.tabs', 'transcript'],
       ['memory.catalog', 'memory'],
       ['memory.search', 'memory'],
       ['memory.read', 'memory'],

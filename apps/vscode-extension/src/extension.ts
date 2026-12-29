@@ -67,6 +67,7 @@ import {
   WorkshopSessionIndexBackfill,
   WorkshopNamedSessionOwners,
   WorkshopOpenRoomTodos,
+  WorkshopOpenTabs,
   WorkshopSavedScreenPager,
   WorkshopSessionFileWatch,
   WorkshopSessionPersistenceCoordinator,
@@ -771,6 +772,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const namedOwners = new WorkshopNamedSessionOwners();
   // The To-dos screen reaches a session another tab has open through that tab's room (ADR 2026-12-04 D5).
   const workshopOpenRoomTodos = new WorkshopOpenRoomTodos();
+  // A persona may read this window's other open tabs, from their rooms (ADR 2026-10-05, amendment 2026-12-29).
+  const workshopOpenTabs = new WorkshopOpenTabs({ openTabs: () => workshopPanelProvider?.openTabs() ?? { tabs: [], notLoaded: 0 } });
   const createRoomServices = (roomId: string): CoreServices => {
     const assistantToolService = windowServices.assistantToolService.forWorkshopRoom();
     const workshopSessionStore = sessionStore.forRoom(roomId);
@@ -856,7 +859,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         liveReactions: new WorkshopLiveRoomReactionReader(
           workshopSessionService,
           () => workshopSessionTimeService.exportState().timezone
-        )
+        ),
+        openTabs: workshopOpenTabs.forRoom(roomId, {
+          workshopSessionService, workshopSessionPersistenceCoordinator, workshopSessionTimeService
+        })
       }
     );
     // A persona's to-do changes in saved sessions write through their own port,
@@ -929,7 +935,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopPersonaCapabilityFactory,
       outputChannel,
       workshopWriterProfileService,
-      () => workshopConversationSettingsService.getWebResearch().enabled
+      () => workshopConversationSettingsService.getWebResearch().enabled,
+      windowServices.savedReports
     );
     // Transcript export reads the live room's full ledger and writes write-once
     // documents under prose-minion/exports.
@@ -1071,7 +1078,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     outputChannel,
     platform,
     {
-      revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
+      revealWorkshopRoom: (roomId, turnId) => workshopPanelProvider?.showRoom(roomId, turnId) ?? false,
       // A removed session file's Close (ADR 2026-12-09 D7): the tab closes as its X closes it.
       closeWorkshopRoom: (roomId) => workshopPanelProvider?.closeRoom(roomId) ?? false,
       // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.

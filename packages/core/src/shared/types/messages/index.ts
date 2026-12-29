@@ -51,7 +51,8 @@ import {
   AnalyzeWritingToolsMessage,
   CadenceScansionReportMessage,
   CadenceScansionStartedMessage,
-  AnalysisResultMessage
+  AnalysisResultMessage,
+  AnalysisReportNotSavedMessage
 } from './analysis';
 import {
   LookupDictionaryMessage,
@@ -602,6 +603,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopExportDiagramsRequestMessage
   | CadenceScansionStartedMessage
   | AnalysisResultMessage
+  | AnalysisReportNotSavedMessage
   | MetricsResultMessage
   | SearchResultMessage
   | CategorySearchResultMessage

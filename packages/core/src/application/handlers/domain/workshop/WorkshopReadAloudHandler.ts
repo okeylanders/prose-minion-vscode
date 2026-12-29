@@ -10,7 +10,7 @@ import {
 import type { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport } from '@handlers/MessageHandlerContracts';
 import type { ReadAloudHost, ReadAloudPort, ReadAloudReports } from '@handlers/domain/ReadAloudRoute';
-import { ReadAloudVoiceRoute } from '@handlers/domain/ReadAloudVoiceRoute';
+import { ReadAloudVoiceRoute, type ReadAloudPassageHold } from '@handlers/domain/ReadAloudVoiceRoute';
 import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import type { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
@@ -64,6 +64,8 @@ export class WorkshopReadAloudHandler {
   /** The passages priced on screen, for the voice list and its samples. */
   private readonly passages = new Map<string, Measured>();
   private readonly offers = new Map<string, string>();
+  /** The passage a voice sample is being made of, until it's answered. */
+  private sampling?: { readonly turnId: string; readonly controller: AbortController };
   private readonly running = new WeakMap<WorkshopPaidRun, WorkshopReadAloudRunning>();
   /** Readings whose charge OpenRouter hasn't reported yet, by audio id. */
   private readonly awaited = new Set<string>();
@@ -74,9 +76,9 @@ export class WorkshopReadAloudHandler {
 
   constructor(private readonly room: WorkshopReadAloudRoom) {
     const { ports } = room;
-    this.unsubscribe.push(room.persistence.onRoomReplaced(() => { this.withdraw(); this.passages.clear(); }));
+    this.unsubscribe.push(room.persistence.onRoomReplaced(() => this.letGo()));
     if (!ports) { return; }
-    this.voices = new ReadAloudVoiceRoute(ports.service, ports.choices, { lookup: turnId => this.passages.get(turnId) }, name => ports.host.audioUrl(name),
+    this.voices = new ReadAloudVoiceRoute(ports.service, ports.choices, { lookup: turnId => this.passages.get(turnId), hold: turnId => this.hold(turnId, ports) }, name => ports.host.audioUrl(name),
       message => { if (!this.disposed) { void this.room.postMessage(message); } }, () => !this.disposed && !room.paid.live(), () => this.withdraw());
     this.unsubscribe.push(ports.reports.onChanged(() => { if (this.passages.size) { this.voices?.directionChanged(); } }));
   }
@@ -94,8 +96,30 @@ export class WorkshopReadAloudHandler {
     const live = this.room.paid.live();
     if (live?.kind === 'read-aloud') { this.room.paid.stop(live); }
     this.disposed = true;
+    this.letGo();
+  }
+
+  /** The room is another one, or closing. Nothing of it may still be priced or sent. */
+  private letGo(): void {
     this.withdraw();
     this.passages.clear();
+    this.sampling?.controller.abort();
+  }
+
+  /** A sample says the passage's own words, so it's held to what a full reading is: this room, this request, this text. */
+  private hold(turnId: string, ports: WorkshopReadAloudPorts): ReadAloudPassageHold {
+    const sampling = this.sampling = { turnId, controller: new AbortController() };
+    const [instance, roomRevision] = [this.room.persistence.openRoomInstance(), this.room.session.readRoomRevision()];
+    return {
+      signal: sampling.controller.signal,
+      stands: async () => {
+        const request = this.request(turnId);
+        const passage = request && await unchangedReadAloudPassage(request, { files: ports.files, excerpt: () => this.room.session.getExcerpt() });
+        if (request && !passage) { this.passages.delete(turnId); }
+        return !!passage && !this.disposed && !!this.request(turnId) && instance === this.room.persistence.openRoomInstance() && roomRevision === this.room.session.readRoomRevision();
+      },
+      release: () => { if (this.sampling === sampling) { this.sampling = undefined; } }
+    };
   }
 
   registerRoutes(router: MessageRouter, registerMutation: WorkshopMutationRouteRegistrar): void {
@@ -119,7 +143,7 @@ export class WorkshopReadAloudHandler {
     const live = this.room.paid.live();
     const running = live?.kind === 'read-aloud' && live.turnId === turnId ? this.running.get(live) : undefined;
     const view = audio && this.audioView(audio);
-    return { ...workshopReadAloudCard(request), ...(running && { running }), ...(view && { audio: view }) };
+    return { ...workshopReadAloudCard(request), ...(running && { running }), ...(view && { audio: view }), ...(this.room.ports?.host.remote && { remote: true as const }) };
   }
 
   private audioView(audio: WorkshopReadAloudAudio): WorkshopReadAloudAudioView | undefined {
@@ -161,6 +185,8 @@ export class WorkshopReadAloudHandler {
     if (action === 'delete') { return this.delete(press, ports); }
     if (action === 'cancel') {
       this.offers.delete(press.turnId);
+      this.passages.delete(press.turnId);
+      if (this.sampling?.turnId === press.turnId) { this.sampling.controller.abort(); }
       if (session.cancelReadAloud(press.turnId)) { this.changed('Read aloud cancellation'); }
       return this.answer(press, { action, outcome: 'cancelled' });
     }

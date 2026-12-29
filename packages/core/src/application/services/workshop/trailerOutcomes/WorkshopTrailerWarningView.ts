@@ -53,9 +53,9 @@ export function workshopTrailerWarningView(turn: WorkshopTurn, room?: WorkshopTr
 /** The rows in the design's order: one a kind with a drop that warns. */
 function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningRow[] {
   const rows: WorkshopTrailerWarningRow[] = [];
-  const add = (kind: Exclude<WorkshopTrailerWarningKind, 'highlights'>, kept: number, side: DropSide, saved?: true): void => {
+  const add = (kind: Exclude<WorkshopTrailerWarningKind, 'highlights'>, kept: number, side: DropSide, link: { saved?: true; tab?: true } = {}): void => {
     if (side && side.dropped.length > 0) {
-      rows.push({ kind, kept, reasons: side.dropped.map(({ reason, count }) => ({ reason, count })), ...(saved ? { saved } : {}) });
+      rows.push({ kind, kept, reasons: side.dropped.map(({ reason, count }) => ({ reason, count })), ...(link.saved ? { saved: true as const } : {}), ...(link.tab ? { tab: true as const } : {}) });
     }
   };
   add('passage-search', outcomes.passageSearch?.cards ?? 0, outcomes.passageSearch);
@@ -74,7 +74,7 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   add('memory', outcomes.memory?.cards ?? 0, outcomes.memory);
   add('locations', outcomes.locations?.cards ?? 0, outcomes.locations);
   add('todos', outcomes.todos?.changes ?? 0, outcomes.todos);
-  add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo, outcomes.goTo?.saved);
+  add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo, outcomes.goTo);
   // A suggestion in a fixed-format run (`wrong-run`) is the host's rule, told only to the persona: the writer
   // could ask for nothing again, since such an answer keeps no frames (addendum 2026-12-09, N5; PR #435 P3-1).
   const nextPrompt = outcomes.nextPrompt && { dropped: outcomes.nextPrompt.dropped.filter(({ reason }) => reason !== 'wrong-run') };

@@ -3,6 +3,7 @@
  * Dialogue, prose, and writing tools analysis contracts
  */
 
+import type { ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import type { AssistantExcerptSource } from './context';
 import { MessageEnvelope, MessageType } from './base';
 
@@ -122,4 +123,9 @@ export interface AnalysisResultPayload {
 
 export interface AnalysisResultMessage extends MessageEnvelope<AnalysisResultPayload> {
   type: MessageType.ANALYSIS_RESULT;
+}
+
+/** The finished run named has no saved report (ADR 2026-12-15 D4b). Sent after its result; nothing is sent for a saved one. */
+export interface AnalysisReportNotSavedMessage extends MessageEnvelope<{ requestId: string; reason: ReportNotSavedReason }> {
+  type: MessageType.ANALYSIS_REPORT_NOT_SAVED;
 }

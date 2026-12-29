@@ -1,14 +1,15 @@
 import { gzipSync } from 'node:zlib';
-import { createFakeSettings, createFakeWorkspace } from '@/__tests__/mocks/platform';
+import { createFakeGlobalState, createFakeSettings, createFakeWorkspace } from '@/__tests__/mocks/platform';
 import { CadenceRoute } from '@/application/handlers/domain/CadenceRoute';
 import { MessageRouter } from '@/application/handlers/MessageRouter';
 import { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
+import { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
 import { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import { CadenceService } from '@services/measurement/CadenceService';
 import { workshopCadenceRows } from '@services/measurement/WorkshopMeasureCadenceRows';
 import { MessageType, type CadenceExtensionToWebviewMessage, type WebviewToExtensionMessage } from '@messages';
 
-function setup() {
+function setup(readAloud?: ConstructorParameters<typeof CadenceRoute>[0]['readAloud']) {
   const key = 'cadence.pronunciations';
   const values: Record<string, unknown> = { [key]: { alice: 'AE1 L IH0 S' } };
   const writer = new CadencePronunciationWriter(createFakeSettings({}, values), createFakeWorkspace({
@@ -34,7 +35,7 @@ function setup() {
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   const router = new MessageRouter(log);
   const sent: CadenceExtensionToWebviewMessage['payload'][] = [];
-  const route = new CadenceRoute({ snapshots, writer, editor, listen: { plan: jest.fn(), run: jest.fn() }, shell: { copyToClipboard } }, async message => {
+  const route = new CadenceRoute({ snapshots, writer, editor, listen: { plan: jest.fn(), run: jest.fn() }, shell: { copyToClipboard }, readAloud }, async message => {
     sent.push((message as CadenceExtensionToWebviewMessage).payload);
   });
   route.registerRoutes(router);
@@ -90,6 +91,19 @@ describe('CadenceRoute', () => {
     jest.runOnlyPendingTimers();
     expect(h.unsubscribe).toHaveBeenCalledTimes(1);
     expect(h.sent).toHaveLength(5);
+  });
+
+  it('has the last measure priced again when a source change abandons a new one', async () => {
+    const h = setup({ service: {} as never, choices: new ReadAloudChoices(createFakeSettings({}), createFakeGlobalState()),
+      reports: { newestOn: async () => undefined, onChanged: () => () => {} }, host: { audioUrl: () => undefined, remote: false } });
+    await h.send(source, { source: 'selection' });
+    await h.measure();
+    const chosen = () => h.sent.filter(payload => (payload as { kind?: string }).kind === 'rhythm');
+    const late = h.send(MessageType.CADENCE_MEASURE, { source: 'selection' });
+    expect(chosen()).toEqual([]);
+    await h.send(source, { source: 'file' });
+    expect(await late).toMatchObject({ status: 'superseded' });
+    expect(chosen()).toHaveLength(1);
   });
 
   it('releases the hidden preview, cancels queued work, and ignores an obsolete cleanup after reopening', async () => {

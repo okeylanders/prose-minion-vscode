@@ -122,12 +122,13 @@ it('puts no text or voice in the log', async () => {
   expect(lines.join('\n')).not.toMatch(/Alice|adam/);
 });
 
-it('reads the first sentence, cut at a word when it runs long', () => {
-  const of = (...sentences: string[]) => sampleSentence({ sentences: sentences.map(sentence => ({ text: sentence, words: sentence.match(/\w+/g) ?? [] })) } as never);
-  expect(of('—', 'Tea.', 'More.')).toBe('Tea.');
+it('reads the first sentence that is said, cut at a word when it runs long', () => {
+  const of = (passage: string) => sampleSentence({ text: passage });
+  expect(of('***\n\nTea. More.')).toBe('Tea.');
   const long = of(`${'rabbit '.repeat(60)}ran.`);
   expect(long.length).toBeLessThanOrEqual(200);
   expect(long.endsWith('rabbit')).toBe(true);
+  expect(of(`---\ntitle: Dr. Alice\nnotes: ${'tea and '.repeat(40)}\n---\n\nAlice sat *very* still. She ran.`)).toBe('Alice sat very still.');
 });
 
 it('says a rate in plain words', () => {

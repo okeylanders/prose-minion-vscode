@@ -1,0 +1,266 @@
+{
+  "sidebar-result-dark-300": {
+    "lines": [
+      {
+        "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
+        "contrast": 4.57
+      },
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 6.35
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-result-dark-440": {
+    "lines": [
+      {
+        "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
+        "contrast": 4.57
+      },
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 6.35
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-slow-dark-300": {
+    "lines": [
+      {
+        "text": "Reloading the file…",
+        "contrast": 4.57
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-slow-dark-440": {
+    "lines": [
+      {
+        "text": "Reloading the file…",
+        "contrast": 4.57
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-refused-dark-300": {
+    "lines": [
+      {
+        "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
+        "contrast": 4.57
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-refused-dark-440": {
+    "lines": [
+      {
+        "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
+        "contrast": 4.57
+      }
+    ],
+    "sideways": false
+  },
+  "workshop-dark-760": {
+    "lines": [
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 7.26
+      },
+      {
+        "text": "Report not saved: the analysis stopped before the end.",
+        "contrast": 7.26
+      }
+    ],
+    "sideways": false
+  },
+  "workshop-dark-1240": {
+    "lines": [
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 7.26
+      },
+      {
+        "text": "Report not saved: the analysis stopped before the end.",
+        "contrast": 7.26
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-result-light-300": {
+    "lines": [
+      {
+        "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
+        "contrast": 9.68
+      },
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 9.14
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-result-light-440": {
+    "lines": [
+      {
+        "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
+        "contrast": 9.68
+      },
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 9.14
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-slow-light-300": {
+    "lines": [
+      {
+        "text": "Reloading the file…",
+        "contrast": 9.68
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-slow-light-440": {
+    "lines": [
+      {
+        "text": "Reloading the file…",
+        "contrast": 9.68
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-refused-light-300": {
+    "lines": [
+      {
+        "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
+        "contrast": 9.68
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-refused-light-440": {
+    "lines": [
+      {
+        "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
+        "contrast": 9.68
+      }
+    ],
+    "sideways": false
+  },
+  "workshop-light-760": {
+    "lines": [
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 5.65
+      },
+      {
+        "text": "Report not saved: the analysis stopped before the end.",
+        "contrast": 5.65
+      }
+    ],
+    "sideways": false
+  },
+  "workshop-light-1240": {
+    "lines": [
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 5.65
+      },
+      {
+        "text": "Report not saved: the analysis stopped before the end.",
+        "contrast": 5.65
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-result-hc-300": {
+    "lines": [
+      {
+        "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
+        "contrast": 20.14
+      },
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 21
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-result-hc-440": {
+    "lines": [
+      {
+        "text": "alice-ch3.md changed, so it was reloaded. Unsaved changes in the editor aren’t included.",
+        "contrast": 20.14
+      },
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 21
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-slow-hc-300": {
+    "lines": [
+      {
+        "text": "Reloading the file…",
+        "contrast": 20.14
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-slow-hc-440": {
+    "lines": [
+      {
+        "text": "Reloading the file…",
+        "contrast": 20.14
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-refused-hc-300": {
+    "lines": [
+      {
+        "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
+        "contrast": 20.14
+      }
+    ],
+    "sideways": false
+  },
+  "sidebar-refused-hc-440": {
+    "lines": [
+      {
+        "text": "Couldn’t reload alice-ch3.md, so nothing was sent. It may have been moved, renamed or deleted. To run on the text shown here, clear the file with ×.",
+        "contrast": 20.14
+      }
+    ],
+    "sideways": false
+  },
+  "workshop-hc-760": {
+    "lines": [
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 10.7
+      },
+      {
+        "text": "Report not saved: the analysis stopped before the end.",
+        "contrast": 10.7
+      }
+    ],
+    "sideways": false
+  },
+  "workshop-hc-1240": {
+    "lines": [
+      {
+        "text": "Report not saved: the text isn’t an exact copy of what’s in the file now.",
+        "contrast": 10.7
+      },
+      {
+        "text": "Report not saved: the analysis stopped before the end.",
+        "contrast": 10.7
+      }
+    ],
+    "sideways": false
+  }
+}

@@ -13,6 +13,7 @@
  * cross the extension/webview boundary.
  */
 
+import type { ReportNotSavedReason } from '@shared/constants/reportNotSavedWords';
 import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
 import { workshopSearchedRows } from '@/application/services/workshop/session/WorkshopSearchedRows';
 import {
@@ -1756,6 +1757,7 @@ export class WorkshopSessionService {
         case 'transcript.todos': return 'transcript_todos';
         case 'transcript.bookmarks': return 'transcript_bookmarks';
         case 'transcript.reactions': return 'transcript_reactions';
+        case 'transcript.tabs': return 'transcript_tabs';
         case 'memory.catalog': return 'memory_catalog';
         case 'memory.search': return 'memory_search';
         case 'memory.read': return 'memory_read';
@@ -1980,7 +1982,8 @@ export class WorkshopSessionService {
     goToSavedSession?: WorkshopTurn['goToSavedSession'],
     draftEditRun?: WorkshopTurn['draftEditRun'],
     reportBatch?: WorkshopTurn['reportBatch'],
-    readAloudRequest?: WorkshopTurn['readAloudRequest']
+    readAloudRequest?: WorkshopTurn['readAloudRequest'],
+    goToOpenTab?: WorkshopTurn['goToOpenTab']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2115,6 +2118,10 @@ export class WorkshopSessionService {
     if ((isHost || isGuest) && goToSavedSession) {
       turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
     }
+    // An unsaved tab's link (ADR 2026-10-05, amendment 2026-12-29 T6): ids only, never its name.
+    if ((isHost || isGuest) && goToOpenTab) {
+      turn.goToOpenTab = { sessionId: goToOpenTab.sessionId, ...(goToOpenTab.turnId ? { turnId: goToOpenTab.turnId } : {}) };
+    }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     if ((isHost || isGuest) && reportBatch) { turn.reportBatch = reportBatch; }
     if ((isHost || isGuest) && readAloudRequest) { turn.readAloudRequest = readAloudRequest; }
@@ -2189,6 +2196,13 @@ export class WorkshopSessionService {
       stored.trailerWarningDismissed = true;
     });
     return 'dismissed';
+  }
+
+  /** Why a tool report has no saved copy (ADR 2026-12-15 D4b). A save can settle late, so it names the room it began in. */
+  recordReportNotSaved(roomRevision: number, turnId: string, reason: ReportNotSavedReason): boolean {
+    if (roomRevision !== this.roomRevision || this.turnLedger.find(turnId)?.artifact !== 'tool_report') { return false; }
+    this.turnLedger.update(turnId, (turn) => { turn.reportNotSaved = reason; });
+    return true;
   }
 
   /** The run returned no usable reply, so the host wrote this turn's words (ADR 2026-07-10, addendum 2026-12-22b T9), in the turn's own commit. */

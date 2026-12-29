@@ -1,7 +1,7 @@
 # Kickoff: 2.22 lane B, a persona knows which Workshop tabs are open (#90)
 
 **From:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`), for Okey, 2026-12-29.
-**Hold:** this lane starts only once Okey has put #90 in 2.22 and agreed to O1–O8's answers. The epic README says when.
+**Go-ahead:** Okey, 2026-12-29: "put #90 in 2.22 with your leans." O1–O8's leans are decisions now. Don't reopen one; tell Ada if the code makes one impossible.
 **You are:** the lane B builder. Put your session id in your first message to Ada.
 **Okey's words:** "It'd be nice for the persona to know the names/ids of the open workshop tabs. It'd make it easier for me to tell the persona of a new tab to 'take a look at the last few turns in the chapter 5.7 tab I have open'. I use this for sidequests." (2026-12-28)
 

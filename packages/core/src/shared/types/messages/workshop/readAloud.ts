@@ -18,7 +18,7 @@ export interface WorkshopReadAloudRequest {
   readonly cancelled?: true;
 }
 
-/** The newest reading made from this card. The sound itself stays in this computer's storage. */
+/** The newest reading made from this card. The sound itself stays in the extension's storage. */
 export interface WorkshopReadAloudAudio {
   readonly audioId: string;
   readonly format: 'mp3' | 'wav';
@@ -43,6 +43,8 @@ export interface WorkshopReadAloudRunning {
 export interface WorkshopReadAloudCard extends Pick<WorkshopReadAloudRequest, 'place' | 'words' | 'sentences' | 'cancelled'> {
   readonly running?: WorkshopReadAloudRunning;
   readonly audio?: WorkshopReadAloudAudioView;
+  /** The extension, and so its audio, is on another machine. */
+  readonly remote?: true;
 }
 
 /** What the host read again for a card, and what reading it aloud would cost. */

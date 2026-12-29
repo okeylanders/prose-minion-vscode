@@ -102,7 +102,7 @@ export const App: React.FC = () => {
     vscode,
     measurement: cadence.measurement,
     contextText: context.contextText,
-    analysisBusy: analysis.loading || analysis.isStreaming,
+    analysisBusy: analysis.loading || analysis.isStreaming || selection.reload.waiting.analysis,
     onStarted: showScansionReport
   });
   const [error, setError] = React.useState('');
@@ -291,7 +291,7 @@ export const App: React.FC = () => {
           onClose={settings.close}
           vscode={vscode}
           modelsSettings={modelsSettings}
-          cadenceRunning={cadence.listenRun !== 'idle' || cadence.readAloud.run !== 'idle'}
+          cadenceRunning={cadence.listenRun !== 'idle' || cadence.readAloud.run !== 'idle' || cadence.readAloud.voices.sampling !== undefined}
           voices={cadence.readAloud.voices}
           tokensSettings={tokensSettings}
           tokenTracking={tokenTracking}

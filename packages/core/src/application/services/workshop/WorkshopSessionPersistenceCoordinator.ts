@@ -606,7 +606,7 @@ export class WorkshopSessionPersistenceCoordinator {
               `(id=${named.session.sessionId}, turns=${named.session.workshop.turns.length})`
             );
           }
-          result = await this.hydrate(authoritative.session, true, authoritative);
+          result = await this.hydrate(authoritative.session, true, authoritative, named?.session.sessionId);
           if (named) {
             this.localWorkPending = false;
             await this.scheduleRollingMirror(named.session);
@@ -1309,7 +1309,6 @@ export class WorkshopSessionPersistenceCoordinator {
     beforeReload();
     await this.replaceLiveRoom(async () => {
       const result = await this.hydrate(incoming.session, false, incoming);
-      this.activeNamedSessionId = undefined;
       this.acceptedNamedCheckpoint = undefined;
       this.recoveryCopy.end();
       this.localWorkPending = !isCleanRollingCheckpoint(incoming.session);
@@ -1436,8 +1435,7 @@ export class WorkshopSessionPersistenceCoordinator {
       } else {
         await this.keepDisplacedRoom(persisted.session);
       }
-      const promoted = await this.hydrate(persisted.session, false, persisted);
-      this.activeNamedSessionId = persisted.session.sessionId;
+      const promoted = await this.hydrate(persisted.session, false, persisted, persisted.session.sessionId);
       await this.mirrorNamedCheckpoint(persisted.session);
       this.acceptedNamedCheckpoint = persisted.session;
       this.recoveryCopy.end();
@@ -2003,7 +2001,9 @@ export class WorkshopSessionPersistenceCoordinator {
     checkpointRecovery?: Pick<
       WorkshopPersistedSessionCheckpointDecodeResult,
       'migrations' | 'normalizations' | 'recoveryNotices'
-    >
+    >,
+    /** The named session this room now is; absent for a room nobody saved. */
+    namedSessionId?: string
   ): Promise<WorkshopHydrationTransaction> {
     // Structural preflight happens before ConversationManager can mint ids.
     if (persisted.branchEdit && persisted.branchEdit.roomId !== this.roomId) {
@@ -2013,22 +2013,26 @@ export class WorkshopSessionPersistenceCoordinator {
     const installed = await this.installRoom(
       persisted.workshop,
       persisted.conversations,
-      checkpointRecovery
+      checkpointRecovery,
+      'replaced',
+      (workshop) => {
+        const personaResumeKeys: WorkshopPersonaConversationKey[] = [
+          'host',
+          ...workshop.participants.personaGuests
+            .filter((guest) => guest.liveness === 'live')
+            .map((guest) => workshopGuestConversationKey(guest.personaId))
+        ];
+        this.branchEdit = persisted.branchEdit;
+        this.time.hydrate(temporal, personaResumeKeys);
+        this.identity = {
+          sessionId: persisted.sessionId,
+          title: persisted.title,
+          createdAt: persisted.createdAt,
+          ...(persisted.description ? { description: persisted.description } : {})
+        };
+        this.activeNamedSessionId = namedSessionId;
+      }
     );
-    const personaResumeKeys: WorkshopPersonaConversationKey[] = [
-      'host',
-      ...installed.workshop.participants.personaGuests
-        .filter((guest) => guest.liveness === 'live')
-        .map((guest) => workshopGuestConversationKey(guest.personaId))
-    ];
-    this.branchEdit = persisted.branchEdit;
-    this.time.hydrate(temporal, personaResumeKeys);
-    this.identity = {
-      sessionId: persisted.sessionId,
-      title: persisted.title,
-      createdAt: persisted.createdAt,
-      ...(persisted.description ? { description: persisted.description } : {})
-    };
     this.degradedConversationKeys = installed.degradedConversationKeys;
     this.degradedConversations = installed.degradedConversations;
     this.pendingRecoveryNotices = [
@@ -2058,9 +2062,11 @@ export class WorkshopSessionPersistenceCoordinator {
   /**
    * Open's promotion core, shared with Rewind: import a checkpoint's
    * histories (fresh runtime ids, system prompts rebuilt from current
-   * settings) and hydrate its aggregate over them. It changes neither the
-   * session identity nor its temporal state, and it retires nothing: the
-   * caller decides when the replaced conversations go.
+   * settings) and hydrate its aggregate over them. It retires nothing: the
+   * caller decides when the replaced conversations go. A caller whose room is
+   * another session passes `identify`, run in the step that swaps the
+   * aggregate: whoever reads the room between the two would find the new
+   * conversation under the old session's id (PR #537).
    */
   private async installRoom(
     workshopValue: unknown,
@@ -2070,7 +2076,8 @@ export class WorkshopSessionPersistenceCoordinator {
       'migrations' | 'normalizations'
     >,
     /** A Rewind installs the same open room, cut; everything else installs another. */
-    replacement: 'rewound' | 'replaced' = 'replaced'
+    replacement: 'rewound' | 'replaced' = 'replaced',
+    identify?: (workshop: WorkshopSessionStateV1) => void
   ): Promise<WorkshopRoomInstallation> {
     // Structural preflight happens before ConversationManager can mint ids.
     const workshop = parseWorkshopSessionStateV1(workshopValue);
@@ -2146,6 +2153,7 @@ export class WorkshopSessionPersistenceCoordinator {
         '[WorkshopSessionPersistence] Installed prompts could not be rebuilt for the writer profile; the next send retries'
       )
     );
+    identify?.(workshop);
     this.roomInstance[replacement]();
 
     const importedKeys = new Set(

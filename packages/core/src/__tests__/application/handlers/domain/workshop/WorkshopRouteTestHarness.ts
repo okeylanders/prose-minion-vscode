@@ -147,6 +147,8 @@ export interface WorkshopRouteTestHarness {
 }
 
 export interface WorkshopRouteTestHarnessOptions {
+  /** The window's saved reports, for a writer's own Tools run (ADR 2026-12-15 D4b); absent by default, so none is saved. */
+  toolReports?: Pick<import('@/application/services/savedReports/SavedReports').SavedReports, 'workshop' | 'completed'>;
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   /** The Bookmarks screen's recall port over the harness's session; by default every read throws. */
   bookmarkBrowser?: (session: WorkshopSessionService) => WorkshopBookmarkBrowserPort;
@@ -411,7 +413,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       capabilityFactory,
       log,
       writerProfileService,
-      () => false
+      () => false,
+      options.toolReports
     ),
     capabilityFactory,
     postMessage,

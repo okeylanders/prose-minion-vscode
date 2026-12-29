@@ -126,6 +126,8 @@ export interface DocumentEditor {
    * file; ADR 2026-11-05 D6).
    */
   peek(uri: string): DocumentSnapshot | undefined;
+  /** Whether the document at `uri` is open with changes not yet saved. Never loads one. */
+  hasUnsavedChanges?(uri: string): boolean;
   /** Read only an already open document within the byte budget. An oversized buffer cannot stand for a closed one. */
   peekBounded?(uri: string, maximumBytes: number): DocumentSnapshot | 'too-large' | undefined;
   /**
