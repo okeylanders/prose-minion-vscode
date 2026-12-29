@@ -94,3 +94,15 @@ it.each([['prompt'], ['completion']] as const)('names the one route whose %s rat
   const eleven = (await catalog.models())!.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
   expect((await catalog.route(eleven, priceOf(eleven.id)))?.only).toEqual(['elevenlabs']);
 });
+
+it('says the length every route it may use will take, not the most the model can', () => {
+  const lists = JSON.parse(JSON.stringify(speechLists)) as typeof speechLists;
+  type Row = { id: string; endpoints: Array<{ provider_slug: string; input_modalities: Array<Record<string, unknown>> }> };
+  const eleven = (lists.speech as { data: Row[] }).data.find(({ id }) => id === 'elevenlabs/eleven-v4-turbo')!;
+  const limitOf = () => readSpeechListing(lists.speech, lists.models, lists.zdr)!.models.find(({ id }) => id === eleven.id)!.maxCharacters;
+  eleven.endpoints[0].input_modalities = [{ type: 'text', max_characters: 5_000 }];
+  expect(limitOf()).toBe(5_000);
+  // A route that isn't allowed doesn't count.
+  eleven.endpoints.push({ ...eleven.endpoints[0], provider_slug: 'elsewhere', input_modalities: [{ type: 'text', max_characters: 1_200 }] });
+  expect(limitOf()).toBe(5_000);
+});

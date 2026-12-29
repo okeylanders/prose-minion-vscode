@@ -38,7 +38,7 @@ function setup(settings: Record<string, unknown> = {}) {
   const send = (type: MessageType, payload: object) => router.route({ type, payload, source: 'webview.metrics.cadence', timestamp: 1 } as WebviewToExtensionMessage);
   const price = () => send(MessageType.READ_ALOUD_PLAN, { requestId: 'p1', snapshotId: 'snap' });
   const press = (over: object = {}) => send(MessageType.READ_ALOUD_RUN, { requestId: 'r1', snapshotId: 'snap', planKey: 'plan-1', runId: 'run-1', ...over });
-  return { service, reports, route, sent, send, price, press, finish: (outcome: ReadAloudOutcome) => finish(outcome), busy: () => { idle = false; } };
+  return { values: settings, service, reports, route, sent, send, price, press, finish: (outcome: ReadAloudOutcome) => finish(outcome), busy: () => { idle = false; } };
 }
 const last = (sent: ExtensionToWebviewMessage[]) => sent.at(-1)?.payload;
 
@@ -96,6 +96,40 @@ it('uses a saved report of exactly this text, and reads by the measure alone wit
   expect(reports.newestOn).toHaveBeenLastCalledWith('file:///alice-ch3.md', 'scansion', 'Alice sat.');
   expect(service.plan).toHaveBeenLastCalledWith(expect.objectContaining({ direction: expect.objectContaining({ report: '### 1. Quick Diagnostic\n\nS1 lands softly.' }) }));
   expect(last(sent)).toMatchObject({ choice: { direction: { rhythm: 'measured-and-report', report: true } } });
+});
+
+it.each([
+  ['the rhythm is turned off', (kit: ReturnType<typeof setup>) => { void kit.send(MessageType.READ_ALOUD_CHOOSE, { requestId: 'c', kind: 'rhythm', rhythm: 'off' }); }],
+  ['a report is deleted', (kit: ReturnType<typeof setup>) => { kit.reports.onChanged.mock.calls[0][0](); }],
+  ['Settings changes it', (kit: ReturnType<typeof setup>) => { kit.values['proseMinion.readAloud.rhythm'] = 'off'; kit.route.settingsChanged(); }]
+])('buys nothing on the old price once %s', async (_name, change) => {
+  const kit = setup({ 'proseMinion.readAloud.rhythm': 'measured' });
+  await kit.price();
+  change(kit);
+  await kit.press();
+  expect(kit.sent.filter(({ type }) => type === MessageType.READ_ALOUD_RESULT).at(-1)?.payload).toMatchObject({ status: 'priceChanged' });
+  expect(kit.service.run).not.toHaveBeenCalled();
+});
+
+it('drops a price that was being worked out when the choice changed', async () => {
+  const kit = setup();
+  const pricing = kit.price();
+  kit.reports.onChanged.mock.calls[0][0]();
+  await pricing;
+  expect(kit.sent.some(({ type }) => type === MessageType.READ_ALOUD_ESTIMATE)).toBe(false);
+  await kit.press();
+  expect(kit.service.run).not.toHaveBeenCalled();
+});
+
+it('sends no report that is gone by the press', async () => {
+  const kit = setup({ 'proseMinion.readAloud.rhythm': 'measured-and-report' });
+  kit.reports.newestOn.mockResolvedValueOnce(REPORT).mockResolvedValue(undefined);
+  kit.service.plan.mockResolvedValue({ status: 'ready', plan: { ...plan, direction: { withReport: true } } as never });
+  await kit.price();
+  await kit.press();
+  expect(last(kit.sent)).toMatchObject({ status: 'priceChanged' });
+  expect(kit.service.run).not.toHaveBeenCalled();
+  expect(kit.route.running).toBe(false);
 });
 
 it('prices again when a report is saved, and hears no more after it closes', () => {

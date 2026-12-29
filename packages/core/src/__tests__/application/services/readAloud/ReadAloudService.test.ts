@@ -202,6 +202,20 @@ describe('a key changed after the press', () => {
   });
 });
 
+it('is a reading of these words said this way: the same words in italics are another', async () => {
+  const { service, priced } = setup();
+  const [plain, slanted] = ['Alice sat up. I shall be late! She ran.', 'Alice sat up. *I shall be late!* She ran.'];
+  await service.run(await priced({ passage: plain }), live());
+  expect(await service.find(plain)).toBeDefined();
+  expect(await service.find(slanted)).toBeUndefined();
+  const { service: other, priced: price } = setup();
+  await other.run(await price({ passage: slanted, direction: { thoughts: true } }), live());
+  expect(await other.find(slanted)).toBeDefined();
+  expect(await other.find(plain)).toBeUndefined();
+  // A stressed word is not a thought, so the sound still fits.
+  expect(await other.find(slanted.replace('sat', '*sat*'))).toBeDefined();
+});
+
 describe('with the measured rhythm', () => {
   const at = (word: string) => ({ start: passage.indexOf(word), end: passage.indexOf(word) + word.length });
   // "very" stands inside emphasis in the passage, and is said without it.
@@ -235,7 +249,9 @@ describe('with the measured rhythm', () => {
     expect(plan.usd).toBeCloseTo(marked.length * 0.00004 + 0.002, 10);
     expect(plan.planKey).not.toBe((await kit.priced()).planKey);
     kit.helper.estimate.mockResolvedValue({ model: 'small/model' });
-    expect((await kit.priced({ direction: { measure } })).usd).toBeUndefined();
+    expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 2, unpriced: 'helper' });
+    kit.helper.estimate.mockResolvedValue(undefined as never);
+    expect(await kit.priced({ direction: { measure } })).toMatchObject({ calls: 1, usd: expect.any(Number) });
   });
 
   it('picks the words, then reads, and counts both charges', async () => {
@@ -280,6 +296,41 @@ describe('with the measured rhythm', () => {
     expect((plan.usd! - 0.002) / plainly.usd!).toBeGreaterThan(1.3);
     await kit.service.run(plan, live());
     expect(body(kit)).toMatchObject({ input: plain, instructions: 'Take a full breath after each of these words: "tired". Give extra weight to these words: "very".' });
+  });
+
+  it('sends nothing when the helper is no longer the one that was priced', async () => {
+    const kit = setup();
+    const plan = await kit.priced({ direction: { measure } });
+    kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'not-approved' });
+    expect(await kit.service.run(plan, live())).toEqual({ status: 'priceChanged' });
+    expect(kit.helper.run.mock.calls[0][2]).toMatchObject({ approved: { model: 'small/model', account: plan.account } });
+    expect(kit.speak).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pick’s charge when the voice’s never comes', async () => {
+    const kit = setup();
+    const partly = { calls: 2, openRouter: { usd: 0.003, unknownCalls: 1 } };
+    const late = await kit.service.run(await kit.priced({ direction: { measure } }), live());
+    expect(await late.cost).toEqual(partly);
+    expect((await kit.service.find(passage))?.charges).toEqual(partly);
+    const other = setup();
+    other.speak.mockResolvedValue(new Response(mp3(200)));
+    const unnamed = await other.service.run(await other.priced({ direction: { measure } }), live());
+    expect(await unnamed.cost).toEqual(partly);
+    expect(other.cost).not.toHaveBeenCalled();
+  });
+
+  it('says a report was used when it was sent, whatever became of the pick', async () => {
+    const kit = setup();
+    kit.speak.mockResolvedValue(new Response(wav(4)));
+    kit.helper.run.mockResolvedValue({ kind: 'failed', reason: 'timeout' });
+    const report = '### 1. Quick Diagnostic';
+    const outcome = await kit.service.run(await kit.priced({ model: 'google/gemini-3.8-flash-tts', voice: 'Puck', direction: { measure, report } }), live());
+    expect(body(kit).instructions).toContain(report);
+    expect(outcome).toMatchObject({ audio: { rhythm: 'report' } });
+    kit.speak.mockResolvedValue(new Response(mp3(200)));
+    // A model that takes marks hears of it only through the picks, and there were none.
+    expect(await kit.service.run(await kit.priced({ direction: { measure, report } }), live())).toMatchObject({ audio: { rhythm: 'pauses' } });
   });
 
   it('never calls the voice after a Stop or another key during the pick', async () => {

@@ -52,7 +52,7 @@ const validId = (value: unknown): value is string => typeof value === 'string' &
  */
 export class ReadAloudRoute {
   private snapshotId?: string;
-  private offer?: { readonly snapshotId: string; readonly plan: ReadAloudPlan };
+  private offer?: { readonly snapshotId: string; readonly plan: ReadAloudPlan; readonly report?: string };
   private planning = 0;
   private active?: { readonly ids: ReadAloudRunPayload; readonly controller: AbortController };
   private disposed = false;
@@ -72,10 +72,13 @@ export class ReadAloudRoute {
     this.voices = new ReadAloudVoiceRoute(service, choices, snapshots, name => host.audioUrl(name), message => {
       if (message.type === MessageType.READ_ALOUD_CHOSEN) { this.announced = this.settings(); }
       this.send(message);
-    }, () => !this.active && canStart());
+    }, () => !this.active && canStart(), () => this.revoke());
     this.announced = this.settings();
     // A report saved or deleted meanwhile may be the one this passage can use.
-    this.unsubscribe = reports.onChanged(() => { if (this.snapshotId && !this.active) { this.chosen('rhythm'); } });
+    this.unsubscribe = reports.onChanged(() => {
+      this.revoke();
+      if (this.snapshotId && !this.active) { this.chosen('rhythm'); }
+    });
   }
 
   registerRoutes(router: MessageRouter): void {
@@ -94,7 +97,14 @@ export class ReadAloudRoute {
   settingsChanged(): void {
     if (this.settings() === this.announced) { return; }
     this.announced = this.settings();
+    this.revoke();
     this.chosen('model');
+  }
+
+  /** The price on screen, and any being worked out, was for a choice that no longer stands. */
+  private revoke(): void {
+    this.planning++;
+    this.offer = undefined;
   }
 
   private chosen(kind: 'model' | 'rhythm'): void {
@@ -104,8 +114,7 @@ export class ReadAloudRoute {
   /** A new measurement ends the old price. Nothing is measured while audio is being made. */
   setSnapshot(id: string | undefined): void {
     this.snapshotId = id;
-    this.planning++;
-    this.offer = undefined;
+    this.revoke();
   }
 
   dispose(): void {
@@ -189,11 +198,11 @@ export class ReadAloudRoute {
         return;
       }
       const { plan } = priced;
-      this.offer = { snapshotId, plan };
+      this.offer = { snapshotId, plan, ...(plan.direction?.withReport && report !== undefined && { report }) };
       await this.estimate({
         requestId, snapshotId, status: 'ready', planKey: plan.planKey, modelName: plan.model.name, voice: plan.voice,
         seconds: plan.seconds, characters: plan.characters, calls: plan.calls, byLength: plan.model.unit === 'token', ...(!plan.route.zeroRetention && { mayKeepText: true as const }),
-        ...(plan.usd !== undefined && { usd: plan.usd })
+        ...(plan.usd !== undefined && { usd: plan.usd }), ...(plan.unpriced && { unpriced: plan.unpriced })
       }, report);
     } catch {
       if (current()) { await this.estimate({ requestId, snapshotId, status: 'refused', reason: 'noList' }); }
@@ -217,6 +226,11 @@ export class ReadAloudRoute {
     this.active = active;
     let settled: ReadAloudResultPayload = { ...ids, status: 'failed', reason: 'provider' };
     try {
+      // A report deleted since the price was shown is not sent.
+      if (offer.report !== undefined && await this.report(snapshotId, offer.plan.request.passage) !== offer.report) {
+        settled = { ...ids, status: 'priceChanged' };
+        return;
+      }
       const outcome = await this.service.run(offer.plan, active.controller.signal, phase =>
         this.send({ type: MessageType.READ_ALOUD_PROGRESS, source: 'extension.metrics', timestamp: Date.now(), payload: { runId, phase } }));
       if (outcome.status !== 'ready') {

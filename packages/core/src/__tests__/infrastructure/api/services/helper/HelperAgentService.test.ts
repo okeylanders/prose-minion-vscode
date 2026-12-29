@@ -426,6 +426,16 @@ describe('HelperAgentService', () => {
     });
   });
 
+  it('sends nothing on a model or a key other than the approved ones', async () => {
+    const { runInitial, resources, promptLoader, log } = harness([]);
+    const service = new HelperAgentService({ ...resources, adoptedKeyFingerprint: () => 'account-b' } as never, promptLoader, HELPER_TASK_POLICIES, { facts: async () => undefined, alwaysReasons: async () => false }, log);
+    const input = { text: 'Alice fell down the rabbit hole.', source: 'writer' as const };
+    for (const approved of [{ model: 'other/model', account: 'account-b' }, { model: MODEL, account: 'account-a' }]) {
+      expect(await service.run('memory-draft', input, { approved })).toEqual({ kind: 'failed', reason: 'not-approved' });
+    }
+    expect(runInitial).not.toHaveBeenCalled();
+  });
+
   it('prices a call without making it, and says only the model where the catalog has no price', async () => {
     const { runInitial, resources, promptLoader, log } = harness([]);
     const rates = jest.fn(async () => ({ promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000005 } as { promptUsdPerToken: number; completionUsdPerToken: number } | undefined));

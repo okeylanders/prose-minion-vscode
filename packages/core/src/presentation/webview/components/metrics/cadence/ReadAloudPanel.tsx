@@ -148,7 +148,8 @@ export const ReadAloudPanel = ({ cadence, measuredSourceLabel }: { cadence: UseC
       {!running && reason && <p id={reasonId} role={estimate.status === 'refused' ? 'alert' : undefined}
         className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {priced && !running && <div className="pm-ps-estimate">
-        <p className="pm-ps-estimate-line">{priced.usd === undefined ? 'No price is listed for this model.' : `${priced.usd === 0 ? 'Free' : formatApproximateUsd(priced.usd)} · ${priced.calls === 1 ? '1 call' : '2 calls'}`}</p>
+        <p className="pm-ps-estimate-line">{`${priced.usd === undefined ? `No price is listed for ${priced.unpriced === 'helper' ? 'the helper model' : 'this voice model'}`
+          : priced.usd === 0 ? 'Free' : formatApproximateUsd(priced.usd)} · ${priced.calls === 1 ? '1 call' : '2 calls'}`}</p>
         <p className="pm-ps-meta" id={sourceId}>
           <span>{priced.byLength ? `By the length of the audio, on ${priced.modelName}. A slower reading costs more.` : `By the character: ${number(priced.characters)} characters on ${priced.modelName}.`}</span><br />
           <span>Reads the passage as measured: {number(sentences)} {sentences === 1 ? 'sentence' : 'sentences'}, {number(words)} {words === 1 ? 'word' : 'words'}, {aboutLength(priced.seconds)} of audio.</span><br />

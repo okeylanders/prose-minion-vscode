@@ -116,17 +116,21 @@ export function readSpeechListing(speech: unknown, priced: unknown, keepNothing:
     if (!id || !rates || !format || !facts.voices.length) { continue; }
     const unit = speechPriceUnit(rates);
     if (unit === 'second' || (facts.maxCharacters ?? Infinity) < PROMPT_BUDGETS.readAloud.minimumModelCharacters) { continue; }
-    models.push({
-      id, name: shortName(text(row.name) ?? id), fullName: text(row.name) ?? id, voices: facts.voices, format,
-      ...(facts.maxCharacters && { maxCharacters: facts.maxCharacters }),
-      instructions: facts.instructions, timings: facts.timings, unit, rates,
-      retention: flagged.has(id) ? 'flagged' : zero.has(id) ? 'none' : 'may'
-    });
-    routes.set(id, list(row.endpoints).map(record).flatMap(endpoint => {
+    const routesOf = list(row.endpoints).map(record).flatMap(endpoint => {
       const tag = text(endpoint.provider_slug);
       const own = speechParameters(endpoint);
       return tag ? [{ tag, formats: own.formats, ...(own.maxCharacters && { maxCharacters: own.maxCharacters }) }] : [];
-    }));
+    });
+    // The lowest limit among the routes that may be used: a length this model is sure to take.
+    const allowed = routesOf.filter(route => route.formats.includes(format) && (zero.get(id)?.has(route.tag) ?? true));
+    const limits = [facts.maxCharacters, ...allowed.map(route => route.maxCharacters)].filter((limit): limit is number => limit !== undefined);
+    models.push({
+      id, name: shortName(text(row.name) ?? id), fullName: text(row.name) ?? id, voices: facts.voices, format,
+      ...(limits.length && { maxCharacters: Math.min(...limits) }),
+      instructions: facts.instructions, timings: facts.timings, unit, rates,
+      retention: flagged.has(id) ? 'flagged' : zero.has(id) ? 'none' : 'may'
+    });
+    routes.set(id, routesOf);
   }
   return { models, routes, keepNothing: zero };
 }

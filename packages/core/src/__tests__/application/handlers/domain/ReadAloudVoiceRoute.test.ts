@@ -21,7 +21,8 @@ function setup() {
     : (!down && listsOnly(String(input), lists)) || new Response(null, { status: 404 }));
   const lines: string[] = [];
   const log = { appendLine: (line: string) => { lines.push(line); }, show: jest.fn(), clear: jest.fn() };
-  const keys = { getApiKey: async () => 'key', onDidChange: () => ({ dispose: () => {} }) };
+  let key = 'key';
+  const keys = { getApiKey: async () => key, onDidChange: () => ({ dispose: () => {} }) };
   const service = new ReadAloudService({ helper: { run: jest.fn(), estimate: jest.fn() }, catalog: new SpeechCatalog(log), client: new OpenRouterSpeechClient(), keys,
     store: new ReadAloudAudioStore(memoryFolder().folder, log), log, charged: jest.fn() }, async () => {});
   const settings = createFakeSettings();
@@ -31,16 +32,19 @@ function setup() {
   const record = { text, sentences: text.match(/[^.]+\./g)!.map(sentence => ({ text: sentence.trim(), words: [1] })) } as unknown as CadenceSnapshotRecord;
   const sent: ReadAloudExtensionToWebviewMessage[] = [];
   let idle = true;
+  const onChoosing = jest.fn();
   const route = new ReadAloudVoiceRoute(service, choices, { lookup: id => id === 'snap' ? record : undefined }, name => `webview://${name}`,
-    message => { sent.push(message); }, () => idle);
+    message => { sent.push(message); }, () => idle, onChoosing);
   const router = new MessageRouter();
   route.registerRoutes(router);
   const send = async (type: MessageType, payload: object) => {
     await router.route({ type, payload: { requestId: 'r', snapshotId: 'snap', ...payload }, source: 'webview.metrics.cadence', timestamp: 1 } as WebviewToExtensionMessage);
     return sent.at(-1)?.payload as unknown as Record<string, unknown>;
   };
-  const sample = (over: object = {}) => send(MessageType.READ_ALOUD_SAMPLE, { modelId: START, voice: 'adam', ...over });
-  return { route, choices, update, speak, sent, send, sample, lists, lines, down: () => { down = true; }, busy: () => { idle = false; } };
+  let offerId = 'none';
+  const list = async () => { const answer = await send(MessageType.READ_ALOUD_VOICES_REQUEST, {}); offerId = answer.offerId as string; return answer; };
+  const sample = (over: object = {}) => send(MessageType.READ_ALOUD_SAMPLE, { offerId, modelId: START, voice: 'adam', ...over });
+  return { list, onChoosing, setKey: (next: string) => { key = next; }, route, choices, update, speak, sent, send, sample, lists, lines, down: () => { down = true; }, busy: () => { idle = false; } };
 }
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -63,20 +67,20 @@ it('names the chosen model by its id when the list can’t be read', async () =>
 });
 
 it('prices one sample, makes it with one call, then finds it without another', async () => {
-  const { send, sample, speak } = setup();
-  expect(await send(MessageType.READ_ALOUD_VOICES_REQUEST, {})).toMatchObject({ status: 'ready', selected: 'george', samples: [], sampleUsd: expect.any(Number) });
+  const { list, send, sample, speak } = setup();
+  expect(await list()).toMatchObject({ status: 'ready', selected: 'george', samples: [], sampleUsd: expect.any(Number) });
   expect(speak).not.toHaveBeenCalled();
   expect(await sample()).toMatchObject({ status: 'ready', sample: { voice: 'adam', url: expect.stringMatching(/^webview:/) } });
   expect(JSON.parse(speak.mock.calls[0][0].body as string)).toMatchObject({ input: 'Alice was beginning to get very tired.', voice: 'adam' });
   await sample();
   expect(speak).toHaveBeenCalledTimes(1);
-  expect(await send(MessageType.READ_ALOUD_VOICES_REQUEST, {})).toMatchObject({ samples: [{ voice: 'adam' }] });
+  expect(await list()).toMatchObject({ samples: [{ voice: 'adam' }] });
 });
 
 it('makes no sample that wasn’t priced, for another model or while a paid call is out', async () => {
-  const { send, sample, speak, busy } = setup();
+  const { list, send, sample, speak, busy } = setup();
   expect(await sample()).toMatchObject({ status: 'failed', reason: 'unavailable' });
-  await send(MessageType.READ_ALOUD_VOICES_REQUEST, {});
+  await list();
   expect(await sample({ modelId: 'x/other' })).toMatchObject({ status: 'failed', reason: 'unavailable' });
   expect(await sample({ voice: 'nobody' })).toMatchObject({ status: 'failed', reason: 'unavailable' });
   busy();
@@ -85,15 +89,15 @@ it('makes no sample that wasn’t priced, for another model or while a paid call
 });
 
 it('buys one sample from two quick presses', async () => {
-  const { send, sample, speak } = setup();
-  await send(MessageType.READ_ALOUD_VOICES_REQUEST, {});
+  const { list, send, sample, speak } = setup();
+  await list();
   await Promise.all([sample({ requestId: 'a' }), sample({ requestId: 'b', voice: 'bella' })]);
   expect(speak).toHaveBeenCalledTimes(1);
 });
 
 it('says why a sample failed and doesn’t try again', async () => {
-  const { send, sample, speak } = setup();
-  await send(MessageType.READ_ALOUD_VOICES_REQUEST, {});
+  const { list, send, sample, speak } = setup();
+  await list();
   speak.mockResolvedValue(json({ error: { message: 'credit' } }, { status: 402 }));
   expect(await sample()).toMatchObject({ status: 'failed', reason: 'credit' });
   expect(speak).toHaveBeenCalledTimes(1);
@@ -112,8 +116,8 @@ it('keeps only a listed model or voice, and says when a choice couldn’t be sav
 });
 
 it('puts no text or voice in the log', async () => {
-  const { send, sample, lines } = setup();
-  await send(MessageType.READ_ALOUD_VOICES_REQUEST, {});
+  const { list, sample, lines } = setup();
+  await list();
   await sample();
   expect(lines.join('\n')).not.toMatch(/Alice|adam/);
 });
@@ -129,4 +133,34 @@ it('reads the first sentence, cut at a word when it runs long', () => {
 it('says a rate in plain words', () => {
   expect(speechRateWords({ unit: 'character', rates: { prompt: 0.00004, completion: 0 } }, true)).toBe('$40 per million characters.');
   expect(speechRateWords({ unit: 'token', rates: { prompt: 0.0000005, completion: 0.00001 } }, false)).toBe('No price is listed for this model.');
+});
+
+it('makes no sample on another account at the same price until it is shown again', async () => {
+  const { list, sample, speak, setKey } = setup();
+  const { offerId } = await list();
+  setKey('key-two');
+  const answer = await sample();
+  expect(answer).toMatchObject({ status: 'priceChanged', newOfferId: expect.any(String) });
+  expect(answer.newOfferId).not.toBe(offerId);
+  expect(speak).not.toHaveBeenCalled();
+  expect(await sample({ offerId: answer.newOfferId })).toMatchObject({ status: 'ready' });
+});
+
+it('refuses a press on an older list’s price, whichever list answered last', async () => {
+  const { send, sent, sample, speak } = setup();
+  await Promise.all(['one', 'two'].map(requestId => send(MessageType.READ_ALOUD_VOICES_REQUEST, { requestId })));
+  const [first, second] = sent.map(({ payload }) => payload as { offerId: string });
+  expect(first.offerId).not.toBe(second.offerId);
+  expect(await sample({ offerId: first.offerId })).toMatchObject({ status: 'priceChanged', newOfferId: second.offerId });
+  expect(speak).not.toHaveBeenCalled();
+  expect(await sample({ offerId: second.offerId })).toMatchObject({ status: 'ready' });
+});
+
+it('withdraws the older price before a choice is saved', () => {
+  const { send, onChoosing, update } = setup();
+  update.mockImplementation(() => new Promise(() => {}));
+  void send(MessageType.READ_ALOUD_CHOOSE, { kind: 'rhythm', rhythm: 'off' });
+  expect(onChoosing).toHaveBeenCalledTimes(1);
+  void send(MessageType.READ_ALOUD_CHOOSE, { kind: 'favourite', modelId: START, voice: 'adam', on: true });
+  expect(onChoosing).toHaveBeenCalledTimes(1);
 });

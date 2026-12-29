@@ -71,6 +71,8 @@ export interface ReadAloudSampleView { readonly voice: string; readonly url: str
 export type ReadAloudVoicesPayload = { requestId: string; snapshotId: string } & (
   | { status: 'unavailable' }
   | {
+    /** The sample price below, and what it was worked out for. A press names it. */
+    offerId: string;
     status: 'ready'; modelId: string; modelName: string; voices: readonly string[]; selected: string;
     favourites: readonly string[]; recent: readonly string[];
     /** What one new sample costs. Absent when no price is listed. */
@@ -87,11 +89,11 @@ export type ReadAloudChoosePayload = { requestId: string } & (
 );
 /** The model, voice or direction changed, here or in Settings (`requestId` null). */
 export type ReadAloudChosenPayload = { requestId: string | null; kind: 'model' | 'voice' | 'favourite' | 'rhythm' | 'thoughts'; saved: boolean };
-export type ReadAloudSamplePayload = { requestId: string; snapshotId: string; modelId: string; voice: string };
+export type ReadAloudSamplePayload = { requestId: string; offerId: string; snapshotId: string; modelId: string; voice: string };
 export type ReadAloudSampleResultPayload = ReadAloudSamplePayload & (
   | { status: 'ready'; sample: ReadAloudSampleView }
   | { status: 'failed'; reason: ReadAloudFailure | 'unavailable' }
-  | { status: 'priceChanged'; sampleUsd?: number }
+  | { status: 'priceChanged'; newOfferId: string; sampleUsd?: number }
 );
 
 /** `remote` says the extension, and so its storage, is on another machine (Remote or WSL). */
@@ -101,6 +103,8 @@ export type ReadAloudEstimatePayload = ReadAloudPlanPayload & { remote: boolean;
     /** Two when a model first picks the words to weight. */
     calls: 1 | 2;
     usd?: number;
+    /** Whose price isn't listed, when there is no total. */
+    unpriced?: 'voice' | 'helper';
     /** The price follows the length of the audio, so a slower reading costs more. */
     byLength: boolean;
     /** Set when no route to this model is listed as keeping nothing. */

@@ -1,5 +1,6 @@
 import type { ReadAloudChoices } from '@/application/services/readAloud/ReadAloudChoices';
-import type { ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
+import { randomUUID } from 'node:crypto';
+import type { ReadAloudPlan, ReadAloudService } from '@/application/services/readAloud/ReadAloudService';
 import type { CadenceSnapshotRecord, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 import type { SpeechModel } from '@/infrastructure/api/speech/SpeechCatalog';
 import { ReadAloudAudioStore, type StoredAudio } from '@/infrastructure/storage/ReadAloudAudioStore';
@@ -37,9 +38,12 @@ export function sampleSentence({ sentences }: Pick<CadenceSnapshotRecord, 'sente
   return cut.slice(0, cut.search(/\s\S*$/) + 1 || limit).trimEnd();
 }
 
+/** Everything a sample's price was shown for but the voice itself, which costs the same whichever it is. */
+const sampleTerms = (plan: ReadAloudPlan | undefined): string => JSON.stringify(plan ? [plan.account, plan.route, plan.usd ?? null, plan.text] : null);
+
 /** Choosing a voice model and a voice, and hearing one (ADR 2026-12-29 D8). Lists are free; a new sample is one paid call. */
 export class ReadAloudVoiceRoute {
-  private offer?: { readonly snapshotId: string; readonly modelId: string; readonly usd?: number };
+  private offer?: { readonly id: string; readonly snapshotId: string; readonly modelId: string; readonly terms: string; readonly usd?: number };
   private sampling = false;
 
   constructor(
@@ -48,8 +52,15 @@ export class ReadAloudVoiceRoute {
     private readonly snapshots: Pick<CadenceSnapshots, 'lookup'>,
     private readonly audioUrl: (fileName: string) => string | undefined,
     private readonly send: (message: ReadAloudExtensionToWebviewMessage) => void,
-    private readonly canStart: () => boolean
+    private readonly canStart: () => boolean,
+    /** Heard before anything is awaited, so no older price outlives the choice. */
+    private readonly onChoosing: () => void
   ) {}
+
+  private offered(snapshotId: string, modelId: string, plan: ReadAloudPlan | undefined) {
+    const usd = plan?.usd;
+    return this.offer = { id: randomUUID(), snapshotId, modelId, terms: sampleTerms(plan), ...(usd !== undefined && { usd }) };
+  }
 
   registerRoutes(router: MessageRouter): void {
     router.register(MessageType.READ_ALOUD_MODELS_REQUEST, this.models.bind(this));
@@ -106,12 +117,12 @@ export class ReadAloudVoiceRoute {
     const [priced, kept] = await Promise.all([
       this.service.plan({ passage: sentence, model: modelId, sample: true }), this.service.samples(sentence, modelId).catch(() => [])
     ]);
-    const usd = priced.status === 'ready' ? priced.plan.usd : undefined;
-    this.offer = { snapshotId, modelId, ...(usd !== undefined && { usd }) };
+    // A newer request for the list has its own offer. This answer is still sent, and its price can't be pressed.
+    const { id: offerId, usd } = this.offered(snapshotId, modelId, priced.status === 'ready' ? priced.plan : undefined);
     const { favourites, recent } = this.choices.voices(modelId);
     const listed = (voice: string) => model.voices.includes(voice);
     this.reply(MessageType.READ_ALOUD_VOICES, {
-      requestId, snapshotId, status: 'ready', modelId, modelName: model.name, voices: model.voices,
+      requestId, snapshotId, offerId, status: 'ready', modelId, modelName: model.name, voices: model.voices,
       selected: this.choices.voice(modelId) ?? model.voices[0], favourites: favourites.filter(listed), recent: recent.filter(listed),
       ...(usd !== undefined && { sampleUsd: usd }),
       samples: kept.flatMap(audio => this.sampleView(audio) ?? [])
@@ -120,6 +131,7 @@ export class ReadAloudVoiceRoute {
 
   private async choose({ payload }: ReadAloudChooseMessage): Promise<void> {
     if (!validId(payload?.requestId)) { return; }
+    if (payload.kind !== 'favourite') { this.onChoosing(); }
     if (payload.kind === 'rhythm' || payload.kind === 'thoughts') {
       if (payload.kind === 'rhythm' && !isReadAloudRhythm(payload.rhythm)) { return; }
       const choice = payload.kind === 'rhythm' ? this.choices.chooseRhythm(payload.rhythm) : this.choices.chooseThoughts(payload.on === true);
@@ -147,15 +159,19 @@ export class ReadAloudVoiceRoute {
   }
 
   private async sample({ payload }: ReadAloudSampleMessage): Promise<void> {
-    if (!validId(payload?.requestId) || !validId(payload.snapshotId) || !validId(payload.modelId) || !validId(payload.voice)) { return; }
-    const { requestId, snapshotId, modelId, voice } = payload;
-    const ids = { requestId, snapshotId, modelId, voice };
+    if (!validId(payload?.requestId) || !validId(payload.snapshotId) || !validId(payload.modelId) || !validId(payload.voice) || !validId(payload.offerId)) { return; }
+    const { requestId, offerId, snapshotId, modelId, voice } = payload;
+    const ids = { requestId, offerId, snapshotId, modelId, voice };
     const answer = (outcome: ReadAloudSampleResultPayload extends infer P ? P extends unknown ? Omit<P, keyof typeof ids> : never : never) =>
       this.reply(MessageType.READ_ALOUD_SAMPLE_RESULT, { ...ids, ...outcome } as ReadAloudSampleResultPayload);
     const record = this.snapshots.lookup(snapshotId);
     const offer = this.offer;
     if (this.sampling || !this.canStart() || !record || offer?.snapshotId !== snapshotId || offer.modelId !== modelId) {
       answer({ status: 'failed', reason: 'unavailable' });
+      return;
+    }
+    if (offer.id !== offerId) {
+      answer({ status: 'priceChanged', newOfferId: offer.id, ...(offer.usd !== undefined && { sampleUsd: offer.usd }) });
       return;
     }
     this.sampling = true;
@@ -166,20 +182,19 @@ export class ReadAloudVoiceRoute {
       if (held) { answer({ status: 'ready', sample: held }); return; }
       const priced = await this.service.plan({ passage: sentence, model: modelId, voice, sample: true });
       if (priced.status === 'refused') { answer({ status: 'failed', reason: 'unavailable' }); return; }
-      // The price on the button is what the press agreed to.
-      const { usd } = priced.plan;
-      if (usd !== offer.usd) {
-        this.offer = { snapshotId, modelId, ...(usd !== undefined && { usd }) };
-        answer({ status: 'priceChanged', ...(usd !== undefined && { sampleUsd: usd }) });
-        return;
-      }
+      // The press agreed to a price, an account and who may keep the text, not to a price alone.
+      const renew = () => {
+        const { id, usd } = this.offered(snapshotId, modelId, priced.plan);
+        answer({ status: 'priceChanged', newOfferId: id, ...(usd !== undefined && { sampleUsd: usd }) });
+      };
+      if (sampleTerms(priced.plan) !== offer.terms) { renew(); return; }
       const outcome = await this.service.run(priced.plan, new AbortController().signal);
       if (outcome.status === 'ready') {
         const made = this.sampleView(outcome.audio);
         answer(made ? { status: 'ready', sample: made } : { status: 'failed', reason: 'notSaved' });
       } else {
-        answer(outcome.status === 'priceChanged' ? { status: 'priceChanged', ...(usd !== undefined && { sampleUsd: usd }) }
-          : { status: 'failed', reason: outcome.status === 'failed' ? outcome.reason : 'provider' });
+        if (outcome.status === 'priceChanged') { renew(); return; }
+        answer({ status: 'failed', reason: outcome.status === 'failed' ? outcome.reason : 'provider' });
       }
     } catch {
       answer({ status: 'failed', reason: 'provider' });

@@ -22,12 +22,13 @@ function setup(view: 'models' | 'voices', measured = true) {
   const snapshotId = measured ? 'snap' : undefined;
   const post = jest.fn();
   const onChosen = jest.fn();
+  const onChoosing = jest.fn();
   let voices!: UseReadAloudVoicesReturn;
   let next = 0;
   const nextId = () => `id-${++next}`;
   const canStart = () => true;
   const Harness = () => {
-    voices = useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen });
+    voices = useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen, onChoosing });
     const [open, setOpen] = React.useState(view === 'voices');
     return view === 'models' ? <VoiceModelPicker voices={voices} name={voices.modelName} open={open} onOpen={setOpen} />
       : open ? <VoicePickerModal voices={voices} onClose={() => setOpen(false)} /> : null;
@@ -38,12 +39,12 @@ function setup(view: 'models' | 'voices', measured = true) {
     act(() => voices.handleModels({ ...host, type: MessageType.READ_ALOUD_MODELS, payload: { requestId, status: 'ready', thoughts: true, rhythm: 'off', selected: 'a/one', selectedName: 'One', models: MODELS, ...(passage && { passage }) } }));
   const list = (over: Partial<Extract<ReadAloudVoicesPayload, { status: 'ready' }>> = {}) => {
     act(() => voices.loadVoices());
-    act(() => voices.handleVoices({ ...host, type: MessageType.READ_ALOUD_VOICES, payload: { ...last(MessageType.READ_ALOUD_VOICES_REQUEST), status: 'ready', modelId: 'a/one', modelName: 'One',
+    act(() => voices.handleVoices({ ...host, type: MessageType.READ_ALOUD_VOICES, payload: { ...last(MessageType.READ_ALOUD_VOICES_REQUEST), status: 'ready', offerId: 'offer-1', modelId: 'a/one', modelName: 'One',
       voices: ['adam', 'bella', 'george'], selected: 'george', favourites: [], recent: [], sampleUsd: 0.0016, samples: [], ...over } }));
   };
   const answer = (outcome: object) => act(() => voices.handleSample({ ...host, type: MessageType.READ_ALOUD_SAMPLE_RESULT,
     payload: { ...last(MessageType.READ_ALOUD_SAMPLE), ...outcome } as ReadAloudSampleResultPayload }));
-  return { post, onChosen, last, models, list, answer, voices: () => voices };
+  return { post, onChosen, onChoosing, last, models, list, answer, voices: () => voices };
 }
 const names = () => [...document.querySelectorAll('.pm-voice-name')].map(node => node.firstChild?.textContent);
 
@@ -153,9 +154,21 @@ describe('the voice picker', () => {
     const kit = setup('voices');
     kit.list();
     fireEvent.click(button(/^Hear Adam/));
-    kit.answer({ status: 'priceChanged', sampleUsd: 0.02 });
+    expect(kit.last(MessageType.READ_ALOUD_SAMPLE)).toMatchObject({ offerId: 'offer-1' });
+    kit.answer({ status: 'priceChanged', newOfferId: 'offer-2', sampleUsd: 0.02 });
     expect(screen.getByRole('status').textContent).toBe('Adam: The price or your API key changed. Check the price, then press again.');
-    expect(button('Hear Adam. About 2 cents.')).toBeTruthy();
-    expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toHaveLength(1);
+    fireEvent.click(button('Hear Adam. About 2 cents.'));
+    expect(kit.last(MessageType.READ_ALOUD_SAMPLE)).toMatchObject({ offerId: 'offer-2' });
+    expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toHaveLength(2);
+  });
+
+  it('offers a new sample at its price when the kept one is gone', () => {
+    const kit = setup('voices');
+    kit.list({ samples: [{ voice: 'adam', url: 'webview://gone.mp3', seconds: 3 }] });
+    fireEvent.click(button('Play the sample of Adam'));
+    fireEvent.error(document.querySelector('audio')!);
+    expect(screen.getByRole('status').textContent).toBe('Adam: That sample is no longer kept. Making it again is a new call, at the price on its button.');
+    expect(button('Hear Adam. Less than one cent.')).toBeTruthy();
+    expect(kit.post.mock.calls.filter(([type]) => type === MessageType.READ_ALOUD_SAMPLE)).toEqual([]);
   });
 });

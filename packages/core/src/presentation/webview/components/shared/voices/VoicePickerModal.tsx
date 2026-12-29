@@ -11,6 +11,7 @@ const NAMED_LANGUAGES = 2;
 
 const troubles = {
   unavailable: 'That sample couldn’t be made now. Nothing was sent.',
+  gone: 'That sample is no longer kept. Making it again is a new call, at the price on its button.',
   priceChanged: 'The price or your API key changed. Check the price, then press again.',
   noKey: 'Add an OpenRouter key in Settings to hear a sample.',
   credit: 'Your OpenRouter account is out of credit, so nothing was read.',
@@ -102,7 +103,8 @@ export const VoicePickerModal: React.FC<{ voices: UseReadAloudVoicesReturn; onCl
         : others.length ? [{ id: 'others', label: `${others.length} more languages`, count: others.reduce((sum, [, count]) => sum + count, 0) }] : [])
     ]} filter={filter} onFilter={id => { setFilter(id); resetList(); }}
     foot={<a href={`https://openrouter.ai/${ready.modelId}`} target="_blank" rel="noopener">Free examples of this model on openrouter.ai ↗</a>}>
-    <audio ref={sound} onPause={() => setPlaying(undefined)} onEnded={() => setPlaying(undefined)} />
+    <audio ref={sound} onPause={() => setPlaying(undefined)} onEnded={() => setPlaying(undefined)}
+      onError={() => { if (playing !== undefined) { setPlaying(undefined); voices.loseSample(playing); } }} />
     <div className="pm-voice-said" role="status">{sampling ? `Making a sample of ${speechVoiceName(sampling).name}…`
       : sampleTrouble ? `${speechVoiceName(sampleTrouble.voice).name}: ${troubles[sampleTrouble.reason]}` : voices.notSaved ? 'That choice couldn’t be saved.' : ''}</div>
     {matches.length === 0 && <div className="mb-empty">{filter === 'favourites' && !wanted ? 'Press a star to keep a favourite here.' : 'No voices match.'}</div>}

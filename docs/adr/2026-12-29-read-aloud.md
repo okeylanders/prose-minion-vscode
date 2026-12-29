@@ -115,7 +115,7 @@ Okey, 2026-12-29, after eight readings of a page: "Thoughts only is best." Many 
 ### D6. Where the audio lives
 
 - `storageUri/read-aloud/`, or `globalStorageUri/read-aloud/` in a window with no folder. Never the project (V2, Q2). Desktop's `globalStorageUri` has the scheme `vscode-userdata:`, so the store must not insist on `file:`.
-- A file is `<random id>.mp3` or `.wav`, beside a small `<id>.json`: the text's SHA-256, model, voice, words, length, cost, time. **Never the text.**
+- A file is `<random id>.mp3` or `.wav`, beside a small `<id>.json`: a SHA-256 of the text and of which lines are thoughts, model, voice, words, length, cost, time. **Never the text.**
 - A write goes to a temporary name, then renames. No link is followed. A read checks the id's form, the type and the size.
 - The newest 20 files stay (Q3), and at most 300 MB. WAV runs about 3 MB a minute, so a count alone isn't a bound. Voice samples count apart: the newest 40.
 - Deactivation waits for a write in progress.

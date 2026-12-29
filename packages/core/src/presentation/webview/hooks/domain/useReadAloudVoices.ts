@@ -20,7 +20,7 @@ export interface ReadAloudVoicesState {
   /** The voice whose sample is being made. */
   sampling: string | undefined;
   /** Why the last sample didn't come. Nothing is tried again by itself. */
-  sampleTrouble: { voice: string; reason: ReadAloudFailure | 'unavailable' | 'priceChanged' } | undefined;
+  sampleTrouble: { voice: string; reason: ReadAloudFailure | 'unavailable' | 'priceChanged' | 'gone' } | undefined;
   notSaved: boolean;
 }
 
@@ -33,6 +33,8 @@ export interface ReadAloudVoicesActions {
   setRhythm(rhythm: ReadAloudRhythmChoice): void;
   setFavourite(voice: string, on: boolean): void;
   makeSample(voice: string): void;
+  /** A sample's file is gone. Its row offers a new one, at its price. */
+  loseSample(voice: string): void;
   isSampling(): boolean;
   handleModels(message: ReadAloudModelsMessage): void;
   handleVoices(message: ReadAloudVoicesMessage): void;
@@ -54,9 +56,11 @@ interface Options {
   readonly canStart: (snapshotId: string) => boolean;
   /** The model or voice changed: the price on screen is for another choice. */
   readonly onChosen: () => void;
+  /** The writer is changing it: the price on screen can't be pressed from now on. */
+  readonly onChoosing: () => void;
 }
 
-export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen }: Options): UseReadAloudVoicesReturn {
+export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChosen, onChoosing }: Options): UseReadAloudVoicesReturn {
   const [models, setModels] = React.useState<VoiceModels>();
   const [modelName, setModelName] = React.useState<string>();
   const [thoughts, setThoughtsState] = React.useState<boolean>();
@@ -103,22 +107,26 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     setVoiceList(current => current?.status === 'ready' ? update(current) : current), []);
 
   const chooseModel = React.useCallback((modelId: string) => {
+    onChoosing();
     post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'model', modelId });
-  }, [nextId, post]);
+  }, [nextId, onChoosing, post]);
   const chooseVoice = React.useCallback((voice: string) => {
     if (list.current?.status !== 'ready') { return; }
     const { modelId } = list.current;
+    onChoosing();
     change(held => ({ ...held, selected: voice }));
     post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'voice', modelId, voice });
-  }, [change, nextId, post]);
+  }, [change, nextId, onChoosing, post]);
   const setThoughts = React.useCallback((on: boolean) => {
+    onChoosing();
     setThoughtsState(on);
     post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'thoughts', on });
-  }, [nextId, post]);
+  }, [nextId, onChoosing, post]);
   const setRhythm = React.useCallback((next: ReadAloudRhythmChoice) => {
+    onChoosing();
     setRhythmState(next);
     post(MessageType.READ_ALOUD_CHOOSE, { requestId: nextId(), kind: 'rhythm', rhythm: next });
-  }, [nextId, post]);
+  }, [nextId, onChoosing, post]);
   const setFavourite = React.useCallback((voice: string, on: boolean) => {
     if (list.current?.status !== 'ready') { return; }
     const { modelId } = list.current;
@@ -140,8 +148,13 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
     sampleRequest.current = nextId();
     setSampling(voice);
     setTrouble(undefined);
-    post(MessageType.READ_ALOUD_SAMPLE, { requestId: sampleRequest.current, snapshotId, modelId: list.current.modelId, voice });
+    post(MessageType.READ_ALOUD_SAMPLE, { requestId: sampleRequest.current, offerId: list.current.offerId, snapshotId, modelId: list.current.modelId, voice });
   }, [snapshotId, canStart, nextId, post]);
+
+  const loseSample = React.useCallback((voice: string) => {
+    change(held => ({ ...held, samples: held.samples.filter(sample => sample.voice !== voice) }));
+    setTrouble({ voice, reason: 'gone' });
+  }, [change]);
 
   const handleSample = React.useCallback(({ payload }: ReadAloudSampleResultMessage) => {
     if (payload.requestId !== sampleRequest.current) { return; }
@@ -151,8 +164,8 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
       change(held => held.modelId === payload.modelId
         ? { ...held, samples: [...held.samples.filter(({ voice }) => voice !== payload.voice), payload.sample] } : held);
     } else if (payload.status === 'priceChanged') {
-      const { sampleUsd, modelId } = payload;
-      change(held => held.modelId === modelId ? { ...held, sampleUsd } : held);
+      const { sampleUsd, modelId, newOfferId } = payload;
+      change(held => held.modelId === modelId ? { ...held, sampleUsd, offerId: newOfferId } : held);
       setTrouble({ voice: payload.voice, reason: 'priceChanged' });
     } else {
       setTrouble({ voice: payload.voice, reason: payload.reason });
@@ -160,7 +173,7 @@ export function useReadAloudVoices({ post, nextId, snapshotId, canStart, onChose
   }, [change]);
 
   return {
-    models, modelName, thoughts, rhythm, setThoughts, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample,
+    models, modelName, thoughts, rhythm, setThoughts, setRhythm, voiceList, sampling, sampleTrouble, notSaved, loadModels, loadVoices, chooseModel, chooseVoice, setFavourite, makeSample, loseSample,
     isSampling, handleModels, handleVoices, handleChosen, handleSample, persistedState: {}
   };
 }

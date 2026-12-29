@@ -48,6 +48,7 @@ import {
 /** The manager's surface the helper reads: its own scope's engine, nothing else. */
 export type HelperEngineSource = Pick<AIResourceManager, 'ensureInitialized'> & {
   getEngine(scope: 'helper'): ReturnType<AIResourceManager['getEngine']>;
+  adoptedKeyFingerprint?(): string | undefined;
 };
 
 export type HelperRunResult<Output> =
@@ -57,7 +58,7 @@ export type HelperRunResult<Output> =
   /** Sent, and the answer dropped for a fault of its own. */
   | { readonly kind: 'rejected'; readonly fault: HelperReplyFault; readonly usage?: TokenUsage; readonly charges?: InferenceCharges }
   /** The call did not answer: it failed, timed out, or the caller stopped it. */
-  | { readonly kind: 'failed'; readonly reason: 'error' | 'timeout' | 'cancelled'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges };
+  | { readonly kind: 'failed'; readonly reason: 'error' | 'timeout' | 'cancelled' | 'not-approved'; readonly usage?: TokenUsage; readonly charges?: InferenceCharges };
 
 /** What a call would be sent on and roughly cost, for a caller that shows a price first. */
 export interface HelperEstimate {
@@ -70,6 +71,8 @@ export interface HelperRates { readonly promptUsdPerToken: number; readonly comp
 
 export interface HelperRunOptions {
   readonly signal?: AbortSignal;
+  /** What a shown price was for. On another model or account the call isn't sent (`not-approved`). */
+  readonly approved?: { readonly model: string; readonly account: string };
 }
 
 export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelperTaskPolicy>>> {
@@ -136,7 +139,11 @@ export class HelperAgentService<Policies extends Readonly<Record<string, AnyHelp
     if ('kind' in prepared) {
       return prepared;
     }
-    const { engine, model, systemMessage } = prepared;
+    const { engine, model, account, systemMessage } = prepared;
+    if (options.approved && (model !== options.approved.model || account !== options.approved.account)) {
+      this.log.appendLine(`[Helper] ${task}: not sent, its model or key changed${counts}`);
+      return { kind: 'failed', reason: 'not-approved' };
+    }
     const stop = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -235,8 +242,9 @@ async function prepareHelperRun(
     }
     // Read once, before anything else is awaited: the call names this model.
     const model = engine.getModel();
+    const account = resources.adoptedKeyFingerprint?.();
     const systemMessage = await promptLoader.loadPrompts([HELPER_BASE_PROMPT, promptSection]);
-    return signal?.aborted ? 'cancelled' : { engine, model, systemMessage };
+    return signal?.aborted ? 'cancelled' : { engine, model, account, systemMessage };
   } catch {
     return signal?.aborted ? 'cancelled' : 'error';
   }
@@ -245,6 +253,8 @@ async function prepareHelperRun(
 interface PreparedHelperRun {
   readonly engine: NonNullable<ReturnType<HelperEngineSource['getEngine']>>;
   readonly model: string;
+  /** The key this engine was built with, by its fingerprint. */
+  readonly account: string | undefined;
   readonly systemMessage: string;
 }
 

@@ -101,8 +101,13 @@ export function useReadAloud({ vscode, nextId, canStart, measurement, credential
 
   const post = React.useCallback<ReadAloudPost>((type, payload) => vscode.postMessage({ type, payload, source: 'webview.metrics.cadence', timestamp: Date.now() }), [vscode]);
 
+  const withdraw = React.useCallback(() => {
+    pending.current = undefined;
+    offer.current = undefined;
+    setEstimate(current => current.status === 'idle' ? current : { status: 'pricing' });
+  }, []);
   const canSample = React.useCallback((id: string) => !active.current && canStart(id), [canStart]);
-  const voices = useReadAloudVoices({ post, nextId, snapshotId, canStart: canSample, onChosen: reprice });
+  const voices = useReadAloudVoices({ post, nextId, snapshotId, canStart: canSample, onChosen: reprice, onChoosing: withdraw });
   const { isSampling } = voices;
   const isRunning = React.useCallback(() => !!active.current || isSampling(), [isSampling]);
 

@@ -114,7 +114,7 @@ it('shows the price, what is sent and where it is kept, and sends only a plan’
 
 it.each([
   [{ usd: 0 }, 'Free · 1 call', 'By the character: 300 characters on Eleven v4 Turbo.'],
-  [{ usd: undefined }, 'No price is listed for this model.', 'By the character: 300 characters on Eleven v4 Turbo.'],
+  [{ usd: undefined }, 'No price is listed for this voice model · 1 call', 'By the character: 300 characters on Eleven v4 Turbo.'],
   [{ byLength: true, modelName: 'Gemini 3.8 Flash TTS' }, '≈ $0.01 · 1 call', 'By the length of the audio, on Gemini 3.8 Flash TTS. A slower reading costs more.']
 ])('says each kind of price: %p', (over, line, kind) => {
   const kit = setup();
@@ -348,6 +348,23 @@ describe('how it is to be read', () => {
     fireEvent.click(thoughts());
     expect(thoughts().checked).toBe(false);
     expect(kit.last(MessageType.READ_ALOUD_CHOOSE)).toEqual({ requestId: expect.any(String), kind: 'thoughts', on: false });
+  });
+
+  it('can’t buy the old price between a choice and the new one', () => {
+    const kit = opened({ choice: of({ thoughts: true, rhythm: 'measured', report: false }), calls: 2 });
+    fireEvent.click(radio(/^Off/));
+    fireEvent.click(button(/^Generate audio/));
+    expect(kit.sent(MessageType.READ_ALOUD_RUN)).toEqual([]);
+    expect(described(button(/^Generate audio/))).toBe('Pricing…');
+    kit.chosen('rhythm');
+    kit.answer();
+    kit.press();
+    expect(kit.sent(MessageType.READ_ALOUD_RUN)).toHaveLength(1);
+  });
+
+  it.each([['helper', 'No price is listed for the helper model · 2 calls'], ['voice', 'No price is listed for this voice model · 2 calls']])('says both calls when the %s has no price', (unpriced, words) => {
+    opened({ calls: 2, usd: undefined, unpriced });
+    expect(panel().getByText(words)).toBeTruthy();
   });
 
   it('offers the report only when this passage has one', () => {
