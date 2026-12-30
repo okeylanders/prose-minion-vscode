@@ -200,6 +200,8 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
 | 91 | The project remembers a voice for each named character, and Read aloud uses them in dialogue | Medium | Idea for later (Okey, 2026-12-29). Large; ADR first, and a paid listening test. After #61. C1–C9 open, each with a lean. | [character voices](feature-character-voices/README.md) |
+| 92 | Personas in different open tabs talk to each other: one asks, the other answers in its own tab, and the answer comes back | Medium | New (Okey, 2026-12-30). Large; ADR first, shared with #93. X1–X10 leans: one press approves a conversation of up to 6 messages at a shown price; both threads show it; another persona's word never approves anything. | [personas talk across tabs](feature-workshop-personas-talk-across-tabs/README.md) |
+| 93 | A persona opens a new tab with a brief (host, excerpt, files, opening message) and starts the conversation there | Medium | New (Okey, 2026-12-30). Medium; ADR first, shared with #92. N1–N9 leans: a card you can edit, one press, and you stay in the tab you're in. Useful before #92, since #90 lets each tab read the other. | [persona opens a new tab](feature-workshop-persona-opens-new-tab/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |

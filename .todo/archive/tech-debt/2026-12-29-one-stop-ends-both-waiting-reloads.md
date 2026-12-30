@@ -1,7 +1,7 @@
 # Stopping one waiting run stops the other, without saying so
 
 **Date:** 2026-12-29
-**Status:** Open
+**Status:** Resolved in 2.22.0 by [#543](https://github.com/okeylanders/prose-minion-vscode/pull/543), merged on 2026-12-30 as `9216cc55b`. Stop also says nothing now when its run has already gone out.
 **Priority:** Low
 **Found by:** the 2.22 release reviewer, on [#532](https://github.com/okeylanders/prose-minion-vscode/pull/532#issuecomment-8174013978) (P3)
 
@@ -19,5 +19,5 @@ In `packages/core/src/presentation/webview/hooks/domain/useAssistantExcerptReloa
 
 ## Completion criteria
 
-- [ ] With both waiting, Stop beside one leaves the other to run when its read arrives (test).
-- [ ] Each line says only what happened to its own run.
+- [x] With both waiting, Stop beside one leaves the other to run when its read arrives (test).
+- [x] Each line says only what happened to its own run.
