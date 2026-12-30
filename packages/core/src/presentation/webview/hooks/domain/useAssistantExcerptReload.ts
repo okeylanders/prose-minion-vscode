@@ -54,6 +54,8 @@ export function useAssistantExcerptReload(heldText: string, adopt: (text: string
   const clearNotice = React.useCallback(() => setNotice(''), []);
   /** Ends the one run whose Stop was pressed. The other keeps waiting for its own answer. */
   const stop = React.useCallback((kind: ExcerptRunKind) => {
+    // The answer can land just before the press is handled. That run was sent, so there's nothing to say.
+    if (!pending.current[kind]) { return; }
     delete pending.current[kind];
     setNotice('Stopped. Nothing was sent.');
     setNoticeFor(kind);
