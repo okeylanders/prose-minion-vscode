@@ -288,7 +288,8 @@ why automatic saving had stopped.
   the reload is an honest "not saved".
 - An edit, another excerpt, a cleared source or Stop before the answer drops
   the run. Nothing is sent, and a late answer changes nothing. Each of the
-  two kinds of run (an analysis, a context brief) waits for its own read. A
+  two kinds of run (an analysis, a context brief) waits for its own read, and
+  its own Stop ends only that one. A
   file still being chosen when a run is pressed wins too, once it arrives.
 - A file that can't be read, or is empty, sends nothing. The sidebar says why
   and keeps the text, and × still lets the writer run on it.

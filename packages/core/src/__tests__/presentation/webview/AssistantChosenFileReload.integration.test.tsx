@@ -245,6 +245,45 @@ it('offers Stop on a slow reload, and sends nothing after it', async () => {
   expect(box().value).toBe(before);
 });
 
+it('stops only the run whose Stop was pressed', async () => {
+  const { write, run, brief, deliver, press } = setup();
+  await deliver();
+  write(after);
+  press('Prose');
+  press('Generate context with assistant');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+  expect(screen.getAllByText('Reloading the file…')).toHaveLength(2);
+  const tools = document.querySelector('.analysis-buttons-section')!;
+  fireEvent.click(tools.querySelector('[aria-label="Stop reloading the file"]')!);
+  expect(tools.textContent).toContain('Stopped. Nothing was sent.');
+  expect(screen.getAllByText('Reloading the file…')).toHaveLength(1);
+  await deliver();
+  expect(run).not.toHaveBeenCalled();
+  expect(brief.mock.calls.map(([input]) => input.excerpt)).toEqual([after]);
+});
+
+it('says nothing for a Stop pressed just after its run went out, and leaves the other run waiting', async () => {
+  const { brief, press, deliver, vscode } = setup();
+  await deliver();
+  const asked = () => vscode.postMessage.mock.calls.map(([message]) => message).filter(message => message.payload?.action === 'reload').at(-1);
+  press('Prose');
+  const { requestId } = asked().payload;
+  press('Generate context with assistant');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+  const stop = document.querySelector<HTMLButtonElement>('.analysis-buttons-section [aria-label="Stop reloading the file"]')!;
+  // One act: the press lands before the answer has been drawn.
+  act(() => {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY, source: 'extension.ui', timestamp: 1,
+      payload: { requestId, kind: 'file', text: before, source: chosen.excerptSource, unsaved: false } } }));
+    stop.click();
+  });
+  expect(vscode.postMessage.mock.calls.map(([message]) => message.type)).toContain(MessageType.ANALYZE_PROSE);
+  expect(screen.queryByText(/Nothing was sent/)).toBeNull();
+  expect(screen.getAllByText('Reloading the file…')).toHaveLength(1);
+  await deliver();
+  expect(brief).toHaveBeenCalledTimes(1);
+});
+
 it('sends one run for a second press while the reload is out', async () => {
   const { write, run, deliver, press, vscode } = setup();
   await deliver();
